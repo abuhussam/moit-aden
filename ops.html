@@ -22,6 +22,13 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
   <style>
+    /* v54.3 analyst-only responsive safeguards; rest of dashboard unchanged. */
+    #subrep-ai_analyst { min-width:0; overflow-wrap:anywhere; }
+    #subrep-ai_analyst [hidden] { display:none !important; }
+    #subrep-ai_analyst button:focus-visible, #subrep-ai_analyst input:focus-visible { outline:2px solid #c89d3c; outline-offset:2px; }
+    #subrep-ai_analyst .ai-gen-card { min-width:0; }
+    #subrep-ai_analyst .ai-gen-card .overflow-x-auto { overflow-x:auto; max-width:100%; }
+    @media(max-width:480px) { #subrep-ai_analyst #aiQuestionInput { width:100%; min-width:0; font-size:16px; } #subrep-ai_analyst #btnAskAiData, #subrep-ai_analyst #v543AiCancel, #subrep-ai_analyst #v543AiNew, #subrep-ai_analyst #v543AiRetry { min-height:44px; } }
     :root {
       --navy-900: #0b1c36;
       --navy-800: #102a4e;
@@ -744,7 +751,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
 </script>
 </head>
 <body class="min-h-screen flex flex-col">
-  <div class="no-print" dir="rtl" style="background:#102a4e;color:#f3d485;text-align:center;font:600 11px Arial,sans-serif;padding:5px 8px;border-bottom:1px solid #c89d3c">MOIT Aden v54.1 Stable</div>
+  <div class="no-print" dir="rtl" style="background:#102a4e;color:#f3d485;text-align:center;font:600 11px Arial,sans-serif;padding:5px 8px;border-bottom:1px solid #c89d3c">MOIT Aden v54.3 • Grounded Intelligence — RC</div>
 
 
   <!-- ==================== OFFICIAL HEADER ==================== -->
@@ -1679,8 +1686,14 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         <div class="rounded-2xl border border-indigo-200 bg-slate-50 p-3.5 space-y-2.5">
           <label for="aiQuestionInput" class="block text-xs font-black text-[#102a4e]">💬 اسأل بياناتك بالعربي (اكتب أي سؤال حول الأسعار، الغاز، المخالفات، أو المديريات):</label>
           <div class="flex flex-col sm:flex-row gap-2">
-            <input id="aiQuestionInput" type="text" placeholder="مثال: ما أكثر 5 سلع تفاوتاً هذا الأسبوع؟ أو لخّص وضع الغاز والموقفين في المنصورة..." class="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:border-indigo-600 focus:outline-none" />
+            <input id="aiQuestionInput" type="text" maxlength="3000" autocomplete="off" dir="rtl" placeholder="مثال: ما أكثر 5 سلع تفاوتاً هذا الأسبوع؟ أو لخّص وضع الغاز والموقفين في المنصورة..." class="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:border-indigo-600 focus:outline-none" />
             <button id="btnAskAiData" type="button" class="moit-sheen-btn shrink-0 bg-gradient-to-l from-[#102a4e] to-indigo-800 hover:from-indigo-800 hover:to-indigo-700 text-amber-300 font-black text-xs px-5 py-2.5 rounded-xl shadow transition">✨ تحليل ذكي موثق</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2" dir="rtl">
+            <button id="v543AiCancel" type="button" hidden class="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-3 py-2 text-xs font-bold">إلغاء الانتظار</button>
+            <button id="v543AiRetry" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">إعادة السؤال الحالي</button>
+            <button id="v543AiNew" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">محادثة جديدة</button>
+            <span id="v543AiElapsed" class="text-xs text-slate-600" aria-live="polite"></span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
             <span class="font-bold text-slate-500">أسئلة سريعة:</span>
@@ -1700,13 +1713,13 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
             <button id="clearAiFeedBtn" type="button" class="hidden rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-800 px-2.5 py-1 text-[11px] font-extrabold">🗑️ مسح التحليل والسجل</button>
           </div>
           <div id="v541AiReportHead" class="hidden rounded-xl bg-[#102a4e] text-white p-3 space-y-2 break-words" aria-live="polite"><div class="font-black text-sm" id="v541AiQuestion"></div><details><summary class="cursor-pointer text-xs text-amber-200">نطاق التحليل ومصادر البيانات</summary><div id="v541AiSources" class="text-xs whitespace-pre-line break-all pt-2"></div></details></div>
-          <div id="aiGenerativeFeed" class="space-y-3" aria-live="polite"></div>
+          <div id="aiGenerativeFeed" class="space-y-3 break-words" dir="rtl" aria-live="polite"></div>
         </div>
 
         <!-- AI Response Editor + Status + Session History -->
         <div class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span id="aiAnalystStatusBadge" class="text-xs font-extrabold text-indigo-800">✨ جاهز — اختر أحد التحليلات الجاهزة أو اكتب سؤالك أعلاه</span>
+            <span id="aiAnalystStatusBadge" role="status" aria-live="polite" class="text-xs font-extrabold text-indigo-800">✨ جاهز — اختر أحد التحليلات الجاهزة أو اكتب سؤالك أعلاه</span>
             <span id="aiAnalystScopeBadge" class="rounded-full bg-indigo-100 text-indigo-900 px-2.5 py-0.5 text-[11px] font-black">0 تقرير مشمول</span>
           </div>
           <details class="rounded-xl border border-slate-200 p-2"><summary class="cursor-pointer text-xs font-bold">عرض النص الكامل (المسودة المعدلة تحتاج إعادة توليد قبل التصدير الرسمي)</summary><textarea id="aiAnalystOutputEditor" rows="11" placeholder="ستظهر هنا نتيجة التحليل الموثق قابلة للنسخ والتحرير؛ التصدير الرسمي يتطلب النص المتحقق منه." class="w-full rounded-xl border border-slate-300 p-3.5 text-xs font-semibold leading-relaxed bg-white focus:border-indigo-600 focus:outline-none"></textarea></details>
@@ -6743,6 +6756,8 @@ ${txt}`;
           </div>
         </div>` : '';
 
+      // A single scalar answer keeps its details available without duplicating the headline.
+      const compact=hasTable&&spec.table.rows.length===1&&!hasChart&&Array.isArray(spec.kpis)&&spec.kpis.length===1&&!spec.recommendations?.length;
       const recsHtml = Array.isArray(spec.recommendations) && spec.recommendations.length ? `
         <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 space-y-1">
           <div class="text-xs font-black text-emerald-900">💡 التوصيات العملية المبنية على البيانات:</div>
@@ -6764,9 +6779,9 @@ ${txt}`;
           </div>
         </div>
         <div class="text-xs font-bold text-slate-800 leading-relaxed whitespace-pre-line">${escHtml(spec.scopeText&&spec.summary?.endsWith('\n'+spec.scopeText)?spec.summary.slice(0,-spec.scopeText.length-1):(spec.summary || rawFallbackText || ''))}</div>
-        ${kpisHtml}
+        ${compact?'':kpisHtml}
         ${chartHtml || (spec.chart?'<div class="text-xs text-slate-500">لا تتوفر بيانات كافية للرسم.</div>':'')}
-        ${tableHtml}
+        ${compact?'<details class="rounded-lg border border-slate-200 p-2"><summary class="cursor-pointer text-xs font-bold">تفاصيل الحساب</summary>'+kpisHtml+tableHtml+'</details>':tableHtml}
         ${recsHtml}
       `;
 
@@ -6820,7 +6835,7 @@ ${txt}`;
       wrap.classList.remove('hidden');
       chips.innerHTML = _aiSessionHistory.map((item, idx) => `
         <button type="button" data-ai-hist="${idx}" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 text-[11px] font-bold">
-          🕒 ${escHtml(item.title.slice(0, 42))} (${item.time})
+          🕒 ${escHtml(item.title.slice(0, 42))} (${item.time})${item.context?.metrics?.length===1?' — '+escHtml(item.specs[0]?.title||''):''}
         </button>
       `).join('');
       chips.querySelectorAll('[data-ai-hist]').forEach(b => {
@@ -6867,7 +6882,7 @@ ${txt}`;
       const scope=getAiScopedReports();return MoitHybrid.environmentKey(v54AiEnvironment(scope.f,scope.t,scope.dir));
     }
     function v541AiExportReady(){
-      if(!window.__moitOpsToken||!window.__OPS_SYNC_META||!v541AiCurrent||v541AiCurrent.key!==v541CurrentAiKey()){showToast('تغير نطاق البيانات أو انتهت الجلسة؛ أعد التحليل قبل التصدير.','⚠️');return false;}return true;
+      if(!window.__moitOpsToken||!window.__OPS_SYNC_META||!v541AiCurrent||v541AiCurrent.session!==window.__moitOpsToken||v541AiCurrent.key!==v541CurrentAiKey()){showToast('تغير نطاق البيانات أو انتهت الجلسة؛ أعد التحليل قبل التصدير.','⚠️');return false;}return true;
     }
     function v541ShowAiResult(item){
       v541ClearAiView();v541AiCurrent=item;_lastAiTitle=item.title;v54AiLastText=item.text;v54AiLastSpecs=item.specs;v54AiContext=item.context;
@@ -6878,14 +6893,14 @@ ${txt}`;
       const out=document.getElementById('aiAnalystOutputEditor');if(out)out.value=item.text;const status=document.getElementById('aiAnalystStatusBadge');if(status)status.textContent=item.mode;
     }
     function v541RestoreAiHistory(item){
-      if(!window.__moitOpsToken||!window.__OPS_SYNC_META||item.key!==v541CurrentAiKey()){showToast('هذه نتيجة سابقة لنطاق أو بيانات مختلفة؛ أعد السؤال للتحليل الحالي.','⚠️');return;}
-      ++v54AiSeq;v541AiPending=null;v541ShowAiResult(item);const ask=document.getElementById('btnAskAiData');if(ask){ask.disabled=false;ask.textContent='✨ تحليل ذكي موثق';}
+      if(!item||!window.__moitOpsToken||!window.__OPS_SYNC_META||item.session!==window.__moitOpsToken||item.key!==v541CurrentAiKey()){showToast('هذه نتيجة سابقة لنطاق أو بيانات مختلفة؛ أعد السؤال للتحليل الحالي.','⚠️');return;}
+      ++v54AiSeq;v541AiPending=null;const stop=document.getElementById('v543AiCancel');if(stop)stop.hidden=true;v541ShowAiResult(item);const ask=document.getElementById('btnAskAiData');if(ask){ask.disabled=false;ask.textContent='✨ تحليل ذكي موثق';}
     }
     function v541InvalidateAiScope(){
-      if(v541AiCurrent&&v541AiCurrent.key!==v541CurrentAiKey()||v541AiPending&&v541AiPending.key!==v541CurrentAiKey()){++v54AiSeq;v541AiPending=null;v54AiContext=null;v541ClearAiView();const status=document.getElementById('aiAnalystStatusBadge');if(status)status.textContent='تغير نطاق البيانات؛ أعد التحليل.';const ask=document.getElementById('btnAskAiData');if(ask){ask.disabled=false;ask.textContent='✨ تحليل ذكي موثق';}}
+      if((v541AiCurrent&&(v541AiCurrent.session!==window.__moitOpsToken||v541AiCurrent.key!==v541CurrentAiKey()))||(v541AiPending&&(v541AiPending.token!==window.__moitOpsToken||v541AiPending.key!==v541CurrentAiKey()))){++v54AiSeq;v541AiPending=null;v54AiContext=null;runInteractiveGeminiAnalysis.cache=null;_aiSessionHistory.length=0;renderAiSessionHistory();const stop=document.getElementById('v543AiCancel');if(stop)stop.hidden=true;const elapsed=document.getElementById('v543AiElapsed');if(elapsed)elapsed.textContent='';v541ClearAiView();const status=document.getElementById('aiAnalystStatusBadge');if(status)status.textContent='تغير نطاق البيانات؛ أعد التحليل.';const ask=document.getElementById('btnAskAiData');if(ask){ask.disabled=false;ask.textContent='✨ تحليل ذكي موثق';}}
     }
     function v54ClearAiSession(){
-      v54AiSeq++;v54AiContext=null;v541AiPending=null;_aiSessionHistory.length=0;v541ClearAiView();
+      v54AiSeq++;v54AiContext=null;v541AiPending=null;runInteractiveGeminiAnalysis.cache=null;runInteractiveGeminiAnalysis.session=null;_aiSessionHistory.length=0;const stop=document.getElementById('v543AiCancel');if(stop)stop.hidden=true;const elapsed=document.getElementById('v543AiElapsed');if(elapsed)elapsed.textContent='';v541ClearAiView();
       const out=document.getElementById('aiAnalystOutputEditor');if(out)out.value='';const status=document.getElementById('aiAnalystStatusBadge');if(status)status.textContent='';
       const ask=document.getElementById('btnAskAiData');if(ask){ask.disabled=false;ask.textContent='✨ تحليل ذكي موثق';}renderAiSessionHistory();
     }
@@ -6895,41 +6910,75 @@ ${txt}`;
       const scope={from:f||'',to:t||'',dirs};
       return {reports:JSON.parse(JSON.stringify(reports.filter(r=>r._source==='cloud'))),catalog:ALL_ITEMS,dirs:ADEN_8_DIRS,scope,evidence:JSON.parse(JSON.stringify(allEvidence)),recalls:JSON.parse(JSON.stringify(allCampaignRows)),exclusions:[...excluded],excluded:(d,dt,id)=>excluded.has(getOutlierKey(d,dt,id)),meta:{asOf:meta.asOf||'',truncated:!!meta.truncated,cutoff:meta.cutoff||''},clock:{today:todayIso(),yesterday:daysAgoIso(1)},scopeKey:MoitAnalytics.canonical(scope)};
     }
-    async function v54RunHybrid(q,env,context,call){
-      let plan=MoitHybrid.localPlan(q,env,context),mode='محرك محلي موثوق';
-      if(!plan.intents.length&&plan.unsupportedParts[0]?.startsWith('لم يتعرف')){
-        try{let raw=await call({action:'gemini_brief',fastJson:true,prompt:MoitHybrid.plannerPrompt(q,env)},25000);let parsed=MoitHybrid.validatePlan(JSON.parse(raw),env);if(parsed.intents.some(i=>i.type==='searchText'))throw Error('البحث النصي محلي فقط');parsed=MoitHybrid.bindQuestion(parsed,q,env);parsed.unsupportedParts=parsed.unsupportedParts.length?['بعض أجزاء السؤال غير مدعومة في سجل المؤشرات.']:[];plan=parsed;mode='Gemini لتخطيط السؤال؛ الحساب محلي';}catch(_){mode='صياغة محلية — تعذر تخطيط Gemini';}
-      }
+    async function v54RunHybrid(q,env,context,call,onStage=()=>{}){
+      onStage('فهم السؤال وتحديد النطاق');
+      const route=MoitHybrid.semanticRoute(q,env,context);let plan=route.local,mode='محرك محلي موثوق';
+      if(route.candidates.length){
+        try{const raw=await call({action:'gemini_brief',fastJson:true,prompt:MoitHybrid.semanticPrompt(q,route)},25000);const next=MoitHybrid.acceptSemanticSelection(raw,q,env,context);if(next.intents.length>plan.intents.length){plan=next;mode='Gemini لتخطيط السؤال؛ الحساب محلي';}else mode='صياغة محلية — لم يحسم Gemini المقصود';}catch(_){mode='صياغة محلية — تعذر تخطيط Gemini';}
+      }else if(!plan.intents.length)mode='استيضاح محلي — لا توجد مراسي موثوقة لتخطيط Gemini';
+      onStage('تنفيذ الحسابات واسترجاع الأدلة محلياً');
       const result=MoitHybrid.execute(plan,env);
-      if(result.specs.length&&result.recOptions.length&&plan.intents.filter(i=>i.type==='recommend').length===1){
+      onStage('التحقق من الحقائق والمصادر');
+      MoitHybrid.verifyBundle(plan,result,env);
+      if(mode==='محرك محلي موثوق'&&MoitHybrid.synthesisOptions(result).length&&result.specs.filter(s=>s.reasoningOptions).length<=1){
+        try{const raw=await call({action:'gemini_brief',fastJson:true,prompt:MoitHybrid.synthesisPrompt(result)},25000);const composition=MoitHybrid.verifySynthesis(raw,result);const target=result.specs.find(s=>s.reasoningOptions);if(target)target.table.rows=composition.rows;result.specs.push({title:'استنتاجات رقابية ذات أولوية',summary:composition.text.join('\n'),grounded_status:'found',kpis:[],recommendations:[]});mode+='؛ تركيب استدلال Gemini متحقق من الحقائق';}catch(_){mode+='؛ تحليل محلي موثق (تعذر التحقق من تركيب Gemini)';}
+      }
+      else if(mode==='محرك محلي موثوق'&&MoitHybrid.reasoningOptions(result).length&&result.specs.filter(s=>s.reasoningOptions).length===1){
+        try{const raw=await call({action:'gemini_brief',fastJson:true,prompt:MoitHybrid.reasoningPrompt(result)},25000);const rows=MoitHybrid.verifyReasoning(raw,result);const target=result.specs.find(s=>s.reasoningOptions);target.table.rows=rows;mode+='؛ ترتيب الخطة عبر Gemini متحقق';}catch(_){mode+='؛ خطة محلية موثقة (تعذر التحقق من Gemini)';}
+      }
+      else if(mode==='محرك محلي موثوق'&&result.specs.length&&result.recOptions.length&&plan.intents.filter(i=>i.type==='recommend').length===1){
         // Only allowlisted recommendation IDs and boolean evidence references leave the client.
         try{const raw=await call({action:'gemini_brief',fastJson:true,prompt:'رتب فقط التوصيات المحلية المسموح بها حسب الأولوية. أعد JSON فقط {"recommendations":[{"code":"...","factId":"..."}]} دون نص أو أرقام جديدة، بحد خمسة. الخيارات الموثقة: '+JSON.stringify(result.recOptions)},25000);const advice=MoitHybrid.verifyAdvice(raw,result);if(advice.length){const target=result.specs.find(s=>s.title==='توصيات قابلة للمراجعة');if(target)target.recommendations=advice;mode+='؛ ترتيب توصيات Gemini متحقق من المراجع';}}catch(_){mode+='؛ توصيات محلية (تعذر التحقق من Gemini)';}
       }
       else if(result.specs.length&&MoitHybrid.interpretationOptions(result).length&&mode==='محرك محلي موثوق'){
         try{const options=MoitHybrid.interpretationOptions(result);const raw=await call({action:'gemini_brief',fastJson:true,prompt:'اختر أهم التفسيرات الموثقة فقط. أعد JSON {"insights":[{"id":"i1","factId":"f1"}]} دون نص حر أو حقائق إضافية: '+JSON.stringify(options)},25000);const insights=MoitHybrid.verifyInterpretation(raw,result);result.specs.push({title:'أولويات التفسير الرقابي',summary:insights.join('\n'),grounded_status:'found',kpis:[],recommendations:[]});mode+='؛ اختيار تفسيرات Gemini متحقق من المراجع';}catch(_){mode+='؛ تعذر التحقق من تفسير Gemini';}
       }
+      onStage('تجهيز الإجابة المتحققة للعرض');
       return {...result,mode};
     }
     async function runInteractiveGeminiAnalysis(taskTitle,userInstruction){
       const statusEl=document.getElementById('aiAnalystStatusBadge'),outEl=document.getElementById('aiAnalystOutputEditor'),askBtn=document.getElementById('btnAskAiData');
       const token=window.__moitOpsToken,meta=window.__OPS_SYNC_META,q=String(userInstruction||'').trim();
+      if(runInteractiveGeminiAnalysis.session!==token){v54ClearAiSession();runInteractiveGeminiAnalysis.session=token;}
       const scope=getAiScopedReports(),env=v54AiEnvironment(scope.f,scope.t,scope.dir),key=MoitHybrid.environmentKey(env),questionKey=MoitHybrid.normalize(q);
       if(v541AiPending&&v541AiPending.key===key&&v541AiPending.questionKey===questionKey&&v541AiPending.token===token)return;
       const request=++v54AiSeq;v541AiPending={key,questionKey,token};v541ClearAiView();if(statusEl)statusEl.textContent='جارٍ فهم السؤال وحساب البيانات...';
+      const started=Date.now(),stop=document.getElementById('v543AiCancel'),elapsed=document.getElementById('v543AiElapsed');if(stop)stop.hidden=false;if(elapsed)elapsed.textContent='';
+      const current=()=>request===v54AiSeq&&token===window.__moitOpsToken;
+      const stage=label=>{if(current()&&statusEl)statusEl.textContent=label;};
+      let providerCalls=0,cacheHit=false;
       if(askBtn){askBtn.disabled=true;askBtn.textContent='جارٍ التحليل...';}
       try{
         if(!token||!meta)throw Error('يلزم تسجيل الدخول ومزامنة بيانات موثقة أولاً.');
-        const result=await v54RunHybrid(q,env,v54AiContext,callAppsScriptGemini);
-        if(request!==v54AiSeq||token!==window.__moitOpsToken)return;
+        // Cache only complete deterministic local answers, in memory, for this exact authenticated snapshot.
+        // No caching of model choices, failures, clarifications or raw evidence outside the session.
+        const inputContext=v54AiContext,cache=runInteractiveGeminiAnalysis.cache;
+        const contextKey=MoitAnalytics.canonical(inputContext),cacheKey=MoitAnalytics.canonical([q,contextKey,'v54.3-p3']);
+        if(!cache||cache.token!==token||cache.key!==key)runInteractiveGeminiAnalysis.cache={token,key,entries:new Map()};
+        const entries=runInteractiveGeminiAnalysis.cache.entries;
+        let result;
+        const saved=entries.get(cacheKey);
+        if(saved&&!MoitHybrid.forbiddenQuestion(q)){cacheHit=true;stage('استرجاع نتيجة محلية من اللقطة نفسها');result=JSON.parse(saved);}
+        else result=await v54RunHybrid(q,env,inputContext,async (payload,timeout)=>{
+          if(!current())throw Error('انتهت المهمة');
+          if(providerCalls>=1)throw Error('بلغت ميزانية الاستدعاءات لهذه الإجابة');
+          providerCalls++;stage('بانتظار Gemini — لا تتوفر نسبة تقدّم داخلية');
+          return callAppsScriptGemini(payload,timeout);
+        },stage);
+        if(request!==v54AiSeq)return;if(token!==window.__moitOpsToken){v54ClearAiSession();return;}
         if(meta!==window.__OPS_SYNC_META||key!==v541CurrentAiKey())throw Error('تغيرت البيانات أو نطاق الفلتر أثناء التحليل؛ أعد السؤال.');
+        if(!cacheHit&&providerCalls===0&&result.mode==='محرك محلي موثوق'&&result.specs.length&&!result.limitations.length&&!MoitHybrid.forbiddenQuestion(q)){
+          const serialized=JSON.stringify(result);if(serialized.length<=150000){entries.set(cacheKey,serialized);while(entries.size>12)entries.delete(entries.keys().next().value);}
+        }
         const specs=result.specs.slice();if(result.limitations.length)specs.push({title:'حدود الإجابة',grounded_status:'not_found',summary:result.limitations.join('\n'),kpis:[],recommendations:[]});
-        const safeTitle=MoitHybrid.sensitiveText(q)?'استعلام غير مسموح':String(taskTitle||q).slice(0,300);
+        const safeTitle=MoitHybrid.forbiddenQuestion(q)?'استعلام غير مسموح':String(taskTitle||q).slice(0,300);
         const body=specs.map(x=>x.title+'\n'+x.summary+(x.table?'\n'+x.table.headers.join(' | ')+'\n'+x.table.rows.map(r=>r.join(' | ')).join('\n'):'')+(x.recommendations?.length?'\n'+x.recommendations.join('\n'):'')).join('\n\n');
-        const item={title:safeTitle,questionKey,key,specs,text:body+'\n\nطريقة الإجابة: '+result.mode,mode:result.mode+' — طلب '+request,context:result.specs.length?result.context:null,time:new Date().toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'})};
-        v541ShowAiResult(item);
-        if(!MoitHybrid.sensitiveText(q)){const prev=_aiSessionHistory.findIndex(x=>x.questionKey===questionKey&&x.key===key);if(prev>=0)_aiSessionHistory.splice(prev,1);_aiSessionHistory.unshift(item);if(_aiSessionHistory.length>6)_aiSessionHistory.pop();renderAiSessionHistory();}
-      }catch(e){if(request!==v54AiSeq)return;v54AiContext=null;v541ClearAiView();if(statusEl)statusEl.textContent='⚠️ '+e.message;if(outEl)outEl.value=e.message;showToast(e.message,'⚠️');}
-      finally{if(request===v54AiSeq){v541AiPending=null;if(askBtn){askBtn.disabled=false;askBtn.textContent='✨ تحليل ذكي موثق';}}}
+        const historyIdentity=MoitAnalytics.canonical([q,result.context]);
+        const item={title:safeTitle,questionKey,historyIdentity,key,session:token,specs,text:body+'\n\nطريقة الإجابة: '+result.mode,mode:result.mode+(cacheHit?' — ذاكرة الجلسة':'')+' — طلب '+request,context:result.specs.length?result.context:null,time:new Date().toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'})};
+        v541ShowAiResult(item);if(elapsed)elapsed.textContent='الزمن المرصود: '+((Date.now()-started)/1000).toFixed(2)+' ث • طلبات الواجهة إلى Gemini: '+providerCalls+(cacheHit?' • من ذاكرة الجلسة':'');
+        if(!MoitHybrid.forbiddenQuestion(q)){const prev=_aiSessionHistory.findIndex(x=>x.historyIdentity===historyIdentity&&x.key===key&&x.session===token);if(prev>=0)_aiSessionHistory.splice(prev,1);_aiSessionHistory.unshift(item);if(_aiSessionHistory.length>6)_aiSessionHistory.pop();renderAiSessionHistory();}
+      }catch(e){if(request!==v54AiSeq)return;if(token!==window.__moitOpsToken){v54ClearAiSession();return;}v54AiContext=null;v541ClearAiView();if(statusEl)statusEl.textContent='⚠️ '+e.message;if(outEl)outEl.value=e.message;showToast(e.message,'⚠️');}
+      finally{if(request===v54AiSeq){v541AiPending=null;if(stop)stop.hidden=true;if(askBtn){askBtn.disabled=false;askBtn.textContent='✨ تحليل ذكي موثق';}}}
     }
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -6991,6 +7040,15 @@ ${txt}`;
         v54ClearAiSession();
         document.getElementById('clearAiFeedBtn')?.classList.add('hidden');
       });
+      document.getElementById('v543AiCancel')?.addEventListener('click',()=>{
+        if(!v541AiPending)return;
+        ++v54AiSeq;v541AiPending=null;v54AiContext=null;v541ClearAiView();
+        document.getElementById('v543AiCancel').hidden=true;
+        const ask=document.getElementById('btnAskAiData');if(ask){ask.disabled=false;ask.textContent='✨ تحليل ذكي موثق';}
+        const st=document.getElementById('aiAnalystStatusBadge');if(st)st.textContent='تم إلغاء الانتظار؛ قد يستمر الطلب الخلفي، ولن تعتمد استجابته.';
+      });
+      document.getElementById('v543AiNew')?.addEventListener('click',()=>{v54ClearAiSession();const input=document.getElementById('aiQuestionInput');if(input){input.value='';input.focus();}});
+      document.getElementById('v543AiRetry')?.addEventListener('click',()=>{if(v541AiPending)return;runInteractiveGeminiAnalysis.cache=null;document.getElementById('btnAskAiData')?.click();});
       document.getElementById('btnAskAiData')?.addEventListener('click', () => {
         const q = (document.getElementById('aiQuestionInput')?.value || '').trim();
         if (!q) { showToast('اكتب سؤالك أولاً أو اختر أحد التحليلات الجاهزة', '⚠️'); return; }
@@ -7011,11 +7069,10 @@ ${txt}`;
         return '<p>'+escHtml(v541AiCurrent?.mode||'')+'</p>'+sectionHtml;
       };
 
-      document.getElementById('aiAnalystCopyWaBtn')?.addEventListener('click', () => {
+      document.getElementById('aiAnalystCopyWaBtn')?.addEventListener('click', async () => {
         const txt = (document.getElementById('aiAnalystOutputEditor')?.value || '').trim();
         if (!txt || txt!==v54AiLastText || !v541AiExportReady()) { showToast('ولّد تحليلاً موثقاً أو أعد التوليد بعد تعديل النص', '⚠️'); return; }
-        navigator.clipboard?.writeText(`🏛️ *مكتب وزارة الصناعة والتجارة / العاصمة عدن — غرفة العمليات*\n📌 *${_lastAiTitle}*\n━━━━━━━━━━━━━━━━━━━━\n${txt}`);
-        showToast('تم نسخ التحليل جاهزاً للواتساب', '📋');
+        try{if(!navigator.clipboard?.writeText)throw Error('clipboard unavailable');await navigator.clipboard.writeText(`🏛️ *مكتب وزارة الصناعة والتجارة / العاصمة عدن — غرفة العمليات*\n📌 *${_lastAiTitle}*\n━━━━━━━━━━━━━━━━━━━━\n${txt}`);showToast('تم نسخ التحليل جاهزاً للواتساب', '📋');}catch(_){showToast('تعذر النسخ؛ انسخ النص الموثق يدوياً.', '⚠️');}
       });
       document.getElementById('aiAnalystWordBtn')?.addEventListener('click', () => {
         const txt = (document.getElementById('aiAnalystOutputEditor')?.value || '').trim();
@@ -9110,10 +9167,33 @@ ${txt}`;
   
 
     /* ===== v38: OPS ADMIN GEMINI MULTI-KEY POOL MANAGER ===== */
+    let opsGeminiKeys542=[];
+    // P3 admin read-only metrics. Never infer remaining provider quota from local counts.
+    function renderOpsGeminiMonitor542(keys,pool,activeModel){
+      const root=document.getElementById('opsGeminiMonitor542');if(!root)return;root.replaceChildren();
+      const add=(label,value)=>{const card=document.createElement('div');card.className='rounded-lg border border-indigo-100 bg-white text-slate-800 p-2';const h=document.createElement('div');h.className='text-[11px]';h.textContent=label;const v=document.createElement('strong');v.textContent=String(value??'غير متاح');card.append(h,v);root.append(card);};
+      const n=x=>Number.isFinite(x)&&x>=0?x:null;
+      add('المفاتيح غير المعطلة / الإجمالي',Array.isArray(keys)&&keys.every(k=>typeof k.enabled==='boolean')?keys.filter(k=>k.enabled&&!k.authBlocked).length+' / '+keys.length+' (ليست ضمانًا للحصة)':null);
+      add('النموذج المضبوط',activeModel||null);
+      if(!pool||typeof pool!=='object'){add('مراقبة الحصة','الخادم السابق لا يوفر القياسات');return;}
+      const lim=pool.configuredLimits||{},t=pool.telemetry||{};
+      add('الحصة المشتركة',pool.quotaVerified===true?'حدود محلية مؤكدة إداريًا':'حدود محلية محافظة غير مؤكدة');
+      add('طلبات الدقيقة المرصودة / الحد المحلي',n(pool.observedGenerationRequestsLastMinute)!==null&&n(lim.rpm)!==null?pool.observedGenerationRequestsLastMinute+' / '+lim.rpm:null);
+      add('طلبات اليوم المرصودة / الحد المحلي',n(pool.observedGenerationRequestsToday)!==null&&n(lim.rpd)!==null?pool.observedGenerationRequestsToday+' / '+lim.rpd:null);
+      add('العمال النشطون / السقف',n(pool.activeWorkers)!==null&&n(pool.workerLimit)!==null?pool.activeWorkers+' / '+pool.workerLimit:null);
+      add('حالة الجدولة',pool.dailyBlocked===true?'متوقفة لحد يومي':Number.isFinite(pool.blockedUntil)&&pool.blockedUntil>Date.now()?'انتظار مؤقت حتى '+new Date(pool.blockedUntil).toLocaleTimeString('ar'):'لا يوجد توقف مرصود');
+      add('الحصة الفعلية المتبقية لدى Google','غير متاحة من هذه اللوحة');
+      add('طلبات مكتملة مقبولة اليوم (كل وظائف AI)',n(t.completed));add('ناجحة / فاشلة',n(t.success)!==null&&n(t.failed)!==null?t.success+' / '+t.failed:null);
+      add('نتائج حصة/انتظار ضمن الطلبات المقبولة',n(t.quotaErrors));add('إصابات Cache السحابي',n(t.cacheHits));add('استدعاءات التوليد للطلبات المكتملة',n(t.generationCalls));
+      add('عينات زمن Gemini الناجحة (آخر 200)',n(t.sampleCount));add('P50 — ms (20 عينة فأكثر)',n(t.p50Ms));add('P95 — ms (100 عينة فأكثر)',n(t.p95Ms));add('متوسط Gemini — ms',n(t.meanMs));
+      add('زمن الصفحة/المستند والاستخراج المحلي','متاح في نافذة المديرية فقط؛ لا تجميع مركزي');
+    }
     function renderOpsGeminiKeysList(keys, count, pools, activeModel) {
+      opsGeminiKeys542=Array.isArray(keys)?keys.slice():[];renderOpsGeminiMonitor542(keys,pools,activeModel);
       const badge = document.getElementById('opsGeminiKeysBadge');
       const listEl = document.getElementById('opsGeminiKeysList');
       if (badge) badge.textContent = `🔑 ${count || 0} مفتاح • الحصة حسب المشروع`;
+      const addBtn=document.getElementById('opsAddGeminiKeyBtn');if(addBtn)addBtn.disabled=Number(count)>=10;
       if (!listEl) return;
       if (!Array.isArray(keys) || !keys.length) {
         listEl.innerHTML = '<div class="text-slate-500 font-bold bg-white/80 rounded-xl p-2.5 border border-dashed border-slate-300">لا توجد مفاتيح مسجلة بعد — أضف أول مفتاح Gemini أدناه.</div>';
@@ -9125,6 +9205,7 @@ ${txt}`;
             <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-black text-[10px]">مفتاح #${k.idx + 1}</span>
             <span class="font-mono font-bold text-slate-800" dir="ltr">${escHtml(k.masked)}</span>
           </div>
+          ${typeof k.enabled==='boolean'?`<span class="text-[10px] font-bold ${k.enabled&&!k.authBlocked?'text-emerald-700':'text-rose-700'}">${k.authBlocked?'يحتاج تفويض':k.enabled?'نشط':'معطل'}${Number.isFinite(k.successCount)?` • ${k.successCount} ناجح / ${k.failureCount||0} فشل`:''}</span><button type="button" onclick="toggleOpsGeminiKey542(${k.idx},${!k.enabled||!!k.authBlocked})" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-[11px] font-bold">${k.enabled&&!k.authBlocked?'تعطيل':'تفعيل'}</button>`:''}
           <button type="button" onclick="removeOpsGeminiKey(${k.idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-black transition">🗑️ حذف</button>
         </div>`).join('') + (activeModel ? `<div class="text-[10.5px] text-slate-600 font-bold pt-0.5">🤖 النموذج النشط حالياً: <span class="font-mono text-indigo-800">${escHtml(activeModel)}</span></div>` : '');
     }
@@ -9143,13 +9224,23 @@ ${txt}`;
         if (!raw || raw.trim().startsWith('<')) throw new Error('حدّث Code.gs إلى الإصدار v20 لتفعيل إدارة المفاتيح من اللوحة');
         const j = JSON.parse(raw);
         if (!j || j.status !== 'success') throw new Error(j?.error || 'تعذر جلب المفاتيح');
-        renderOpsGeminiKeysList(j.keys, j.count, j.pools, j.activeModel);
+        renderOpsGeminiKeysList(j.keys, j.count, j.poolStatus||j.pools, j.activeModel);
         if (st) st.textContent = `تم تحميل ${j.count} مفتاح؛ الحصة الفعلية مرتبطة بالمشروع والنموذج والخطة.`;
       } catch (err) {
         if (st) st.textContent = '⚠️ ' + explainOpsErrorSmart(err, 'تعذر تحميل المفاتيح — تأكد من نشر Code.gs v20');
       }
     }
 
+    window.toggleOpsGeminiKey542 = async function(idx,enabled){
+      if(!opsSessionAdminPin)return;
+      const st=document.getElementById('opsGeminiKeysStatus'), k=opsGeminiKeys542.find(x=>x.idx===idx);
+      if(!k||!k.keyRef)return;
+      try{
+        const res=await fetch(getBakedUrl(),{method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'admin_set_gemini_key_enabled',adminPin:opsSessionAdminPin,idx,enabled,keyRef:k.keyRef})});
+        const j=await res.json();if(j.status!=='success')throw new Error(j.error||'تعذر تحديث الحالة');
+        renderOpsGeminiKeysList(j.keys,j.count,j.poolStatus||j.pools,j.activeModel);if(st)st.textContent=enabled?'تم تفعيل المفتاح':'تم تعطيل المفتاح؛ المفاتيح الأخرى محفوظة';
+      }catch(err){if(st)st.textContent='⚠️ '+explainOpsErrorSmart(err,'تعذر تحديث حالة المفتاح');}
+    };
     window.removeOpsGeminiKey = async function removeOpsGeminiKey(idx) {
       if (!opsSessionAdminPin) return;
       const st = document.getElementById('opsGeminiKeysStatus');
@@ -9158,11 +9249,11 @@ ${txt}`;
         const res = await fetch(getBakedUrl(), {
           method: 'POST', redirect: 'follow', credentials: 'omit',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'admin_remove_gemini_key', adminPin: opsSessionAdminPin, idx })
+          body: JSON.stringify({ action: 'admin_remove_gemini_key', adminPin: opsSessionAdminPin, idx, keyRef:opsGeminiKeys542.find(k=>k.idx===idx)?.keyRef })
         });
         const j = await res.json();
         if (!j || j.status !== 'success') throw new Error(j?.error || 'تعذر حذف المفتاح');
-        renderOpsGeminiKeysList(j.keys, j.count, j.pools);
+        renderOpsGeminiKeysList(j.keys, j.count, j.poolStatus||j.pools, j.activeModel);
         if (st) st.textContent = '✅ تم حذف المفتاح وتحديث المجمّع سحابياً.';
         showToast('تم حذف المفتاح بنجاح', '🗑️');
       } catch (err) {
@@ -9174,12 +9265,14 @@ ${txt}`;
       const init = () => {
         const addBtn = document.getElementById('opsAddGeminiKeyBtn');
         const testBtn = document.getElementById('opsTestGeminiKeysBtn');
+        const refresh=document.getElementById('opsGeminiRefresh542');if(refresh&&!refresh.dataset.bound){refresh.dataset.bound='1';refresh.addEventListener('click',async()=>{refresh.disabled=true;try{await loadOpsGeminiKeysPool();}finally{refresh.disabled=false;}});}
         const inp = document.getElementById('opsNewGeminiKeyInput');
         const st = document.getElementById('opsGeminiKeysStatus');
 
         if (addBtn && addBtn.dataset.v38Bound !== '1') {
           addBtn.dataset.v38Bound = '1';
           addBtn.addEventListener('click', async () => {
+            if(opsGeminiKeys542.length>=10){if(st)st.textContent='الحد الأقصى عشرة مفاتيح؛ الحصة لا تتضاعف';return;}
             const val = (inp?.value || '').trim();
             if (!val || (!val.startsWith('AIza') && !val.startsWith('AQ.')) || val.length < 20) {
               if (st) st.textContent = '⚠️ الصق مفتاح Gemini صحيح يبدأ بـ AQ. أو AIzaSy...';
@@ -9195,13 +9288,13 @@ ${txt}`;
               const j = await res.json();
               if (!j || j.status !== 'success') throw new Error(j?.error || 'تعذر حفظ المفتاح');
               if (inp) inp.value = '';
-              renderOpsGeminiKeysList(j.keys, j.count, j.pools);
+              renderOpsGeminiKeysList(j.keys, j.count, j.poolStatus||j.pools, j.activeModel);
               if (st) st.textContent = `✅ تمت إضافة المفتاح بنجاح! المجمّع الآن: ${j.count} مفاتيح؛ لا يعني ذلك مضاعفة الحصة.`;
               showToast(`تمت إضافة مفتاح Gemini #${j.count} سحابياً!`, '🔑');
             } catch (err) {
               if (st) st.textContent = '❌ ' + explainOpsErrorSmart(err, 'تعذر حفظ المفتاح');
             } finally {
-              addBtn.disabled = false; addBtn.textContent = '➕ إضافة وحفظ سحابياً';
+              addBtn.disabled = opsGeminiKeys542.length>=10; addBtn.textContent = '➕ إضافة وحفظ سحابياً';
             }
           });
         }
@@ -9220,7 +9313,7 @@ ${txt}`;
               const j = await res.json();
               if (!j || j.status !== 'success') throw new Error(j?.error || 'فشل الاتصال');
               if (st) st.textContent = `نجح فحص قائمة النماذج لعدد ${j.healthyCount} من ${j.count} مفاتيح؛ لا يضمن ذلك حصة التوليد.`;
-              showToast('مجمّع مفاتيح Gemini متصل ويعمل بكفاءة ✅', '⚡');
+              showToast('اكتمل فحص قائمة النماذج؛ لم يُختبر التوليد أو الحصة', '⚡');
             } catch (err) {
               if (st) st.textContent = '❌ ' + explainOpsErrorSmart(err, 'تعذر الاتصال بـ Gemini');
             } finally {
@@ -9814,6 +9907,8 @@ ${txt}`;
             <span id="opsGeminiKeysBadge" class="px-2.5 py-1 rounded-full bg-indigo-900 text-amber-300 text-[11px] font-black">0 مفتاح</span>
           </div>
 
+          <div class="flex flex-wrap justify-between items-center gap-2"><strong>مراقبة الأداء والحصة</strong><button type="button" id="opsGeminiRefresh542" class="border rounded-lg px-3 py-2">تحديث القياسات (دون Gemini)</button></div>
+          <div id="opsGeminiMonitor542" dir="rtl" class="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label="قياسات Gemini"></div>
           <div id="opsGeminiKeysList" class="space-y-1.5 text-xs"></div>
 
           <div class="flex flex-col sm:flex-row gap-2 pt-1">
