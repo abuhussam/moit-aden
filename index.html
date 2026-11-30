@@ -8322,7 +8322,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const btnCancel = document.getElementById('dirPinGateCancelBtn');
         const btnClose = document.getElementById('dirPinGateCloseBtn');
         const btnSync = document.getElementById('dirPinGateSyncBtn');
-        if (!modal || !inp) { resolve(null); return; }
+        if (!modal || !inp || !btnOk || !btnCancel || !btnClose || !errEl) { resolve(null); return; }
+        // Keep a single PIN gate active; never overwrite an outstanding authentication request.
+        if (!modal.classList.contains('hidden')) { resolve(null); return; }
 
         if (dirLbl) dirLbl.textContent = directorate;
         const titleEl = modal.querySelector('h3');
@@ -8333,7 +8335,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         modal.classList.remove('hidden');
         modal.classList.add('flex');
 
-        let lockInterval = null, pending=false, closed=false;
+        let lockInterval = null, focusTimer = null, pending=false, closed=false;
         const startCountdownIfNeeded = () => {
           const st = getPinLockoutState(directorate);
           const rem = (st.lockUntil || 0) - Date.now();
@@ -8366,10 +8368,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           return false;
         };
 
-        if (!startCountdownIfNeeded()) setTimeout(() => inp.focus(), 100);
+        if (!startCountdownIfNeeded()) focusTimer=setTimeout(() => {if(!closed&&!modal.classList.contains('hidden')&&!inp.disabled)inp.focus();}, 100);
 
         const finish = (pinVal) => {
-          if(closed)return;closed=true;inp.value='';
+          if(closed)return;closed=true;if(focusTimer!==null)clearTimeout(focusTimer);inp.blur();inp.value='';
           if (lockInterval) { clearInterval(lockInterval); lockInterval = null; }
           modal.classList.add('hidden');
           modal.classList.remove('flex');
@@ -8926,7 +8928,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       const runBtn = document.getElementById('dirPriceOcrRunBtn');
       const applyBtn = document.getElementById('dirPriceOcrApplyBtn');
 
-      let ocrGeneration=0,priceReviewCurrent=null,pricePrepId=null,priceJob=null,pricePrepDir=null;
+      let ocrGeneration=0,priceReviewCurrent=null,pricePrepId=null,priceJob=null,pricePrepDir=null,priceAuthPending=false;
       const closeModal = () => { ocrGeneration++;ocrPreviewGeneration542++;document.getElementById('dirPriceOcrScannerFx')?.classList.add('hidden');if(runBtn)runBtn.textContent='✨ قراءة وتحليل الأسعار'; OcrP3Monitor.clear('dirPriceOcrP3Monitor');if(filesInp)filesInp.disabled=false;if(runBtn)runBtn.disabled=false; priceJob=null;priceP2CanApply=false;_priceOcrPreparedFiles=[];_priceOcrRows=[];_priceOcrDigitalText='';if(filesInp)filesInp.value='';thumbsEl?.replaceChildren();if(countEl)countEl.textContent='لم يتم اختيار ملفات بعد';statusEl?.classList.add('hidden');document.getElementById('dirPriceOcrResultsWrap')?.classList.add('hidden');document.getElementById('dirPriceOcrLightbox')?.classList.add('hidden');document.getElementById('dirPriceOcrLightboxImg')?.removeAttribute('src'); if(applyBtn)applyBtn.disabled=true; if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } };
       openBtn?.addEventListener('click', () => {
         if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
@@ -8996,12 +8998,25 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       });
 
       runBtn?.addEventListener('click', async () => {
-        if(runBtn.disabled)return;
+        if(runBtn.disabled||priceAuthPending)return;
         if (!_priceOcrPreparedFiles.length) { showToast('اختر صورة أو ملف PDF للأسعار أولاً', '⚠️'); return; }
         const url = getDirPinGsUrl();
         const aiDir=document.getElementById('directorateSelect')?.value||'';if(aiDir!==pricePrepDir){showToast('تغيرت المديرية؛ اختر المستند مجددًا.','⚠️');return;}
         const startGeneration=ocrGeneration;const needsCloud=_priceOcrPreparedFiles.some(p=>!OcrP2.local(p,'prices',getFull81PriceCatalog()));
-        if(needsCloud&&navigator.onLine&&url&&!moitDirSession(aiDir)){await window.promptCloudPinBeforeSubmit(aiDir,'توثيق جلسة قراءة المستند');}
+        if(needsCloud&&navigator.onLine&&url&&!moitDirSession(aiDir)){
+          priceAuthPending=true;
+          try {
+            await window.promptCloudPinBeforeSubmit(aiDir,'توثيق جلسة قراءة المستند');
+          } catch (err) {
+            if(startGeneration===ocrGeneration)showToast(explainDirErrorSmart(err,'تعذر التحقق من جلسة المديرية؛ أعد المحاولة.'),'⚠️');
+            return;
+          } finally {priceAuthPending=false;}
+          if(startGeneration!==ocrGeneration||aiDir!==document.getElementById('directorateSelect')?.value)return;
+          if(!moitDirSession(aiDir)){
+            if(statusEl){statusEl.className='rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-extrabold text-amber-900';statusEl.textContent='لم يبدأ التحليل السحابي — يلزم توثيق رمز المديرية. الملف جاهز؛ اضغط التحليل للمحاولة مجددًا.';statusEl.classList.remove('hidden');}
+            return;
+          }
+        }
         if(runBtn.disabled||startGeneration!==ocrGeneration||aiDir!==document.getElementById('directorateSelect')?.value)return;
         const jobSession=moitDirSession(aiDir),scope=JSON.stringify([url,aiDir,jobSession]);
         if(priceJob&&priceJob.scope!==scope){priceJob=null;_priceOcrPreparedFiles=[];showToast('تغيرت الجلسة أو المديرية؛ اختر المستند مجددًا لحماية البيانات.','⚠️');return;}
@@ -10427,10 +10442,10 @@ ${catalogText}`;
   </script>
 
   <!-- ==================== CLOUD DIRECTORATE PIN GATE & CHANGE MODAL ==================== -->
-  <div id="dirCloudPinGateModal" class="no-print fixed inset-0 z-[95] hidden items-center justify-center bg-slate-900/75 p-4 backdrop-blur-sm">
-    <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="dirCloudPinGateModal" class="no-print fixed inset-0 z-[140] hidden items-center justify-center bg-slate-900/75 p-4 backdrop-blur-sm" style="z-index:140" role="dialog" aria-modal="true" aria-labelledby="dirPinGateTitle">
+    <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-y-auto" style="max-height:100%;overflow-y:auto">
       <div class="bg-[#0f2942] text-white px-4 py-3 flex items-center justify-between">
-        <h3 class="font-black text-sm">🔐 تأكيد رمز قفل المديرية قبل الرفع</h3>
+        <h3 id="dirPinGateTitle" class="font-black text-sm">🔐 تأكيد رمز قفل المديرية قبل الرفع</h3>
         <button id="dirPinGateCloseBtn" type="button" class="text-white/80 hover:text-white font-bold text-lg leading-none">✕</button>
       </div>
       <div class="p-4 space-y-3 text-right">
@@ -10439,7 +10454,7 @@ ${catalogText}`;
           <div class="text-[11px] font-semibold text-slate-600 mt-0.5">أدخل رمز القفل السري المعتمد لمديريتك (في حال نسيانه تواصل مع غرفة العمليات المركزية).</div>
         </div>
         <div>
-          <label class="block text-xs font-extrabold text-slate-700 mb-1">أدخل رمز القفل (PIN) لإرسال التقرير للشيت:</label>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">أدخل رمز القفل (PIN) لمتابعة العملية:</label>
           <input id="dirPinGateInput" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••" dir="ltr"
             class="w-full text-center tracking-[0.4em] text-lg font-black rounded-xl border-2 border-slate-300 focus:border-[#0f2942] px-3 py-2.5 outline-none" />
         </div>
@@ -10506,11 +10521,11 @@ ${catalogText}`;
         <!-- Step 1: File Picker -->
         <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="font-black text-[#0f2942]">1️⃣ اختر صورة أو أكثر (صفحة 1 + صفحة 2) أو ملف PDF:</label>
+            <label class="font-black text-[#0f2942]">1️⃣ اختر صورة واحدة أو عدة صور، أو ملف PDF متعدد الصفحات:</label>
             <span id="dirPriceOcrFileCount" class="text-[11px] font-bold text-slate-500">لم يتم اختيار ملفات بعد</span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <input id="dirPriceOcrFilesInput" type="file" accept="image/*,application/pdf" multiple
+            <input id="dirPriceOcrFilesInput" type="file" accept="image/*,application/pdf,.pdf" multiple
               class="flex-1 min-w-[200px] text-xs font-bold bg-white border border-slate-300 rounded-xl px-2.5 py-1.5" />
             <button id="dirPriceOcrRunBtn" type="button" class="moit-sheen-btn px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0f2942] font-black text-xs shadow transition">
               ✨ قراءة وتحليل الأسعار
