@@ -1,0 +1,105 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const {chromium,firefox}=require('playwright');
+const dist=path.resolve(__dirname,'../hosting-dist'),allow=new Set(fs.readdirSync(dist));
+const server=http.createServer((req,res)=>{
+ const n=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
+ if(req.method!=='GET'||!allow.has(n)){res.writeHead(404);return res.end();}
+ const mime=n.endsWith('.html')?'text/html; charset=utf-8':n.endsWith('.js')?'application/javascript':n.endsWith('.json')?'application/json':n.endsWith('.png')?'image/png':'application/octet-stream';
+ res.writeHead(200,{'Content-Type':mime,'Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(dist,n)));
+});
+const dir='صيرة (كريتر)',date='2026-12-01',token='fixture-sync-session',key='moit_aden_offline_outbox_v1';
+let checks=0;const check=(v,m)=>{assert.ok(v,m);checks++};
+async function main(){
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ try{
+ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
+  const browser=await engine.launch({headless:true});
+  try{
+   const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+   const errors=[],actions=[],committed=new Map();let drop=false,authRejected=false;
+   const receipt=p=>({status:'success',state:'COMMITTED',operationId:p.operationId,directorate:p.directorate,visitDate:p.visitDate,reportId:'REP-'+p.operationId,revision:p.baseRevision+1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0});
+   await ctx.route('**/*',async route=>{
+    const req=route.request(),u=new URL(req.url());
+    if(u.origin===origin&&req.method()==='GET')return route.continue();
+    if(req.method()==='GET'&&['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))return route.continue();
+    if(u.hostname!=='script.google.com'||req.method()!=='POST')return route.abort();
+    let d;try{d=JSON.parse(req.postData()||'{}');}catch(_){return route.abort();}
+    actions.push({action:d.action,op:d.operationId,dir:d.directorate});
+    const send=j=>route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(j)});
+    if(d.action==='verify_dir_pin')return send({status:'success',valid:true,sessionToken:token,directorate:dir,expiresAt:Date.now()+600000});
+    if(d.sessionToken!==token||d.directorate!==dir||authRejected)return send({status:'error',code:'AUTH_REQUIRED'});
+    if(d.action==='report_head')return send({status:'success',found:false,directorate:d.directorate,visitDate:d.visitDate,revision:0});
+    if(d.action==='operation_status'){
+      const r=committed.get(d.operationId);return send(r?{status:'success',found:true,state:'COMMITTED',operationId:r.operationId,reportId:r.reportId,revision:r.revision,payloadHash:r.payloadHash,receipt:r}:{status:'success',found:false,state:'NOT_FOUND'});
+    }
+    if(d.action==='report_upsert'){
+      const r=receipt(d);committed.set(d.operationId,r);
+      if(drop){drop=false;return route.abort();}
+      return send(r);
+    }
+    if(d.action==='read_data')return send({status:'success',reports:[],evidenceRows:[],campaigns:[],campaignRows:[]});
+    return send({status:'error',code:'UNKNOWN_ACTION'});
+   });
+   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>d.type()==='prompt'?d.accept('اختبار'):d.accept());page.setDefaultTimeout(25000);
+   await page.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
+   await page.waitForFunction(()=>typeof window.collectFullFormState==='function'&&typeof processOfflineOutbox==='function'&&document.querySelectorAll('.price-input').length===81);
+   await page.evaluate(({dir,date})=>{
+     const sel=document.getElementById('directorateSelect');sel.value=dir;sel.dispatchEvent(new Event('change'));document.getElementById('visitDateInput').value=date;
+     // PDF failure deliberately injected; prior PDF suites exercise actual rendering.
+     window.__pdfCalls=[];window.moitDownloadCommittedPdf=async(r,p)=>{window.__pdfCalls.push({id:r.operationId,token:p.sessionToken,visitDate:p.visitDate});return 'failed';};
+   },{dir,date});
+   // Actual click on submit when no connection and no authenticated session.
+   await ctx.setOffline(true);
+   await page.locator('#sendToGsBtn').evaluate(b=>b.click());
+   await page.waitForFunction(()=>getOfflineOutbox().length===1);
+   const first=await page.evaluate(()=>getOfflineOutbox()[0]);
+   check(first.attempted===false&&!first.payload.sessionToken&&!first.payload.dirPin,'offline durable before auth');
+   check(!actions.some(x=>x.action==='report_upsert'||x.action==='verify_dir_pin'),'offline no network');
+   await ctx.setOffline(false);
+   await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+   await page.waitForFunction(()=>document.getElementById('offlineOutboxList').innerText.includes('بانتظار توثيق'));
+   check(await page.evaluate(()=>getOfflineOutbox().length===1),'online without session retains queue');
+   // Authenticate through actual PIN dialog; automatic scheduler must resume without clicking pending sync.
+   await page.evaluate(dir=>{void window.promptCloudPinBeforeSubmit(dir,'اختبار التوثيق')},dir);
+   await page.locator('#dirPinGateInput').fill('2468');
+   await page.locator('#dirPinGateConfirmBtn').click();
+   await page.waitForFunction(()=>getOfflineOutbox().length===0);
+   await page.waitForFunction(()=>window.__pdfCalls.length===1);
+   check(committed.has(first.operationId),'automatic submission after login');
+   check(actions.filter(x=>x.action==='report_upsert'&&x.op===first.operationId).length===1,'exactly one write');
+   check(await page.evaluate(()=>window.__pdfCalls[0].token===undefined),'PDF payload excludes session');
+   const authN=actions.filter(x=>x.action==='verify_dir_pin').length;
+   check(await page.evaluate(dir=>window.promptCloudPinBeforeSubmit(dir,'reuse'),dir)===true,'local session reuse');
+   check(actions.filter(x=>x.action==='verify_dir_pin').length===authN,'no second auth request');
+   // Create an independent immutable synthetic queued operation. Lose its reply after commit.
+   const next={...first,operationId:'OP-LOST-'+name,visitDate:'2026-12-02',key:dir+'|2026-12-02',payload:{...first.payload,operationId:'OP-LOST-'+name,visitDate:'2026-12-02'},attempted:false};
+   drop=true;
+   await page.evaluate(x=>{saveOfflineOutbox([x]);void processOfflineOutbox(false);},next);
+   await page.waitForFunction(()=>getOfflineOutbox()[0]?.attempted===true&&!_outboxSyncRunning);
+   check(committed.has(next.operationId),'reply lost after synthetic commit');
+   await page.waitForFunction(()=>getOfflineOutbox().length===0,null,{timeout:30000});
+   await page.waitForFunction(()=>window.__pdfCalls.length===2);
+   check(actions.filter(x=>x.action==='report_upsert'&&x.op===next.operationId).length===1,'journal reconciles without reupload');
+   check(actions.some(x=>x.action==='operation_status'&&x.op===next.operationId),'status queried after loss');
+   check(await page.evaluate(()=>window.__pdfCalls[1].visitDate==='2026-12-02'),'PDF bound to queued snapshot');
+   // Session rejected by backend; queue survives and waits for new authentication.
+   const last={...next,operationId:'OP-EXPIRED-'+name,payload:{...next.payload,operationId:'OP-EXPIRED-'+name},attempted:false};
+   authRejected=true;
+   await page.evaluate(x=>{saveOfflineOutbox([x]);void processOfflineOutbox(false);},last);
+   await page.waitForFunction(dir=>!moitDirSession(dir)&&!_outboxSyncRunning,dir);
+   check(await page.evaluate(()=>getOfflineOutbox().length===1),'expired auth preserves queue');
+   check(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fixture-sync-session')),'no session persisted');
+   // Reload keeps durable queue, not authentication. No automatic cloud write without session.
+   await page.reload({waitUntil:'load',timeout:60000});
+   await page.waitForFunction(()=>typeof processOfflineOutbox==='function'&&getOfflineOutbox().length===1);
+   check(await page.evaluate(dir=>!moitDirSession(dir),dir),'reload needs authentication');
+   check(errors.length===0,name+' no page errors: '+errors.join('; '));
+   console.log('Phase2 real browser PASS',name,checks);
+   await ctx.close();
+  }finally{await browser.close();}
+ }
+ console.log('PHASE2_BROWSER_ASSERTIONS='+checks);
+ }finally{await new Promise(r=>server.close(r));}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

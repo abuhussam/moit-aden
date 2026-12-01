@@ -935,7 +935,7 @@ window.MoitReportIntegrity=MoitReportIntegrity;
 
 function moitFormComparable(state){const {cloudRevision,cloudKey,_savedAt,_savedAtIso,...rest}=state||{};return JSON.stringify(rest);}
 function moitSameSubmissionState(a,b){return moitFormComparable(a)===moitFormComparable(b)&&a.cloudKey===b.cloudKey&&a.cloudRevision===b.cloudRevision;}
-async function moitReadBeforeSubmit(url,body){const session=moitDirSession(body.directorate);if(!session)throw Error('يلزم توثيق جلسة المديرية للتحقق من التقرير');const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),30000);try{const res=await fetch(url,{signal:ctrl.signal,method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,sessionToken:session})});const j=await res.json();if(session!==moitDirSession(body.directorate))throw Error('تغيرت جلسة المديرية أثناء التحقق');if(!res.ok||j.status!=='success')throw Object.assign(Error(j.error||'تعذر التحقق من الخادم'),{_code:j.code||'UNVERIFIED_RESPONSE'});return j;}finally{clearTimeout(tm);}}
+async function moitReadBeforeSubmit(url,body){const session=moitDirSession(body.directorate);if(!session)throw Error('يلزم توثيق جلسة المديرية للتحقق من التقرير');const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),30000);try{const res=await fetch(url,{signal:ctrl.signal,method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,sessionToken:session})});const j=await res.json();if(session!==moitDirSession(body.directorate))throw Object.assign(Error('تغيرت جلسة المديرية أثناء التحقق'),{_code:'AUTH_REQUIRED'});if(!res.ok||j.status!=='success')throw Object.assign(Error(j.error||'تعذر التحقق من الخادم'),{_code:j.code||'UNVERIFIED_RESPONSE'});return j;}finally{clearTimeout(tm);}}
 async function moitFormDigest(state){try{const bytes=new TextEncoder().encode(moitFormComparable(state));return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');}catch(_){return '';}}
 function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMITTED'&&j.operationId===p.operationId&&j.reportId&&(!p.reportId||p.reportId===j.reportId)&&j.directorate===p.directorate&&j.visitDate===p.visitDate&&Number.isSafeInteger(p.baseRevision)&&p.baseRevision>=0&&Number.isSafeInteger(j.revision)&&j.revision===p.baseRevision+1&&/^[a-f0-9]{64}$/i.test(j.payloadHash||'')&&j.auditLogged===true&&j.evidenceFailedCount===0);}
 (function(){const original=window.fetch.bind(window);window.fetch=async function(resource,init={}){
@@ -4204,7 +4204,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           markOutboxAttempted(payload.operationId);
           const ctrl = new AbortController();
           const tm = setTimeout(() => ctrl.abort(), 30000);
-          let res;
+          let res,rawResp;
           try {
             res = await fetch(webhookUrl, {
               method: 'POST',
@@ -4214,9 +4214,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify(payload)
             });
+            rawResp=await res.text();
           } finally { clearTimeout(tm); }
           if(!res.ok)throw new Error('فشل HTTP — تم الاحتفاظ بالمسودة وصندوق الانتظار');
-          const rawResp = await res.text();
           if (!rawResp || rawResp.trim().startsWith('<')) {
             const htmlErr = new Error('استجابة غير قابلة للتحقق من الخادم (صفحة HTML أو رد فارغ) — لم تُحذف المسودة وسيُحفظ في صندوق الانتظار');
             htmlErr._code = 'UNVERIFIED_RESPONSE';
@@ -4290,7 +4290,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           btn.innerHTML = origHtml;
           btn.disabled = false;
         }
-        } finally { window.__moitDirectSubmitBusy=false; }
+        } finally { window.__moitDirectSubmitBusy=false; scheduleMoitSync(1000); }
         });
       });
 
@@ -8979,6 +8979,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               uploadedCount++;
               try{await moitPromoteMatchingReceipt(resJson,outboxPayload,item.formDigest);}catch(_){showToast('تم الاعتماد سحابياً؛ راجع النسخة المحلية','⚠️');}
               // Use the accepted outbox payload, not whichever report is currently open.
+              delete outboxPayload.sessionToken;
               try{const result=await window.moitDownloadCommittedPdf?.(resJson,outboxPayload);if(result==='failed')showToast('تم رفع التقرير المعلق؛ تعذر تنزيل PDF. افتح النسخة المعتمدة من السجل السحابي للطباعة','⚠️');}catch(_){showToast('تم رفع التقرير المعلق؛ تعذر تنزيل PDF','⚠️');}
             } else {
               item.lastErrorCode=resJson?.code||'UNVERIFIED_RESPONSE';
@@ -8989,7 +8990,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               if(isManual)showToast(item.lastError+' — التقرير محفوظ في المعلق','⚠️');
             }
           } catch (err) {
-            item.lastErrorCode=err?._code||'TRANSPORT_ERROR';item.lastError='تعذر تأكيد العملية؛ التقرير محفوظ';item.needsReview=outboxReviewRequired(item.lastErrorCode)||item.lastErrorCode==='FORBIDDEN';item.nextRetryAt=MoitSyncPolicy.authCode(item.lastErrorCode)||item.needsReview?0:MoitSyncPolicy.retry(item.attemptCount||1);
+            item.lastErrorCode=err?._code||'TRANSPORT_ERROR';item.lastError=MoitSyncPolicy.authCode(item.lastErrorCode)?'يلزم توثيق المديرية':'تعذر تأكيد العملية؛ التقرير محفوظ';item.needsReview=outboxReviewRequired(item.lastErrorCode)||item.lastErrorCode==='FORBIDDEN';item.nextRetryAt=MoitSyncPolicy.authCode(item.lastErrorCode)||item.needsReview?0:MoitSyncPolicy.retry(item.attemptCount||1);
             remaining.push(item);if(isManual)showToast('تعذر تأكيد المزامنة — التقرير محفوظ','⚠️');
           }
         }
@@ -9036,6 +9037,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       } finally {
         _outboxSyncRunning = false;
         if (syncBtn) { syncBtn.disabled = false; syncBtn.innerHTML = origTxt || '🚀 مزامنة المعلّق الآن'; }
+        const retry=getOfflineOutbox().filter(x=>!x.needsReview&&moitDirSession(x.directorate)&&x.nextRetryAt>Date.now()).map(x=>x.nextRetryAt);if(retry.length&&navigator.onLine)scheduleMoitSync(Math.max(500,Math.min(...retry)-Date.now()));
       }
     }
 
@@ -9267,7 +9269,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       if (!url) throw new Error('لم يتم ضبط رابط Google Apps Script');
       const ctrl = new AbortController();
       const tm = setTimeout(() => ctrl.abort(), 20000);
-      let res;
+      let res,raw;
       try {
         res = await fetch(url, {
           method: 'POST', redirect: 'follow', credentials: 'omit', signal: ctrl.signal,
@@ -9279,12 +9281,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             inspectorName: document.getElementById('inspectorName')?.value || ''
           })
         });
+        raw=await res.text();
       } catch (e) {
         if (e && e.name === 'AbortError') throw new Error('انتهت مهلة التحقق بسبب بطء الإنترنت — أعد المحاولة');
         throw new Error('تعذر الاتصال بالسيرفر للتحقق من رمز القفل — تحقق من الإنترنت');
       } finally { clearTimeout(tm); }
       if(!res.ok)throw new Error('تعذر الوصول إلى خادم التحقق؛ راجع صلاحية النشر.');
-      const raw = await res.text();
       if (!raw || raw.trim().startsWith('<')) throw new Error('استجابة غير صالحة من خادم التحقق؛ راجع رابط النشر وصلاحياته.');
       return JSON.parse(raw);
     }
@@ -9483,12 +9485,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           });
           const rawPinResp = await res.text();
           if (!rawPinResp || rawPinResp.trim().startsWith('<')) {
-            throw new Error('تأكد من نشر Code.gs v10 بصلاحية «أي شخص / Anyone»');
+            throw new Error('تعذر قراءة استجابة خادم تغيير الرمز؛ تحقق من الاتصال والنشر الحالي');
           }
           const j = JSON.parse(rawPinResp);
           if (!j || j.status !== 'success') {
             throw new Error(j?.error || 'تعذر تغيير الرمز — تأكد من الرمز الحالي');
           }
+          moitClearDirSession(curDir,window.__moitDirSessions[curDir]);
           savePinLockoutState(curDir, { fails: 0, lockUntil: 0 });
           msgEl.className = 'rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-extrabold text-emerald-800';
           msgEl.textContent = `✅ تم تحديث رمز قفل «${curDir}» بسريّة تامة على السيرفر!`;
