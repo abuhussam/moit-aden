@@ -11,7 +11,8 @@ node <<'MOIT_BUILD'
 const fs=require('node:fs'),crypto=require('node:crypto'),path=require('node:path');
 const dir='hosting-dist',names=fs.readdirSync(dir).sort();
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
-const id=sha(names.map(n=>n+':'+sha(fs.readFileSync(path.join(dir,n)))).join('\n')).slice(0,16);
+const fingerprint=[...names.map(n=>n+':'+sha(fs.readFileSync(path.join(dir,n)))),...['prepare-hosting.sh','firebase.json'].map(n=>n+':'+sha(fs.readFileSync(n)))];
+const id=sha(fingerprint.join('\n')).slice(0,16);
 for(const name of ['index.html','ops.html','sw.js']){
  const p=path.join(dir,name);let text=fs.readFileSync(p,'utf8');
  if(!text.includes('__MOIT_BUILD_ID__'))throw Error('Missing build marker: '+name);
