@@ -8953,9 +8953,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         }
         throw moitOcrError542('OCR_TIMEOUT','انتهت مهلة الانتظار');
       } catch (e) {
-        lastCode=e?.code||(e?.name==='AbortError'?'OCR_TIMEOUT':'NETWORK_OR_RESPONSE_ERROR');
-        // Abort of the browser is not proof of cancellation on Apps Script.
-        if(e?.code)throw e;
+        const knownCode=typeof e?.code==='string'&&/^[A-Z_]{3,60}$/.test(e.code);
+        lastCode=knownCode?e.code:(e?.name==='AbortError'?'OCR_TIMEOUT':'NETWORK_OR_RESPONSE_ERROR');
+        // DOMException.code is numeric (e.g. 20). Browser abort is not server cancellation.
+        if(knownCode)throw e;
         throw moitOcrError542(lastCode,lastCode==='OCR_TIMEOUT'?'انتهت مهلة الاتصال؛ حالة التنفيذ السحابي غير مؤكدة. لا تعِد الإرسال تلقائياً.':'تعذر تأكيد نتيجة الاتصال؛ لا تعِد الإرسال تلقائياً.');
       }
       finally {
