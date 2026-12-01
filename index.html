@@ -1113,6 +1113,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
   #moitPdfProgress .mp-bar {height:100%;width:0;background:linear-gradient(90deg,#c59b27,#69e6f4);border-radius:inherit;transition:width .15s linear;}
   #moitPdfProgress .mp-track[data-pending] .mp-bar {width:35%;animation:mp-scan 1.4s ease-in-out infinite alternate;}
   #moitPdfProgress .mp-count {font:700 12px/1.5 Cairo,Tahoma,sans-serif;color:#e6c878;min-height:1.5em;}
+  #moitPdfProgress[data-complete] .mp-orbit:before,#moitPdfProgress[data-complete] .mp-orbit:after {animation:none;border-color:#64df9e;}
+  #moitPdfProgress[data-complete] .mp-bar {background:#64df9e;}
+  #moitPdfProgress[data-complete] .mp-title {color:#8df0b6;}
   #moitPdfProgress .mp-note {font-size:11px;color:#a7b9cc;line-height:1.7;margin-top:12px;}
   @keyframes mp-spin {to {transform:rotate(360deg)}}
   @keyframes mp-scan {to {transform:translateX(-185%)}}
@@ -6225,7 +6228,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           el.addEventListener('touchmove',stopScroll,{passive:false});
           update('جارٍ تنظيم محتويات التقرير والتحقق من البيانات');
           try{el.focus({preventScroll:true})}catch(_){}
-          return {update,close};
+          return {update,close,success(done,total){el.setAttribute('data-complete','');el.querySelector('.mp-title').textContent='تم تجهيز التقرير';update('تم طلب تنزيل التقرير بنجاح',done,total)}};
         }catch(err){close();throw err}
       }
       function districtPdfPaint(){
@@ -6252,7 +6255,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const map=v=>Object.fromEntries(Object.entries(structured(v,{},'object')).map(([k,x])=>[k,asText(x)]));
         for(const k of ['directorate','visitDate','usdSell','usdBuy','sarSell','sarBuy','violatingFirms','firmsCovered','supplyStatus','notes','visitIntro','visitAreas','visitActivities','inspectorName','directorName','gasStation'])state[k]=asText(rec[k]);
         for(const k of ['supplyDetails','inspectorTitle','directorStamp'])state[k]=asText(extra[k]);
-        state.prices=map(rec.prices);state.violations=map(extra.violations??rec.violations);state.actions=map(extra.actions??rec.actions);
+        state.prices=map(rec.archiveRawPrices??rec.prices);state.violations=map(extra.violations??rec.violations);state.actions=map(extra.actions??rec.actions);
         state.poultryWeights=map(extra.poultryWeights);state.poultryStatus=map(extra.poultryStatus);
         state.gasRows=structured(rec.gasRows,[],'array');state.seizRows=structured(extra.seizRows,[],'array');
         const matched=structured(evidence,[],'array').filter(e=>e.directorate===rec.directorate&&e.visitDate===rec.visitDate&&(!rec.reportId||!e.reportId||String(e.reportId)===String(rec.reportId))&&(!rec.revision||!e.reportRevision||Number(e.reportRevision)===Number(rec.revision)));
@@ -6260,8 +6263,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         state.logRows=saved==null?matched:structured(saved,[],'array');
         let external=0;
         state.logRows=state.logRows.map(row=>{
-          const refs=[...(Array.isArray(row.photos)?row.photos:[]),row.photo1,row.photo2].filter(Boolean);
-          const photos=[...new Set(refs.filter(x=>MoitClosure.safeImageSrc(x)))].slice(0,2);
+          const refs=(Array.isArray(row.photos)&&row.photos.length?row.photos:[row.photo1,row.photo2]).filter(Boolean);
+          const photos=refs.filter(x=>MoitClosure.safeImageSrc(x)).slice(0,2);
           external+=refs.filter(x=>!MoitClosure.safeImageSrc(x)).length;
           return {...row,photos};
         });
@@ -6336,10 +6339,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         pdfExportInFlight=true;
         const origHtml = triggerBtn ? triggerBtn.innerHTML : '';
         const originalDisabled=triggerBtn?.disabled===true;
-        if (triggerBtn) {
-          triggerBtn.innerHTML = '<span>⏳</span><span>جارٍ تجهيز التقرير PDF...</span>';
-          triggerBtn.disabled = true;
-        }
+        if (triggerBtn) triggerBtn.disabled = true; // Preserve the button's geometry; overlay owns progress.
 
         let isolated=null,progress=null;
         try {
@@ -6384,7 +6384,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const bytes=pdf.output('arraybuffer');
           if(!(bytes.byteLength>100&&new Uint8Array(bytes,0,5).join(',')==='37,80,68,70,45'))throw Error('PDF_OUTPUT_INVALID');
           await pdf.save(fname,{returnPromise:true});
-          progress?.update('تم طلب تنزيل التقرير بنجاح',pages.length,pages.length);
+          progress?.success(pages.length,pages.length);
+          if(progress)await districtPdfPaint();
           showToast(`تم طلب تنزيل ملف PDF (${fname})`, '📄');
           return true;
         } catch (err) {
@@ -6392,7 +6393,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           showToast(snapshot?.archive?'تعذر تنزيل سجل الرفع؛ أعد المحاولة دون تغيير السجل':snapshot?'تعذر إنشاء PDF؛ التقرير المعتمد لا يحتاج إعادة إرسال':'تعذر إنشاء PDF، يمكنك استخدام الطباعة الرسمية', '⚠️');
           return false;
         } finally {
-          try{if(isolated)isolated.dispose()}finally{progress?.close()}
+          try{if(isolated)isolated.dispose()}catch(_){}
+          try{progress?.close()}catch(_){}
           if (triggerBtn) {
             triggerBtn.innerHTML = origHtml;
             triggerBtn.disabled = originalDisabled;
@@ -7825,7 +7827,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           cachedCloudReports = data.reports.map(r => {
             let pObj = r.prices;
             if (typeof pObj === 'string') { try { pObj = JSON.parse(pObj); } catch (_e) { pObj = {}; } }
-            return { ...r, visitDate: cleanIsoDate(r.visitDate), prices: (pObj && typeof pObj === 'object') ? pObj : {} };
+            return { ...r, visitDate: cleanIsoDate(r.visitDate), archiveRawPrices:r.prices, prices: (pObj && typeof pObj === 'object') ? pObj : {} };
           });
           if (badge) badge.textContent = `✅ تم تحميل ${cachedCloudReports.length} سجل من Google Sheets`;
           renderCloudHistoryList();
