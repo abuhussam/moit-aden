@@ -5,7 +5,7 @@ if(!('serviceWorker' in navigator)||!(location.protocol==='https:'||location.hos
 const sw=navigator.serviceWorker, raw=document.querySelector('meta[name="moit-build-id"]')?.content||'source';
 const version=raw.startsWith('__MOIT_')?'v54.4.1-source':raw;
 const CHECK=60000, QUIET=5000, THROTTLE=5000;
-let reg=null,checking=false,lastCheck=-Infinity,pending=0,lastNet=Date.now(),touched=false,approved=false,lock=null,bar=null,badge=null,changed=false,reloading=false,started=false;
+let reg=null,checking=false,lastCheck=-Infinity,pending=0,lastNet=Date.now(),touched=false,approved=false,lock=null,preparedRound=null,bar=null,badge=null,changed=false,reloading=false,started=false;
 const native=window.fetch;
 if(typeof native==='function')window.fetch=function(...args){
  pending++;lastNet=Date.now();let p;
@@ -24,7 +24,7 @@ function modalOpen(){
 function safe(){return document.readyState==='complete'&&navigator.onLine!==false&&(!touched||approved)&&pending===0&&Date.now()-lastNet>=QUIET&&!modalOpen()}
 function ui(){
  if(!document.body)return;
- if(!badge){badge=document.createElement('span');badge.id='moitBuildBadge';badge.className='no-print';badge.textContent='الإصدار v54.4.1 • '+version;badge.dir='ltr';badge.style.cssText='display:inline-block;font-size:10px;padding:2px 7px;margin:3px 6px;border:1px solid #c59b27;border-radius:8px;color:#f4e4b0;background:#0f2942;white-space:nowrap';(document.querySelector('header')||document.body).append(badge)}
+ if(!badge){badge=document.createElement('span');badge.id='moitBuildBadge';badge.className='no-print';badge.textContent='الإصدار '+version;badge.title='MOIT Smart Auto Update v54.4.1 — بصمة البناء الفعلية';badge.dir='ltr';badge.style.cssText='display:inline-block;font-size:10px;padding:2px 7px;margin:3px 6px;border:1px solid #c59b27;border-radius:8px;color:#f4e4b0;background:#0f2942;white-space:nowrap';(document.querySelector('header')||document.body).append(badge)}
  if(!bar){bar=document.createElement('div');bar.id='moitSwUpdateBar';bar.className='no-print';bar.style.cssText='display:none;position:fixed;bottom:14px;left:12px;right:12px;max-width:470px;margin-right:auto;z-index:150;background:#0b1c36;color:white;border:1px solid #c59b27;padding:10px;border-radius:12px;box-shadow:0 4px 16px #0004;gap:8px;align-items:center;font-size:12px;font-weight:bold';
   const t=document.createElement('span');t.id='moitSwUpdateText';t.style.flex='1';
   const b=document.createElement('button');b.type='button';b.textContent='تحديث بعد حفظ العمل';b.style.cssText='background:#fbbf24;color:#0b1c36;padding:8px;border:0;border-radius:8px;font-weight:bold;cursor:pointer';b.addEventListener('click',manual);bar.append(t,b);document.body.append(bar)}
@@ -52,15 +52,15 @@ function requestActivation(){if(!reg?.waiting||!safe()||lock)return;try{reg.wait
 sw.addEventListener('message',e=>{
  const d=e.data||{},port=e.ports?.[0];
  if(d.protocol!==1||typeof d.round!=='string')return;
- if(d.type==='MOIT_UPDATE_ABORT'){if(lock?.round===d.round){release(d.round);show('التحديث مؤجل؛ بعض التبويبات لم تصل إلى حالة آمنة.')}return}
+ if(d.type==='MOIT_UPDATE_ABORT'){if(preparedRound===d.round)preparedRound=null;if(lock?.round===d.round){release(d.round);show('التحديث مؤجل؛ بعض التبويبات لم تصل إلى حالة آمنة.')}return}
  if(!port||e.source!==reg?.waiting)return;
- if(d.type==='MOIT_UPDATE_PREPARE'){const ok=freeze(d.round);port.postMessage({round:d.round,ok});if(!ok)show('يتوفر إصدار جديد؛ التحديث مؤجل حتى انتهاء العمل.')}
- else if(d.type==='MOIT_UPDATE_COMMIT'){const ok=!!lock&&lock.round===d.round&&safe();port.postMessage({round:d.round,ok});if(!ok)release(d.round)}
+ if(d.type==='MOIT_UPDATE_PREPARE'){const ok=!lock&&safe();preparedRound=ok?d.round:null;port.postMessage({round:d.round,ok});if(!ok)show('يتوفر إصدار جديد؛ التحديث مؤجل حتى انتهاء العمل.')}
+ else if(d.type==='MOIT_UPDATE_COMMIT'){const ok=preparedRound===d.round&&freeze(d.round);preparedRound=null;port.postMessage({round:d.round,ok});if(!ok)release(d.round)}
 });
 let hadController=!!sw.controller;
 sw.addEventListener('controllerchange',()=>{
  if(!hadController){hadController=true;return}
- changed=true;const wasLocked=!!lock;release();
+ changed=true;preparedRound=null;const wasLocked=!!lock;release();
  if(wasLocked&&reload())return;
  show('الإصدار الجديد جاهز. احفظ العمل ثم حدّث الصفحة عند الانتهاء.');
 });
