@@ -903,7 +903,7 @@ function moitFormComparable(state){const {cloudRevision,cloudKey,_savedAt,_saved
 function moitSameSubmissionState(a,b){return moitFormComparable(a)===moitFormComparable(b)&&a.cloudKey===b.cloudKey&&a.cloudRevision===b.cloudRevision;}
 async function moitReadBeforeSubmit(url,body){const session=moitDirSession(body.directorate);if(!session)throw Error('يلزم توثيق جلسة المديرية للتحقق من التقرير');const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),30000);try{const res=await fetch(url,{signal:ctrl.signal,method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,sessionToken:session})});const j=await res.json();if(session!==moitDirSession(body.directorate))throw Error('تغيرت جلسة المديرية أثناء التحقق');if(!res.ok||j.status!=='success')throw Error(j.error||'تعذر التحقق من الخادم');return j;}finally{clearTimeout(tm);}}
 async function moitFormDigest(state){try{const bytes=new TextEncoder().encode(moitFormComparable(state));return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');}catch(_){return '';}}
-function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMITTED'&&j.operationId===p.operationId&&j.reportId&&j.directorate===p.directorate&&j.visitDate===p.visitDate&&Number.isSafeInteger(p.baseRevision)&&p.baseRevision>=0&&Number.isSafeInteger(j.revision)&&j.revision===p.baseRevision+1&&/^[a-f0-9]{64}$/i.test(j.payloadHash||'')&&j.auditLogged===true&&j.evidenceFailedCount===0);}
+function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMITTED'&&j.operationId===p.operationId&&j.reportId&&(!p.reportId||p.reportId===j.reportId)&&j.directorate===p.directorate&&j.visitDate===p.visitDate&&Number.isSafeInteger(p.baseRevision)&&p.baseRevision>=0&&Number.isSafeInteger(j.revision)&&j.revision===p.baseRevision+1&&/^[a-f0-9]{64}$/i.test(j.payloadHash||'')&&j.auditLogged===true&&j.evidenceFailedCount===0);}
 (function(){const original=window.fetch.bind(window);window.fetch=async function(resource,init={}){
  const url=typeof resource==='string'?resource:resource?.url; if(!url)return original(resource,init);
  let u;try{u=new URL(url,location.href);}catch(_){return original(resource,init);}
@@ -1313,6 +1313,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         <button id="closeHistoryModalBtn" type="button" class="rounded-lg px-2.5 py-1 text-sm font-bold text-slate-500 hover:bg-slate-100">✕</button>
       </div>
 
+      <div id="v548RecoveryBackups" class="hidden mb-3 rounded-xl border border-amber-300 bg-amber-50 p-2 text-xs font-bold"></div>
       <div id="lastSavedStatusBanner" class="mb-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-bold text-emerald-900">
         ✅ التقرير النشط حالياً محفوظ في ذاكرة الجوال ويُعبأ تلقائياً عند فتح النموذج.
       </div>
@@ -3741,6 +3742,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
       function renderHistoryModalList() {
         const container = document.getElementById('historyListContainer');
+        const backupWrap=document.getElementById('v548RecoveryBackups');
+        if(backupWrap){
+          backupWrap.replaceChildren();const keys=Object.keys(localStorage).filter(k=>k.startsWith('moit_v548_recovery_'));
+          backupWrap.classList.toggle('hidden',keys.length===0);
+          if(keys.length){const b=document.createElement('button');b.type='button';b.className='underline font-bold';b.textContent='تنزيل نسخ الاسترداد المحفوظة ('+keys.length+')';b.onclick=()=>{try{downloadOutboxBackup(JSON.stringify(keys.map(k=>({key:k,raw:localStorage.getItem(k)})),null,2),'MOIT-recovery-backups.json');}catch(_){showToast('تعذر تنزيل نسخ الاسترداد','⚠️');}};backupWrap.append(b);}
+        }
         const list = getSavedHistoryList();
         updateSavedBadgeAndHeader();
 
@@ -3842,7 +3849,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const dtNow = new Date();
         const todayStr = `${dtNow.getFullYear()}-${String(dtNow.getMonth() + 1).padStart(2, '0')}-${String(dtNow.getDate()).padStart(2, '0')}`;
         const vInp = document.getElementById('visitDateInput');
-        if (vInp) vInp.value = todayStr;
+        if (vInp) {vInp.value=todayStr;vInp._moitPreviousScope=todayStr;}
         document.querySelectorAll('.seiz-date').forEach(inp => { inp.value = todayStr; });
         loadBaselinePrices(false);
       }
@@ -3965,7 +3972,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         });
       }
 
-      document.getElementById('sendToGsBtn').addEventListener('click', async () => {
+      document.getElementById('sendToGsBtn').addEventListener('click', () => moitWithOutboxLock(async () => {
         if(window.__moitDirectSubmitBusy||_outboxSyncRunning||window.__moitOutboxCancelling)return;
         window.__moitDirectSubmitBusy=true;
         try {
@@ -4003,8 +4010,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const visitDate = document.getElementById('visitDateInput')?.value || '';
         const currentKey=getReportSyncKey(directorate,visitDate);
         const pendingForKey=getOfflineOutbox().filter(x=>x.key===currentKey);
+        if(window.__moitOutboxCorrupt){renderOfflineOutboxBanner();showToast('استعد صندوق الانتظار قبل إرسال تقرير جديد','⚠️');return;}
         const replacePending=pendingForKey.length===1&&pendingForKey[0].needsReview===true?pendingForKey[0]:null;
         if(pendingForKey.length&&!replacePending){showToast('يوجد تقرير معلّق لنفس التاريخ؛ استأنف مزامنته أو راجعه أولاً','⚠️');return;}
+        if(replacePending&&typeof navigator.locks?.request!=='function'){showToast('استبدال المعلق يحتاج قفلاً آمناً بين التبويبات؛ المعلق محفوظ','⚠️');return;}
         if(replacePending&&!navigator.onLine){showToast('مراجعة الطلب المرفوض تحتاج الاتصال بالسحابة؛ المعلق محفوظ','⚠️');return;}
         const invalidLog=(fullState.logRows||[]).find(r=>!r.autoSuggestion&&(r.firm||r.type||r.proc||r.photos?.length)&&(!String(r.firm||'').trim()||!String(r.type||'').trim()));
         if(invalidLog){showToast('أكمل اسم المنشأة ونوع المخالفة في السجل التفصيلي، أو أزل الصف غير المطلوب؛ التقرير لم يُرسل','⚠️');return;}
@@ -4049,6 +4058,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           action: 'report_upsert',
           operationId: opIdNew,
           baseRevision: fullState.cloudKey === currentKey ? fullState.cloudRevision : 0,
+          ...(fullState.cloudKey===currentKey&&fullState.cloudReportId?{reportId:fullState.cloudReportId}:{}),
           sessionToken: window.__dirSessionToken || '',
           directorate: directorate,
           visitDate: visitDate,
@@ -4239,7 +4249,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           btn.disabled = false;
         }
         } finally { window.__moitDirectSubmitBusy=false; }
-      });
+      }));
 
 
       // =========================================================================
@@ -8734,7 +8744,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     function downloadOutboxBackup(raw,name){
       const blob=new Blob([raw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
     }
-    async function reviewOutboxEntry(operationId){
+    async function reviewOutboxEntry(operationId){return moitWithOutboxLock(()=>reviewOutboxEntryLocked(operationId),{destructive:true});}
+    async function reviewOutboxEntryLocked(operationId){
       if(_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling)return;
       window.__moitOutboxCancelling=true;
       try{
@@ -8766,7 +8777,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       }catch(_){showToast('تعذر استعادة المعلق بأمان؛ احتفظ بالنسخة الأصلية وراجع السجل السحابي','⚠️');}
       finally{window.__moitOutboxCancelling=false;}
     }
-    async function cancelOutboxEntry(operationId){
+    async function cancelOutboxEntry(operationId){return moitWithOutboxLock(()=>cancelOutboxEntryLocked(operationId),{destructive:true});}
+    async function cancelOutboxEntryLocked(operationId){
       if(_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling){showToast('انتظر انتهاء العملية الحالية','⚠️');return;}
       window.__moitOutboxCancelling=true;
       try{
@@ -8844,9 +8856,23 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       }
     }
 
+    async function moitWithOutboxLock(fn,{manual=true,destructive=false}={}){
+      if(typeof navigator.locks?.request!=='function'){
+        if(destructive){showToast('الإلغاء والاستبدال الآمن يحتاج متصفحاً يدعم قفل العمليات؛ المعلق محفوظ','⚠️');return;}
+        return fn();
+      }
+      try{return await navigator.locks.request('moit-v548-outbox',{mode:'exclusive',ifAvailable:true},lock=>{
+        if(!lock){if(manual)showToast('توجد عملية رفع أو مراجعة في تبويب آخر؛ انتظر اكتمالها','⚠️');return;}
+        return fn();
+      });}catch(_){if(manual)showToast('تعذر تأمين عملية صندوق الانتظار؛ راجع الحالة قبل إعادة المحاولة','⚠️');}
+    }
     async function processOfflineOutbox(isManual = false, forceUploadKey = null) {
+      return moitWithOutboxLock(()=>processOfflineOutboxLocked(isManual,forceUploadKey),{manual:isManual});
+    }
+    async function processOfflineOutboxLocked(isManual = false, forceUploadKey = null) {
       if (_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling) return;
       const list = getOfflineOutbox();
+      if(window.__moitOutboxCorrupt){renderOfflineOutboxBanner();return;}
       if (!list.length) {
         if (isManual) showToast('لا توجد تقارير معلّقة بانتظار الرفع', '✅');
         return;
@@ -8967,6 +8993,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           showToast('اختر إلغاء هذا التقرير بجوار الطلب المطلوب؛ لا يتم حذف الطلبات جماعياً','⚠️');
         }catch(_){showToast('تعذر قراءة صندوق الانتظار؛ لم يتم المسح','⚠️');}
       });
+      window.addEventListener('storage',e=>{if(e.key===OFFLINE_OUTBOX_KEY)renderOfflineOutboxBanner();});
       if (getOfflineOutbox().length > 0 && navigator.onLine) {
         setTimeout(() => processOfflineOutbox(false), 2500);
       }
