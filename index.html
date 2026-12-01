@@ -8907,7 +8907,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       try{return await navigator.locks.request('moit-v548-outbox',{mode:'exclusive',ifAvailable:true},lock=>{
         if(!lock){if(manual)showToast('توجد عملية رفع أو مراجعة في تبويب آخر؛ انتظر اكتمالها','⚠️');return;}
         return fn();
-      });}catch(_){if(manual)showToast('تعذر تأمين عملية صندوق الانتظار؛ راجع الحالة قبل إعادة المحاولة','⚠️');}
+      });}catch(_){showToast('تعذر تأمين عملية صندوق الانتظار؛ راجع الحالة قبل إعادة المحاولة','⚠️');}
     }
     async function processOfflineOutbox(isManual = false, forceUploadKey = null) {
       return moitWithOutboxLock(()=>processOfflineOutboxLocked(isManual,forceUploadKey),{manual:isManual});
@@ -9229,9 +9229,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     const DIR_PIN_LOCKOUT_MS = 5 * 60 * 1000;
 
     function getDirPinGsUrl() {
-      const saved = (localStorage.getItem('moit_aden_gs_url') || localStorage.getItem('moit_gs_webhook_url') || '').trim();
-      const baked = (document.getElementById('bakedGsUrlMeta')?.getAttribute('content') || '').trim();
-      return saved || baked || '';
+      const baked = (document.querySelector('meta[name=moit-v54-production-endpoint]')?.content||'').trim();
+      return baked;
     }
 
     function getPinLockoutState(dir) {
@@ -9392,6 +9391,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               moitRememberDirSession(directorate,j);
               savePinLockoutState(directorate, { fails: 0, lockUntil: 0 });
               finish(true);
+              scheduleMoitSync(250);
               if(typeof refreshCentralGasAgents==='function')void refreshCentralGasAgents(false);
               return;
             }

@@ -64,8 +64,14 @@ async function main(){
    await page.evaluate(dir=>{void window.promptCloudPinBeforeSubmit(dir,'اختبار التوثيق')},dir);
    await page.locator('#dirPinGateInput').fill('2468');
    await page.locator('#dirPinGateConfirmBtn').click();
-   await page.waitForFunction(()=>getOfflineOutbox().length===0);
-   await page.waitForFunction(()=>window.__pdfCalls.length===1);
+   try{
+     await page.waitForFunction(dir=>!!moitDirSession(dir),dir,{timeout:15000});
+     await page.waitForFunction(()=>getOfflineOutbox().length===0);
+     await page.waitForFunction(()=>window.__pdfCalls.length===1);
+   }catch(e){
+     console.error('SYNC_LOGIN_DIAGNOSTIC',JSON.stringify({browser:name,actions:actions.map(x=>x.action),errors,view:await page.evaluate(dir=>({online:navigator.onLine,session:!!moitDirSession(dir),directBusy:!!window.__moitDirectSubmitBusy,syncBusy:_outboxSyncRunning,modal:document.getElementById('dirCloudPinGateModal').classList.contains('hidden'),pinError:document.getElementById('dirPinGateError').textContent,queue:getOfflineOutbox().map(x=>({attempted:x.attempted,error:x.lastErrorCode,review:x.needsReview,baseRevision:x.payload.baseRevision,hasUrl:!!x.webhookUrl,scopeMatches:x.directorate===dir,nextRetryAt:x.nextRetryAt})),pdf:window.__pdfCalls.length}),dir)}));
+     throw e;
+   }
    check(committed.has(first.operationId),'automatic submission after login');
    check(actions.filter(x=>x.action==='report_upsert'&&x.op===first.operationId).length===1,'exactly one write');
    check(await page.evaluate(()=>window.__pdfCalls[0].token===undefined),'PDF payload excludes session');

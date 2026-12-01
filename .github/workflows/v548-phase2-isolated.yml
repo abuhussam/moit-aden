@@ -72,3 +72,5 @@ jobs:
           if-no-files-found: warn
 
 # Acceptance retry: preserve the existing PDF source gate's event-handler boundary.
+
+# Retry with authentication and queue diagnostics; endpoint follows the verified production meta.
