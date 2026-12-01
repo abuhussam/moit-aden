@@ -9177,7 +9177,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     window.addEventListener('DOMContentLoaded', () => {
       renderOfflineOutboxBanner();
       moitQueueInit=moitWithOutboxLock(()=>Promise.resolve(),{manual:false});
-      void moitQueueInit.then(()=>{renderOfflineOutboxBanner();scheduleMoitSync(800);});
+      void moitQueueInit.then(async()=>{if(!moitQueueLoaded)await moitRefreshQueue();renderOfflineOutboxBanner();scheduleMoitSync(800);});
       document.getElementById('syncOutboxNowBtn')?.addEventListener('click', () => processOfflineOutbox(true));
       document.getElementById('clearOutboxBtn')?.addEventListener('click', () => {
         if(_outboxSyncRunning||window.__moitDirectSubmitBusy){showToast('انتظر انتهاء المزامنة أولاً','⚠️');return;}
@@ -9196,7 +9196,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     let moitSyncTimer=null;
     function scheduleMoitSync(delay=500){
       if(moitSyncTimer!==null)clearTimeout(moitSyncTimer);
-      moitSyncTimer=setTimeout(()=>{moitSyncTimer=null;renderOfflineOutboxBanner();if(navigator.onLine)void processOfflineOutbox(false);},delay);
+      moitSyncTimer=setTimeout(()=>{moitSyncTimer=null;renderOfflineOutboxBanner();if(navigator.onLine&&getOfflineOutbox().some(x=>!x.needsReview&&moitDirSession(x.directorate)&&!(x.nextRetryAt>Date.now())))void processOfflineOutbox(false);},delay);
     }
     window.addEventListener('online',()=>scheduleMoitSync(800));
     window.addEventListener('offline',()=>renderOfflineOutboxBanner());

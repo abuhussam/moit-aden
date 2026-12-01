@@ -113,14 +113,21 @@ async function main(){
    await page.evaluate(()=>moitQueueInit);
    check(await page.evaluate(async()=>{const r=await moitReadQueueRecord();return JSON.parse(r.raw).length===1&&localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER;}),'durable record survives reload');
    // Real IndexedDB lease fallback: force absence of Web Locks in a second page.
-   const other=await ctx.newPage();await other.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
-   await other.evaluate(async()=>{await moitQueueInit;Object.defineProperty(navigator,'locks',{value:undefined,configurable:true});});
+   const other=await ctx.newPage();
+   const nav=[];other.on('framenavigated',f=>{if(f===other.mainFrame())nav.push(new URL(f.url()).pathname);});other.on('pageerror',e=>errors.push(String(e)));
+   await other.addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined,configurable:true}));
+   await other.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
+   try{await other.waitForFunction(()=>document.readyState==='complete'&&typeof moitQueueLoaded!=='undefined'&&moitQueueLoaded&&!window.__moitOutboxCorrupt&&typeof navigator.locks==='undefined',null,{timeout:20000});}
+   catch(e){console.error('FALLBACK_STARTUP_NAV',JSON.stringify({browser:name,nav,errors}));throw e;}
+   check(await other.evaluate(()=>getOfflineOutbox().length===1),'second tab loads same durable queue without Web Locks');
+   await page.waitForFunction(()=>moitQueueLoaded&&!moitQueueLease&&!_outboxSyncRunning);
    const owner=await page.evaluate(()=>moitAcquireQueueLease());
    check(!!owner,'lease acquired');
    try{
      check(await other.evaluate(async()=>{let ran=false;await moitWithOutboxLock(()=>{ran=true;},{manual:false});return !ran;}),'fallback excludes concurrent tab');
      check(await other.evaluate(async()=>{const r=await moitReadQueueRecord();try{await moitWriteQueueRecord({...r,revision:r.revision+1},r.revision,'wrong-owner');return false;}catch(_){return true;}}),'fenced transaction rejects foreign owner');
    }finally{await page.evaluate(owner=>moitRenewQueueLease(owner,true),owner);}
+   await other.waitForFunction(()=>!moitQueueLease&&!_outboxSyncRunning);
    check(await other.evaluate(async()=>{let ran=false;await moitWithOutboxLock(()=>{ran=true;},{manual:true});return ran;}),'fallback acquires after release');
    await other.close();
    check(errors.length===0,name+' no page errors: '+errors.join('; '));
