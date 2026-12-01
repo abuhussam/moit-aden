@@ -57,6 +57,24 @@ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
    await page.waitForFunction(()=>typeof MoitAi547==='object'&&typeof MoitAnalytics==='object'&&typeof pdfjsLib==='object'&&typeof tailwind==='object',null,{timeout:20000});
    const metrics=await page.evaluate(()=>({rtl:document.documentElement.dir==='rtl',overflow:document.documentElement.scrollWidth-innerWidth,ai:typeof MoitAi547.run,body:!!document.body}));
    check(metrics.rtl&&metrics.body&&metrics.overflow<=1,filename+' '+name+' '+width+'x'+height+' RTL/no horizontal overflow');
+   if(filename==='index.html'){
+    const stability=await page.evaluate(async()=>{
+      const main=document.querySelector('main'),btn=document.getElementById('sendToGsBtn');
+      const read=()=>{const a=main.getBoundingClientRect(),b=btn.getBoundingClientRect();return [document.documentElement.scrollWidth,document.documentElement.clientWidth,document.documentElement.scrollHeight,scrollX,scrollY,a.x,a.y,a.width,a.height,b.x,b.y,b.width,b.height,document.documentElement.dir,document.body.getAttribute('style')]};
+      const before=read();let fx=null,frame=null;
+      try{
+        fx=beginDistrictPdfProgress({archive:true});
+        frame=createDistrictPdfFrame();
+        fx.update('اختبار تجهيز الصفحات',1,4);
+        await districtPdfPaint();
+        const root=document.getElementById('moitPdfProgress'),mid=read();
+        const overlay=root.getBoundingClientRect(),valid=frame.frame.contentWindow.innerWidth===794&&root.querySelector('[role=progressbar]').getAttribute('aria-valuenow')==='25'&&overlay.width<=innerWidth+1&&overlay.height<=innerHeight+1;
+        return {valid,stable:JSON.stringify(before)===JSON.stringify(mid),before};
+      }finally{if(frame)frame.dispose();if(fx)fx.close()}
+    });
+    check(stability.valid&&stability.stable,filename+' '+name+' '+width+' actual UI layout stable with isolated frame and overlay');
+    check(await page.evaluate(()=>!document.querySelector('#moitPdfProgress,.moit-pdf-render-enclosure')),filename+' '+name+' '+width+' actual UI cleanup');
+   }
    check(errors.length===0,filename+' '+name+' '+width+'x'+height+' uncaught errors');
    check(await page.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,filename+' '+name+' '+width+'x'+height+' no update UI');
   }
