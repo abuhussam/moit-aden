@@ -4883,7 +4883,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const violTotal = snapshot ? snapshot.totals.violTotal : (document.getElementById('kpiViolationsTotal').textContent || '0');
         const actTotal = snapshot ? snapshot.totals.actTotal : (document.getElementById('kpiActionsTotal').textContent || '0');
 
-        const pdfPrice=v=>v==null||v===''?'':Number(v)===0?'0':moitEsc(fmtNum(v));
+        const pdfPrice=v=>v==null||String(v).trim()===''?'':moitEsc(fmtNum(v));
         // Notice extra bottom padding on all cells (padding: 5px 8px 10px 8px) to compensate for html2canvas baseline shift
         const pageHeader = () => `
           <div dir="rtl" style="border-bottom:3px solid #c59b27;padding-bottom:8px;margin-bottom:8px;">
@@ -5773,7 +5773,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const originals=Array.from(source.children);
         if(!originals.length)throw Error('PDF_EMPTY');
         const catalog=Array.from(source.querySelectorAll('[class*="pdf-item-"]')).map(n=>n.className);
-        if(catalog.length!==81||new Set(catalog).size!==81)throw Error('PDF_CATALOG_INCOMPLETE');
+        const expectedCatalog=[...FLOUR_ITEMS,...RICE_ITEMS,...SUGAR_ITEMS,...OIL_ITEMS,...MILK_ITEMS,...FISH1_ITEMS,...FISH2_ITEMS,...VEG_MEAT_ITEMS,...POULTRY_ITEMS,...FROZEN_POULTRY_ITEMS].map(x=>'pdf-item-'+x.id);
+        if(expectedCatalog.length!==81||catalog.length!==expectedCatalog.length||new Set(catalog).size!==catalog.length||expectedCatalog.some(k=>!catalog.includes(k)))throw Error('PDF_CATALOG_INCOMPLETE');
         // Freeze typography and images before measuring. No modification of live form/root direction.
         if(d.fonts){await d.fonts.ready;try{await d.fonts.load('700 12px Cairo')}catch(_){}}
         const imageNodes=Array.from(source.querySelectorAll('img'));
@@ -5806,6 +5807,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         function makeTable(t,headers,rows){
           const n=t.cloneNode(false);n.style.tableLayout='fixed';n.style.width='100%';n.style.overflowWrap='anywhere';
           const cols=Array.from(t.children).filter(x=>x.tagName==='COLGROUP');cols.forEach(c=>n.append(clone(c)));
+          const widths=headers.at(-1)?.cells;
+          if(!cols.length&&widths&&Array.from(widths).every(c=>c.colSpan===1&&c.style.width)){
+            const cg=d.createElement('colgroup');for(const cell of widths){const c=d.createElement('col');c.style.width=cell.style.width;cg.append(c)}n.append(cg);
+          }
           const tb=d.createElement('tbody');[...headers,...rows].forEach(r=>tb.append(clone(r)));n.append(tb);return n;
         }
         function rowKey(r){return Array.from(r.classList).find(c=>/^pdf-row-\d+$/.test(c))}
@@ -5824,7 +5829,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 if(first&&remaining<=k)return;
                 c.textContent=parts[i].slice(offsets[i],offsets[i]+take).join('');
               });
-              if(!first){const key=rowKey(r);if(key)r.classList.remove(key);for(const m of r.querySelectorAll('[class*="pdf-item-"]'))m.className=''}
+              if(!first){const key=rowKey(r);if(key){r.classList.remove(key);r.classList.add('pdf-cont-'+key)}for(const m of r.querySelectorAll('[class*="pdf-item-"]'))m.className=''}
               return r;
             }
             if(!first||body.children.length)newPage();
@@ -5898,18 +5903,30 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           }
         }
         if(pages.some(p=>!p.querySelector('.pdf-page-body').children.length))throw Error('PDF_EMPTY_PAGE');
-        const outRows=new Map(),outCatalog=new Map();
+        const outRows=new Map(),outCatalog=new Map(),rowFragments=new Map();
         for(let i=0;i<pages.length;i++){
           const p=pages[i];page=p;body=p.children[1];
           const f=p.lastElementChild.lastElementChild;f.textContent='صفحة '+(i+1)+' من '+pages.length;
           p.style.pageBreakAfter=i===pages.length-1?'auto':'always';
           if(!fits())throw Error('PDF_FINAL_OVERFLOW');
-          for(const r of p.querySelectorAll('tr')){const k=rowKey(r);if(k)outRows.set(k,(outRows.get(k)||0)+1)}
+          for(const r of p.querySelectorAll('tr')){
+            const k=rowKey(r),cont=Array.from(r.classList).find(c=>/^pdf-cont-pdf-row-\d+$/.test(c));
+            if(k)outRows.set(k,(outRows.get(k)||0)+1);
+            const id=k||cont?.slice(9);if(id){if(!rowFragments.has(id))rowFragments.set(id,[]);rowFragments.get(id).push(r)}
+          }
           for(const m of p.querySelectorAll('[class*="pdf-item-"]'))outCatalog.set(m.className,(outCatalog.get(m.className)||0)+1);
         }
         // Notes headings are repeated on split rows by design; all other source
         // rows must be represented, and all catalog IDs must appear exactly once.
-        for(const k of expectedRows)if(!outRows.has(k))throw Error('PDF_ROW_MISSING '+k);
+        for(const original of allRows){
+          const k=rowKey(original),fragments=rowFragments.get(k)||[];
+          if(!outRows.has(k))throw Error('PDF_ROW_MISSING '+k);
+          const repeatedHeading=original.closest('.pdf-notes')&&original.rowIndex%2===0;
+          if(!repeatedHeading&&outRows.get(k)!==1)throw Error('PDF_ROW_DUPLICATE '+k);
+          const sourceCells=Array.from(original.cells,c=>c.textContent);
+          const rebuilt=sourceCells.map((_,j)=>(repeatedHeading?fragments.slice(0,1):fragments).map(r=>r.cells[j]?.textContent||'').join(''));
+          if(rebuilt.some((v,j)=>v!==sourceCells[j]))throw Error('PDF_ROW_CONTENT_MISMATCH '+k);
+        }
         if(outCatalog.size!==catalog.length||catalog.some(k=>outCatalog.get(k)!==1))throw Error('PDF_CATALOG_MISMATCH');
         if(mount.querySelectorAll('.pdf-page-body img').length!==evidenceCount)throw Error('PDF_EVIDENCE_MISMATCH');
         for(let i=1;i<=9;i++)if(!mount.querySelector('.pdf-section-'+String(i).padStart(2,'0')))throw Error('PDF_SECTION_MISSING '+i);
@@ -6095,7 +6112,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
       document.getElementById('openStandalonePrintTabBtn').addEventListener('click', async () => {
         const st = collectFullFormState(false);
-        let pagesHtml;try{pagesHtml=(await buildMeasuredDistrictPages()).join('')}catch(err){showToast('تعذر تجهيز صفحات التقرير كاملة', '⚠️');return}
+        // Reserve the tab while still inside the user's click gesture.
+        const printTab=window.open('about:blank','_blank');
+        if(!printTab){showToast('يرجى السماح بفتح نافذة الطباعة', '⚠️');return}
+        try{printTab.opener=null}catch(_){}
+        let pagesHtml;try{pagesHtml=(await buildMeasuredDistrictPages()).join('')}catch(err){printTab.close();showToast('تعذر تجهيز صفحات التقرير كاملة', '⚠️');return}
         const fullHtml = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -6181,7 +6202,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 </html>`;
         const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener,noreferrer');
+        printTab.location.replace(url);
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
         showToast('تم فتح التقرير في نافذة مستقلة بمقاس A4 منسق', '🌐');
       });
 
