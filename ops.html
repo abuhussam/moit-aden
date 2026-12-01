@@ -9183,6 +9183,12 @@ ${txt}`;
       add('طلبات مكتملة مقبولة اليوم (كل وظائف AI)',n(t.completed));add('ناجحة / فاشلة',n(t.success)!==null&&n(t.failed)!==null?t.success+' / '+t.failed:null);
       add('نتائج حصة/انتظار ضمن الطلبات المقبولة',n(t.quotaErrors));add('إصابات Cache السحابي',n(t.cacheHits));add('استدعاءات التوليد للطلبات المكتملة',n(t.generationCalls));
       add('عينات زمن Gemini الناجحة (آخر 200)',n(t.sampleCount));add('P50 — ms (20 عينة فأكثر)',n(t.p50Ms));add('P95 — ms (100 عينة فأكثر)',n(t.p95Ms));add('متوسط Gemini — ms',n(t.meanMs));
+      const ratio=(a,b)=>n(a)!==null&&n(b)!==null&&b>0&&a<=b?(100*a/b).toFixed(1)+'%':'غير مقاس';
+      add('نسبة النجاح من الطلبات المكتملة',ratio(t.success,t.completed));
+      add('نسبة نتائج الحصة/الانتظار من المكتملة',ratio(t.quotaErrors,t.completed));
+      add('ضغط الدقيقة على الحد المحلي فقط',ratio(pool.observedGenerationRequestsLastMinute,lim.rpm));
+      add('ضغط اليوم على الحد المحلي فقط',ratio(pool.observedGenerationRequestsToday,lim.rpd));
+      add('سياسة الاستئناف في المديريات','محاولة إضافية واحدة للأخطاء المؤقتة المؤكدة؛ لا إعادة تلقائية للحد اليومي أو الرد غير المؤكد');
       add('زمن الصفحة/المستند والاستخراج المحلي','متاح في نافذة المديرية فقط؛ لا تجميع مركزي');
     }
     function renderOpsGeminiKeysList(keys, count, pools, activeModel) {
