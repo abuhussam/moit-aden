@@ -79,7 +79,7 @@ async function pages(items,work,current,capacity){
 async function prepareGasPdf(pdf,current,ops={},makeCanvas=()=>document.createElement('canvas')){
   const out=[];let bytes=0;
   try{
-    if(!Number.isSafeInteger(pdf.numPages)||pdf.numPages<1||pdf.numPages>20)throw error('PDF_PAGE_LIMIT','الحد من صفحة واحدة إلى 20 صفحة دون اقتطاع');
+    if(!Number.isSafeInteger(pdf.numPages)||pdf.numPages<1||pdf.numPages>30)throw error('PDF_PAGE_LIMIT','الحد من صفحة واحدة إلى 30 صفحة دون اقتطاع');
     const rasterOps=Object.keys(ops).filter(k=>/paint.*(?:Image|Jpeg)/.test(k)).map(k=>ops[k]);
     for(let n=1;n<=pdf.numPages;n++){
       if(!current())throw error('CANCELLED');
