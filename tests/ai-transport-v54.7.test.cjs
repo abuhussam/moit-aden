@@ -39,7 +39,7 @@ function safetyAcceptance(html,ops){
   const ambiguous=gas.parseDigitalGasPdfLocally('وكيل تجريبي | 100 | 200');
   ok(ambiguous.rows[0]?.qty===null,'ambiguous numeric cells not accepted');
   ok(ops.includes('if(!opsGasCloudTextAllowed(rawText))')&&ops.includes('if(!confirm(\'Gemini المجاني:')&&ops.includes('if(!current())return;\n          const dir = cleanDirName(parsed.directorate'), 'gas cloud consent and stale response gates');
-  ok(ops.includes("if(generation!==gasOcrGeneration)return;\n            if(totalPgs>1")&&ops.includes("resetGasOcrSource();\n          document.getElementById('gasOcrStatusText')"),'gas failed preparation clears previous payload');
+  ok(ops.includes("if(generation!==gasOcrGeneration)return;\n            gasOcrPages=prepared;")&&ops.includes("resetGasOcrSource();\n          document.getElementById('gasOcrStatusText')"),'gas failed preparation clears previous payload');
   for(const h of [html,ops])for(const m of h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);ok(true,'inline scripts compile');
   return {passed:checks.length,checks};
  })();
