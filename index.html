@@ -3727,6 +3727,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           return;
         }
 
+        let verifiedReceipt=null;
         try {
           try{enqueueOfflineReport(payload,webhookUrl,formDigest,replacePending?.operationId);}catch(_){showToast('تعذر حفظ صندوق الانتظار؛ لم يرسل التقرير. لا تغلق النموذج قبل حفظه','⚠️');return;}
           const _upFx = document.getElementById('dirCloudUploadFxModal');
@@ -3745,7 +3746,6 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             _upFx.classList.add('flex');
           }
           // [P0 - D01] منع الاعتماد على no-cors أو الردود الفارغة — لا نجاح ولا مسح مسودة إلا بإيصال JSON موثوق
-          let verifiedReceipt = null;
           const ctrl = new AbortController();
           const tm = setTimeout(() => ctrl.abort(), 30000);
           let res;
@@ -3816,6 +3816,15 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           if(pdfRetry)pdfRetry.hidden=true;
           showCommittedPdfOutcome(await downloadCommittedPdf(jr,pdfPayload));
         } catch (err) {
+          if(verifiedReceipt){
+            // Never reclassify a committed cloud operation as failed because of local UI/PDF work.
+            showToast('التقرير معتمد بالفعل؛ تعذر استكمال بعض أعمال الواجهة المحلية','⚠️');
+            const {sessionToken:unusedSession,dirPin:unusedPin,...safePdfPayload}=payload;
+            lastCommittedPdf={receipt:verifiedReceipt,payload:safePdfPayload};
+            showCommittedPdfOutcome(await downloadCommittedPdf(verifiedReceipt,safePdfPayload));
+            if(gsSuccessModal){gsSuccessModal.classList.remove('hidden');gsSuccessModal.classList.add('flex');}
+            return;
+          }
           const errCode=err?._code||'TRANSPORT_ERROR';
           try{recordOutboxFailure(payload.operationId,errCode,err?.message);}catch(_){showToast('تعذر تحديث حالة المعلق؛ لا تغلق النموذج','⚠️');}
           showToast(explainDirErrorSmart(err,'تعذر تأكيد الإرسال')+' — راجع حالة التقرير المعلق؛ لم يتم حذفه','⚠️');
@@ -5562,7 +5571,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         }
 
         const prevHtmlDir = document.documentElement.getAttribute('dir') || 'rtl';
-        const mountBox = document.createElement('div');
+        let mountBox=null;
+        try {
+        mountBox = document.createElement('div');
         mountBox.setAttribute('dir', 'ltr');
         mountBox.style.position = 'fixed';
         mountBox.style.top = '0px';
@@ -5572,8 +5583,6 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         mountBox.style.background = '#ffffff';
         mountBox.style.overflow = 'visible';
         document.body.appendChild(mountBox);
-
-        try {
           document.documentElement.setAttribute('dir', 'ltr');
 
           const pagesHtml = buildFourA4PagesArray(snapshot);
@@ -5621,11 +5630,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           }
           throw Error('PDF_ENGINE_UNAVAILABLE');
         } catch (err) {
-          showToast('تعذر إنشاء PDF؛ التقرير المرسل لا يحتاج إعادة إرسال', '⚠️');
+          showToast(snapshot?'تعذر إنشاء PDF؛ التقرير المعتمد لا يحتاج إعادة إرسال':'تعذر إنشاء PDF، يمكنك استخدام الطباعة الرسمية', '⚠️');
           return false;
         } finally {
           document.documentElement.setAttribute('dir', prevHtmlDir);
-          if (mountBox.parentNode) mountBox.parentNode.removeChild(mountBox);
+          if (mountBox?.parentNode) mountBox.parentNode.removeChild(mountBox);
           if (triggerBtn) {
             triggerBtn.innerHTML = origHtml;
             triggerBtn.disabled = originalDisabled;
@@ -8627,7 +8636,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       }
       const errorDelay=e=>Number.isFinite(e?.autoRetryMs)&&e.autoRetryMs>=5000&&e.autoRetryMs<=120000?e.autoRetryMs:null;
       function plan(pages){
-        if(pages.some(p=>(p.state==='waiting'||p.state==='failed')&&never.has(p.code)))return null;
+        if(pages.some(p=>(p.state==='waiting'||p.state==='failed')&&(never.has(p.code)||(minute.has(p.code)||rate.has(p.code))&&errorDelay({autoRetryMs:p.autoRetryMs})===null)))return null;
         const eligible=pages.filter(p=>p.state==='waiting'&&errorDelay({autoRetryMs:p.autoRetryMs})!==null);
         return eligible.length?{ids:new Set(eligible.map(p=>p.id)),delay:Math.max(...eligible.map(p=>p.autoRetryMs))}:null;
       }
@@ -9143,7 +9152,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         if (!_priceOcrPreparedFiles.length) { showToast('اختر صورة أو ملف PDF للأسعار أولاً', '⚠️'); return; }
         const url = getDirPinGsUrl();
         const aiDir=document.getElementById('directorateSelect')?.value||'';if(aiDir!==pricePrepDir){showToast('تغيرت المديرية؛ اختر المستند مجددًا.','⚠️');return;}
-        const startGeneration=ocrGeneration;const needsCloud=_priceOcrPreparedFiles.some(p=>!OcrP2.local(p,'prices',getFull81PriceCatalog()));
+        const startGeneration=ocrGeneration,analysisDate=document.getElementById('visitDateInput')?.value||'';const needsCloud=_priceOcrPreparedFiles.some(p=>!OcrP2.local(p,'prices',getFull81PriceCatalog()));
         const cloudApproved=cloudConsent?.checked===true;
         if(needsCloud&&navigator.onLine&&url&&!moitDirSession(aiDir)){
           priceAuthPending=true;
@@ -9153,18 +9162,18 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             if(startGeneration===ocrGeneration)showToast(explainDirErrorSmart(err,'تعذر التحقق من جلسة المديرية؛ أعد المحاولة.'),'⚠️');
             return;
           } finally {priceAuthPending=false;}
-          if(startGeneration!==ocrGeneration||aiDir!==document.getElementById('directorateSelect')?.value)return;
+          if(startGeneration!==ocrGeneration||aiDir!==document.getElementById('directorateSelect')?.value||analysisDate!==(document.getElementById('visitDateInput')?.value||''))return;
           if(!moitDirSession(aiDir)){
             if(statusEl){statusEl.className='rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-extrabold text-amber-900';statusEl.textContent='لم يبدأ التحليل السحابي — يلزم توثيق رمز المديرية. الملف جاهز؛ اضغط التحليل للمحاولة مجددًا.';statusEl.classList.remove('hidden');}
             return;
           }
         }
-        if(runBtn.disabled||startGeneration!==ocrGeneration||aiDir!==document.getElementById('directorateSelect')?.value)return;
-        const jobSession=moitDirSession(aiDir),scope=JSON.stringify([url,aiDir,jobSession]);
+        if(runBtn.disabled||startGeneration!==ocrGeneration||aiDir!==document.getElementById('directorateSelect')?.value||analysisDate!==(document.getElementById('visitDateInput')?.value||''))return;
+        const jobSession=moitDirSession(aiDir),scope=JSON.stringify([url,aiDir,jobSession,analysisDate]);
         if(priceJob&&priceJob.scope!==scope){priceJob=null;_priceOcrPreparedFiles=[];showToast('تغيرت الجلسة أو المديرية؛ اختر المستند مجددًا لحماية البيانات.','⚠️');return;}
         if(!priceJob)priceJob=OcrP2.create(_priceOcrPreparedFiles,scope,'prices');
         const jobId=priceJob.jobId, generation=++ocrGeneration, jobStart=performance.now();
-        const current=()=>generation===ocrGeneration&&document.getElementById('directorateSelect')?.value===aiDir&&moitDirSession(aiDir)===jobSession;
+        const current=()=>generation===ocrGeneration&&document.getElementById('directorateSelect')?.value===aiDir&&moitDirSession(aiDir)===jobSession&&analysisDate===(document.getElementById('visitDateInput')?.value||'');
         let jobCode='FAILED', mergeMs=null, renderMs=null;
         _priceOcrRows=[];priceReviewCurrent=null;priceP2CanApply=false;if(applyBtn)applyBtn.disabled=true; if(filesInp)filesInp.disabled=true;
         document.getElementById('dirPriceOcrResultsWrap')?.classList.add('hidden');
@@ -9793,12 +9802,12 @@ ${catalogText}`;
             ? getDirPinGsUrl()
             : (document.getElementById('gsWebhookUrlInput')?.value || document.getElementById('bakedGsUrlMeta')?.getAttribute('content') || '').trim();
           const curDir = document.getElementById('directorateSelect')?.value || '';if(curDir!==gasPrepDir){showToast('تغيرت المديرية؛ اختر المستند مجددًا.','⚠️');return;}
-          const startGeneration=gasOcrGeneration;const needsCloud=_gasPreparedPages.some(p=>!OcrP2.local(p,'gas',[]));
+          const startGeneration=gasOcrGeneration,analysisDate=document.getElementById('visitDateInput')?.value||'';const needsCloud=_gasPreparedPages.some(p=>!OcrP2.local(p,'gas',[]));
           if(needsCloud&&url&&navigator.onLine&&!moitDirSession(curDir)){await window.promptCloudPinBeforeSubmit(curDir,'توثيق جلسة قراءة كشف الغاز');}
-          if(runBtn.disabled||startGeneration!==gasOcrGeneration||curDir!==document.getElementById('directorateSelect')?.value)return;
-          const jobSession=moitDirSession(curDir),scope=JSON.stringify([url,curDir,jobSession]);if(gasJob&&gasJob.scope!==scope){gasJob=null;_gasPreparedPages=[];showToast('تغيرت الجلسة أو المديرية؛ اختر المستند مجددًا لحماية البيانات.','⚠️');return;}if(!gasJob)gasJob=OcrP2.create(_gasPreparedPages,scope,'gas');
+          if(runBtn.disabled||startGeneration!==gasOcrGeneration||curDir!==document.getElementById('directorateSelect')?.value||analysisDate!==(document.getElementById('visitDateInput')?.value||''))return;
+          const jobSession=moitDirSession(curDir),scope=JSON.stringify([url,curDir,jobSession,analysisDate]);if(gasJob&&gasJob.scope!==scope){gasJob=null;_gasPreparedPages=[];showToast('تغيرت الجلسة أو المديرية؛ اختر المستند مجددًا لحماية البيانات.','⚠️');return;}if(!gasJob)gasJob=OcrP2.create(_gasPreparedPages,scope,'gas');
           const jobId=gasJob.jobId,generation=++gasOcrGeneration,jobStart=performance.now();
-          const current=()=>generation===gasOcrGeneration&&document.getElementById('directorateSelect')?.value===curDir&&moitDirSession(curDir)===jobSession;
+          const current=()=>generation===gasOcrGeneration&&document.getElementById('directorateSelect')?.value===curDir&&moitDirSession(curDir)===jobSession&&analysisDate===(document.getElementById('visitDateInput')?.value||'');
           let jobCode='FAILED',mergeMs=null,renderMs=null;
           _gasExtractedRows=[];gasReviewCurrent=null;if(commitBtn)commitBtn.disabled=true;if(fileInp)fileInp.disabled=true;if(resWrap)resWrap.classList.add('hidden');
           const origHtml = runBtn.innerHTML;
@@ -10878,7 +10887,7 @@ function makeReportCore(catalog,violations,actions){
   }buttons()}
   all.addEventListener("click",()=>{if(all.disabled)return;for(const x of review)if(core.bulk(x))selected.add(x.uid);renderReview()});clear.addEventListener("click",()=>{selected.clear();renderReview()});ack.addEventListener("change",buttons);
   function finish(){busy=false;file.disabled=false;cloud.disabled=false;renderPages();renderReview()}
-  file.addEventListener("change",async()=>{const g=++generation,files=Array.from(file.files||[]);pages=[];selected.clear();review=[];merged=null;applied=false;cloud.checked=false;ack.checked=false;scope=scopeNow();jobId="REPORT-"+moitUUID();$("dirFullReportScopeText").textContent="المديرية والتاريخ الحاليان: "+scope.dir+" | "+scope.date;renderPages();renderReview();
+  file.addEventListener("change",async()=>{const g=++generation,files=Array.from(file.files||[]);pages=[];selected.clear();review=[];merged=null;applied=false;autoRetryUsed=false;cloud.checked=false;ack.checked=false;scope=scopeNow();jobId="REPORT-"+moitUUID();$("dirFullReportScopeText").textContent="المديرية والتاريخ الحاليان: "+scope.dir+" | "+scope.date;renderPages();renderReview();
     if(!scope.dir||!scope.date||!files.length||files.length>4||files.reduce((a,f)=>a+f.size,0)>28*1024*1024){msg("اختر مديرية وتاريخًا وملفًا أو حتى 4 ملفات، بإجمالي لا يتجاوز 28 MB.");return}
     busy=true;file.disabled=true;cloud.disabled=true;buttons();msg("تجهيز الصفحات محليًا...");
     try{const out=[];for(const f of files){const q=await preparePriceOcrFile(f,jobId,"prices");if(!current(g))return;out.push(...q);if(out.length>30)throw Error("الحد 30 صفحة إجمالًا؛ لم يتم اقتطاع التقرير.")}if(!current(g))return;pages=out.map((page,i)=>({id:String(i+1),page,state:"queued",code:null,result:null}));msg("تم تجهيز "+pages.length+" صفحة. استبعد الأدلة قبل التحليل وفعّل الإذن عند الحاجة.")}
