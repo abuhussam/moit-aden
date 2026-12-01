@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      # Re-run on corrected regression contract; all previous gates remain mandatory.
+      # Re-test verified activation and controller handover; preserve all acceptance gates.
       - name: Full regression and verified hosting build
         run: |
           set -o pipefail
