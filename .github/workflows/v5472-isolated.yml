@@ -1,0 +1,50 @@
+name: v54.7.2 isolated PDF acceptance
+on:
+  push:
+    branches: [fix/v54.7.2-smart-pdf-pagination]
+    paths: ['.github/workflows/v5472-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Full regression and hosting build
+        run: |
+          set -o pipefail
+          bash prepare-hosting.sh | tee v5472-build.log
+      - name: Install pinned real-browser and PDF dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0
+          npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Real A4 export and complete data validation
+        run: |
+          set -o pipefail
+          node tests/smart-pdf-browser.cjs | tee v5472-pdf.log
+      - name: Existing real frontend and PDF regression
+        run: |
+          set -o pipefail
+          node tests/phase3-release-browser.cjs | tee v5472-regression.log
+      - name: Real silent-update regression
+        run: |
+          set -o pipefail
+          node tests/silent-update-browser.cjs | tee v5472-update.log
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v5472-isolated-pdf-evidence
+          path: |
+            v5472-*.log
+            pdf-acceptance/
+            hosting-dist/
+          retention-days: 7
+          if-no-files-found: warn
