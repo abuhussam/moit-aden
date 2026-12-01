@@ -1,0 +1,69 @@
+'use strict';
+// Real local-browser release checks. Never connect to Apps Script, Sheets or Gemini.
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const {chromium,firefox}=require('playwright');
+const {PDFDocument,StandardFonts,rgb,degrees}=require('pdf-lib');
+const root=path.resolve(__dirname,'..'),dist=path.join(root,'hosting-dist');
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+const manifest=JSON.parse(fs.readFileSync(path.join(dist,'moit-build.json'),'utf8'));
+const checks=[],failures=[];const check=(condition,label)=>{assert.ok(condition,label);checks.push(label)};
+async function main(){
+const expected=['index.html','ops.html','analytics-v54.js','hybrid-v54.js','closure-v54.js','auto-update-v54.js','ai-client-v54.7.js','manifest.json','manifest-ops.json','icon-192.png','icon-512.png','sw.js','moit-build.json'].sort();
+check(JSON.stringify(fs.readdirSync(dist).sort())===JSON.stringify(expected),'public build allowlist');
+for(const f of expected.filter(x=>!['sw.js','moit-build.json'].includes(x)))check(hash(fs.readFileSync(path.join(dist,f)))===manifest.files[f],'SHA256 '+f);
+for(const f of ['index.html','ops.html','sw.js'])check(!fs.readFileSync(path.join(dist,f),'utf8').includes('__MOIT_BUILD_ID__'),'generated build ID '+f);
+const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
+const png=await pdf.embedPng(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf1sAAAAASUVORK5CYII=','base64'));
+for(let i=0;i<4;i++){const p=pdf.addPage([400,500]);if(i!==1)p.drawText('PUBLIC SYNTHETIC GAS TABLE - PAGE '+(i+1)+' / QUANTITY 100', {x:20,y:450,size:10,font,color:rgb(0,0,0)});if(i===1||i===2)p.drawImage(png,{x:30,y:40,width:100,height:100});if(i===3)p.setRotation(degrees(90));}
+const pdfBytes=Buffer.from(await pdf.save()),pdfDir=path.dirname(require.resolve('pdfjs-dist/build/pdf.js'));
+const server=http.createServer((req,res)=>{
+ const u=new URL(req.url,'http://localhost'),name=u.pathname.slice(1)||'index.html';
+ let p;
+ if(name==='fixture.pdf'){res.writeHead(200,{'Content-Type':'application/pdf'});return res.end(pdfBytes)}
+ if(name==='fixture.html'){res.writeHead(200,{'Content-Type':'text/html'});return res.end('<html lang="ar" dir="rtl"><script src="/pdf.js"></script><script src="/ai-client-v54.7.js"></script><body>Isolated real PDF.js check</body></html>')}
+ if(['pdf.js','pdf.worker.js'].includes(name))p=path.join(pdfDir,name);else if(expected.includes(name))p=path.join(dist,name);
+ if(!p){res.writeHead(404);return res.end()}
+ res.writeHead(200,{'Content-Type':name.endsWith('.js')?'application/javascript':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(p));
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const origin='http://127.0.0.1:'+server.address().port;
+try{
+for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
+ let browser;try{
+ browser=await engine.launch({headless:true});
+ const context=await browser.newContext({serviceWorkers:'block'}),blocked=[];
+ await context.route('**/*',async route=>{const r=route.request(),u=new URL(r.url());
+ if(u.origin===origin&&r.method()==='GET')return route.continue();
+ // Allow public pinned dependency GETs only; no POSTs or Google API traffic.
+ if(r.method()==='GET'&&['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))return route.continue();
+ blocked.push({method:r.method(),host:u.hostname});return route.abort();
+ });
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
+ await page.goto(origin+'/fixture.html',{waitUntil:'load'});
+ const result=await page.evaluate(async()=>{
+ const bytes=await fetch('/fixture.pdf').then(r=>r.arrayBuffer());
+ pdfjsLib.GlobalWorkerOptions.workerSrc='/pdf.worker.js';
+ const d=await pdfjsLib.getDocument({data:bytes}).promise;
+ const pages=await MoitAi547.prepareGasPdf(d,()=>true,pdfjsLib.OPS);
+ return pages.map(p=>({id:p.id,route:p.route,text:p.text,jpeg:p.base64.startsWith('/9j/')}));
+ });
+ check(result.length===4&&result.every((p,i)=>p.id===i+1&&p.jpeg),'real PDF.js ordered JPEG pages '+name);
+ check(result[0].text.includes('QUANTITY 100')&&!result[1].text.trim()&&result[2].text.includes('PAGE 3')&&result[3].text.includes('PAGE 4'),'real text/raster/mixed/rotated PDF '+name);
+ check(errors.length===0,'real PDF.js page errors '+name);
+ for(const filename of ['index.html','ops.html']){
+  for(const [width,height] of [[390,844],[768,1024],[1440,900],[1920,1080]]){
+   errors.length=0;await page.setViewportSize({width,height});
+   await page.goto(origin+'/'+filename,{waitUntil:'load',timeout:60000});
+   await page.waitForFunction(()=>typeof MoitAi547==='object'&&typeof MoitAnalytics==='object'&&typeof pdfjsLib==='object'&&typeof tailwind==='object',null,{timeout:20000});
+   const metrics=await page.evaluate(()=>({rtl:document.documentElement.dir==='rtl',overflow:document.documentElement.scrollWidth-innerWidth,ai:typeof MoitAi547.run,body:!!document.body}));
+   check(metrics.rtl&&metrics.body&&metrics.overflow<=1,filename+' '+name+' '+width+'x'+height+' RTL/no horizontal overflow');
+   check(errors.length===0,filename+' '+name+' '+width+'x'+height+' uncaught errors');
+  }
+ }
+ check(blocked.every(x=>x.method!=='POST'||x.host!=='generativelanguage.googleapis.com') ,'no unblocked provider access '+name);
+ await context.close();
+ }catch(e){failures.push({browser:name,error:String(e).slice(0,1000)});}finally{if(browser)await browser.close();}
+}
+}finally{await new Promise(r=>server.close(r))}
+}
+main().catch(e=>failures.push({error:String(e).slice(0,1000)})).finally(()=>{const result={checks,passed:checks.length,failed:failures.length,failures,realGeminiCalls:0,scope:'real PDF.js and actual frontend load/layout; external data APIs blocked; no authenticated live workflow'};console.log(JSON.stringify(result,null,2));if(failures.length)process.exitCode=1;});
