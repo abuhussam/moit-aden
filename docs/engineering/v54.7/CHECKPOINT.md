@@ -1,13 +1,10 @@
-# v54.7 — Phase 2 checkpoint / NO-GO
+# v54.7 — Phase 3 verified integrated RC / NO-GO
 
-- Base main: 18ebd6391352b790fa2fc93379442bfc62c68574
-- Tested code commit: c5c88fa3f5f7acf15a81446bade65011c9728340; subsequent documentation-only commits record this evidence.
-- Backend: owner-supplied complete source integrated privately in phase 1; published deployment identity unverified.
-- Source blob client: 32b75202a0492c5870685d0b1fb444af7934f121; local browser-tested bytes match this Git blob.
-- Completed: district and ops client integration, capability negotiation with legacy compatibility, strict identity/status and cancellation, bounded report pages, gas multi-page preparation and conservative local extraction, PWA asset gate.
-- Actual results: 361 repository JS assertions, 38 Chromium assertions, 54 Node backend assertions. All passed within their respective harnesses; overlapping coverage is not a certification of the entire 46-case mandatory matrix.
-- Browser direct localhost navigation blocked; browser client used local HTTP bridge and simulated services. PDF.js adapter fixtures, real canvas. No actual production browser UI test, actual PDF.js reading accuracy, live Google testing, or complete hosting build.
-- Real Gemini calls: 0. CI runs started: 0. No merge, production deploy, billing, secrets or data changes.
-- Privacy: local strict extraction and manual source review; automatic redaction not implemented; durable resume beyond open task not verified.
-- Decision: NO-GO. Do not activate strict scheduler or deploy. See PHASE2_INTEGRATION.md and phase2-acceptance-results.json.
-- Next: phase 3 complete remaining G2/G0/G1 and G3/G4, with actual LAB deployment, verified free policy, real PDF.js, full UI/browser and regression tests. Final ZIP only after all gates.
+- Main reference: 18ebd6391352b790fa2fc93379442bfc62c68574. Tested public commit: 0f86d92eea3b024620efc3f8cb9268970e941389. Subsequent documentation only.
+- Private complete Code.gs SHA256 9067683ab9fdc2b27771c43c79344a1f0ec69a6395daee84753d82e28d402b1e, not committed.
+- GitHub Actions successful run 46646089436, verified build 925a05bade555d06, artifact 15488100796. Earlier run 46645761895 failed only at browser dependency setup; fixed runner pin.
+- 361 regression + 55 real browser/PDF/build + 38 Chromium/mock backend + 54 backend + 7 dispatcher checks = 515 passing latest assertions with overlapping scope. Actual PDF.js synthetic fixtures and UI load at default zoom, no authenticated live workflows.
+- Public asset integrity verified; 13 files, 11 manifest hashes. Private candidate package assembled with logs and LAB generator.
+- No live Gemini calls, live Google writes, billing edits, main merge or Firebase deploy. Strict scheduler remains OFF by default. Existing ten registered keys untouched; admin add cap nine.
+- 16 mandatory isolated PASS, 29 PARTIAL, 1 BLOCKED; G0-G3 partial, G4/G5 blocked.
+- Remaining next action: isolated real LAB deployment and validate deployed source identity, free policy, quotas, authenticated reports/save/export, multi-tab update and rollback. Automatic image redaction/durable resume remain incomplete. Do not deploy production until approved.
