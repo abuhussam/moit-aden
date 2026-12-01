@@ -16,7 +16,7 @@ function serve(root){
 }
 async function run(engine,origin,name){
  const browser=await engine.launch({headless:true});
- const result={startup:[],price:[],pricePaint:[],session:[],save:[],fill:[],send:[],durableSend:[],longTasks:[],longTaskMs:[],heapDelta:[],warnings:[],storageReads:[],errors:[]};
+ const result={startup:[],price:[],pricePaint:[],session:[],save:[],fill:[],send:[],durableSend:[],longTasks:[],longTaskMs:[],heapDelta:[],warnings:[],storageReads:[],errors:[],startupTraces:[],libraryReady:[]};
  try{
   for(let pass=0;pass<5;pass++){
    const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
@@ -37,6 +37,7 @@ async function run(engine,origin,name){
     await page.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
     await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===81&&typeof window.collectFullFormState==='function'&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
     result.startup.push(await page.evaluate(()=>performance.now()));
+    result.startupTraces.push(await page.evaluate(()=>{const n=performance.getEntriesByType('navigation')[0];return {domInteractive:n.domInteractive,domContentLoaded:n.domContentLoadedEventEnd,load:n.loadEventEnd,resources:performance.getEntriesByType('resource').map(r=>({name:r.name.split('?')[0],start:r.startTime,duration:r.duration,bytes:r.transferSize}))};}));
     await page.evaluate(({dir,date})=>{
      const sel=document.getElementById('directorateSelect');sel.value=dir;sel.dispatchEvent(new Event('change'));document.getElementById('visitDateInput').value=date;
      const inputs=[...document.querySelectorAll('.price-input')],ids=inputs.map(x=>x.dataset.priceId);
@@ -48,6 +49,8 @@ async function run(engine,origin,name){
     },{dir:DIR,date:DATE});
     // Let initialization timers settle before the interactive workload.
     await page.waitForTimeout(2200);
+    await page.waitForFunction(()=>!!window.XLSX&&typeof window.html2canvas==='function'&&!!window.jspdf?.jsPDF&&!!window.pdfjsLib&&typeof window.html2pdf==='function',null,{timeout:25000});
+    result.libraryReady.push(await page.evaluate(()=>({observedAt:performance.now(),resources:performance.getEntriesByType('resource').filter(r=>/xlsx\.bundle|html2canvas\.min|jspdf\.umd|pdf\.min|html2pdf\.bundle/.test(r.name)).map(r=>({name:r.name,start:r.startTime,duration:r.duration,bytes:r.transferSize}))})));
     const cdp=name==='chromium'?await ctx.newCDPSession(page):null;
     const heap=async()=>{if(!cdp)return null;await cdp.send('HeapProfiler.collectGarbage');return (await cdp.send('Runtime.getHeapUsage')).usedSize;};
     const before=await heap();
@@ -116,7 +119,7 @@ async function run(engine,origin,name){
  }finally{await browser.close();}
  assert(!result.errors.length,'browser errors '+result.errors.join('; '));
  const summary={};for(const k of ['startup','price','pricePaint','session','save','fill','send','durableSend','storageReads'])summary[k]=stats(result[k]);
- return {summary,longTasks:result.longTasks,longTaskMs:result.longTaskMs,heapDelta:result.heapDelta,warnings:result.warnings};
+ return {summary,longTasks:result.longTasks,longTaskMs:result.longTaskMs,heapDelta:result.heapDelta,warnings:result.warnings,startupTraces:result.startupTraces,libraryReady:result.libraryReady};
 }
 async function main(){
  const servers=dist.map(serve);await Promise.all(servers.map(s=>new Promise(r=>s.listen(0,'127.0.0.1',r))));

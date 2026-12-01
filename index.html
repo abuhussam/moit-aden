@@ -16,11 +16,48 @@
   <script src="./closure-v54.js"></script>
   <script src="./analytics-v54.js"></script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script>
+  // BEGIN V548_OPTIONAL_LIBRARIES
+  (function(){
+    const specs={
+      xlsx:['https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js',()=>!!window.XLSX],
+      canvas:['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',()=>typeof window.html2canvas==='function'],
+      jspdf:['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',()=>!!(window.jspdf?.jsPDF||window.jsPDF)],
+      pdfjs:['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',()=>!!window.pdfjsLib],
+      html2pdf:['https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',()=>typeof window.html2pdf==='function']
+    };
+    const pending=new Map();
+    function load(key){
+      const spec=specs[key];
+      if(!spec)return Promise.resolve(false);
+      if(spec[1]())return Promise.resolve(true);
+      if(pending.has(key))return pending.get(key);
+      let finish;
+      const task=new Promise(resolve=>{finish=resolve;});
+      pending.set(key,task);
+      const tag=document.createElement('script');
+      tag.async=true;tag.src=spec[0];tag.dataset.moitOptional=key;
+      const done=()=>{
+        const ok=spec[1]();
+        tag.onload=tag.onerror=null;
+        pending.delete(key);
+        if(!ok)tag.remove();
+        finish(ok);
+      };
+      tag.onload=tag.onerror=done;
+      try{document.head.appendChild(tag);}catch(_){done();}
+      return task;
+    }
+    window.moitOptionalLoad=function(key){
+      let timer;
+      return Promise.race([load(key),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),20000);})]).finally(()=>clearTimeout(timer));
+    };
+    function warm(){for(const key of Object.keys(specs))void load(key);}
+    // Retain automatic cache warming at the same URLs, but do not block core load.
+    window.addEventListener('load',()=>setTimeout(warm,0),{once:true});
+  })();
+  // END V548_OPTIONAL_LIBRARIES
+  </script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
@@ -3852,9 +3889,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         });
 
         container.querySelectorAll('.download-history-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', async () => {
             const idx = Number(btn.getAttribute('data-download-idx'));
             const item = getSavedHistoryList()[idx];
+            if(item?.state&&typeof XLSX==='undefined'&&!await window.moitOptionalLoad('xlsx')){showToast('تعذر تحميل مكتبة الإكسل؛ النسخة المحفوظة لم تتغير','⚠️');return;}
             if (item && item.state && typeof XLSX !== 'undefined') {
               applyFullFormState(item.state);
               const wb = buildExcelWorkbook();
@@ -4890,7 +4928,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         return `تقرير_النزول_الميداني_${dir}_${dt}.xlsx`;
       }
 
-      document.getElementById('exportExcelBtn').addEventListener('click', () => {
+      document.getElementById('exportExcelBtn').addEventListener('click', async () => {
+        if(typeof XLSX==='undefined')await window.moitOptionalLoad('xlsx');
         if (typeof XLSX === 'undefined') {
           showToast('جارٍ تحميل مكتبة الإكسل، يرجى المحاولة بعد لحظة', '⏳');
           return;
@@ -4911,7 +4950,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         if (!file) return;
 
         const reader = new FileReader();
-        reader.onload = (evt) => {
+        reader.onload = async (evt) => {
           try {
             if (file.name.endsWith('.json')) {
               const parsed = JSON.parse(evt.target.result);
@@ -4919,6 +4958,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               showToast('تم استيراد البيانات من ملف JSON وتعبئة النموذج للتعديل', '📂');
               return;
             }
+            if(typeof XLSX==='undefined'&&!await window.moitOptionalLoad('xlsx'))throw Error('XLSX_UNAVAILABLE');
             const data = new Uint8Array(evt.target.result);
             const wb = XLSX.read(data, { type: 'array' });
 
@@ -5078,6 +5118,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       });
 
       document.getElementById('shareWaExcelFileBtn').addEventListener('click', async () => {
+        if(typeof XLSX==='undefined')await window.moitOptionalLoad('xlsx');
         if (typeof XLSX === 'undefined') {
           showToast('يرجى الانتظار لحظة لتحميل مكتبة الإكسل', '⏳');
           return;
@@ -6566,6 +6607,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           // turn a valid report into a failed download.
           try{progress=beginDistrictPdfProgress(snapshot)}catch(_){}
           if(progress)await districtPdfPaint();
+          if(window.moitOptionalLoad){
+            if(typeof html2canvas==='undefined')await window.moitOptionalLoad('canvas');
+            if(!(window.jspdf?.jsPDF||window.jsPDF)&&typeof html2pdf==='undefined'){
+              const primary=await window.moitOptionalLoad('jspdf');
+              if(!primary)await window.moitOptionalLoad('html2pdf');
+            }
+          }
           if(typeof html2canvas==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
           const jsPDFCtor=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF;
           if(!jsPDFCtor&&typeof html2pdf==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
@@ -7088,8 +7136,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               r.readAsText(file);
             } else {
               const r = new FileReader();
-              r.onload = (ev) => {
+              r.onload = async (ev) => {
                 try {
+                  if(typeof XLSX==='undefined'&&!await window.moitOptionalLoad('xlsx'))throw Error('XLSX_UNAVAILABLE');
                   const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
                   const hiddenSheet = wb.Sheets['_بيانات_الاستيراد'];
                   if (hiddenSheet) {
@@ -7141,9 +7190,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
         searchInp.addEventListener('input', renderOpsDashboard);
 
-        exportBtn.addEventListener('click', () => {
+        exportBtn.addEventListener('click', async () => {
           const data = window.__OPS_LAST_STATS__;
           if (!data || data.opsReports.length === 0) return;
+          if(typeof XLSX==='undefined'&&!await window.moitOptionalLoad('xlsx')){showToast('تعذر تحميل مكتبة الإكسل','⚠️');return;}
           const wb = XLSX.utils.book_new();
 
           // Sheet 1: Directorates Comparison
@@ -10004,6 +10054,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       const prepStart=performance.now(),isPdf=(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'));
       if(!Number.isFinite(file.size)||file.size<=0||file.size>14*1024*1024)throw Error('حجم الملف غير صالح؛ الحد 14 ميجابايت');
       if(isPdf){
+        if(!window.pdfjsLib&&window.moitOptionalLoad)await window.moitOptionalLoad('pdfjs');
         if(!window.pdfjsLib)throw Error('تعذر فحص عدد صفحات PDF محلياً؛ أعد فتح التطبيق أو قسّم المستند إلى صور. لم يُرسل الملف للسحابة.');
         if(window.pdfjsLib.GlobalWorkerOptions)window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         const buf=await file.arrayBuffer(),fileHash=await ocrFileDigest542(buf),pdf=await window.pdfjsLib.getDocument({data:buf}).promise;
