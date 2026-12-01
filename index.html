@@ -5261,14 +5261,14 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const cardsHtml = evidencedRows.map((r, i) => {
             const imgs = r.photos.slice(0, 2);
             const gridCols = imgs.length === 2 ? 'repeat(2,minmax(0,1fr))' : '1fr';
-            const imgsHtml = imgs.map((src, pi) => `<img src="${MoitClosure.safeImageSrc(src)}" style="max-height:155px;width:100%;object-fit:contain;border-radius:4px;border:1px solid #cbd5e1;background:#ffffff;" alt="صورة ${pi + 1}" />`).join('');
+            const imgsHtml = imgs.map((src, pi) => `<img src="${MoitClosure.safeImageSrc(src)}" class="pdf-evidence-image" style="height:155px;min-height:155px;max-height:155px;width:100%;min-width:0;object-fit:contain;border-radius:4px;border:1px solid #cbd5e1;background:#ffffff;" alt="صورة ${pi + 1}" />`).join('');
             return `
-            <div style="border:1.5px solid #0f2942;border-radius:8px;overflow:hidden;background:#ffffff;display:flex;flex-direction:column;">
+            <div class="pdf-evidence-card" style="border:1.5px solid #0f2942;border-radius:8px;overflow:visible;background:#ffffff;display:flex;flex-direction:column;min-width:0;">
               <div style="background:#0f2942;color:#ffffff;padding:5px 10px 8px 10px;font-size:11px;font-weight:800;display:flex;justify-content:space-between;">
                 <span>مخالفة #${st.logRows.indexOf(r) + 1}: ${moitEsc(r.firm || 'منشأة مخالفة')}</span>
                 <span style="color:#f3d27a;">${imgs.length === 2 ? 'صورتان موثقتان' : 'صورة واحدة'}</span>
               </div>
-              <div style="padding:6px;background:#f8fafc;display:grid;grid-template-columns:${gridCols};gap:6px;align-items:center;">
+              <div class="pdf-evidence-images" style="padding:6px;background:#f8fafc;display:grid;grid-template-columns:${gridCols};grid-template-rows:155px;gap:6px;align-items:center;min-width:0;">
                 ${imgsHtml}
               </div>
               <div style="padding:6px 10px 9px 10px;font-size:10.5px;line-height:1.5;background:#f4f8fb;border-top:1px solid #cbd5e1;">
@@ -5928,8 +5928,19 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           await Promise.allSettled([400,600,700,800,900].map(w=>d.fonts.load(w+' 12px Tahoma, Arial, sans-serif',sample)));
           await d.fonts.ready;
         }
-        const imageNodes=Array.from(source.querySelectorAll('img'));
-        for(const img of imageNodes){if(!img.getAttribute('src'))throw Error('PDF_IMAGE_MISSING');if(typeof img.decode==='function')await img.decode()}
+        // Source decode is not clone decode: Firefox can defer decoding and
+        // intrinsic sizing of every newly inserted img. Reserve every image's
+        // physical box before measuring, independently of its load state.
+        await settleDistrictPdfAssets(d,source);
+        for(const img of source.querySelectorAll('img')){
+          if(img.classList.contains('pdf-evidence-image')){
+            Object.assign(img.style,{display:'block',height:'155px',minHeight:'155px',maxHeight:'155px',width:'100%',minWidth:'0',objectFit:'contain',flexShrink:'0'});
+          }else{
+            const height=56,width=Math.min(170,height*img.naturalWidth/img.naturalHeight);
+            Object.assign(img.style,{height:height+'px',width:width+'px',minWidth:width+'px',maxWidth:width+'px',objectFit:'contain'});
+          }
+          img.loading='eager';
+        }
         const allRows=[],introSources=new Map();let serial=0;
         // Give every original introduction field an identity independent of
         // repeated headings and page boundaries.
@@ -5975,6 +5986,22 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         function fits(){return districtPdfGeometry(page,safety).ok}
         function tryAdd(n){n.style.flexShrink='0';n.style.minWidth='0';n.style.overflowWrap='anywhere';body.append(n);if(fits())return true;n.remove();return false}
         function addAtomic(n){if(tryAdd(n))return;if(body.children.length){newPage();if(tryAdd(n))return}throw Error('PDF_ATOMIC_OVERFLOW')}
+        async function addEvidenceAtomic(n){
+          // Do not measure an evidence card until its actual mounted images
+          // are decoded; no detached-node or speculative intrinsic dimensions.
+          Object.assign(n.style,{flexShrink:'0',minWidth:'0',overflowWrap:'anywhere'});
+          for(let attempt=0;attempt<2;attempt++){
+            const hadContent=body.children.length>0;
+            body.append(n);
+            await settleDistrictPdfAssets(d,page);
+            if(fits())return;
+            const layout=districtPdfGeometry(page,safety);
+            n.remove();
+            if(!hadContent)throw Error('PDF_EVIDENCE_CARD_OVERFLOW '+JSON.stringify(layout));
+            newPage();
+          }
+          throw Error('PDF_EVIDENCE_CARD_OVERFLOW');
+        }
         function continuation(b){if(!b)return null;const n=clone(b);const td=n.querySelector('td:last-child');if(td){const suffix=d.createElement('span');suffix.textContent=' — تابع';td.append(suffix)}return n}
         function wrap(banner,content){const x=d.createElement('div');if(banner)x.append(clone(banner));x.append(content);return x}
         function makeTable(t,headers,rows){
@@ -6068,7 +6095,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               for(const k of kids){
                 const heading=first?banner:continuation(banner);
                 if(k.classList.contains('pdf-evidence-grid')){
-                  let idx=0;for(const card of k.children){const c=clone(card);c.style.width='100%';addAtomic(wrap(idx++?continuation(heading):heading,c))}
+                  let idx=0;for(const card of k.children){const c=clone(card);c.style.width='100%';await addEvidenceAtomic(wrap(idx++?continuation(heading):heading,c))}
                 }else addTable(k,heading);
                 first=false;
               }
@@ -6076,14 +6103,19 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           }
         }
         if(pages.some(p=>!p.querySelector('.pdf-page-body').children.length))throw Error('PDF_EMPTY_PAGE');
-        // Await the actual mounted document before final acceptance.
-        if(d.fonts)await d.fonts.ready;
+        // All mounted clones, not just the detached source, must settle.
+        await settleDistrictPdfAssets(d,mount);
         const outRows=new Map(),outCatalog=new Map(),rowFragments=new Map(),introFragments=new Map();
         for(let i=0;i<pages.length;i++){
           const p=pages[i];page=p;body=p.children[1];
           const f=p.lastElementChild.lastElementChild;f.textContent='صفحة '+(i+1)+' من '+pages.length;
           p.style.pageBreakAfter=i===pages.length-1?'auto':'always';
-          const layout=districtPdfGeometry(p,safety);if(!layout.ok)throw Error('PDF_FINAL_OVERFLOW page='+ (i+1)+' '+JSON.stringify(layout));
+          const layout=districtPdfGeometry(p,safety);
+          if(!layout.ok){
+            const br=body.getBoundingClientRect();
+            const blocks=Array.from(body.children,n=>({sections:Array.from(n.querySelectorAll('.pdf-section-banner'),x=>Array.from(x.classList).find(c=>/^pdf-section-\d+$/.test(c))),rowCount:n.querySelectorAll('tr').length,images:Array.from(n.querySelectorAll('img'),img=>({loaded:img.complete,decoded:[img.naturalWidth,img.naturalHeight],box:[img.getBoundingClientRect().width,img.getBoundingClientRect().height]})),top:n.getBoundingClientRect().top-br.top,height:n.getBoundingClientRect().height}));
+            throw Error('PDF_FINAL_OVERFLOW page='+(i+1)+' '+JSON.stringify({layout,blocks}));
+          }
           for(const r of p.querySelectorAll('tr')){
             const k=rowKey(r),cont=Array.from(r.classList).find(c=>/^pdf-cont-pdf-row-\d+$/.test(c));
             if(k)outRows.set(k,(outRows.get(k)||0)+1);
