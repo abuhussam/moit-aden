@@ -68,6 +68,17 @@ async function acceptance(html,ops){
  h=harness({noEngine:true});ok(await h.api.downloadCommittedPdf(receipt,payload)==="failed"&&!h.saved.length,"missing engine not false success");
  h=harness({fallback:true});ok(await h.api.downloadCommittedPdf(receipt,payload)==="download_requested"&&h.saved.length===1,"validated raster-only html2pdf fallback");
  h=harness();const concurrent=await Promise.all([h.api.downloadCommittedPdf(receipt,payload),h.api.downloadCommittedPdf(receipt,payload)]);ok(concurrent.includes("download_requested")&&h.saved.length===1,"concurrent PDF deduplication");
+ const archiveSrc=segment("      function archivedDistrictPdfSnapshot(","      // END V5472_PAGINATION");
+ const archive=new Function("MoitClosure",archiveSrc+"\nreturn archivedDistrictPdfSnapshot")({safeImageSrc:x=>typeof x==="string"&&x.startsWith("data:image/")?x:""});
+ const record={directorate:"المعلا",visitDate:"2026-11-29",reportId:"r1",revision:2,gasTotal:0,violTotal:null,actTotal:0,prices:'{"f1":0,"f2":null}',gasRows:'[{"agent":"A","qty":0}]',extraDataJson:'{"violations":{"v1":0},"actions":{},"seizRows":[{"qty":0}]}'};
+ const ev=[{directorate:record.directorate,visitDate:record.visitDate,reportId:"r1",reportRevision:2,firm:"valid",photo1:"https://drive.google.com/file/d/fixture/view"},{directorate:record.directorate,visitDate:record.visitDate,reportId:"r1",reportRevision:1,firm:"old"},{directorate:"different",visitDate:record.visitDate,firm:"wrong"}];
+ const old=archive(record,ev);
+ ok(old.archive&&old.state.visitDate===record.visitDate&&old.state.prices.f1==="0"&&old.state.prices.f2==="","archive preserves scope/zero/missing");
+ ok(old.state.logRows.length===1&&old.state.logRows[0].firm==="valid"&&old.state.logRows[0].photos.length===0&&old.state.archiveNotice.includes("Google Drive"),"archive matches evidence scope and discloses inaccessible image bytes");
+ ok(old.totals.gasTotal==="0"&&old.totals.violTotal==="غير مرصود"&&old.totals.actTotal==="0"&&old.state.seizRows[0].qty===0,"archive preserves saved totals and zero quantities");
+ ok(archive({...record,extraDataJson:"{}"},[]).state.archiveNotice.includes("غير متاحة"),"legacy archive disclosure");
+ for(const invalid of [{prices:"bad json"},{extraDataJson:"[]"},{gasRows:"{}"},{visitDate:"invalid"}]){let rejected=false;try{archive({...record,...invalid},ev)}catch(_){rejected=true}ok(rejected,"reject malformed historical "+Object.keys(invalid)[0])}
+ old.state.gasRows[0].qty=999;ok(JSON.parse(record.gasRows)[0].qty===0,"archive snapshot independent of source");
  const direct=segment("      document.getElementById('sendToGsBtn').addEventListener('click', async () => {","      // EXCEL (.XLSX) EXPORT");
  ok(direct.indexOf("if (!moitReceiptOK(jr,payload))")>=0&&direct.indexOf("if (!moitReceiptOK(jr,payload))")<direct.indexOf("await downloadCommittedPdf(jr,pdfPayload)"),"direct PDF behind verified receipt");
  ok(direct.includes("if(verifiedReceipt)")&&direct.indexOf("if(verifiedReceipt)")<direct.indexOf("recordOutboxFailure(payload.operationId"),"post-commit local failure not upload failure");
