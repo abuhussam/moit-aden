@@ -9509,6 +9509,11 @@ ${txt}`;
       add('طلبات اليوم المرصودة / الحد المحلي',n(pool.observedGenerationRequestsToday)!==null&&n(lim.rpd)!==null?pool.observedGenerationRequestsToday+' / '+lim.rpd:null);
       add('العمال النشطون / السقف',n(pool.activeWorkers)!==null&&n(pool.workerLimit)!==null?pool.activeWorkers+' / '+pool.workerLimit:null);
       add('حالة الجدولة',pool.dailyBlocked===true?'متوقفة لحد يومي':Number.isFinite(pool.blockedUntil)&&pool.blockedUntil>Date.now()?'انتظار مؤقت حتى '+new Date(pool.blockedUntil).toLocaleTimeString('ar'):'لا يوجد توقف مرصود');
+      add('وضع الجدولة',pool.schedulerMode==='strict-v54.7'?'مركزي v54.7':pool.schedulerMode==='legacy'?'توافق مع المحرك السابق':'عقد الخادم السابق');
+      add('اعتماد الموارد المجانية',pool.freePolicyReady===true?'اعتماد إداري صالح — ليس تحقق فوترة مباشرًا':pool.freePolicyReady===false?'غير معتمد':'غير متاح');
+      add('المفاتيح المؤهلة المعتمدة / السقف الإداري',n(pool.eligibleApprovedKeys)!==null?pool.eligibleApprovedKeys+' / 9':null);
+      add('طلبات انتظار الجدولة المركزية',n(pool.queuedRequests));
+      add('أقدم تذكرة انتظار مرصودة (ث)',n(pool.queueOldestWaitMs)!==null?Math.floor(pool.queueOldestWaitMs/1000):null);
       add('الحصة الفعلية المتبقية لدى Google','غير متاحة من هذه اللوحة');
       add('طلبات مكتملة مقبولة اليوم (كل وظائف AI)',n(t.completed));add('ناجحة / فاشلة',n(t.success)!==null&&n(t.failed)!==null?t.success+' / '+t.failed:null);
       add('نتائج حصة/انتظار ضمن الطلبات المقبولة',n(t.quotaErrors));add('إصابات Cache السحابي',n(t.cacheHits));add('استدعاءات التوليد للطلبات المكتملة',n(t.generationCalls));
@@ -9526,7 +9531,7 @@ ${txt}`;
       const badge = document.getElementById('opsGeminiKeysBadge');
       const listEl = document.getElementById('opsGeminiKeysList');
       if (badge) badge.textContent = `🔑 ${count || 0} مفتاح • الحصة حسب المشروع`;
-      const addBtn=document.getElementById('opsAddGeminiKeyBtn');if(addBtn)addBtn.disabled=Number(count)>=10;
+      const addBtn=document.getElementById('opsAddGeminiKeyBtn');if(addBtn)addBtn.disabled=Number(count)>=9;
       if (!listEl) return;
       if (!Array.isArray(keys) || !keys.length) {
         listEl.innerHTML = '<div class="text-slate-500 font-bold bg-white/80 rounded-xl p-2.5 border border-dashed border-slate-300">لا توجد مفاتيح مسجلة بعد — أضف أول مفتاح Gemini أدناه.</div>';
@@ -9538,7 +9543,7 @@ ${txt}`;
             <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-black text-[10px]">مفتاح #${k.idx + 1}</span>
             <span class="font-mono font-bold text-slate-800" dir="ltr">${escHtml(k.masked)}</span>
           </div>
-          ${typeof k.enabled==='boolean'?`<span class="text-[10px] font-bold ${k.enabled&&!k.authBlocked?'text-emerald-700':'text-rose-700'}">${k.authBlocked?'يحتاج تفويض':k.enabled?'نشط':'معطل'}${Number.isFinite(k.successCount)?` • ${k.successCount} ناجح / ${k.failureCount||0} فشل`:''}</span><button type="button" onclick="toggleOpsGeminiKey542(${k.idx},${!k.enabled||!!k.authBlocked})" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-[11px] font-bold">${k.enabled&&!k.authBlocked?'تعطيل':'تفعيل'}</button>`:''}
+          ${typeof k.enabled==='boolean'?`<span class="text-[10px] font-bold ${k.enabled&&!k.authBlocked?'text-emerald-700':'text-rose-700'}">${k.authBlocked?'يحتاج تفويض':!k.enabled?'معطل':k.busy===true?'مشغول':k.approvedFree===false?'غير معتمد للمجاني':k.eligible===true?'مؤهل حسب الاعتماد الإداري':'مسجل — الأهلية غير مؤكدة'}${Number.isFinite(k.successCount)?` • ${k.successCount} ناجح / ${k.failureCount||0} فشل`:''}</span><button type="button" onclick="toggleOpsGeminiKey542(${k.idx},${!k.enabled||!!k.authBlocked})" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-[11px] font-bold">${k.enabled&&!k.authBlocked?'تعطيل':'تفعيل'}</button>`:''}
           <button type="button" onclick="removeOpsGeminiKey(${k.idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-black transition">🗑️ حذف</button>
         </div>`).join('') + (activeModel ? `<div class="text-[10.5px] text-slate-600 font-bold pt-0.5">🤖 النموذج النشط حالياً: <span class="font-mono text-indigo-800">${escHtml(activeModel)}</span></div>` : '');
     }
@@ -9605,7 +9610,7 @@ ${txt}`;
         if (addBtn && addBtn.dataset.v38Bound !== '1') {
           addBtn.dataset.v38Bound = '1';
           addBtn.addEventListener('click', async () => {
-            if(opsGeminiKeys542.length>=10){if(st)st.textContent='الحد الأقصى عشرة مفاتيح؛ الحصة لا تتضاعف';return;}
+            if(opsGeminiKeys542.length>=9){if(st)st.textContent='السقف الإداري تسعة مفاتيح؛ لا تضف مفاتيح جديدة. راجع الأهلية دون حذف تلقائي.';return;}
             const val = (inp?.value || '').trim();
             if (!val || (!val.startsWith('AIza') && !val.startsWith('AQ.')) || val.length < 20) {
               if (st) st.textContent = '⚠️ الصق مفتاح Gemini صحيح يبدأ بـ AQ. أو AIzaSy...';
