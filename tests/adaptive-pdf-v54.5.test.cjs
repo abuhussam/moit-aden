@@ -49,7 +49,7 @@ async function acceptance(html,ops){
    const canvas=async el=>{renders.push(el.html);if(fail)throw Error("render");return {toDataURL:()=>"data:image/jpeg;base64,AA=="}};
    const hp=fallback?()=>({set(opt){this.name=opt.filename;return this},from(){return this},async save(){saved.push(this.name)}}):undefined;
    const builder=snapshot=>{renders.push({snapshot});return ["page 1","page 2","evidence"]};
-   const api=new Function("window","document","MoitClosure","html2canvas","html2pdf","getLocalTodayIso","showToast","buildFourA4PagesArray",receiptSrc+"\n"+pdfSrc+"\nreturn {committedPdfSnapshot,downloadCommittedPdf,exportA4PdfFile};")(win,doc,{safeReportHtml:x=>x},noEngine?undefined:canvas,hp,()=>"fallback",()=>{},builder);
+   const api=new Function("window","document","MoitClosure","html2canvas","html2pdf","getLocalTodayIso","showToast","buildMeasuredDistrictPages",receiptSrc+"\n"+pdfSrc+"\nreturn {committedPdfSnapshot,downloadCommittedPdf,exportA4PdfFile};")(win,doc,{safeReportHtml:x=>x},noEngine?undefined:canvas,hp,()=>"fallback",()=>{},builder);
    return {api,dir:()=>dir,mounted:()=>mounted.length,saved,renders,pages:()=>pages,repair:()=>{fail=false;saveFail=false;mountFail=false}};
  }
  let h=harness(),snap=h.api.committedPdfSnapshot(receipt,payload);
