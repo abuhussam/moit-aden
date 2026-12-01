@@ -7,7 +7,7 @@ function safetyAcceptance(html,ops){
  const call=fn=>fn('https://example.test',{action:'gemini_vision'},{directorate:'صيرة',jobId:'job',pageId:'p1',current:()=>true},65000);
  return (async()=>{
   for(const [name,expected] of [['AbortError','OCR_TIMEOUT'],['TypeError','NETWORK_OR_RESPONSE_ERROR']]){
-   let calls=0,e;try{await call(makeOcr(async()=>{calls++;throw Object.assign(Error('network'),{name})}))}catch(err){e=err}
+   let calls=0,e;try{await call(makeOcr(async()=>{calls++;throw Object.assign(Error('network'),{name,...(name==='AbortError'?{code:20}:{})})}))}catch(err){e=err}
    ok(e?.code===expected&&calls===1&&!e.autoRetryMs,'OCR '+name+' never replayed');
   }
   const cancel=makeOcr(async()=>{throw Error('should not call')});let e;try{await cancel('x',{},{current:()=>false})}catch(err){e=err}ok(e?.code==='CANCELLED','OCR original cancellation preserved');
@@ -29,6 +29,17 @@ function safetyAcceptance(html,ops){
   x=await mergedCase({change:true});ok(x.local===0&&x.ed.value==='edited','stale success never modifies draft');
   x=await mergedCase({fail:true});ok(x.calls===1&&x.local===1&&!x.btn.disabled,'current failure keeps local fallback');
   x=await mergedCase();ok(x.calls===1&&x.local===1&&x.ed.value.includes('verified'),'verified recommendation remains');
+  const gas=new Function(ops.slice(ops.indexOf('    function opsGasCloudTextAllowed('),ops.indexOf('\n    }',ops.indexOf('    function parseDigitalGasPdfLocally('))+6)+ ';return {opsGasCloudTextAllowed,parseDigitalGasPdfLocally}')();
+  ok(!gas.opsGasCloudTextAllowed('رقم ٧٧١٢٣٤٥٦٧')&&!gas.opsGasCloudTextAllowed('رقم ۷۷۱۲۳۴۵۶۷')&&!gas.opsGasCloudTextAllowed('سري للغاية'),'gas private text rejected');
+  ok(gas.opsGasCloudTextAllowed('صنف | 400'),'public quantities not classified as private');
+  const missing=gas.parseDigitalGasPdfLocally('وكيل تجريبي | 771234567');
+  ok(missing.station===''&&missing.rows[0]?.qty===null,'no invented station or quantity');
+  const zero=gas.parseDigitalGasPdfLocally('وكيل تجريبي | 0 | موقف');
+  ok(zero.rows[0]?.qty===0,'explicit zero preserved');
+  const ambiguous=gas.parseDigitalGasPdfLocally('وكيل تجريبي | 100 | 200');
+  ok(ambiguous.rows[0]?.qty===null,'ambiguous numeric cells not accepted');
+  ok(ops.includes('if(!opsGasCloudTextAllowed(rawText))')&&ops.includes('if(!confirm(\'Gemini المجاني:')&&ops.includes('if(!current())return;\n          const dir = cleanDirName(parsed.directorate'), 'gas cloud consent and stale response gates');
+  ok(ops.includes("if(generation!==gasOcrGeneration)return;\n            if(totalPgs>1")&&ops.includes("resetGasOcrSource();\n          document.getElementById('gasOcrStatusText')"),'gas failed preparation clears previous payload');
   for(const h of [html,ops])for(const m of h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);ok(true,'inline scripts compile');
   return {passed:checks.length,checks};
  })();
