@@ -816,7 +816,41 @@
 window.__moitDirSessions=Object.create(null);
 function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128;return [...a].map((v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('');}
 function moitEsc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
-function moitDirSession(d){return window.__moitDirSessions[d]||'';}
+// BEGIN V548_SESSION_SYNC
+const MoitSyncPolicy=Object.freeze({
+  authCode:c=>['AUTH_REQUIRED','FORBIDDEN','LOCKED_OUT'].includes(c),
+  state:(entry,online,session,now=Date.now())=>entry.needsReview?'NEEDS_REVIEW':!online?'WAITING_NETWORK':!session?'WAITING_AUTH':entry.nextRetryAt>now?'RETRY_WAIT':entry.attempted!==false?'VERIFYING_RECEIPT':'READY',
+  retry:(count,now=Date.now(),random=Math.random())=>now+Math.min(300000,2000*2**Math.min(8,Math.max(0,count-1)))*(0.8+0.2*random),
+  journal:(j,p)=>{
+    if(!j||j.status!=='success'||typeof j.found!=='boolean')throw Error('UNVERIFIED_JOURNAL');
+    if(!j.found&&j.state==='NOT_FOUND')return {kind:'send'};
+    if(!j.found||j.operationId!==p.operationId)throw Error('UNVERIFIED_JOURNAL');
+    if(j.state==='COMMITTED'){
+      if(!j.receipt||j.payloadHash!==j.receipt.payloadHash||j.reportId!==j.receipt.reportId||j.revision!==j.receipt.revision||!moitReceiptOK(j.receipt,p))throw Error('UNVERIFIED_JOURNAL');
+      return {kind:'committed',receipt:j.receipt};
+    }
+    if(['STAGED','PREPARED','PARTIAL_COMMIT'].includes(j.state))return {kind:'send'};
+    return {kind:'review'};
+  }
+});
+const moitSessionExpiry=Object.create(null);
+function moitDirSession(d){
+  const tok=window.__moitDirSessions[d]||'',exp=moitSessionExpiry[d];
+  if(tok&&exp&&exp<=Date.now()){moitClearDirSession(d,tok);return '';}
+  return tok;
+}
+function moitClearDirSession(d,tok){
+  if(window.__moitDirSessions[d]!==tok)return;
+  delete window.__moitDirSessions[d];delete moitSessionExpiry[d];
+  if(window.__dirSessionToken===tok)window.__dirSessionToken='';
+}
+function moitRememberDirSession(d,j){
+  if(!j||j.status!=='success'||j.valid!==true||typeof j.sessionToken!=='string'||!j.sessionToken||j.directorate&&j.directorate!==d)throw Error('INVALID_SESSION');
+  if(j.expiresAt!==undefined&&(!Number.isFinite(j.expiresAt)||j.expiresAt<=Date.now()))throw Error('INVALID_SESSION');
+  window.__moitDirSessions[d]=j.sessionToken;moitSessionExpiry[d]=j.expiresAt||Date.now()+21600000;window.__dirSessionToken=j.sessionToken;
+  window.dispatchEvent(new CustomEvent('moit-session-ready',{detail:{directorate:d}}));
+}
+// END V548_SESSION_SYNC
 // BEGIN V548_REPORT_INTEGRITY
 const MoitReportIntegrity=(()=>{
   const clone=x=>JSON.parse(JSON.stringify(x));
@@ -901,7 +935,7 @@ window.MoitReportIntegrity=MoitReportIntegrity;
 
 function moitFormComparable(state){const {cloudRevision,cloudKey,_savedAt,_savedAtIso,...rest}=state||{};return JSON.stringify(rest);}
 function moitSameSubmissionState(a,b){return moitFormComparable(a)===moitFormComparable(b)&&a.cloudKey===b.cloudKey&&a.cloudRevision===b.cloudRevision;}
-async function moitReadBeforeSubmit(url,body){const session=moitDirSession(body.directorate);if(!session)throw Error('يلزم توثيق جلسة المديرية للتحقق من التقرير');const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),30000);try{const res=await fetch(url,{signal:ctrl.signal,method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,sessionToken:session})});const j=await res.json();if(session!==moitDirSession(body.directorate))throw Error('تغيرت جلسة المديرية أثناء التحقق');if(!res.ok||j.status!=='success')throw Error(j.error||'تعذر التحقق من الخادم');return j;}finally{clearTimeout(tm);}}
+async function moitReadBeforeSubmit(url,body){const session=moitDirSession(body.directorate);if(!session)throw Error('يلزم توثيق جلسة المديرية للتحقق من التقرير');const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),30000);try{const res=await fetch(url,{signal:ctrl.signal,method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,sessionToken:session})});const j=await res.json();if(session!==moitDirSession(body.directorate))throw Error('تغيرت جلسة المديرية أثناء التحقق');if(!res.ok||j.status!=='success')throw Object.assign(Error(j.error||'تعذر التحقق من الخادم'),{_code:j.code||'UNVERIFIED_RESPONSE'});return j;}finally{clearTimeout(tm);}}
 async function moitFormDigest(state){try{const bytes=new TextEncoder().encode(moitFormComparable(state));return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');}catch(_){return '';}}
 function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMITTED'&&j.operationId===p.operationId&&j.reportId&&(!p.reportId||p.reportId===j.reportId)&&j.directorate===p.directorate&&j.visitDate===p.visitDate&&Number.isSafeInteger(p.baseRevision)&&p.baseRevision>=0&&Number.isSafeInteger(j.revision)&&j.revision===p.baseRevision+1&&/^[a-f0-9]{64}$/i.test(j.payloadHash||'')&&j.auditLogged===true&&j.evidenceFailedCount===0);}
 (function(){const original=window.fetch.bind(window);window.fetch=async function(resource,init={}){
@@ -919,7 +953,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
  if(!body.sessionToken&&!['verify_dir_pin','change_dir_pin'].includes(body.action))return new Response(JSON.stringify({status:'error',code:'AUTH_REQUIRED',error:'يلزم توثيق جلسة المديرية'}),{headers:{'Content-Type':'application/json'}});
  const wireBody=JSON.stringify(body);if(body.aiRequestId&&typeof moitOcrMetric542==='function')moitOcrMetric542({kind:'wire',requestId:body.aiRequestId,wireBytes:new TextEncoder().encode(wireBody).byteLength});
  const res=await original(u.origin+u.pathname,{...init,method:'POST',mode:'cors',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:wireBody});
- try{const j=await res.clone().json();if(j.code==='AUTH_REQUIRED'&&body.sessionToken===window.__moitDirSessions[dir])delete window.__moitDirSessions[dir];}catch(_){}return res;
+ try{const j=await res.clone().json();if(MoitSyncPolicy.authCode(j.code)&&body.sessionToken===window.__moitDirSessions[dir])moitClearDirSession(dir,body.sessionToken);}catch(_){}return res;
 };})();
 </script>
   <style id="moit-live-layout">
@@ -4025,16 +4059,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         if((recon.diff!==0)||(recon.declaredActions!==recon.documentedActions)||firmMismatch){reconReason=prompt((firmMismatch?'عدد المنشآت المخالفة أكبر من المنشآت المشمولة بالنزول. ':'')+'راجع مطابقة العدادات والسجل التفصيلي. اكتب سبب الاختلاف الموثق أو ألغِ الإرسال لتصحيحه:')||'';if(!reconReason.trim())return;}
         const photoCount = (fullState.logRows || []).reduce((acc, r) => acc + (Array.isArray(r.photos) ? r.photos.length : 0), 0);
 
-        // بوابة رمز القفل السحابي الإلزامية قبل الرفع إلى Google Sheets
-        const verifiedDirPin = await window.promptCloudPinBeforeSubmit(directorate, 'تأكيد رمز قفل المديرية قبل رفع التقرير للشيت');
-        if (!verifiedDirPin) {
-          showToast('تم إلغاء الرفع — يلزم إدخال رمز القفل الصحيح للمديرية', '🔒');
-          return;
+        // A rejected operation must be settled before replacing its immutable snapshot.
+        if(replacePending&&!moitDirSession(directorate)){
+          await window.promptCloudPinBeforeSubmit(directorate,'توثيق مراجعة المعلق');
+          if(!moitDirSession(directorate))return;
         }
-
-        if(!moitSameSubmissionState(fullState,collectFullFormState())){showToast('تغير النموذج أثناء التحقق؛ راجعه وأعد الإرسال','⚠️');return;}
         // Read the scoped report head before a new insert or explicit recovery. Never rebase an old draft silently.
-        if(navigator.onLine&&(replacePending||fullState.cloudKey!==currentKey||!fullState.cloudRevision)){
+        if(replacePending){
           try{
             if(replacePending){const j=await moitReadBeforeSubmit(webhookUrl,{action:'operation_status',directorate,operationId:replacePending.operationId});
               if(!MoitReportIntegrity.canCancel(replacePending,j)){showToast('العملية السابقة تحتاج استئنافًا أو مراجعة من غرفة العمليات؛ لم يتم استبدالها','⚠️');return;}}
@@ -4060,7 +4091,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           operationId: opIdNew,
           baseRevision: fullState.cloudKey === currentKey ? fullState.cloudRevision : 0,
           ...(fullState.cloudKey===currentKey&&fullState.cloudReportId?{reportId:fullState.cloudReportId}:{}),
-          sessionToken: window.__dirSessionToken || '',
+          sessionToken: moitDirSession(directorate),
           directorate: directorate,
           visitDate: visitDate,
           usdSell: parseNumStrict(document.getElementById('usdSell')?.value, {nonNegative:true}).value,
@@ -4137,13 +4168,23 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           try { enqueueOfflineReport(payload,webhookUrl,formDigest,replacePending?.operationId); } catch(e) { showToast('تعذر حفظ صندوق الانتظار؛ احتفظ بالنموذج مفتوحاً وصدّر نسخة احتياطية','⚠️'); btn.innerHTML=origHtml; btn.disabled=false; return; }
           btn.innerHTML = origHtml;
           btn.disabled = false;
-          showToast('📶 لا يوجد إنترنت — تم حفظ التقرير في صندوق الانتظار وسيتم رفعه تلقائياً فور توفر الشبكة', '⏳');
+          showToast('📶 التقرير محفوظ محلياً — يُرفع تلقائياً عند توفر الاتصال وجلسة المديرية', '⏳');
           return;
         }
 
         let verifiedReceipt=null;
         try {
           try{enqueueOfflineReport(payload,webhookUrl,formDigest,replacePending?.operationId);}catch(_){showToast('تعذر حفظ صندوق الانتظار؛ لم يرسل التقرير. لا تغلق النموذج قبل حفظه','⚠️');return;}
+          if(!moitDirSession(directorate)){
+            await window.promptCloudPinBeforeSubmit(directorate,'توثيق التقرير المحفوظ محلياً');
+            if(!moitDirSession(directorate)){showToast('التقرير محفوظ محلياً؛ سيُستأنف بعد توثيق المديرية','⚠️');return;}
+          }
+          payload.sessionToken=moitDirSession(directorate);
+          if(!replacePending&&(fullState.cloudKey!==currentKey||!fullState.cloudRevision)){
+            const head=await moitReadBeforeSubmit(webhookUrl,{action:'report_head',directorate,visitDate});
+            if(head.directorate!==directorate||head.visitDate!==visitDate||typeof head.found!=='boolean'||!Number.isSafeInteger(head.revision)||(!head.found&&head.revision!==0))throw Object.assign(Error('استجابة هوية التقرير غير صالحة'),{_code:'UNVERIFIED_RESPONSE'});
+            if(head.found)throw Object.assign(Error('يوجد تقرير سابق؛ افتح آخر نسخة سحابية للمراجعة'),{_code:'REVISION_CONFLICT'});
+          }
           const _upFx = document.getElementById('dirCloudUploadFxModal');
           const _upSpin = document.getElementById('dirUpFxSpinnerWrap');
           const _upChk = document.getElementById('dirUpFxCheckWrap');
@@ -8677,7 +8718,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     }
     function saveOfflineOutbox(arr) {
       if(window.__moitOutboxCorrupt)throw new Error('صندوق الانتظار تالف؛ احتفظ بنسخة احتياطية قبل الإصلاح');
-      localStorage.setItem(OFFLINE_OUTBOX_KEY, JSON.stringify(arr || []));
+      const raw=JSON.stringify(arr||[]);localStorage.setItem(OFFLINE_OUTBOX_KEY,raw);if(localStorage.getItem(OFFLINE_OUTBOX_KEY)!==raw)throw Error('OUTBOX_STORAGE_VERIFY');
       renderOfflineOutboxBanner();
     }
     function getReportSyncKey(dir, dt) {
@@ -8711,10 +8752,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     function markOutboxAttempted(operationId){
       const list=getOfflineOutbox(),item=list.find(x=>x.operationId===operationId);
       if(!item)throw Error('OUTBOX_MISSING');
-      item.attempted=true;saveOfflineOutbox(list);
+      item.attempted=true;item.attemptCount=(item.attemptCount||0)+1;item.updatedAt=Date.now();saveOfflineOutbox(list);
     }
     function outboxReviewRequired(code){return ['REVISION_CONFLICT','REVISION_REQUIRED','VALIDATION_ERROR','TOTAL_MISMATCH','INCOMPLETE_GAS','RECONCILIATION_REQUIRED','DUPLICATE_VIOLATION','OPERATION_CONFLICT','OPERATION_CANCELLED','EVIDENCE_OWNER_MISMATCH','INVALID_PHOTO','LIMIT'].includes(code);}
-    function recordOutboxFailure(operationId,code,message){const list=getOfflineOutbox(),item=list.find(x=>x.operationId===operationId);if(!item)return;item.lastErrorCode=code;item.lastError=String(message||code).slice(0,300);item.needsReview=outboxReviewRequired(code);saveOfflineOutbox(list);}
+    function recordOutboxFailure(operationId,code,message){const list=getOfflineOutbox(),item=list.find(x=>x.operationId===operationId);if(!item)return;item.lastErrorCode=code;item.lastError=String(message||code).slice(0,300);item.needsReview=outboxReviewRequired(code)||code==='FORBIDDEN';item.nextRetryAt=MoitSyncPolicy.authCode(code)||item.needsReview?0:MoitSyncPolicy.retry(item.attemptCount||1);saveOfflineOutbox(list);}
     function enqueueOfflineReport(payload, webhookUrl, formDigest='', supersedeId=null) {
       const list = getOfflineOutbox();
       const key = getReportSyncKey(payload.directorate, payload.visitDate);
@@ -8729,7 +8770,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         visitDate: safePayload.visitDate || '',
         queuedAt: new Date().toLocaleTimeString('ar-YE', { hour: '2-digit', minute: '2-digit' }),
         webhookUrl: webhookUrl || (document.getElementById('bakedGsUrlMeta')?.getAttribute('content') || '').trim(),
-        payload: safePayload, formDigest, attempted:false
+        payload: safePayload, formDigest, attempted:false,createdAt:Date.now(),attemptCount:0,nextRetryAt:0
       };
       const idx = list.findIndex(x => x.operationId === safePayload.operationId);
       if (idx >= 0){if(JSON.stringify(list[idx].payload)!==JSON.stringify(safePayload))throw Error('OPERATION_CONFLICT');return;} else list.push(entry);
@@ -8829,6 +8870,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         listEl.innerHTML = list.map(item => `
           <span class="inline-flex items-center gap-1 rounded-full bg-white border border-amber-300 px-2.5 py-0.5 text-amber-900">
             📍 ${moitEsc(item.directorate)} — 📅 ${moitEsc(item.visitDate ? fmtDateDMY(item.visitDate) : '-')} (${moitEsc(item.queuedAt || '')})
+            <small class="text-slate-600">${({NEEDS_REVIEW:'يحتاج مراجعة',WAITING_NETWORK:'بانتظار الاتصال',WAITING_AUTH:'بانتظار توثيق المديرية',RETRY_WAIT:'بانتظار إعادة المحاولة',VERIFYING_RECEIPT:'بانتظار التحقق من الاعتماد',READY:'جاهز للإرسال'})[MoitSyncPolicy.state(item,navigator.onLine,moitDirSession(item.directorate))]}</small>
             ${item.lastErrorCode?`<small class="text-rose-800">${moitEsc(item.lastErrorCode)} — ${moitEsc(item.lastError||'')}</small>`:''}
             <button type="button" data-pending-export="${moitEsc(item.operationId)}" class="underline font-bold">تنزيل نسخة للمراجعة</button>
             ${item.needsReview?`<button type="button" data-pending-review="${moitEsc(item.operationId)}" class="underline font-bold">استعادة للمراجعة</button>`:''}
@@ -8860,8 +8902,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
     async function moitWithOutboxLock(fn,{manual=true,destructive=false}={}){
       if(typeof navigator.locks?.request!=='function'){
-        if(destructive){showToast('الإلغاء والاستبدال الآمن يحتاج متصفحاً يدعم قفل العمليات؛ المعلق محفوظ','⚠️');return;}
-        return fn();
+        if(manual)showToast('تعذر تأمين قفل العمليات في هذا المتصفح؛ احتفظ بالتقرير محلياً واستعمل متصفحاً داعماً','⚠️');return;
       }
       try{return await navigator.locks.request('moit-v548-outbox',{mode:'exclusive',ifAvailable:true},lock=>{
         if(!lock){if(manual)showToast('توجد عملية رفع أو مراجعة في تبويب آخر؛ انتظر اكتمالها','⚠️');return;}
@@ -8900,6 +8941,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           let session = moitDirSession(item.directorate);
           if (!session && isManual) { await window.promptCloudPinBeforeSubmit(item.directorate,'تأكيد الجلسة لمزامنة التقرير المعلق'); session=moitDirSession(item.directorate); }
           if (!session) { remaining.push(item); continue; }
+          if(!isManual&&item.nextRetryAt>Date.now()){remaining.push(item);continue;}
           try {
             // [P0 - D02/D20] لا حذف من صندوق الانتظار إلا بعد إيصال JSON صريح state=COMMITTED/PARTIAL_COMMIT
             const outboxPayload = Object.assign({}, item.payload);
@@ -8907,18 +8949,32 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             if (!outboxPayload.operationId) outboxPayload.operationId = item.operationId || ('OP-'+moitUUID());
             item.operationId=outboxPayload.operationId; item.payload.operationId=outboxPayload.operationId;
             if (!Number.isSafeInteger(outboxPayload.baseRevision)||outboxPayload.baseRevision<0){item.lastErrorCode='REVISION_REQUIRED';item.lastError='إصدار الأساس مفقود؛ راجع التقرير السحابي';item.needsReview=true;remaining.push(item);continue;}
-            markOutboxAttempted(item.operationId);item.attempted=true;
+            let resJson=null,postRes={ok:true};
+            if(item.attempted!==false){
+              const status=await moitReadBeforeSubmit(url,{action:'operation_status',directorate:item.directorate,operationId:item.operationId});
+              const result=MoitSyncPolicy.journal(status,outboxPayload);
+              if(result.kind==='committed')resJson=result.receipt;
+              else if(result.kind==='review'){item.needsReview=true;item.lastErrorCode='OPERATION_CANCELLED';item.lastError='حالة العملية تحتاج مراجعة';remaining.push(item);continue;}
+            }
+            if(!resJson){
+            if(item.attempted===false){
+              const head=await moitReadBeforeSubmit(url,{action:'report_head',directorate:item.directorate,visitDate:item.visitDate});
+              if(head.directorate!==item.directorate||head.visitDate!==item.visitDate||typeof head.found!=='boolean'||!Number.isSafeInteger(head.revision))throw Error('UNVERIFIED_HEAD');
+              if(head.revision!==outboxPayload.baseRevision||head.found!==(outboxPayload.baseRevision>0)||outboxPayload.reportId&&head.reportId!==outboxPayload.reportId){item.needsReview=true;item.lastErrorCode='REVISION_CONFLICT';item.lastError='راجع إصدار التقرير السحابي';remaining.push(item);continue;}
+            }
+            markOutboxAttempted(item.operationId);item.attempted=true;item.attemptCount=(item.attemptCount||0)+1;
             const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),30000);
-            let postRes;try{postRes = await fetch(url, {
+            try{postRes = await fetch(url, {
               signal:ctrl.signal,method: 'POST',
               redirect: 'follow',
               credentials: 'omit',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify(outboxPayload)
-            });}finally{clearTimeout(tm);}
-            let resJson = null;
-            try { resJson = await postRes.json(); } catch (_e) { resJson = null; }
+            });resJson=await postRes.json();}finally{clearTimeout(tm);}
+            }
             if (postRes.ok && session===moitDirSession(item.directorate) && moitReceiptOK(resJson,outboxPayload)) {
+              // Persist confirmed removal before PDF; crash recovery uses the journal if storage fails.
+              removeFromOfflineOutbox(item.directorate,item.visitDate,item.operationId);
               markReportSyncedLocal(item.directorate, item.visitDate);
               uploadedCount++;
               try{await moitPromoteMatchingReceipt(resJson,outboxPayload,item.formDigest);}catch(_){showToast('تم الاعتماد سحابياً؛ راجع النسخة المحلية','⚠️');}
@@ -8927,12 +8983,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             } else {
               item.lastErrorCode=resJson?.code||'UNVERIFIED_RESPONSE';
               item.lastError=String(resJson?.error||'لم يصل إيصال اعتماد موثوق من الخادم').slice(0,300);
-              item.needsReview=outboxReviewRequired(item.lastErrorCode);
+              item.needsReview=outboxReviewRequired(item.lastErrorCode)||item.lastErrorCode==='FORBIDDEN';
+              item.nextRetryAt=MoitSyncPolicy.authCode(item.lastErrorCode)||item.needsReview?0:MoitSyncPolicy.retry(item.attemptCount||1);
               remaining.push(item);
               if(isManual)showToast(item.lastError+' — التقرير محفوظ في المعلق','⚠️');
             }
           } catch (err) {
-            item.lastErrorCode='TRANSPORT_ERROR';item.lastError=String(err?.message||'تعذر الاتصال').slice(0,300);
+            item.lastErrorCode=err?._code||'TRANSPORT_ERROR';item.lastError='تعذر تأكيد العملية؛ التقرير محفوظ';item.needsReview=outboxReviewRequired(item.lastErrorCode)||item.lastErrorCode==='FORBIDDEN';item.nextRetryAt=MoitSyncPolicy.authCode(item.lastErrorCode)||item.needsReview?0:MoitSyncPolicy.retry(item.attemptCount||1);
             remaining.push(item);if(isManual)showToast('تعذر تأكيد المزامنة — التقرير محفوظ','⚠️');
           }
         }
@@ -8996,17 +9053,18 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         }catch(_){showToast('تعذر قراءة صندوق الانتظار؛ لم يتم المسح','⚠️');}
       });
       window.addEventListener('storage',e=>{if(e.key===OFFLINE_OUTBOX_KEY)renderOfflineOutboxBanner();});
-      if (getOfflineOutbox().length > 0 && navigator.onLine) {
-        setTimeout(() => processOfflineOutbox(false), 2500);
-      }
+      if (getOfflineOutbox().length > 0 && navigator.onLine) scheduleMoitSync(2500);
     });
-    window.addEventListener('online', () => {
-      if (getOfflineOutbox().length > 0) {
-        showToast('🌐 عاد الاتصال بالإنترنت — جارٍ التحقق ومزامنة التقارير المعلّقة تلقائياً...', '🔄');
-        setTimeout(() => processOfflineOutbox(false), 1200);
-      }
-    });
-
+    let moitSyncTimer=null;
+    function scheduleMoitSync(delay=500){
+      if(moitSyncTimer!==null)clearTimeout(moitSyncTimer);
+      moitSyncTimer=setTimeout(()=>{moitSyncTimer=null;renderOfflineOutboxBanner();if(navigator.onLine)void processOfflineOutbox(false);},delay);
+    }
+    window.addEventListener('online',()=>scheduleMoitSync(800));
+    window.addEventListener('offline',()=>renderOfflineOutboxBanner());
+    window.addEventListener('moit-session-ready',()=>scheduleMoitSync(800));
+    window.addEventListener('pageshow',()=>scheduleMoitSync(800));
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleMoitSync(800);});
   
     // ==================== PHASE 1: LIVE SMART TYPO & RANGE GUARD (DIRECTORATES) ====================
     function getRealBaselineForItem(id) {
@@ -9232,6 +9290,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     }
 
     window.promptCloudPinBeforeSubmit = function promptCloudPinBeforeSubmit(directorate, purposeTitle) {
+      const existing=moitDirSession(directorate);if(existing){window.__dirSessionToken=existing;return Promise.resolve(true);}
+      if(!navigator.onLine)return Promise.resolve(null);
       return new Promise((resolve) => {
         const modal = document.getElementById('dirCloudPinGateModal');
         const dirLbl = document.getElementById('dirPinGateDirLabel');
@@ -9318,7 +9378,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           }
           if (!navigator.onLine) {
             // Draft only, never persist PIN. Re-authenticate when online.
-            finish('offline-draft');
+            finish(null);
             return;
           }
           pending=true;btnOk.disabled = true;
@@ -9327,9 +9387,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             const j = await verifyDirPinOnServer(directorate, entered);
             if(closed)return;
             if (j && j.status === 'success' && j.valid && j.sessionToken) {
-              window.__moitDirSessions[directorate]=j.sessionToken; window.__dirSessionToken=j.sessionToken;
+              moitRememberDirSession(directorate,j);
               savePinLockoutState(directorate, { fails: 0, lockUntil: 0 });
-              finish(entered);
+              finish(true);
               if(typeof refreshCentralGasAgents==='function')void refreshCentralGasAgents(false);
               return;
             }
@@ -10513,7 +10573,7 @@ ${catalogText}`;
       window.addEventListener('offline', () => showNetState(false));
       window.addEventListener('online', () => {
         showNetState(true);
-        if (typeof processOfflineOutbox === 'function') setTimeout(() => processOfflineOutbox(false), 1200);
+        if (typeof scheduleMoitSync === 'function') scheduleMoitSync(800);
       });
 
       const releaseStuckOverlays = () => {
