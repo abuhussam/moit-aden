@@ -4738,9 +4738,9 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         raw=await res.text();
       } catch (netErr) {
         if (netErr && netErr.name === 'AbortError') {
-          throw new Error('انتهت مهلة الانتظار (120 ثانية) بسبب بطء الشبكة — أعد المحاولة الآن');
+          throw Object.assign(new Error('انتهت مهلة الانتظار ('+Math.ceil(timeoutMs/1000)+' ثانية)؛ قد يستمر الطلب على الخادم. لا تعِد الإرسال قبل التأكد من حالته.'),{code:'AI_TIMEOUT_UNKNOWN',executionUnknown:true});
         }
-        throw new Error('تعذر الاتصال بـ Apps Script — تأكد من الإنترنت ومنح صلاحية UrlFetchApp ونشر «إصدار جديد» بصلاحية «أي شخص»');
+        throw Object.assign(new Error('تعذر تأكيد استجابة Apps Script؛ تحقق من الاتصال دون إعادة الطلب تلقائيًا.'),{code:'AI_RESPONSE_UNKNOWN',executionUnknown:true});
       } finally {
         clearTimeout(timer);
       }
@@ -4758,7 +4758,8 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         throw new Error('الرابط المربوط ما زال يعمل على إصدار Apps Script قديم! من Apps Script اختر (نشر ← إدارة عمليات النشر ← ✏️ ← إصدار جديد ← نشر) أو تحقق من توافق الرابط في ⚙️ الربط');
       }
       if (!j || j.status !== 'success' || !j.text) {
-        throw new Error(j?.error || 'لم يُرجع Gemini AI نصاً — تحقق من مفتاح GEMINI_API_KEY في خصائص السكربت');
+        const code=typeof j?.code==='string'&&/^[A-Z_]{3,60}$/.test(j.code)?j.code:'AI_PROVIDER_ERROR';
+        throw Object.assign(new Error(j?.error || 'لم يُرجع Gemini AI نصاً — تحقق من حالة الخدمة في لوحة الإدارة'),{code});
       }
       return j.text;
     }
@@ -4772,16 +4773,18 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       btn.disabled = true; btn.innerHTML = '<span>⏳</span><span>جارٍ الصياغة عبر Gemini AI...</span>';
       statusEl.textContent = '⏳ جارٍ إرسال ملخص المقدمات والمناطق إلى Gemini عبر Apps Script...';
 
+      const token=window.__moitOpsToken,meta=window.__OPS_SYNC_META,originalKey=mergedSnapshotKey(d),ed=document.getElementById('mergedNarrativeEditor'),originalText=ed.value;
+      const stillCurrent=()=>!!token&&!!meta&&token===window.__moitOpsToken&&meta===window.__OPS_SYNC_META&&originalKey===mergedSnapshotKey(computeMergedExecutiveData())&&ed.value===originalText;
       try {
-        const token=window.__moitOpsToken,meta=window.__OPS_SYNC_META,originalKey=mergedSnapshotKey(d),ed=document.getElementById('mergedNarrativeEditor'),originalText=ed.value;
         if(!token||!meta)throw Error('يلزم تسجيل الدخول والمزامنة');
         const env=v54AiEnvironment(d.f,d.t,'');const bundle=MoitHybrid.execute({schemaVersion:1,intents:[{id:'q1',type:'recommend',directorates:[],from:d.f,to:d.t}],unsupportedParts:[]},env);
+        if(!Array.isArray(bundle.recOptions)||!bundle.recOptions.length){if(stillCurrent()){generateLocalMergedNarrative(false);statusEl.textContent='لا توجد توصيات مؤهلة للترتيب السحابي؛ لم يُستهلك طلب Gemini.';}return;}
         const raw=await callAppsScriptGemini({action:'gemini_brief',fastJson:true,prompt:'رتب فقط التوصيات المحلية المتاحة. أعد JSON {"recommendations":[{"code":"...","factId":"..."}]}: '+JSON.stringify(bundle.recOptions)},25000);const advice=MoitHybrid.verifyAdvice(raw,bundle);
-        if(token!==window.__moitOpsToken||meta!==window.__OPS_SYNC_META||originalKey!==mergedSnapshotKey(computeMergedExecutiveData())||ed.value!==originalText){statusEl.textContent='تغيرت البيانات أو المسودة؛ لم يتم تعديلها.';}else{
+        if(!stillCurrent()){statusEl.textContent='تغيرت البيانات أو المسودة؛ لم يتم تعديلها.';}else{
           if(ed.value&&ed.value!==v54MergedGeneratedText){statusEl.textContent='تم الحفاظ على المسودة المعدلة؛ أعد التوليد المحلي صراحة.';}else{generateLocalMergedNarrative(true);ed.value+='\n\nتوصيات للمراجعة:\n'+advice.join('\n');v54MergedGeneratedText=ed.value;statusEl.textContent='توصيات Gemini متحققة بالمراجع؛ الأرقام من المحرك المحلي.';}
         }
-      }catch(err){generateLocalMergedNarrative(false);statusEl.textContent='تعذر التحقق من Gemini؛ تم الحفاظ على النص المحلي أو المسودة.';}
-      btn.disabled = false; btn.innerHTML = '<span>✨</span><span>صياغة وتحليل متقدم عبر Gemini AI</span>';
+      }catch(err){if(stillCurrent()){generateLocalMergedNarrative(false);statusEl.textContent='تعذر التحقق من Gemini؛ تم الحفاظ على النص المحلي أو المسودة.';}else{statusEl.textContent='تغيرت الجلسة أو البيانات أو المسودة؛ لم يتم تعديلها.';}}
+      finally{btn.disabled = false; btn.innerHTML = '<span>✨</span><span>صياغة وتحليل متقدم عبر Gemini AI</span>';}
     }
 
     function buildMergedExecutiveDocBody() {
