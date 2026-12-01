@@ -44,12 +44,13 @@ async function acceptance(html,ops){
    const root={getAttribute:()=>dir,setAttribute:(_,v)=>{dir=v}};
    const body={appendChild:n=>{if(mountFail)throw Error("mount");mounted.push(n);n.parentNode=body},removeChild:n=>{mounted=mounted.filter(x=>x!==n);n.parentNode=null}};
    const doc={documentElement:root,body,getElementById:id=>id==="directorateSelect"?{value:"مديرية مختلفة"}:id==="visitDateInput"?{value:"2099-01-01"}:null,createElement:()=>({style:{},setAttribute(){},get firstElementChild(){return {html:this.innerHTML}}})};
-   class PDF{constructor(){pages++}addPage(){pages++}addImage(){}async save(name){if(saveFail)throw Error("save");saved.push(name)}}
+   class PDF{constructor(){pages++;this.n=1;this.internal={pageSize:{getWidth:()=>210,getHeight:()=>297}}}addPage(){pages++;this.n++}addImage(){}getNumberOfPages(){return this.n}output(){const x=new Uint8Array(120);x.set([37,80,68,70,45]);return x.buffer}async save(name){if(saveFail)throw Error("save");saved.push(name)}}
    const win=noEngine||fallback?{}:{jspdf:{jsPDF:PDF}};
-   const canvas=async el=>{renders.push(el.html);if(fail)throw Error("render");return {toDataURL:()=>"data:image/jpeg;base64,AA=="}};
-   const hp=fallback?()=>({set(opt){this.name=opt.filename;return this},from(){return this},async save(){saved.push(this.name)}}):undefined;
-   const builder=snapshot=>{renders.push({snapshot});return ["page 1","page 2","evidence"]};
-   const api=new Function("window","document","MoitClosure","html2canvas","html2pdf","getLocalTodayIso","showToast","buildMeasuredDistrictPages","districtPdfGeometry",receiptSrc+"\n"+pdfSrc+"\nreturn {committedPdfSnapshot,downloadCommittedPdf,exportA4PdfFile};")(win,doc,{safeReportHtml:x=>x},noEngine?undefined:canvas,hp,()=>"fallback",()=>{},builder,()=>({ok:true}));
+   const canvas=async el=>{renders.push(el.html);if(fail)throw Error("render");return {width:1588,height:2244,toDataURL:()=>"data:image/jpeg;base64,AA=="}};
+   const hp=fallback?()=>({set(){return this},from(c,kind){if(kind!=="canvas")throw Error("unsafe fallback");return this},toPdf(){return this},async get(key){if(key!=="pdf")throw Error("wrong key");return new PDF()}}):undefined;
+   const createFrame=()=>{if(mountFail)throw Error("mount");const host={children:[],replaceChildren(...v){this.children=v}};mounted.push(host);return {host,dispose(){mounted=mounted.filter(x=>x!==host)}}};
+   const builder=(snapshot,host)=>{renders.push({snapshot});const v=["page 1","page 2","evidence"];host.replaceChildren(...v.map(html=>({html})));return v};
+   const api=new Function("window","document","MoitClosure","html2canvas","html2pdf","getLocalTodayIso","showToast","buildMeasuredDistrictPages","createDistrictPdfFrame","captureDistrictPdfPage",receiptSrc+"\n"+pdfSrc+"\nreturn {committedPdfSnapshot,downloadCommittedPdf,exportA4PdfFile};")(win,doc,{safeReportHtml:x=>x},noEngine?undefined:canvas,hp,()=>"fallback",()=>{},builder,createFrame,canvas);
    return {api,dir:()=>dir,mounted:()=>mounted.length,saved,renders,pages:()=>pages,repair:()=>{fail=false;saveFail=false;mountFail=false}};
  }
  let h=harness(),snap=h.api.committedPdfSnapshot(receipt,payload);
@@ -65,7 +66,7 @@ async function acceptance(html,ops){
  ok(await h.api.downloadCommittedPdf(receipt,payload)==="already_requested"&&h.saved.length===1,"same-operation download deduplication");
  for(const option of ["failRender","failSave","failMount"]){h=harness({[option]:true});ok(await h.api.downloadCommittedPdf(receipt,payload)==="failed"&&!h.saved.length&&h.dir()==="rtl"&&h.mounted()===0,option+" leaves committed report intact");h.repair();ok(await h.api.downloadCommittedPdf(receipt,payload)==="download_requested"&&h.saved.length===1,option+" releases lock; local retry succeeds")}
  h=harness({noEngine:true});ok(await h.api.downloadCommittedPdf(receipt,payload)==="failed"&&!h.saved.length,"missing engine not false success");
- h=harness({fallback:true});ok(await h.api.downloadCommittedPdf(receipt,payload)==="download_requested"&&h.saved.length===1,"legacy html2pdf fallback");
+ h=harness({fallback:true});ok(await h.api.downloadCommittedPdf(receipt,payload)==="download_requested"&&h.saved.length===1,"validated raster-only html2pdf fallback");
  h=harness();const concurrent=await Promise.all([h.api.downloadCommittedPdf(receipt,payload),h.api.downloadCommittedPdf(receipt,payload)]);ok(concurrent.includes("download_requested")&&h.saved.length===1,"concurrent PDF deduplication");
  const direct=segment("      document.getElementById('sendToGsBtn').addEventListener('click', async () => {","      // EXCEL (.XLSX) EXPORT");
  ok(direct.indexOf("if (!moitReceiptOK(jr,payload))")>=0&&direct.indexOf("if (!moitReceiptOK(jr,payload))")<direct.indexOf("await downloadCommittedPdf(jr,pdfPayload)"),"direct PDF behind verified receipt");
