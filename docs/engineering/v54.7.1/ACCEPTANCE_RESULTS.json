@@ -3,9 +3,9 @@
   "status": "RC_NO_GO",
   "baseline": "a1e8fe5f2190b70a5681799d56ded1fecc83bf9d",
   "localMockAssertions": {
-    "passed": 32,
+    "passed": 34,
     "failed": 0,
-    "scope": "Node VM with repaired worker matching GitHub blob 563e252ecc2965cf1a1f002a45225ed4b66bf845"
+    "scope": "Focused Node VM; worker blob b2eed8d10223f78b792a6038e00a8b646ba4f06a verified"
   },
   "localBrowser": {
     "status": "BLOCKED",
@@ -13,11 +13,12 @@
   },
   "remoteBrowser": {
     "status": "FAIL",
-    "run": 46653645605,
-    "firefoxPassed": 30,
-    "chromiumPassed": 2,
-    "chromiumFailure": "first new page after migration did not use expected verified build",
-    "repair": "verified activation claim, readiness ordering, controller identity handshake and diagnostic log",
+    "run": 46654500504,
+    "totalPassed": 52,
+    "firefoxPassed": 32,
+    "chromiumPassed": 20,
+    "chromiumFailure": "page.goto timeout 25000ms during rapid app deployment after builds 2,3,4 passed",
+    "repair": "stable worker revision, app Build ID not injected into sw.js; persistent fallback; explicit no-controller-change checks",
     "retest": "pending"
   },
   "realGeminiCalls": 0,
@@ -29,8 +30,8 @@
     "legacy running-document UI persists until navigation"
   ],
   "previousFullBuild": {
-    "run": 46653645605,
+    "run": 46654500504,
     "status": "PASS",
-    "assertionsAcrossSuites": 337
+    "assertionsAcrossSuites": 339
   }
 }
