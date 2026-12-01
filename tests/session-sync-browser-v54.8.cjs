@@ -41,14 +41,18 @@ async function main(){
     if(d.action==='read_data')return send({status:'success',reports:[],evidenceRows:[],campaigns:[],campaignRows:[]});
     return send({status:'error',code:'UNKNOWN_ACTION'});
    });
+   await ctx.addInitScript(({key,dir,date})=>{if(!localStorage.getItem(key)){const op='OP-LEGACY-FIXTURE';localStorage.setItem(key,JSON.stringify([{key:dir+'|'+date,operationId:op,directorate:dir,visitDate:date,payload:{operationId:op,directorate:dir,visitDate:date,baseRevision:0,logRows:[{photos:['data:image/png;base64,synthetic']}],sessionToken:'legacy-token'},attempted:false}]));}},{key,dir,date});
    const page=await ctx.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>d.type()==='prompt'?d.accept('اختبار'):d.accept());page.setDefaultTimeout(25000);
    await page.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
-   await page.waitForFunction(()=>typeof window.collectFullFormState==='function'&&typeof processOfflineOutbox==='function'&&document.querySelectorAll('.price-input').length===81);
+   await page.waitForFunction(()=>typeof window.collectFullFormState==='function'&&typeof processOfflineOutbox==='function'&&document.querySelectorAll('.price-input').length===81&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
    await page.evaluate(({dir,date})=>{
      const sel=document.getElementById('directorateSelect');sel.value=dir;sel.dispatchEvent(new Event('change'));document.getElementById('visitDateInput').value=date;
      // PDF failure deliberately injected; prior PDF suites exercise actual rendering.
      window.__pdfCalls=[];window.moitDownloadCommittedPdf=async(r,p)=>{window.__pdfCalls.push({id:r.operationId,token:p.sessionToken,visitDate:p.visitDate});return 'failed';};
    },{dir,date});
+   const migrated=await page.evaluate(async()=>{const r=await moitReadQueueRecord();return {marker:localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER,rows:JSON.parse(r.raw)};});
+   check(migrated.marker&&migrated.rows.length===1&&migrated.rows[0].payload.logRows[0].photos[0]==='data:image/png;base64,synthetic'&&!migrated.rows[0].payload.sessionToken,'legacy migration preserves image and strips credentials');
+   await page.evaluate(async()=>{await moitWithOutboxLock(()=>saveOfflineOutbox([]));});
    // Actual click on submit when no connection and no authenticated session.
    await ctx.setOffline(true);
    await page.locator('#sendToGsBtn').evaluate(b=>b.click());
@@ -81,7 +85,7 @@ async function main(){
    // Create an independent immutable synthetic queued operation. Lose its reply after commit.
    const next={...first,operationId:'OP-LOST-'+name,visitDate:'2026-12-02',key:dir+'|2026-12-02',payload:{...first.payload,operationId:'OP-LOST-'+name,visitDate:'2026-12-02'},attempted:false};
    drop=true;
-   await page.evaluate(x=>{saveOfflineOutbox([x]);void processOfflineOutbox(false);},next);
+   await page.evaluate(async x=>{await moitWithOutboxLock(()=>saveOfflineOutbox([x]));void processOfflineOutbox(false);},next);
    await page.waitForFunction(()=>getOfflineOutbox()[0]?.attempted===true&&!_outboxSyncRunning);
    check(committed.has(next.operationId),'reply lost after synthetic commit');
    await page.waitForFunction(()=>getOfflineOutbox().length===0,null,{timeout:30000});
@@ -92,7 +96,7 @@ async function main(){
    // Session rejected by backend; queue survives and waits for new authentication.
    const last={...next,operationId:'OP-EXPIRED-'+name,payload:{...next.payload,operationId:'OP-EXPIRED-'+name},attempted:false};
    authRejected=true;
-   await page.evaluate(x=>{saveOfflineOutbox([x]);void processOfflineOutbox(false);},last);
+   await page.evaluate(async x=>{await moitWithOutboxLock(()=>saveOfflineOutbox([x]));void processOfflineOutbox(false);},last);
    await page.waitForFunction(dir=>!moitDirSession(dir)&&!_outboxSyncRunning,dir);
    check(await page.evaluate(()=>getOfflineOutbox().length===1),'expired auth preserves queue');
    check(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fixture-sync-session')),'no session persisted');
