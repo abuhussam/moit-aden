@@ -28,7 +28,9 @@ async function run(name,engine,origin){
  const meta=p=>p.locator('meta[name="moit-build-id"]').getAttribute('content');
  const set=(id,bad=null)=>{state.files=build(id);state.corrupt=bad};
  const asset=(p,id)=>p.evaluate(async id=>(await fetch('/analytics-v54.js?moit_build='+id)).text(),id);
- const open=async(c,p='/')=>{const x=await c.newPage();await x.goto(origin+p,{waitUntil:'load',timeout:25000});return x};
+ const open=async(c,p='/')=>{const x=await c.newPage();const response=await x.goto(origin+p,{waitUntil:'load',timeout:25000});console.log('NAV',name,p,'build',await meta(x),'viaWorker',response?.fromServiceWorker());return x};
+ const workerId=async page=>page.evaluate(()=>new Promise(resolve=>{const w=navigator.serviceWorker.controller;if(!w)return resolve(null);const ch=new MessageChannel(),timer=setTimeout(()=>{ch.port1.close();resolve(null)},500);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();resolve(e.data?.build||null)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2])}));
+ const awaitWorker=async(page,id)=>{const until=Date.now()+20000;let actual;do{actual=await workerId(page);if(actual===id)return;await pause(100)}while(Date.now()<until);assert.equal(actual,id,name+' controller identity did not converge')};
  try{
  state={files:build(OLD,true),corrupt:null,posts:0};browser=await engine.launch({headless:true});const c=await browser.newContext();
  const a=await open(c);await a.evaluate(async()=>{await navigator.serviceWorker.ready});await a.reload();await a.waitForFunction(()=>!!navigator.serviceWorker.controller);check(await meta(a)===OLD,'legacy actual worker installed and controlling');
@@ -39,7 +41,9 @@ async function run(name,engine,origin){
  for(let i=0;i<20&&!state.posts;i++)await pause(50);check(state.posts===1,'delayed synthetic save started');
  const id='1111111111111111';set(id);await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
  await a.waitForFunction(async id=>{const r=await navigator.serviceWorker.getRegistration();const x=await caches.match(location.origin+'/__moit_internal__/latest',{cacheName:'moit-aden-update-meta-v2'});return r.active?.state==='activated'&&!!x&&(await x.json()).id===id},id,{timeout:25000});
- const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');
+ await awaitWorker(a,id);await awaitWorker(other,id);
+ check(await workerId(a)===id&&await workerId(other)===id,'verified new worker controls both old documents without reload');
+ const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)===id,'new page actually controlled by new worker');
  check(await a.locator('#draft').inputValue()==='legacy dirty'&&await other.locator('#draft').inputValue()==='ops dirty','legacy dirty forms preserved');check((await asset(a,OLD)).includes(OLD),'legacy versioned resource retained');
  await a.waitForFunction(()=>window.saveResult==='OK');check(state.posts===1,'delayed POST completed exactly once');
  check(await n.evaluate(()=>localStorage.getItem('report'))==='protected'&&await a.evaluate(()=>sessionStorage.getItem('draft'))==='session','localStorage and sessionStorage preserved');
