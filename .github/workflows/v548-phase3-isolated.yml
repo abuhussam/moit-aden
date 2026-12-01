@@ -1,0 +1,83 @@
+name: v54.8 phase 3 performance and full regression
+on:
+  push:
+    branches: [feature/v54.8-offline-integrity-performance]
+    paths: ['.github/workflows/v548-phase3-isolated.yml', 'tests/performance-browser-v54.8.cjs', 'tests/price-baseline-equivalence-v54.8.cjs', 'index.html']
+permissions:
+  contents: read
+jobs:
+  phase3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Source and contract gates
+        run: |
+          set -euo pipefail
+          base=5e72bcb90a3997c55ac7fbabc36bc8f7adab653d
+          for file in ops.html analytics-v54.js closure-v54.js hybrid-v54.js ai-client-v54.7.js auto-update-v54.js sw.js manifest.json manifest-ops.json firebase.json prepare-hosting.sh; do
+            expected=$(git show "$base:$file" | sha256sum | cut -d' ' -f1)
+            actual=$(sha256sum "$file" | cut -d' ' -f1)
+            test "$expected" = "$actual"
+            printf '%s  %s\n' "$actual" "$file"
+          done | tee v548-integrity.log
+          node tests/report-integrity-v54.8.test.cjs
+          node tests/session-sync-v54.8.test.cjs
+          node tests/admin-contract-v54.7.4.test.cjs
+          node tests/admin-lifecycle-v54.7.4.test.cjs
+          bash prepare-hosting.sh | tee v548-build.log
+      - name: Install pinned browser and PDF tooling
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0
+          npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Real district report recovery browser tests
+        run: |
+          set -o pipefail
+          node tests/report-integrity-browser-v54.8.cjs | tee v548-browser.log
+      - name: Real offline and session synchronization checks
+        run: |
+          set -o pipefail
+          node tests/session-sync-browser-v54.8.cjs | tee v548-sync.log
+      - name: Existing real administration browser checks
+        run: |
+          set -o pipefail
+          node tests/admin-browser-v54.7.4.cjs | tee v548-admin.log
+      - name: Actual PDF regression
+        run: |
+          set -o pipefail
+          node tests/smart-pdf-browser.cjs | tee v548-pdf.log
+      - name: Existing complete frontend regression
+        run: |
+          set -o pipefail
+          node tests/phase3-release-browser.cjs | tee v548-regression.log
+      - name: Silent update regression
+        run: |
+          set -o pipefail
+          node tests/silent-update-browser.cjs | tee v548-update.log
+      - name: Build exact phase 2 control and verify source equivalence
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/v548-control" 0a91c2d256056cba687b7df2bb7e4381b0959908
+          (cd "$RUNNER_TEMP/v548-control" && bash prepare-hosting.sh)
+          node tests/price-baseline-equivalence-v54.8.cjs "$RUNNER_TEMP/v548-control/index.html" index.html | tee v548-price-equivalence.log
+      - name: Real comparative browser performance (hard numerical gates)
+        run: |
+          set -o pipefail
+          node tests/performance-browser-v54.8.cjs "$RUNNER_TEMP/v548-control/hosting-dist" hosting-dist | tee v548-performance.log
+      - name: Preserve acceptance evidence (no release package)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v548-phase3-evidence
+          path: |
+            v548-*.log
+            v548-performance.json
+            pdf-acceptance/
+          retention-days: 7
+          if-no-files-found: warn

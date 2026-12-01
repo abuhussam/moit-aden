@@ -9251,27 +9251,43 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleMoitSync(800);});
   
     // ==================== PHASE 1: LIVE SMART TYPO & RANGE GUARD (DIRECTORATES) ====================
-    function getRealBaselineForItem(id) {
-      // 1. Directorate's own last saved real prices
-      const dirMap = (typeof getRadarBaselinePrices === "function" ? getRadarBaselinePrices().map : {}) || {};
-      if (Number(dirMap[id]) > 0) return { val: Number(dirMap[id]), src: 'السعر السابق بالمديرية' };
-      // 2. Most recent report in local phone history
-      try {
-        const hist = JSON.parse(localStorage.getItem('moit_aden_saved_reports_v1') || '[]');
-        if (Array.isArray(hist)) {
-          for (const h of hist) {
-            if(h?.state?.directorate!==document.getElementById('directorateSelect')?.value || !(h?.state?.visitDate < document.getElementById('visitDateInput')?.value)) continue;
-            const v = parseNum(h?.state?.prices?.[id]);
-            if (v > 0) return { val: v, src: 'آخر تقرير محفوظ' };
-          }
+    // V548 Phase 3: one synchronous scan, one snapshot of each historical source.
+    // Lazy reads preserve priority and never survive the scan, scope or storage changes.
+    function moitCreatePriceBaselineReader() {
+      let dirMap, hist, cMap, radarLoaded=false, histLoaded=false, cloudLoaded=false;
+      const dir=document.getElementById('directorateSelect')?.value;
+      const date=document.getElementById('visitDateInput')?.value;
+      return function readBaseline(id) {
+        if(!radarLoaded){
+          dirMap=(typeof getRadarBaselinePrices === "function" ? getRadarBaselinePrices().map : {}) || {};
+          radarLoaded=true;
         }
-      } catch (e) {}
-      // 3. Cached cloud baseline from Google Sheets (if synced previously)
-      try {
-        const cMap = JSON.parse(localStorage.getItem('moit_aden_cloud_baseline_v1') || '{}') || {};
-        if (Number(cMap[id]) > 0) return { val: Number(cMap[id]), src: 'سجل الأسعار السحابي' };
-      } catch (e) {}
-      return null;
+        if(Number(dirMap[id])>0)return {val:Number(dirMap[id]),src:'السعر السابق بالمديرية'};
+        try {
+          if(!histLoaded){
+            histLoaded=true;
+            hist=JSON.parse(localStorage.getItem('moit_aden_saved_reports_v1')||'[]');
+          }
+          if(Array.isArray(hist)){
+            for(const h of hist){
+              if(h?.state?.directorate!==dir || !(h?.state?.visitDate<date))continue;
+              const v=parseNum(h?.state?.prices?.[id]);
+              if(v>0)return {val:v,src:'آخر تقرير محفوظ'};
+            }
+          }
+        }catch(_){}
+        try {
+          if(!cloudLoaded){
+            cloudLoaded=true;
+            cMap=JSON.parse(localStorage.getItem('moit_aden_cloud_baseline_v1')||'{}')||{};
+          }
+          if(cMap&&Number(cMap[id])>0)return {val:Number(cMap[id]),src:'سجل الأسعار السحابي'};
+        }catch(_){}
+        return null;
+      };
+    }
+    function getRealBaselineForItem(id) {
+      return moitCreatePriceBaselineReader()(id);
     }
 
     function refreshCloudBaselineCache() {
@@ -9300,7 +9316,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         }).catch(() => {});
     }
 
-    function checkInputForPriceAnomaly(el) {
+    function checkInputForPriceAnomaly(el, readBaseline = getRealBaselineForItem) {
       const val = parseNum(el.value);
       if (!val || val <= 0) return null;
       const id = el.getAttribute('data-price-id') || el.id;
@@ -9310,7 +9326,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       const label = (id === 'usdSell' ? 'صرف الدولار (بيع)' : id === 'usdBuy' ? 'صرف الدولار (شراء)' : id === 'sarSell' ? 'صرف السعودي (بيع)' : id === 'sarBuy' ? 'صرف السعودي (شراء)' : (unitTxt ? `${nameTxt} (${unitTxt})` : nameTxt));
 
       // 1. Compare strictly against REAL historical record of this product
-      const base = getRealBaselineForItem(id);
+      const base = readBaseline(id);
       if (base && base.val > 0) {
         const prev = base.val;
         if (val >= prev * 2.2) {
@@ -9337,8 +9353,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
     function getActivePriceGuardWarnings() {
       const warns = [];
+      const readBaseline=moitCreatePriceBaselineReader();
       document.querySelectorAll('.price-input, #usdSell, #usdBuy, #sarSell, #sarBuy').forEach(el => {
-        const w = checkInputForPriceAnomaly(el);
+        const w = checkInputForPriceAnomaly(el, readBaseline);
         if (w) warns.push(w);
       });
       return warns;
