@@ -85,11 +85,12 @@ async function prepareGasPdf(pdf,current,ops={},makeCanvas=()=>document.createEl
       if(!current())throw error('CANCELLED');
       const page=await pdf.getPage(n);let canvas=null;
       try{
-        let text='',hasRaster=true;
+        let text='',textRows=[],hasRaster=true;
         try{
           const tc=await page.getTextContent(),rows=new Map();
           for(const it of tc.items||[]){const s=String(it.str||'').trim();if(!s)continue;const y=Math.round(it.transform[5]/5)*5;if(!rows.has(y))rows.set(y,[]);rows.get(y).push({x:it.transform[4],s});}
-          text=Array.from(rows.keys()).sort((a,b)=>b-a).map(y=>rows.get(y).sort((a,b)=>b.x-a.x).map(it=>it.s).join(' | ')).join('\n');
+          textRows=Array.from(rows.keys()).sort((a,b)=>b-a).map(y=>rows.get(y).sort((a,b)=>b.x-a.x));
+          text=textRows.map(row=>row.map(it=>it.s).join(' | ')).join('\n');
           const list=await page.getOperatorList();hasRaster=!rasterOps.length||!Array.isArray(list.fnArray)&&!ArrayBuffer.isView(list.fnArray)||Array.from(list.fnArray).some(x=>rasterOps.includes(x));
         }catch(_){hasRaster=true;}
         if(!current())throw error('CANCELLED');
@@ -102,12 +103,55 @@ async function prepareGasPdf(pdf,current,ops={},makeCanvas=()=>document.createEl
         if(!base64)throw error('PDF_PAGE_INVALID','تعذر تحويل الصفحة إلى صورة');
         bytes+=base64.length;if(bytes>16*1024*1024)throw error('PDF_SIZE_LIMIT','قسّم الكشف إلى دفعات أصغر؛ لم تُحذف أي صفحة');
         const route=!hasRaster&&!page.rotate&&text.length>=60&&/(?:اسم\s+(?:المسوق|الوكيل)|المعرض)/.test(text)&&/(?:الكمية|عدد\s+الأسطوانات)/.test(text)?'text':'vision';
-        out.push({id:n,text,base64,mime:'image/jpeg',route,result:null,blocked:false});
+        out.push({id:n,text,textRows,base64,mime:'image/jpeg',route,result:null,blocked:false});
       }finally{if(canvas){canvas.width=0;canvas.height=0;}page.cleanup?.();}
     }
     return out;
   }finally{await pdf.destroy?.();}
 }
+
+// Only recognized, complete coordinate tables qualify for a local result; uncertainty falls back to review.
+function localGasPage(p){
+  if(p.route!=='text'||!Array.isArray(p.textRows)||!p.textRows.length||p.textRows.length>800)return null;
+  const digits=s=>String(s??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  const norm=s=>digits(s).normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+  const aliases={agent:['اسم الوكيل','اسم المسوق','اسم المعرض'],qty:['الكميه','عدد الاسطوانات','كميه الغاز'],loc:['العنوان','الموقع','المنطقه'],phone:['رقم الجوال','الهاتف','رقم الهاتف'],status:['الحاله','حاله الصرف'],notes:['ملاحظات','الملاحظات'],serial:['م','مسلسل','الرقم']};
+  const header=s=>Object.keys(aliases).find(k=>aliases[k].includes(norm(s)))||'';
+  const integer=s=>{let t=digits(s).trim().replace(/[٬،]/g,',');if(/^\d{1,3}(,\d{3})+$/.test(t))t=t.replace(/,/g,'');if(!/^\d+$/.test(t))return null;const n=Number(t);return Number.isSafeInteger(n)&&n>=0?n:null;};
+  const result={directorate:'',visitDate:'',station:'',rows:[]};let cols=null,declaredTotal=null,sum=0;
+  const dirNames=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
+  for(const row of p.textRows){
+    if(!row.length)continue;
+    if(row.some(c=>typeof c.s!=='string'||!Number.isFinite(c.x)))return null;
+    const hs=row.map(c=>({x:c.x,k:header(c.s)})),keys=hs.map(c=>c.k);
+    if(keys.includes('agent')&&keys.includes('qty')){
+      if(cols||keys.some(k=>!k)||new Set(keys).size!==keys.length||hs.some((c,i)=>i&&Math.abs(c.x-hs[i-1].x)<12))return null;
+      cols=hs;continue;
+    }
+    if(!cols&&row.length===1){
+      const raw=row[0].s.trim(),t=norm(raw);
+      if(/^(الجمهوريه اليمنيه|وزاره الصناعه والتجاره|الشركه اليمنيه للغاز|كشف توزيع الغاز|كشف صرف الغاز)$/.test(t))continue;
+      const d=/^مديريه\s*[:：]?\s*(.+)$/.exec(t);if(d){const found=dirNames.find(x=>norm(x)===d[1]);if(!found||result.directorate&&result.directorate!==found)return null;result.directorate=found;continue;}
+      const dt=/^التاريخ\s*[:：]?\s*(\d{4}-\d{2}-\d{2})$/.exec(t);if(dt){const date=new Date(dt[1]+'T00:00:00Z');if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==dt[1]||result.visitDate&&result.visitDate!==dt[1])return null;result.visitDate=dt[1];continue;}
+      const st=/^(?:محطه|منشاه)\s*[:：]?\s*(البريقه|جعوله|العريش|بئر احمد)$/.exec(t);if(st){const station=({'البريقه':'منشأة البريقة','جعوله':'جعولة','العريش':'العريش','بئر احمد':'بئر أحمد'})[st[1]];if(result.station&&result.station!==station)return null;result.station=station;continue;}
+    }
+    if(!cols||declaredTotal!==null)return null;
+    if(row.length===2&&row.some(c=>/^(الاجمالي|المجموع)$/.test(norm(c.s)))){
+      const totalCell=row.find(c=>! /^(الاجمالي|المجموع)$/.test(norm(c.s)));declaredTotal=integer(totalCell?.s);if(declaredTotal===null)return null;continue;
+    }
+    const cells={};
+    for(const c of row){const ds=cols.map(h=>Math.abs(h.x-c.x)),min=Math.min(...ds),i=ds.indexOf(min);if(min>18||ds.filter(n=>n===min).length!==1||Object.hasOwn(cells,cols[i].k))return null;cells[cols[i].k]=c.s.trim();}
+    if(!cells.agent||!Object.hasOwn(cells,'qty')||cells.serial!=null&&integer(cells.serial)===null)return null;
+    const qty=integer(cells.qty);if(qty===null)return null;
+    const statusRaw=norm(cells.status||'');const status=['صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة'].find(x=>norm(x)===statusRaw)||'غير محدد';
+    if(cells.status&&status==='غير محدد')return null;
+    sum+=qty;if(!Number.isSafeInteger(sum))return null;
+    result.rows.push({agent:cells.agent,qty,loc:cells.loc||'',phone:cells.phone||'',status,notes:cells.notes||''});
+  }
+  if(!cols||!result.rows.length||declaredTotal===null||declaredTotal!==sum)return null;
+  return result;
+}
+
 function mergeGasPages(pages){
   const result={directorate:'',visitDate:'',station:'',rows:[]};
   if(!pages.length)throw error('GAS_INCOMPLETE','لا صفحات');
@@ -129,5 +173,5 @@ function mergeGasPages(pages){
   return result;
 }
 
-root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages});
+root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage});
 })(typeof globalThis!=='undefined'?globalThis:window);
