@@ -5071,7 +5071,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                   <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${p ? idx + 1 : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${p ? `<span class="pdf-item-${p.id}">دجاج ${moitEsc(p.name)}</span>` : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${p ? pdfPrice(st.prices[p.id]) : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:700;color:#0f2942;">${p ? (st.poultryStatus[p.id] || 'متوفر') : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:700;color:#0f2942;">${p ? moitEsc(st.poultryStatus[p.id] || 'غير مرصود') : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#ecfeff;font-family:Arial,sans-serif;">${pf ? idx + 1 : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${pf ? `<span class="pdf-item-${pf.id}">${moitEsc(pf.name)}</span>` : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:700;color:#0e7490;">${pf ? pf.unit : ''}</td>
@@ -5093,11 +5093,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const bg = i % 2 === 1 ? '#fff5f5' : '#ffffff';
           violRowsHtml += `<tr style="background:${bg};">
             <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;color:#1e293b;">${c1 ? '▪ ' + c1.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c1 && Number(st.violations[c1.id]) > 0 ? st.violations[c1.id] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c1 ? pdfPrice(st.violations[c1.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;color:#1e293b;">${c2 ? '▪ ' + c2.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c2 && Number(st.violations[c2.id]) > 0 ? st.violations[c2.id] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c2 ? pdfPrice(st.violations[c2.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;color:#1e293b;">${c3 ? '▪ ' + c3.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c3 && Number(st.violations[c3.id]) > 0 ? st.violations[c3.id] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c3 ? pdfPrice(st.violations[c3.id]) : ''}</td>
           </tr>`;
         }
 
@@ -5108,9 +5108,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const bg = i % 2 === 1 ? '#f4f8fb' : '#ffffff';
           actRowsHtml += `<tr style="background:${bg};">
             <td style="border:1px solid #cbd5e1;padding:6px 10px 10px 10px;font-weight:700;color:#0f2942;">${a1 ? '▪ ' + a1.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;background:#eaf2f8;">${a1 && Number(st.actions[a1.id]) > 0 ? st.actions[a1.id] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;background:#eaf2f8;">${a1 ? pdfPrice(st.actions[a1.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 10px 10px 10px;font-weight:700;color:#0f2942;">${a2 ? '▪ ' + a2.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;background:#eaf2f8;">${a2 && Number(st.actions[a2.id]) > 0 ? st.actions[a2.id] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;background:#eaf2f8;">${a2 ? pdfPrice(st.actions[a2.id]) : ''}</td>
           </tr>`;
         }
 
@@ -5151,7 +5151,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               ${violRowsHtml}
               <tr class="pdf-total" style="background:#fcf8ec;font-weight:800;font-size:11.5px;">
                 <td colspan="3" style="border:1px solid #0f2942;padding:6px 10px 10px 10px;text-align:center;color:#9b1c1c;">إجمالي المخالفات المرصودة: &nbsp; <b style="font-family:Arial,sans-serif;">[ ${violTotal} ]</b> &nbsp; مخالفة</td>
-                <td colspan="3" style="border:1px solid #0f2942;padding:6px 10px 10px 10px;text-align:center;color:#0f2942;">إجمالي عدد المنشآت المخالفة: &nbsp; <b style="font-family:Arial,sans-serif;">[ ${st.violatingFirms || 0} ]</b> &nbsp; منشأة</td>
+                <td colspan="3" style="border:1px solid #0f2942;padding:6px 10px 10px 10px;text-align:center;color:#0f2942;">إجمالي عدد المنشآت المخالفة: &nbsp; <b style="font-family:Arial,sans-serif;">[ ${moitEsc(st.violatingFirms==null||st.violatingFirms===''?'غير مرصود':st.violatingFirms)} ]</b> &nbsp; منشأة</td>
               </tr>
             </table>
           </div>`,
@@ -5206,8 +5206,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${idx + 1}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${moitEsc(r.item || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;">${moitEsc(r.size || '')}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;font-family:Arial,sans-serif;">${moitEsc(r.qty || '')}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;color:#475569;">${r.item || r.firm || r.size || r.qty || r.date ? moitEsc(r.action || '') : '☐ تحريز &nbsp; ☐ إتلاف'}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;font-family:Arial,sans-serif;">${moitEsc(r.qty ?? '')}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;color:#475569;">${r.item || r.firm || r.size || (r.qty!=null&&r.qty!=='') || r.date ? moitEsc(r.action || '') : '☐ تحريز &nbsp; ☐ إتلاف'}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-family:Arial,sans-serif;color:#475569;">${r.date ? fmtDateDMY(r.date) : '.... / .... / 2026'}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${moitEsc(r.firm || '')}</td>
               </tr>`).join('')}
@@ -5222,7 +5222,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <td style="border:1px solid #0f2942;background:#fcf8ec;color:#0f2942;padding:6px 8px 10px 8px;width:33.3%;">⚖️ إجمالي الإجراءات القانونية المتخذة</td>
               </tr>
               <tr style="font-weight:800;text-align:center;font-size:13px;font-family:Arial,sans-serif;">
-                <td style="border:1px solid #0f2942;padding:7px 8px 11px 8px;color:#0f2942;">[ ${moitEsc(st.firmsCovered || 'غير مرصود')} ]</td>
+                <td style="border:1px solid #0f2942;padding:7px 8px 11px 8px;color:#0f2942;">[ ${moitEsc(st.firmsCovered==null||st.firmsCovered===''?'غير مرصود':st.firmsCovered)} ]</td>
                 <td style="border:1px solid #0f2942;padding:7px 8px 11px 8px;color:#9b1c1c;">[ ${violTotal} ]</td>
                 <td style="border:1px solid #0f2942;padding:7px 8px 11px 8px;color:#0f2942;">[ ${actTotal} ]</td>
               </tr>
@@ -5248,8 +5248,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <th colspan="2" style="background:#0f2942;color:#ffffff;padding:6px 10px 10px 10px;text-align:center;">إعداد واعتماد التقرير الميداني</th>
               </tr>
               <tr style="background:#f4f8fb;font-weight:800;">
-                <td style="border:1px solid #0f2942;padding:10px 12px 14px 12px;width:50%;">👤 معد التقرير (المراقب الميداني):<br><span style="color:#0d6e6e;">الاسم: ${moitEsc(st.inspectorName || '................................................................')}</span></td>
-                <td style="border:1px solid #0f2942;padding:10px 12px 14px 12px;width:50%;">🏛️ مدير مكتب الصناعة والتجارة بالمديرية:<br><span style="color:#0d6e6e;">الاسم: ${moitEsc(st.directorName || '................................................................')}</span></td>
+                <td style="border:1px solid #0f2942;padding:10px 12px 14px 12px;width:50%;">👤 معد التقرير (المراقب الميداني):<br><span style="color:#0d6e6e;">الاسم: ${moitEsc(st.inspectorName || '................................................................')}</span>${st.inspectorTitle?`<br>${moitEsc(st.inspectorTitle)}`:''}</td>
+                <td style="border:1px solid #0f2942;padding:10px 12px 14px 12px;width:50%;">🏛️ مدير مكتب الصناعة والتجارة بالمديرية:<br><span style="color:#0d6e6e;">الاسم: ${moitEsc(st.directorName || '................................................................')}</span>${st.directorStamp?`<br>${moitEsc(st.directorStamp)}`:''}</td>
               </tr>
             </table>
           </div>`
@@ -5767,6 +5767,95 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
 
       // BEGIN V5472_PAGINATION — measure actual DOM, not a fixed number of pages.
+      // Single isolated stylesheet for measuring, capture, preview and print.
+      // In particular the application's @media(max-width:768px) table font
+      // override must never participate in report layout.
+      const DISTRICT_PDF_CSS = `
+        @page { size:A4 portrait; margin:0; }
+        *,*::before,*::after { box-sizing:border-box; }
+        html,body { margin:0; padding:0; width:794px; background:#fff; font:12px/1.4 Tahoma,Arial,'Noto Sans Arabic','DejaVu Sans',sans-serif; color:#1e293b; }
+        html { overflow:hidden; }
+        body { overflow:visible; }
+        .moit-pdf-host { width:794px; margin:0; padding:0; }
+        .moit-pdf-page { break-inside:avoid; page-break-inside:avoid; text-align:right; }
+        .moit-pdf-page,.moit-pdf-page [style*="Cairo"] { font-family:Tahoma,Arial,'Noto Sans Arabic','DejaVu Sans',sans-serif !important; }
+        table { border-collapse:collapse; border-spacing:0; text-indent:0; }
+        th,td { overflow-wrap:anywhere; word-break:normal; vertical-align:middle; }
+        img { display:inline-block; max-width:100%; vertical-align:middle; }
+        .pdf-print-toolbar { background:#0f2942; color:#fff; padding:10px 18px; display:flex; align-items:center; justify-content:space-between; }
+        .pdf-print-toolbar button { font:inherit; padding:8px 12px; cursor:pointer; }
+        @media print {
+          html,body { overflow:visible !important; width:100%; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+          .pdf-print-toolbar { display:none !important; }
+          /* 794 CSS px is 0.30px wider than exact A4 at 96dpi.
+             Uniform 0.9995 scale in native print only fits the physical sheet. */
+          .moit-pdf-page { zoom:0.9995; }
+        }
+      `;
+      function districtPdfDocument(pages='',toolbar=false){
+        return '<!doctype html><html lang="ar" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>تقرير النزول الميداني</title><style>'+DISTRICT_PDF_CSS+'</style></head><body>'+(toolbar?'<div class="pdf-print-toolbar" dir="rtl"><strong>مكتب وزارة الصناعة والتجارة / العاصمة عدن</strong><button type="button">طباعة التقرير الآن</button></div>':'')+'<main class="moit-pdf-host">'+pages+'</main></body></html>';
+      }
+      function createDistrictPdfFrame(parent=document.body,visible=false){
+        const frame=document.createElement('iframe');
+        frame.className='moit-pdf-frame';frame.title='معاينة تقرير النزول الميداني';frame.setAttribute('scrolling','no');
+        if(!visible)frame.setAttribute('aria-hidden','true');
+        Object.assign(frame.style,{display:'block',width:'794px',minWidth:'794px',maxWidth:'none',height:'1122px',border:'0',margin:'0',background:'#fff',...(visible?{}:{position:'fixed',left:'0',top:'0',zIndex:'-9999',pointerEvents:'none'})});
+        parent.appendChild(frame);
+        try{
+          const d=frame.contentDocument;if(!d)throw Error('PDF_FRAME_UNAVAILABLE');
+          d.open();d.write(districtPdfDocument());d.close();
+          const host=d.querySelector('.moit-pdf-host');if(!host)throw Error('PDF_FRAME_HOST_MISSING');
+          return {frame,host,dispose:()=>frame.remove()};
+        }catch(err){frame.remove();throw err}
+      }
+      async function settleDistrictPdfAssets(d,root=d){
+        if(d.fonts)await d.fonts.ready;
+        for(const img of root.querySelectorAll('img')){
+          if(!img.getAttribute('src'))throw Error('PDF_IMAGE_MISSING');
+          if(img.decode)await img.decode();
+          if(!img.naturalWidth||!img.naturalHeight)throw Error('PDF_IMAGE_INVALID');
+        }
+      }
+      function districtPdfCaptureSignature(page){
+        const base=page.getBoundingClientRect(),win=page.ownerDocument.defaultView;
+        return Array.from(page.querySelectorAll('*'),(n,i)=>{
+          const r=n.getBoundingClientRect(),c=win.getComputedStyle(n);
+          return {i,tag:n.tagName,row:n.closest('tr')?.className||'',rect:[r.left-base.left,r.top-base.top,r.width,r.height],style:[c.fontFamily,c.fontSize,c.fontWeight,c.lineHeight,c.boxSizing,c.direction,c.whiteSpace,c.borderCollapse]};
+        });
+      }
+      function compareDistrictPdfCapture(before,after){
+        if(before.length!==after.length)return {code:'node-count',before:before.length,after:after.length};
+        for(let i=0;i<before.length;i++){
+          const a=before[i],b=after[i];
+          if(a.tag!==b.tag||a.style.some((v,j)=>v!==b.style[j])||a.rect.some((v,j)=>Math.abs(v-b.rect[j])>1)){
+            return {code:'layout-drift',index:i,tag:a.tag,row:a.row,before:a,after:b};
+          }
+        }
+        return null;
+      }
+      async function captureDistrictPdfPage(page,index){
+        const d=page.ownerDocument,win=d.defaultView;
+        await settleDistrictPdfAssets(d,page);
+        const initial=districtPdfGeometry(page);
+        if(!initial.ok)throw Error('PDF_CAPTURE_OVERFLOW page='+index+' '+JSON.stringify(initial));
+        const before=districtPdfCaptureSignature(page);
+        let cloneValidated=false;
+        const canvas=await html2canvas(page,{
+          scale:2,useCORS:false,width:794,height:1122,windowWidth:win.innerWidth,windowHeight:win.innerHeight,
+          x:0,y:0,scrollX:0,scrollY:0,backgroundColor:'#fff',logging:false,
+          onclone:async (cloned,element)=>{
+            await settleDistrictPdfAssets(cloned,element);
+            const layout=districtPdfGeometry(element);
+            const drift=compareDistrictPdfCapture(before,districtPdfCaptureSignature(element));
+            if(!layout.ok||drift)throw Error('PDF_CLONE_MISMATCH page='+index+' '+JSON.stringify({layout,drift}));
+            cloneValidated=true;
+          }
+        });
+        if(!cloneValidated)throw Error('PDF_CLONE_NOT_VALIDATED page='+index);
+        if(canvas.width!==1588||canvas.height!==2244)throw Error('PDF_RASTER_DIMENSIONS page='+index);
+        return canvas;
+      }
+
       // A4 layout has fixed, independent physical regions. Footer text and font
       // reflow cannot reduce the already allocated body height.
       function districtPdfGeometry(p,safety=20){
@@ -5803,7 +5892,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         if(d.fonts){
           // Resolve all used weights, including Arabic glyphs, before measuring.
           const sample='العربية تقرير ميداني 0123456789';
-          await Promise.allSettled([400,600,700,800,900].map(w=>d.fonts.load(w+' 12px Cairo',sample)));
+          await Promise.allSettled([400,600,700,800,900].map(w=>d.fonts.load(w+' 12px Tahoma, Arial, sans-serif',sample)));
           await d.fonts.ready;
         }
         const imageNodes=Array.from(source.querySelectorAll('img'));
@@ -5991,22 +6080,14 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         return pages.map(p=>p.outerHTML);
       }
       async function buildMeasuredDistrictPages(snapshot=null,mount=null){
-        const own=!mount, host=mount||document.createElement('div');
-        if(own){Object.assign(host.style,{position:'fixed',left:'0',top:'0',width:'794px',zIndex:'-9999',background:'#fff',overflow:'visible'});host.setAttribute('dir','ltr');document.body.append(host)}
+        const own=!mount,isolated=own?createDistrictPdfFrame():null,host=mount||isolated.host;
         try{
+          if(!host.classList.contains('moit-pdf-host'))throw Error('PDF_NON_ISOLATED_HOST');
           const source=buildFourA4PagesArray(snapshot);
-          // Reflow from the immutable source if final browser layout has
-          // changed after measurement. Never crop or reduce font size.
-          for(const reserve of [20,36,56]){
-            host.replaceChildren();
-            try{return await paginateDistrictPdf(source,host,reserve)}
-            catch(err){
-              if(!/^PDF_FINAL_OVERFLOW\b/.test(String(err.message))||reserve===56)throw err;
-              console.warn('PDF_LAYOUT_REPACK',reserve,String(err.message));
-            }
-          }
-          throw Error('PDF_LAYOUT_UNAVAILABLE');
-        }finally{if(own)host.remove()}
+          host.replaceChildren();
+          // The fixed isolated layout replaces the previous margin escalation.
+          return await paginateDistrictPdf(source,host,20);
+        }finally{if(own)isolated.dispose()}
       }
       // END V5472_PAGINATION
       async function getA4ReportInnerHtml() {
@@ -6073,80 +6154,47 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           triggerBtn.disabled = true;
         }
 
-        const prevHtmlDir = document.documentElement.getAttribute('dir') || 'rtl';
-        let mountBox=null;
+        let isolated=null;
         try {
-        mountBox = document.createElement('div');
-        mountBox.setAttribute('dir', 'ltr');
-        mountBox.style.position = 'fixed';
-        mountBox.style.top = '0px';
-        mountBox.style.left = '0px';
-        mountBox.style.width = '794px';
-        mountBox.style.zIndex = '-9999';
-        mountBox.style.background = '#ffffff';
-        mountBox.style.overflow = 'visible';
-        document.body.appendChild(mountBox);
-          // The measurement host is LTR; the report itself stays RTL.
-
-          const pagesHtml = await buildMeasuredDistrictPages(snapshot,mountBox);
-          const jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-
-          if (typeof html2canvas !== 'undefined' && jsPDFCtor) {
-            const pdf = new jsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-            for (let i = 0; i < pagesHtml.length; i++) {
-              mountBox.innerHTML = MoitClosure.safeReportHtml(pagesHtml[i],document);
-              const pageEl = mountBox.firstElementChild;
-              if(document.fonts)await document.fonts.ready;
-              for(const img of (pageEl.querySelectorAll?.('img')||[]))if(img.decode)await img.decode();
-              const captureLayout=districtPdfGeometry(pageEl);
-              if(!captureLayout.ok)throw Error('PDF_CAPTURE_OVERFLOW page='+ (i+1)+' '+JSON.stringify(captureLayout));
-              const canvas = await html2canvas(pageEl, {
-                scale: 2,
-                useCORS: true,
-                width: 794,
-                height: 1122,
-                windowWidth: 794,
-                windowHeight: 1122,
-                x: 0,
-                y: 0,
-                scrollX: 0,
-                scrollY: 0,
-                backgroundColor: '#ffffff',
-                logging: false,
-                onclone: (cloned, element) => {
-                  const layout=districtPdfGeometry(element);
-                  if(!layout.ok)throw Error('PDF_CLONED_OVERFLOW page='+ (i+1)+' '+JSON.stringify(layout));
-                }
-              });
-              const imgData = canvas.toDataURL('image/jpeg', 0.98);
-              if (i > 0) pdf.addPage();
-              pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+          if(typeof html2canvas==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
+          const jsPDFCtor=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF;
+          if(!jsPDFCtor&&typeof html2pdf==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
+          isolated=createDistrictPdfFrame();
+          const mount=isolated.host;
+          const pagesHtml=await buildMeasuredDistrictPages(snapshot,mount);
+          // Detach and reuse the verified nodes, not a new serialization in the
+          // application's responsive document. Capture one page at a time.
+          const pages=Array.from(mount.children);
+          if(!pages.length||pages.length!==pagesHtml.length)throw Error('PDF_PAGE_PLAN_MISMATCH');
+          mount.replaceChildren();
+          let pdf=jsPDFCtor?new jsPDFCtor({orientation:'portrait',unit:'mm',format:'a4'}):null;
+          for(let i=0;i<pages.length;i++){
+            mount.replaceChildren(pages[i]);
+            const canvas=await captureDistrictPdfPage(pages[i],i+1);
+            if(!pdf){
+              // html2pdf is allowed only as a PDF constructor for an already
+              // validated raster, never as an independent HTML layout engine.
+              pdf=await html2pdf().set({margin:0,image:{type:'jpeg',quality:0.98},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(canvas,'canvas').toPdf().get('pdf');
+              if(!pdf||pdf.getNumberOfPages()!==1)throw Error('PDF_FALLBACK_PAGE_COUNT');
+            }else{
+              if(i>0)pdf.addPage();
+              pdf.addImage(canvas.toDataURL('image/jpeg',0.98),'JPEG',0,0,210,297);
             }
-            await pdf.save(fname,{returnPromise:true});
-            showToast(`تم طلب تنزيل ملف PDF (${fname})`, '📄');
-            return true;
-          } else if (typeof html2pdf !== 'undefined') {
-            mountBox.innerHTML = MoitClosure.safeReportHtml(pagesHtml.join(''),document);
-            const opt = {
-              margin: 0,
-              filename: fname,
-              image: { type: 'jpeg', quality: 0.98 },
-              html2canvas: { scale: 2, useCORS: true, width: 794, windowWidth: 794, x: 0, y: 0, scrollX: 0, scrollY: 0 },
-              jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-              pagebreak: { mode: ['css', 'legacy'] }
-            };
-            await html2pdf().set(opt).from(mountBox).save();
-            showToast(`تم طلب تنزيل ملف PDF (${fname})`, '📄');
-            return true;
           }
-          throw Error('PDF_ENGINE_UNAVAILABLE');
+          if(pdf.getNumberOfPages()!==pages.length)throw Error('PDF_OUTPUT_PAGE_COUNT');
+          const size=pdf.internal.pageSize;
+          if(Math.abs(size.getWidth()-210)>0.2||Math.abs(size.getHeight()-297)>0.2)throw Error('PDF_OUTPUT_PAGE_SIZE');
+          const bytes=pdf.output('arraybuffer');
+          if(!(bytes.byteLength>100&&new Uint8Array(bytes,0,5).join(',')==='37,80,68,70,45'))throw Error('PDF_OUTPUT_INVALID');
+          await pdf.save(fname,{returnPromise:true});
+          showToast(`تم طلب تنزيل ملف PDF (${fname})`, '📄');
+          return true;
         } catch (err) {
           console.error('PDF_EXPORT_FAILED',String(err?.message||err));
           showToast(snapshot?'تعذر إنشاء PDF؛ التقرير المعتمد لا يحتاج إعادة إرسال':'تعذر إنشاء PDF، يمكنك استخدام الطباعة الرسمية', '⚠️');
           return false;
         } finally {
-          document.documentElement.setAttribute('dir', prevHtmlDir);
-          if (mountBox?.parentNode) mountBox.parentNode.removeChild(mountBox);
+          if(isolated)isolated.dispose();
           if (triggerBtn) {
             triggerBtn.innerHTML = origHtml;
             triggerBtn.disabled = originalDisabled;
@@ -6160,135 +6208,54 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       const printPreviewModal = document.getElementById('printPreviewModal');
       const printPreviewSheet = document.getElementById('printPreviewSheet');
 
-      function executeDirectPrint() {
-        document.body.classList.add('print-modal-open');
-        try {
-          window.focus();
-          window.print();
-        } catch (err) {}
+      let districtPreview=null,previewBuilding=false;
+      function closeDistrictPreview(){
+        if(districtPreview){districtPreview.dispose();districtPreview=null}
+        printPreviewModal.classList.add('hidden');printPreviewModal.classList.remove('flex');
+        document.body.classList.remove('print-modal-open');
       }
-
+      function executeDirectPrint() {
+        if(!districtPreview)return;
+        try{
+          const win=districtPreview.frame.contentWindow;
+          win.focus();win.print();
+        }catch(err){showToast('تعذرت الطباعة؛ استخدم تنزيل PDF', '⚠️')}
+      }
       document.getElementById('printFormBtn').addEventListener('click', async () => {
-        try{printPreviewSheet.innerHTML = MoitClosure.safeReportHtml(await getA4ReportInnerHtml(),document)}catch(err){showToast('تعذر تجهيز صفحات التقرير كاملة؛ أعد المحاولة', '⚠️');return}
-        printPreviewModal.classList.remove('hidden');
-        printPreviewModal.classList.add('flex');
-        document.body.classList.add('print-modal-open');
-        showToast('تم فتح معاينة الطباعة الرسمية بحجم A4 — اضغط «طباعة الآن» أو «تنزيل PDF»', '🖨️');
-        setTimeout(() => {
+        if(previewBuilding)return;
+        previewBuilding=true;
+        try{
+          closeDistrictPreview();
+          printPreviewModal.classList.remove('hidden');printPreviewModal.classList.add('flex');
+          districtPreview=createDistrictPdfFrame(printPreviewSheet,true);
+          const pages=await buildMeasuredDistrictPages(null,districtPreview.host);
+          districtPreview.frame.style.height=(pages.length*1122)+'px';
+          await settleDistrictPdfAssets(districtPreview.host.ownerDocument,districtPreview.host);
+          if(Array.from(districtPreview.host.children).some(p=>!districtPdfGeometry(p).ok))throw Error('PDF_PREVIEW_OVERFLOW');
+          showToast('تم فتح معاينة الطباعة الرسمية بحجم A4', '🖨️');
           executeDirectPrint();
-        }, 300);
+        }catch(err){closeDistrictPreview();showToast('تعذر تجهيز صفحات التقرير كاملة؛ أعد المحاولة','⚠️')}
+        finally{previewBuilding=false}
       });
-
-      document.getElementById('triggerBrowserPrintBtn').addEventListener('click', () => {
-        executeDirectPrint();
-      });
-
+      document.getElementById('triggerBrowserPrintBtn').addEventListener('click', executeDirectPrint);
       document.getElementById('downloadPdfFromPrintModalBtn').addEventListener('click', () => {
         exportA4PdfFile(document.getElementById('downloadPdfFromPrintModalBtn'));
       });
-
       document.getElementById('openStandalonePrintTabBtn').addEventListener('click', async () => {
-        const st = collectFullFormState(false);
-        // Reserve the tab while still inside the user's click gesture.
         const printTab=window.open('about:blank','_blank');
-        if(!printTab){showToast('يرجى السماح بفتح نافذة الطباعة', '⚠️');return}
-        try{printTab.opener=null}catch(_){}
-        let pagesHtml;try{pagesHtml=(await buildMeasuredDistrictPages()).join('')}catch(err){printTab.close();showToast('تعذر تجهيز صفحات التقرير كاملة', '⚠️');return}
-        const fullHtml = `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>تقرير النزول الميداني - ${moitEsc(st.directorate || 'العاصمة عدن')}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    @page { size: A4 portrait; margin: 0; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 18px 0 36px 0;
-      background: #e2e8f0;
-      font-family: 'Cairo', 'Tahoma', 'Arial', sans-serif;
-      color: #1e293b;
-      direction: rtl;
-    }
-    .top-bar {
-      width: 794px;
-      max-width: 96%;
-      margin: 0 auto 14px auto;
-      background: #0f2942;
-      color: #ffffff;
-      padding: 10px 16px;
-      border-radius: 12px;
-      border: 1.5px solid #c59b27;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      box-shadow: 0 8px 20px rgba(15, 41, 66, 0.22);
-    }
-    .print-action-btn {
-      background: #0ea5e9;
-      color: #0f172a;
-      border: none;
-      border-radius: 10px;
-      padding: 7px 18px;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .print-action-btn:hover { background: #38bdf8; }
-    .a4-single-page:not(.moit-pdf-page) {
-      width: 794px !important;
-      max-width: 96% !important;
-      margin: 0 auto 20px auto !important;
-      background: #ffffff !important;
-      box-shadow: 0 12px 30px rgba(15, 41, 66, 0.16);
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-    }
-    @media print {
-      body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-      .no-print { display: none !important; }
-      .a4-single-page:not(.moit-pdf-page) {
-        width: 210mm !important;
-        max-width: 210mm !important;
-        height: 296mm !important;
-        max-height: 296mm !important;
-        padding: 9mm 10mm !important;
-        margin: 0 !important;
-        border: none !important;
-        border-radius: 0 !important;
-        box-shadow: none !important;
-        overflow: hidden !important;
-        page-break-inside: avoid !important;
-      }
-      .a4-single-page:not(.moit-pdf-page) table { width: 100% !important; table-layout: fixed !important; }
-      .a4-single-page:not(.moit-pdf-page) th, .a4-single-page:not(.moit-pdf-page) td { padding-top: 3.5px !important; padding-bottom: 4.5px !important; font-size: 9pt !important; line-height: 1.25 !important; }
-    }
-  </style>
-</head>
-<body>
-  <div class="top-bar no-print">
-    <div style="font-size:13px;font-weight:800;">🏛️ مكتب وزارة الصناعة والتجارة / العاصمة عدن – معاينة الطباعة (A4)</div>
-    <button class="print-action-btn" onclick="window.print()">🖨️ طباعة التقرير الآن</button>
-  </div>
-  ${pagesHtml}
-  <script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script>
-</body>
-</html>`;
-        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        printTab.location.replace(url);
-        setTimeout(()=>URL.revokeObjectURL(url),60000);
-        showToast('تم فتح التقرير في نافذة مستقلة بمقاس A4 منسق', '🌐');
+        if(!printTab){showToast('يرجى السماح بفتح نافذة الطباعة','⚠️');return}
+        try{
+          const pages=(await buildMeasuredDistrictPages()).join('');
+          const d=printTab.document;
+          d.open();d.write(districtPdfDocument(pages,true));d.close();
+          try{printTab.opener=null}catch(_){}
+          await settleDistrictPdfAssets(d);
+          if(Array.from(d.querySelectorAll('.moit-pdf-page')).some(p=>!districtPdfGeometry(p).ok))throw Error('PDF_STANDALONE_OVERFLOW');
+          d.querySelector('.pdf-print-toolbar button').addEventListener('click',()=>printTab.print());
+          printTab.focus();printTab.print();
+        }catch(err){printTab.close();showToast('تعذر تجهيز صفحات التقرير كاملة','⚠️')}
       });
-
-      document.getElementById('closePrintModalBtn').addEventListener('click', () => {
-        printPreviewModal.classList.add('hidden');
-        printPreviewModal.classList.remove('flex');
-        document.body.classList.remove('print-modal-open');
-      });
+      document.getElementById('closePrintModalBtn').addEventListener('click', closeDistrictPreview);
 
       // CSV Export button
       document.getElementById('exportCsvBtn').addEventListener('click', () => {
