@@ -11,7 +11,7 @@ function build(id,legacy=false){
  const d=Object.fromEntries(core.map(p=>[p,fs.readFileSync(path.join(dist,p))]));
  for(const p of ['index.html','ops.html'])d[p]=Buffer.from('<!doctype html><html><head><meta name="moit-build-id" content="'+id+'"><script src="./auto-update-v54.js?moit_build='+id+'"></script></head><body><input id="draft"><div id="value">'+id+'</div></body></html>');
  d['analytics-v54.js']=Buffer.from('window.fixtureBuild="'+id+'";');d['auto-update-v54.js']=Buffer.from(legacy?oldUpdater:newUpdater);
- d['sw.js']=Buffer.from((legacy?oldWorker:newWorker).replaceAll('__MOIT_BUILD_ID__',id));
+ d['sw.js']=Buffer.from(legacy?oldWorker.replaceAll('__MOIT_BUILD_ID__',id):newWorker);
  d['moit-build.json']=Buffer.from(JSON.stringify({id,files:Object.fromEntries(core.map(p=>[p,hash(d[p])]))}));return d;
 }
 let state,checks=[],failures=[];
@@ -29,7 +29,7 @@ async function run(name,engine,origin){
  const set=(id,bad=null)=>{state.files=build(id);state.corrupt=bad};
  const asset=(p,id)=>p.evaluate(async id=>(await fetch('/analytics-v54.js?moit_build='+id)).text(),id);
  const open=async(c,p='/')=>{const x=await c.newPage();const response=await x.goto(origin+p,{waitUntil:'load',timeout:25000});console.log('NAV',name,p,'build',await meta(x),'viaWorker',response?.fromServiceWorker());return x};
- const workerId=async page=>page.evaluate(()=>new Promise(resolve=>{const w=navigator.serviceWorker.controller;if(!w)return resolve(null);const ch=new MessageChannel(),timer=setTimeout(()=>{ch.port1.close();resolve(null)},500);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();resolve(e.data?.build||null)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2])}));
+ const workerId=async page=>page.evaluate(()=>new Promise(resolve=>{const w=navigator.serviceWorker.controller;if(!w)return resolve(null);const ch=new MessageChannel(),timer=setTimeout(()=>{ch.port1.close();resolve(null)},500);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();resolve(e.data?.worker||null)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2])}));
  const awaitWorker=async(page,id)=>{const until=Date.now()+20000;let actual;do{actual=await workerId(page);if(actual===id)return;await pause(100)}while(Date.now()<until);assert.equal(actual,id,name+' controller identity did not converge')};
  try{
  state={files:build(OLD,true),corrupt:null,posts:0};browser=await engine.launch({headless:true});const c=await browser.newContext();
@@ -41,15 +41,17 @@ async function run(name,engine,origin){
  for(let i=0;i<20&&!state.posts;i++)await pause(50);check(state.posts===1,'delayed synthetic save started');
  const id='1111111111111111';set(id);await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
  await a.waitForFunction(async id=>{const r=await navigator.serviceWorker.getRegistration();const x=await caches.match(location.origin+'/__moit_internal__/latest',{cacheName:'moit-aden-update-meta-v2'});return r.active?.state==='activated'&&!!x&&(await x.json()).id===id},id,{timeout:25000});
- await awaitWorker(a,id);await awaitWorker(other,id);
- check(await workerId(a)===id&&await workerId(other)===id,'verified new worker controls both old documents without reload');
- const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)===id,'new page actually controlled by new worker');
+ await awaitWorker(a,'silent-v3');await awaitWorker(other,'silent-v3');
+ check(await workerId(a)==='silent-v3'&&await workerId(other)==='silent-v3','verified new worker controls both old documents without reload');
+ const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v3','new page actually controlled by new worker');
  check(await a.locator('#draft').inputValue()==='legacy dirty'&&await other.locator('#draft').inputValue()==='ops dirty','legacy dirty forms preserved');check((await asset(a,OLD)).includes(OLD),'legacy versioned resource retained');
  await a.waitForFunction(()=>window.saveResult==='OK');check(state.posts===1,'delayed POST completed exactly once');
  check(await n.evaluate(()=>localStorage.getItem('report'))==='protected'&&await a.evaluate(()=>sessionStorage.getItem('draft'))==='session','localStorage and sessionStorage preserved');
  check(await n.evaluate(()=>new Promise(r=>{const q=indexedDB.open('report-db',1);q.onsuccess=()=>{const x=q.result.transaction('records').objectStore('records').get('a');x.onsuccess=()=>{q.result.close();r(x.result)}}}))==='evidence','IndexedDB preserved');
- await n.locator('#draft').fill('new dirty');await n.evaluate(()=>{window.sessionSentinel=123});
- for(let i=2;i<=6;i++){const v=String(i).repeat(16);set(v);const x=await open(c);check(await meta(x)===v,'navigation latest '+v);check((await asset(n,id)).includes(id),'older versioned asset '+v);check(await n.evaluate(()=>window.sessionSentinel)===123&&await n.locator('#draft').inputValue()==='new dirty','no forced reload '+v);await x.close()}
+ await n.locator('#draft').fill('new dirty');await n.evaluate(()=>{window.sessionSentinel=123;window.controllerChanges=0;navigator.serviceWorker.addEventListener('controllerchange',()=>window.controllerChanges++)});
+ const workerHash=hash(state.files['sw.js']);
+ for(let i=2;i<=6;i++){const v=String(i).repeat(16);set(v);check(hash(state.files['sw.js'])===workerHash,'unchanged worker bytes '+v);const x=await open(c);check(await meta(x)===v,'navigation latest '+v);check((await asset(n,id)).includes(id),'older versioned asset '+v);check(await n.evaluate(()=>window.sessionSentinel)===123&&await n.locator('#draft').inputValue()==='new dirty','no forced reload '+v);await x.close()}
+ check(await n.evaluate(()=>window.controllerChanges)===0,'five rapid application releases did not replace controller');
  set('7777777777777777','analytics-v54.js');let x=await open(c,'/ops.html');check(await meta(x)==='6666666666666666','corrupt build rejected, last verified fallback');await x.close();
  await c.setOffline(true);x=await open(c,'/ops.html');check(await meta(x)==='6666666666666666','offline navigation fallback');await x.close();await c.setOffline(false);
  set('8888888888888888');x=await open(c,'/ops.html');check(await meta(x)==='8888888888888888','reconnect latest verified build');await x.close();
