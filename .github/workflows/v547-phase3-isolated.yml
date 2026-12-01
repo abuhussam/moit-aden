@@ -1,0 +1,39 @@
+name: v54.7 isolated release acceptance
+on:
+  push:
+    branches: [feature/v54.7-ai-orchestration-preflight]
+    paths: ['.github/workflows/v547-phase3-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Execute complete hosting build and all regression suites
+        run: |
+          set -o pipefail
+          bash prepare-hosting.sh | tee phase3-build.log
+      - name: Install exact browser test dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174
+          npx playwright install --with-deps chromium firefox
+      - name: Real PDF.js and UI release gate
+        run: |
+          set -o pipefail
+          node tests/phase3-release-browser.cjs | tee phase3-browser.log
+      - name: Save evidence and public build only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v547-isolated-release-evidence
+          path: |
+            phase3-build.log
+            phase3-browser.log
+            hosting-dist/
+          if-no-files-found: warn
+          retention-days: 5
