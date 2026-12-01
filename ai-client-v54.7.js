@@ -12,7 +12,8 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     const promise=(async()=>{
       const r=await post({action:'ai_capabilities_v547'},8000);
       if(!current())throw error('CANCELLED','تغيرت الجلسة');
-      if(r?.code==='UNKNOWN_ACTION')return false;
+      // The exact v54.2 dispatcher rejects unknown directorate actions at its admin-only gate.
+      if(r?.code==='UNKNOWN_ACTION'||scope&&scope!=='ADMIN'&&r?.code==='FORBIDDEN'&&r.error==='يتطلب تصريح غرفة العمليات')return false;
       if(r?.status==='success'&&r.contract==='v54.7'&&typeof r.enabled==='boolean')return r.enabled;
       throw error(r?.code||'AI_CAPABILITY_UNKNOWN','تعذر التحقق من عقد الجدولة؛ لم يرسل طلب توليد');
     })();
@@ -21,13 +22,14 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
   }
   async function run(payload,opt){
     const {session,current,sameSession=current,scope='',legacy,attest=()=>false,onState=()=>{},onCapacity=()=>{}}=opt;
-    const strict=await capabilities(session,current,scope);
+    const strict=await capabilities(session,sameSession,scope);
     if(!current())throw error('CANCELLED','ألغيت المهمة');
     if(!strict)return legacy();
     if(!await attest()||!current())throw error('PRIVACY_REQUIRED','يلزم مصدر عام منقح ومصرح به');
     const id='AI-'+clock()+'-'+uuid(),end=clock()+Math.min(115000,Math.max(3000,opt.timeoutMs||65000));
     const envelope={...payload,aiRequestId:id,aiDataClass:'PUBLIC_REDACTED',aiPrivacyConfirmed:true};
     const matches=r=>r&&r.aiRequestId===id&&(r.aiJobId==null||r.aiJobId===envelope.aiJobId)&&(r.aiPageId==null||r.aiPageId===envelope.aiPageId);
+    const matchesResult=r=>matches(r)&&(r.aiJobId??null)===(envelope.aiJobId??null)&&(r.aiPageId??null)===(envelope.aiPageId??null);
     let sent=false,statusOnly=false;
     const cancel=async()=>{if(sent&&sameSession())try{await post({action:'ai_cancel_v547',aiRequestId:id},4000);}catch(_){}};
     const guard=async()=>{if(!current()){await cancel();throw error('CANCELLED','ألغيت المهمة؛ قد يستمر الطلب المقبول',sent);}};
@@ -41,7 +43,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
         await guard();
         if(statusOnly){
           if(r?.status!=='success'||!matches(r))throw error('AI_RESULT_UNKNOWN','تعذر التحقق من حالة الطلب',true);
-          if(r.state==='COMPLETED'&&matches(r.result))r=r.result;
+          if(r.state==='COMPLETED'&&matchesResult(r.result))r=r.result;
           else if(r.state==='RUNNING'){onState('RUNNING');await sleep(Math.min(1500,Math.max(0,end-clock())));continue;}
           else throw error('AI_RESULT_UNKNOWN','نتيجة الطلب غير مؤكدة أو غير متاحة؛ لا تعِد الإرسال',true);
         }
@@ -50,7 +52,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
           throw error('AI_RESULT_UNKNOWN','هوية الرد غير مطابقة؛ لا تعِد التوليد',true);
         }
         if(r.ocrQuotaVerified===true&&Number.isSafeInteger(r.ocrWorkerLimit)&&r.ocrWorkerLimit>=1&&r.ocrWorkerLimit<=9)onCapacity(r.ocrWorkerLimit);
-        if(r.status==='success'&&typeof r.text==='string'&&r.text){onState('COMPLETED');return r;}
+        if(r.status==='success'&&typeof r.text==='string'&&r.text){if(!matchesResult(r))throw error('AI_RESULT_UNKNOWN','هوية الصفحة أو المهمة غير مطابقة',true);onState('COMPLETED');return r;}
         if(r.code==='AI_IN_PROGRESS'){statusOnly=true;onState('RUNNING');continue;}
         if(!statusOnly&&r.code==='AI_QUEUE_BUSY'&&r.retrySafe===true){
           const hint=r.retryAfterMs;
