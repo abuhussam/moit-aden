@@ -3972,7 +3972,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         });
       }
 
-      document.getElementById('sendToGsBtn').addEventListener('click', () => moitWithOutboxLock(async () => {
+      document.getElementById('sendToGsBtn').addEventListener('click', async () => {
+        return moitWithOutboxLock(async () => {
         if(window.__moitDirectSubmitBusy||_outboxSyncRunning||window.__moitOutboxCancelling)return;
         window.__moitDirectSubmitBusy=true;
         try {
@@ -4249,7 +4250,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           btn.disabled = false;
         }
         } finally { window.__moitDirectSubmitBusy=false; }
-      }));
+        });
+      });
 
 
       // =========================================================================

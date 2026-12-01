@@ -65,3 +65,5 @@ jobs:
             pdf-acceptance/
           retention-days: 7
           if-no-files-found: warn
+
+# Acceptance retry: preserve the existing PDF source gate's event-handler boundary.
