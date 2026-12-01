@@ -8947,7 +8947,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const safe = j.schedulerVersion === 'v54.2-p1' && j.retrySafe === true && ['AI_QUEUE_BUSY','AI_IN_PROGRESS','DISCOVERY_BUSY'].includes(lastCode);
           const terminal=()=>{const e=moitOcrError542(lastCode,j.error||'تعذر قراءة المستند');const ms=MoitAdaptive55.responseDelay(j,lastCode,requestId,context.jobId,context.pageId);if(ms!==null)e.autoRetryMs=ms;return e;};
           if (!safe || poll === 6) throw terminal();
-          const delay = Math.max(1000,Math.min(8000,Number(j.retryAfterMs)||1500));
+          // Never shorten a documented server cooldown. An invalid hint is not an authorization to poll.
+          const hint = j.retryAfterMs;
+          if (hint != null && (typeof hint !== 'number' || !Number.isFinite(hint) || hint < 0)) throw terminal();
+          const delay = Math.max(1000,hint ?? 1500);
           if (performance.now()-started+delay+1000>=timeoutMs) throw terminal();
           const wt=performance.now(); await new Promise(r=>setTimeout(r,delay)); waitMs+=performance.now()-wt;
         }
