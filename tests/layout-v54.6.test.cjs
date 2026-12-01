@@ -11,7 +11,15 @@ function acceptance(html,ops,updater){
   ok(head.includes('#moitBuildBadge { display: none !important; }'),name+' old badge suppressed');
   for(const m of h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);
  }
- ok(updater.includes('badge.hidden=true')&&updater.includes('display:none!important'), 'build badge invisible');
+ // Assert the absence of visible update UI, not the old hidden-element implementation.
+ {
+ let uiWrites=0, registrations=0;
+ const sw={controller:{postMessage(){}},register:async()=>{registrations++;return {update:async()=>{}}},addEventListener(){}};
+ const doc={readyState:'complete',querySelector:k=>{if(k==='meta[name="moit-build-id"]')return {content:'0123456789abcdef'};uiWrites++;return null},addEventListener(){},createElement(){uiWrites++;throw Error('Unexpected update UI')},get body(){uiWrites++;throw Error('Unexpected update UI')}};
+ const win={addEventListener(){}};
+ new Function('navigator','document','window','location','setInterval',updater)({serviceWorker:sw,onLine:true},doc,win,{protocol:'https:',hostname:'moit.test'},()=>{});
+ ok(registrations===1&&uiWrites===0&&!/moitBuildBadge|moitSwUpdateBar|moitSwUpdateLock/.test(updater),'no version badge or update overlay created by updater');
+ }
  const start=ops.indexOf('    function showOpsHudPeek('),end=ops.indexOf('    function initOpsHudTelemetryTabs(',start);
  ok(start>=0&&end>start,'real popover functions');
  let visible=false,mobile=false;
