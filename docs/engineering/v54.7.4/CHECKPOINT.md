@@ -8,3 +8,8 @@ Scope: ops.html admin panel only; authoritative PIN status, no raw PIN fallback,
 Pre-commit V8: v54.7.4 contract PASS; parsed scripts: 2; 13 assertions passed against candidate source using assertion adapter. Browser, full regression, deployed backend and package SHA256 NOT RUN. Synthetic only, no production requests. Protected blobs: index.html 4aeb1519657d6ff0aa7167f5fb4b5f1900ee010f; sw.js b2eed8d10223f78b792a6038e00a8b646ba4f06a; ai-client-v54.7.js 32b75202a0492c5870685d0b1fb444af7934f121; analytics-v54.js 009e38e7fa90a15ee72c44f28fd4af0c9a4270e6; auto-update-v54.js 875b3b6fff95f9b2aae23309477a83c59f45ee5f; firebase.json d28ef756fbef415cd586e5531eb111d31e3ec12b.
 
 Next: full browser and regression acceptance on exact branch head; deployed backend read-only verification by owner; no merge without explicit approval. Rollback: discard branch; main unchanged.
+
+## Lifecycle checkpoint
+v54.7.4 contract PASS; parsed scripts: 2
+v54.7.4 lifecycle PASS: deduplication, stale response, timeout, failure, auth and write no-retry
+38 cumulative V8 assertion checks on this candidate, including simulated deferred requests/timers and auth refusal; not a real-browser result. Added protection for late audit response and modal existence; explicit AUTH_REQUIRED/FORBIDDEN locks panel. CI and live validation still pending.

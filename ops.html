@@ -8212,7 +8212,7 @@ ${txt}`;
     let opsPinsReady=false,opsGeminiReady=false,opsGeminiSnapshot=null,opsGeminiToggleUnsupported=false;
     const opsAdminEl=id=>document.getElementById(id);
     function opsAdminContext(){return {epoch:opsAdminEpoch,token:window.__moitOpsToken};}
-    function opsAdminCurrent(c){return !!c.token&&c.token===window.__moitOpsToken&&c.epoch===opsAdminEpoch&&!opsAdminEl('opsPinsModal')?.classList.contains('hidden');}
+    function opsAdminCurrent(c){const modal=opsAdminEl('opsPinsModal');return !!modal&&!!c.token&&c.token===window.__moitOpsToken&&c.epoch===opsAdminEpoch&&!modal.classList.contains('hidden');}
     function opsAdminError(code){return Object.assign(new Error(code),{code});}
     function opsAdminMessage(e){
       return ({AUTH_REQUIRED:'يلزم تسجيل الدخول مجددًا',FORBIDDEN:'غير مصرح بهذا الإجراء',UNKNOWN_ACTION:'غير متاحة في إصدار الخادم الحالي',INVALID_RESPONSE:'تعذر التحقق من البيانات',TIMEOUT:'انتهت مهلة الاتصال بالخادم',INVALID_KEY:'مفتاح غير صالح أو مكرر',INVALID_PIN:'رمز غير صالح',SERVER_BUSY:'الخادم مشغول — أعد التحقق'})[e?.code]||'تعذر الاتصال أو تنفيذ الطلب — أعد التحقق';
@@ -8288,7 +8288,7 @@ ${txt}`;
       const job={context:c,promise:null};opsAdminJobs[group]=job;opsAdminButtons();
       job.promise=(async()=>{
         try{const j=await opsAdminRequest(action,fields,timeout);if(opsAdminCurrent(c))success(j);}
-        catch(e){if(opsAdminCurrent(c))failure(e);}
+        catch(e){if(opsAdminCurrent(c)){if(e.code==='AUTH_REQUIRED'||e.code==='FORBIDDEN'){showOpsLockOverlay();}else failure(e);}}
         finally{if(opsAdminJobs[group]===job){opsAdminJobs[group]=null;opsAdminButtons();}}
       })();
       return job.promise;
@@ -8637,7 +8637,7 @@ ${txt}`;
       const statusEl = document.getElementById('opsAuditStatusText');
       const locksWrap = document.getElementById('opsActiveLocksWrap');
       const locksList = document.getElementById('opsActiveLocksList');
-      if (!opsSessionAdminPin) return;
+      const adminContext=opsAdminContext();if (!opsSessionAdminPin||!opsAdminCurrent(adminContext)) return;
       if (statusEl) statusEl.textContent = '⏳ جارٍ سحب سجل التدقيق الأمني من Google Sheets...';
       try {
         const res = await fetch(getBakedUrl(), {
@@ -8650,6 +8650,7 @@ ${txt}`;
         const j = JSON.parse(raw);
         if (!j || j.status !== 'success') throw new Error(j?.error || 'تعذر قراءة سجل التدقيق');
 
+        if(!opsAdminCurrent(adminContext))return;
         const activeLocks = Array.isArray(j.activeLocks) ? j.activeLocks : [];
         if (locksWrap && locksList) {
           locksWrap.classList.toggle('hidden', activeLocks.length === 0);
@@ -8678,7 +8679,7 @@ ${txt}`;
         }
         if (statusEl) statusEl.textContent = `✅ تم تحميل آخر (${logs.length}) حدثاً أمنياً من ورقة سجل_التدقيق_الأمني.`;
       } catch (err) {
-        if (statusEl) statusEl.textContent = '⚠️ ' + explainOpsErrorSmart(err, 'تعذر سحب سجل التدقيق — أعد المحاولة');
+        if (opsAdminCurrent(adminContext)&&statusEl) statusEl.textContent = '⚠️ ' + explainOpsErrorSmart(err, 'تعذر سحب سجل التدقيق — أعد المحاولة');
       }
     }
 
