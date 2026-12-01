@@ -25,6 +25,7 @@ async function main(){
    const actions=[],errors=[];
    const token='fixture-session',syntheticKey='AQ.'+'S'.repeat(24);
    const pool=()=>({status:'success',count:keys.length,keys:keys.map((k,i)=>mode==='modern'?{idx:i,masked:k.masked,enabled:k.enabled!==false,keyRef:'fixture-ref-'+i}:{idx:i,masked:k.masked}),activeModel:'auto'});
+   const bounded=p=>{let t;return Promise.race([p,new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('synthetic request did not start')),15000);})]).finally(()=>clearTimeout(t));};
    const arm=()=>{let enter,release;const h={entered:new Promise(r=>enter=r),gate:new Promise(r=>release=r)};h.enter=enter;h.release=release;hold=h;return h;};
    await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
@@ -65,7 +66,7 @@ async function main(){
     await click('btnOpenOpsPins');check(await page.locator('#opsPinsModal').evaluate(e=>e.classList.contains('hidden')),'unauthenticated modal denied');
     await page.locator('#opsEntryPinInput').fill('2468');await click('opsEntryUnlockBtn');
     await page.waitForFunction(()=>window.__moitOpsToken==='fixture-session');
-    const pending=arm();await click('btnOpenOpsPins');await pending.entered;
+    const pending=arm();await click('btnOpenOpsPins');await bounded(pending.entered);
     await waitText('opsGeminiKeysBadge','جارٍ التحقق');
     const before=n('admin_get_gemini_keys');
     await page.evaluate(()=>{void loadOpsGeminiKeysPool();void loadOpsGeminiKeysPool();});
@@ -85,7 +86,7 @@ async function main(){
      mode='network';await click('opsGeminiRefresh542');await waitText('opsGeminiKeysStatus','تعذر الاتصال');await waitIdle();
      check(!(await page.locator('#opsGeminiRefresh542').isDisabled()),'refresh recovers on failure');
      mode='legacy';await click('opsGeminiRefresh542');await waitText('opsGeminiKeysBadge','1 مفتاح');await waitIdle();
-     const stale=arm();await click('opsGeminiRefresh542');await stale.entered;await click('opsPinsCloseBtn');stale.release();await waitIdle();
+     const stale=arm();await click('opsGeminiRefresh542');await bounded(stale.entered);await click('opsPinsCloseBtn');stale.release();await waitIdle();
      check(await page.locator('#opsGeminiKeysList').evaluate(e=>e.childElementCount===0),'closed panel rejects late data');
      check(await page.locator('#opsGeminiKeysBadge').innerText()==='لم يتم التحقق','closed panel clears count');
      await click('btnOpenOpsPins');await waitText('opsGeminiKeysBadge','1 مفتاح');await waitIdle();

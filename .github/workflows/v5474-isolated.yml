@@ -20,7 +20,16 @@ jobs:
         run: |
           set -euo pipefail
           base=cb02c2d3c9f6e0270a6a988606b64ee573163911
-          if git diff --name-only "$base" HEAD | grep -vE '^(ops\.html|tests/admin-(contract|lifecycle|browser)-v54\.7\.4\.(test\.)?cjs|docs/engineering/v54\.7\.4/CHECKPOINT\.md|\.github/workflows/v5474-isolated\.yml)
+          if git diff --name-only "$base" HEAD | grep -vE '^(ops\.html|tests/admin-(contract|lifecycle|browser)-v54\.7\.4\.(test\.)?cjs|docs/engineering/v54\.7\.4/CHECKPOINT\.md|\.github/workflows/v5474-isolated\.yml)$'; then exit 1; fi
+          for file in index.html analytics-v54.js closure-v54.js hybrid-v54.js ai-client-v54.7.js auto-update-v54.js sw.js manifest.json manifest-ops.json firebase.json prepare-hosting.sh; do
+            expected=$(git show "$base:$file" | sha256sum | cut -d' ' -f1)
+            actual=$(sha256sum "$file" | cut -d' ' -f1)
+            test "$expected" = "$actual"
+            printf '%s  %s\n' "$actual" "$file"
+          done | tee v5474-integrity.log
+          node tests/admin-contract-v54.7.4.test.cjs
+          node tests/admin-lifecycle-v54.7.4.test.cjs
+      - name: Full regression and hosting build
         run: |
           set -o pipefail
           bash prepare-hosting.sh | tee v5474-build.log
@@ -54,71 +63,6 @@ jobs:
           cp -a hosting-dist release-package/
           mkdir -p release-package/acceptance
           cp pdf-acceptance/results.json v5474-integrity.log v5474-admin.log v5474-build.log v5474-pdf.log v5474-regression.log v5474-update.log release-package/acceptance/
-          printf 'commit=%s\n' "$(git rev-parse HEAD)" > release-package/acceptance/provenance.txt
-          node -e 'console.log("build="+require("./hosting-dist/moit-build.json").id)' >> release-package/acceptance/provenance.txt
-          printf '%s\n' 'Public frontend package; private Apps Script is unchanged and not included. Production approval and visual review are separate gates.' >> release-package/acceptance/provenance.txt
-          (cd release-package && zip -q -r ../MOIT_Aden_v54.7.4_Public_RC.zip .)
-          unzip -tq MOIT_Aden_v54.7.4_Public_RC.zip
-          sha256sum MOIT_Aden_v54.7.4_Public_RC.zip | tee MOIT_Aden_v54.7.4_Public_RC.sha256
-      - name: Upload tested public package
-        uses: actions/upload-artifact@v4
-        with:
-          name: v5474-tested-public-package
-          path: |
-            MOIT_Aden_v54.7.4_Public_RC.zip
-            MOIT_Aden_v54.7.4_Public_RC.sha256
-          retention-days: 7
-          if-no-files-found: error
-      - name: Preserve evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: v5474-isolated-evidence
-          path: |
-            v5474-*.log
-            pdf-acceptance/
-            hosting-dist/
-          retention-days: 7
-          if-no-files-found: warn
-; then exit 1; fi
-          for file in index.html analytics-v54.js closure-v54.js hybrid-v54.js ai-client-v54.7.js auto-update-v54.js sw.js manifest.json manifest-ops.json firebase.json prepare-hosting.sh; do
-            expected=$(git show "$base:$file" | sha256sum | cut -d' ' -f1)
-            actual=$(sha256sum "$file" | cut -d' ' -f1)
-            test "$expected" = "$actual"
-            printf '%s  %s\n' "$actual" "$file"
-          done | tee v5474-integrity.log
-          node tests/admin-contract-v54.7.4.test.cjs
-          node tests/admin-lifecycle-v54.7.4.test.cjs
-      - name: Full regression and hosting build
-        run: |
-          set -o pipefail
-          bash prepare-hosting.sh | tee v5474-build.log
-      - name: Install pinned real-browser and PDF dependencies
-        run: |
-          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0
-          npx playwright install --with-deps chromium firefox
-          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
-      # Preserve prior PDF and UI gates; distinguish explicit history reads from unrelated startup reads with strict write rejection.
-      - name: Real A4 export and complete data validation
-        run: |
-          set -o pipefail
-          node tests/smart-pdf-browser.cjs | tee v5474-pdf.log
-      - name: Existing real frontend and PDF regression
-        run: |
-          set -o pipefail
-          node tests/phase3-release-browser.cjs | tee v5474-regression.log
-      - name: Real silent-update regression
-        run: |
-          set -o pipefail
-          node tests/silent-update-browser.cjs | tee v5474-update.log
-      - name: Package exact tested public frontend
-        run: |
-          set -euo pipefail
-          mkdir -p release-package
-          git archive HEAD | tar -x -C release-package
-          cp -a hosting-dist release-package/
-          mkdir -p release-package/acceptance
-          cp pdf-acceptance/results.json v5474-build.log v5474-pdf.log v5474-regression.log v5474-update.log release-package/acceptance/
           printf 'commit=%s\n' "$(git rev-parse HEAD)" > release-package/acceptance/provenance.txt
           node -e 'console.log("build="+require("./hosting-dist/moit-build.json").id)' >> release-package/acceptance/provenance.txt
           printf '%s\n' 'Public frontend package; private Apps Script is unchanged and not included. Production approval and visual review are separate gates.' >> release-package/acceptance/provenance.txt
