@@ -1,20 +1,13 @@
-# v54.7 — Phase 1 checkpoint (partial / NO-GO)
+# v54.7 — Phase 2 checkpoint / NO-GO
 
-- Production reference: main 18ebd6391352b790fa2fc93379442bfc62c68574.
-- Tested code commit: caf6fad1a6c0d450a1ad4095df5dab91c6567a0e; later documentation commits do not change runtime code.
-- Branch: feature/v54.7-ai-orchestration-preflight; before this session it was 7 commits ahead and 0 behind main.
-- Backend source: MISSING. No Code.gs in current main or recent branches inspected in prior review; available connected tools did not expose the deployed Apps Script content. No historical script substituted.
-
-## Implemented in this session
-- Legacy OCR admission polling honors server retryAfterMs instead of reducing all waits to 8 seconds. Invalid numeric hints do not authorize a new poll; existing bounded retries and identity checks retained.
-- New deterministic virtual-clock acceptance suite: 15 assertions. Existing 326 assertions rerun: all passed. Executed extracted acceptance functions in isolated JavaScript, not a shell/Node CLI run; no live provider or browser tests claimed.
-- Hosting preparation runs the new suite before packaging; no deployment or CI run deliberately started.
-
-## Remaining
-- G0/G1 blocked: exact deployed Code.gs and version information, locking, quota configuration, key eligibility, server idempotency and central admission/queue are not yet verified or implemented.
-- Do not enable new queue or increase worker limits. Keep production and user keys unchanged. No API secrets, billing changes, report writes, or live Gemini generation performed.
-- Mandatory matrix not certified; see acceptance-results.json (18 blocked, 28 not run).
-- Next action: authorized read-only export of the published version (not just current editor HEAD), all server source files and sanitized manifest; verify against deployed endpoint contract. Then resume phase 1. Phase 2/3 not started.
-
-## Decision
-NO-GO for central scheduler / final release. Existing production stays unchanged.
+- Base main: 18ebd6391352b790fa2fc93379442bfc62c68574
+- Tested code commit: c5c88fa3f5f7acf15a81446bade65011c9728340; subsequent documentation-only commits record this evidence.
+- Backend: owner-supplied complete source integrated privately in phase 1; published deployment identity unverified.
+- Source blob client: 32b75202a0492c5870685d0b1fb444af7934f121; local browser-tested bytes match this Git blob.
+- Completed: district and ops client integration, capability negotiation with legacy compatibility, strict identity/status and cancellation, bounded report pages, gas multi-page preparation and conservative local extraction, PWA asset gate.
+- Actual results: 361 repository JS assertions, 38 Chromium assertions, 54 Node backend assertions. All passed within their respective harnesses; overlapping coverage is not a certification of the entire 46-case mandatory matrix.
+- Browser direct localhost navigation blocked; browser client used local HTTP bridge and simulated services. PDF.js adapter fixtures, real canvas. No actual production browser UI test, actual PDF.js reading accuracy, live Google testing, or complete hosting build.
+- Real Gemini calls: 0. CI runs started: 0. No merge, production deploy, billing, secrets or data changes.
+- Privacy: local strict extraction and manual source review; automatic redaction not implemented; durable resume beyond open task not verified.
+- Decision: NO-GO. Do not activate strict scheduler or deploy. See PHASE2_INTEGRATION.md and phase2-acceptance-results.json.
+- Next: phase 3 complete remaining G2/G0/G1 and G3/G4, with actual LAB deployment, verified free policy, real PDF.js, full UI/browser and regression tests. Final ZIP only after all gates.
