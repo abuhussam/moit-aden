@@ -27,7 +27,7 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 })()));
 const list=async()=>(await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(c=>{try{const u=new URL(c.url);return u.origin===self.location.origin&&u.pathname.startsWith(ROOT)}catch(_){return false}});
 const same=(a,b)=>a.length===b.length&&a.every(x=>b.some(y=>y.id===x.id));
-let running=false;
+let running=false,lastRound=-Infinity;
 function vote(client,type,round){return new Promise(resolve=>{
  const ch=new MessageChannel();let done=false;
  const finish=ok=>{if(done)return;done=true;clearTimeout(timer);ch.port1.close();resolve(ok)};
@@ -36,7 +36,7 @@ function vote(client,type,round){return new Promise(resolve=>{
  try{client.postMessage({type,protocol:1,round},[ch.port2])}catch(_){finish(false)}
 })}
 async function activateIfSafe(source){
- if(running)return;running=true;let clients=[],round='';
+ if(running||Date.now()-lastRound<15000)return;running=true;lastRound=Date.now();let clients=[],round='';
  try{
   clients=await list();if(!source||!clients.some(c=>c.id===source.id)||!clients.length)return;
   round=VERSION+'-'+Date.now()+'-'+Math.random().toString(36).slice(2);
