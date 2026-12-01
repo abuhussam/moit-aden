@@ -8915,10 +8915,14 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     function downloadOutboxBackup(raw,name){
       const blob=new Blob([raw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
     }
-    async function reviewOutboxEntry(operationId){return moitWithOutboxLock(()=>reviewOutboxEntryLocked(operationId),{destructive:true});}
-    async function reviewOutboxEntryLocked(operationId){
-      if(_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling)return;
+    async function moitRunOutboxReview(fn){
+      if(window.__moitOutboxCancelling||_outboxSyncRunning||window.__moitDirectSubmitBusy||moitQueueLockPending||moitQueueLease){showToast('انتظر انتهاء العملية الحالية؛ التقرير محفوظ','⚠️');return;}
       window.__moitOutboxCancelling=true;
+      try{renderOfflineOutboxBanner();return await moitWithOutboxLock(fn,{destructive:true});}
+      finally{window.__moitOutboxCancelling=false;renderOfflineOutboxBanner();moitArmNextRetry();}
+    }
+    async function reviewOutboxEntry(operationId){return moitRunOutboxReview(()=>reviewOutboxEntryLocked(operationId));}
+    async function reviewOutboxEntryLocked(operationId){
       try{
         const entry=getOfflineOutbox().find(x=>x.operationId===operationId);
         if(!entry||!entry.needsReview)throw Error('REVIEW_REQUIRED');
@@ -8946,12 +8950,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         window.applyFullFormState(snapshot);window.__loadedCloudBase=rec;
         showToast('تمت استعادة نسخة المعلق للمراجعة؛ لم يرسل التقرير ولم تحذف النسخة الأصلية','⚠️');
       }catch(_){showToast('تعذر استعادة المعلق بأمان؛ احتفظ بالنسخة الأصلية وراجع السجل السحابي','⚠️');}
-      finally{window.__moitOutboxCancelling=false;}
     }
-    async function cancelOutboxEntry(operationId){return moitWithOutboxLock(()=>cancelOutboxEntryLocked(operationId),{destructive:true});}
+    async function cancelOutboxEntry(operationId){return moitRunOutboxReview(()=>cancelOutboxEntryLocked(operationId));}
     async function cancelOutboxEntryLocked(operationId){
-      if(_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling){showToast('انتظر انتهاء العملية الحالية','⚠️');return;}
-      window.__moitOutboxCancelling=true;
       try{
         const entry=getOfflineOutbox().find(x=>x.operationId===operationId);
         if(!entry)return;
@@ -8970,13 +8971,14 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         downloadOutboxBackup(JSON.stringify(entry.payload,null,2),'MOIT-cancelled-review.json');
         await saveOfflineOutbox(list.filter(x=>x.operationId!==operationId));showToast('تم إلغاء التقرير المحدد محلياً بعد التحقق','✅');
       }catch(_){showToast('تعذر حسم حالة التقرير أو حفظ التغيير — لم يتم تأكيد الإلغاء','⚠️');}
-      finally{window.__moitOutboxCancelling=false;}
     }
     function renderOfflineOutboxBanner() {
       const banner = document.getElementById('offlineOutboxBanner');
       const titleEl = document.getElementById('offlineOutboxTitle');
       const listEl = document.getElementById('offlineOutboxList');
       if (!banner) return;
+      const reviewBusy=!!window.__moitOutboxCancelling;
+      banner.setAttribute('aria-busy',String(reviewBusy));
       const list = getOfflineOutbox();
       if(!moitQueueLoaded&&!window.__moitOutboxCorrupt){banner.classList.remove('hidden');if(titleEl)titleEl.textContent='جارٍ التحقق من التقارير المحفوظة';return;}
       if(window.__moitOutboxCorrupt){
@@ -8987,6 +8989,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       }
       if (!list.length) {
         banner.classList.add('hidden');
+        if(listEl)listEl.replaceChildren();
         const dupBox = document.getElementById('offlineOutboxDupBox');
         if (dupBox) { dupBox.classList.add('hidden'); dupBox.innerHTML = ''; }
         return;
@@ -9002,8 +9005,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             <small class="text-slate-600">${({NEEDS_REVIEW:'يحتاج مراجعة',WAITING_NETWORK:'بانتظار الاتصال',WAITING_AUTH:'بانتظار توثيق المديرية',RETRY_WAIT:'بانتظار إعادة المحاولة',VERIFYING_RECEIPT:'بانتظار التحقق من الاعتماد',READY:'جاهز للإرسال'})[MoitSyncPolicy.state(item,navigator.onLine,moitDirSession(item.directorate))]}</small>
             ${item.lastErrorCode?`<small class="text-rose-800">${moitEsc(item.lastErrorCode)} — ${moitEsc(item.lastError||'')}</small>`:''}
             <button type="button" data-pending-export="${moitEsc(item.operationId)}" class="underline font-bold">تنزيل نسخة للمراجعة</button>
-            ${item.needsReview?`<button type="button" data-pending-review="${moitEsc(item.operationId)}" class="underline font-bold">استعادة للمراجعة</button>`:''}
-            <button type="button" data-pending-cancel="${moitEsc(item.operationId)}" class="underline font-bold text-rose-700">إلغاء هذا التقرير</button>
+            ${item.needsReview?`<button type="button" data-pending-review="${moitEsc(item.operationId)}" ${reviewBusy?'disabled aria-disabled="true"':''} class="underline font-bold">استعادة للمراجعة</button>`:''}
+            <button type="button" data-pending-cancel="${moitEsc(item.operationId)}" ${reviewBusy?'disabled aria-disabled="true"':''} class="underline font-bold text-rose-700">إلغاء هذا التقرير</button>
           </span>
         `).join('');
         listEl.querySelectorAll('[data-pending-review]').forEach(btn=>btn.addEventListener('click',()=>reviewOutboxEntry(btn.dataset.pendingReview)));
@@ -9203,7 +9206,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       void moitQueueInit.then(async()=>{if(!moitQueueLoaded)await moitRefreshQueue();renderOfflineOutboxBanner();scheduleMoitSync(800);});
       document.getElementById('syncOutboxNowBtn')?.addEventListener('click', () => processOfflineOutbox(true));
       document.getElementById('clearOutboxBtn')?.addEventListener('click', () => {
-        if(_outboxSyncRunning||window.__moitDirectSubmitBusy){showToast('انتظر انتهاء المزامنة أولاً','⚠️');return;}
+        if(_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||moitQueueLockPending||moitQueueLease){showToast('انتظر انتهاء المزامنة أولاً','⚠️');return;}
         try{
           const list=getOfflineOutbox();
           if(window.__moitOutboxCorrupt){renderOfflineOutboxBanner();return;}

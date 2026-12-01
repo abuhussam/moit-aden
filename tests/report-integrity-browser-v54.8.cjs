@@ -76,16 +76,24 @@ async function main(){
    // Same report, rejected legacy operation, known and unknown evidence rows.
    const payload={...record,gasRows:JSON.parse(record.gasRows),extraData:JSON.parse(record.extraDataJson),operationId:op,baseRevision:2,action:'report_upsert',logRows:[{violationId:ev.violationId,firm:ev.firm,type:ev.type,proc:ev.proc,status:ev.status,photos:[]},{violationId:'VIO-FOREIGN',firm:'صف مجهول',type:'مخالفة',status:'قيد المتابعة',photos:[]}]};
    const entry={key:dir+'|'+date,operationId:op,directorate:dir,visitDate:date,webhookUrl:fixture.endpoint,payload,attempted:true,needsReview:true,lastErrorCode:'EVIDENCE_OWNER_MISMATCH',lastError:'fixture'};
-   await page.evaluate(async entry=>{await moitQueueInit;await moitWithOutboxLock(()=>saveOfflineOutbox([entry]));},entry);
+   await page.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease&&!_outboxSyncRunning,null,{polling:100});
+   check(await page.evaluate(async entry=>await moitWithOutboxLock(async()=>{await saveOfflineOutbox([entry]);const r=await moitReadQueueRecord();return JSON.parse(r.raw)[0]?.operationId===entry.operationId;},{manual:false}),entry)===true,'pending fixture persisted to IDB');
    await page.locator('[data-pending-review]').click();await page.waitForFunction(()=>[...document.querySelectorAll('.log-firm')].some(x=>x.value==='صف مجهول'));
    check(await page.evaluate(()=>{try{MoitReportIntegrity.checkEvidence(collectFullFormState());return false}catch(e){return e.message==='EVIDENCE_OWNER_MISMATCH'}}),'unknown evidence quarantined');
    check(await page.evaluate(()=>getOfflineOutbox().length===1),'review never deletes original');
    await page.getByRole('button',{name:'دليل يحتاج مراجعة — فصل الصف من النموذج'}).click();
    check(await page.evaluate(()=>MoitReportIntegrity.checkEvidence(collectFullFormState())),'review removes only explicitly detached row');
    check(await page.evaluate(()=>getOfflineOutbox().length===1),'original retained after detach');
-   journal='PREPARED';await page.locator('[data-pending-cancel]').click();await page.waitForFunction(()=>!window.__moitOutboxCancelling);
+   const idle=()=>page.waitForFunction(()=>!window.__moitOutboxCancelling&&!moitQueueLockPending&&!moitQueueLease&&!_outboxSyncRunning,null,{polling:100,timeout:20000});
+   await idle();
+   journal='PREPARED';const beforePrepared=actions.filter(x=>x==='operation_status').length;
+   await page.locator('[data-pending-cancel]').click();await idle();
+   check(actions.filter(x=>x==='operation_status').length===beforePrepared+1,'prepared cancellation actually queried journal');
    check(await page.evaluate(()=>getOfflineOutbox().length===1),'partial operation cannot be cancelled');
-   journal='NOT_FOUND';await page.locator('[data-pending-cancel]').click();await page.waitForFunction(()=>getOfflineOutbox().length===0);
+   journal='NOT_FOUND';const beforeMissing=actions.filter(x=>x==='operation_status').length;
+   await page.locator('[data-pending-cancel]').click();await idle();
+   check(actions.filter(x=>x==='operation_status').length===beforeMissing+1,'not-found cancellation actually queried journal');
+   await page.waitForFunction(()=>getOfflineOutbox().length===0);
    check(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('moit_v548_recovery_')&&localStorage.getItem(k).includes('outbox-cancel'))),'cancel keeps recovery backup');
    await page.evaluate(async()=>{localStorage.setItem('moit_aden_offline_outbox_v1','{broken');await moitRefreshQueue();});
    check(await page.locator('#offlineOutboxTitle').innerText().then(x=>x.includes('استرداد')),'corrupt queue visible');

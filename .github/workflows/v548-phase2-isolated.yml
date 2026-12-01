@@ -84,3 +84,5 @@ jobs:
 # Deadline-preserving wake scheduler and deterministic regression for early wake / busy lease.
 
 # Verify durable test setup and automatic wake after every completed storage transaction.
+
+# Claim recovery UI action synchronously and assert journal calls before advancing fixture state.
