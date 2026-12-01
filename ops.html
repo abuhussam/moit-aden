@@ -3,6 +3,8 @@
 <head>
   <meta name="moit-v54-production-endpoint" content="https://script.google.com/macros/s/AKfycbyXCIhaQynkJJ3J9xb5sPLXOFMgiu2OcPT4GubAXmQy6gBjDrVVSOzKlDxN8CEhmgTI/exec" />
   <meta charset="UTF-8" />
+  <meta name="moit-build-id" content="__MOIT_BUILD_ID__" />
+  <script src="./auto-update-v54.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <meta id="bakedGsUrlMeta" name="gs-webhook-url" content="https://script.google.com/macros/s/AKfycbyXCIhaQynkJJ3J9xb5sPLXOFMgiu2OcPT4GubAXmQy6gBjDrVVSOzKlDxN8CEhmgTI/exec" />
   <title>غرفة العمليات المركزية — مكتب وزارة الصناعة والتجارة / العاصمة عدن</title>
@@ -7612,11 +7614,6 @@ ${txt}`;
 
     // ==================== PHASE 5: PWA SERVICE WORKER & INSTALL PROMPT (HTTPS SAFE) ====================
     let _deferredPwaPrompt = null;
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       _deferredPwaPrompt = e;
@@ -9546,33 +9543,7 @@ ${txt}`;
     })();
 
 
-    /* ===== v40: AUTOMATIC PWA SERVICE WORKER UPDATE NOTIFICATION BANNER ===== */
-    (function initV40SwAutoUpdateWatcher() {
-      if (!('serviceWorker' in navigator)) return;
-      const showUpdateBar = () => {
-        if (document.getElementById('moitSwUpdateBar')) return;
-        const bar = document.createElement('div');
-        bar.id = 'moitSwUpdateBar';
-        bar.className = 'no-print fixed bottom-14 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-[99] flex items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5 text-xs font-extrabold shadow-2xl border border-amber-400/60 bg-[#0b1c36]/95 text-white backdrop-blur-md';
-        bar.innerHTML = '<span>✨ يتوفر إصدار أحدث للمنظومة</span><button type="button" onclick="window.location.reload()" class="px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0b1c36] font-black text-xs shrink-0 transition">🔄 تحديث فوري</button>';
-        document.body.appendChild(bar);
-      };
-      let hadController = Boolean(navigator.serviceWorker.controller);
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadController) showUpdateBar();
-        hadController = true;
-      });
-      navigator.serviceWorker.getRegistration().then(reg => {
-        if (!reg) return;
-        reg.addEventListener('updatefound', () => {
-          const nw = reg.installing;
-          if (!nw) return;
-          nw.addEventListener('statechange', () => {
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdateBar();
-          });
-        });
-      }).catch(() => {});
-    })();
+    /* Service Worker updates are coordinated by auto-update-v54.js. */
 
   
 
