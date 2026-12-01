@@ -7591,7 +7591,7 @@ ${txt}`;
         ++gasOcrGeneration; gasOcrPages=[];gasOcrJobId=''; _gasOcrCompressedB64=''; window.__OPS_GAS_OCR_DIGITAL_TEXT=''; _gasOcrExtractedRows=[];
         document.getElementById('gasOcrPagePreview547')?.remove();
         document.getElementById('gasOcrResultWrap')?.classList.add('hidden');
-        document.getElementById('gasOcrPreviewImg')?.classList.add('hidden');
+        const preview=document.getElementById('gasOcrPreviewImg');preview?.classList.add('hidden');preview?.removeAttribute('src');
         document.getElementById('gasOcrPreviewPlaceholder')?.classList.remove('hidden');
         const commit=document.getElementById('commitGasOcrBtn'),run=document.getElementById('runGasOcrBtn');
         if(commit)commit.disabled=true;
@@ -7670,11 +7670,12 @@ ${txt}`;
 
         try {
           const pages=gasOcrPages;
+          for(const p of pages){if(p.result||p.blocked)continue;const local=MoitAi547.localGasPage(p);if(local){p.result=local;p.localVerified=true;}}
           if(pages.some(p=>p.blocked))throw Error('توجد صفحة ذات نتيجة غير مؤكدة؛ لم يُعد إرسالها. راجع المصدر قبل بدء مهمة جديدة.');
           if(!navigator.onLine){
             // The old heuristic is a review aid, not proof that all cells were read.
             if(pages.some(p=>!p.result&&(p.route!=='text'||!p.text)))throw Error('يتطلب هذا الكشف اتصالًا أو إدخالًا محليًا يدويًا؛ لم تُقتطع الصفحات.');
-            for(const p of pages){if(p.result)continue;const v=parseDigitalGasPdfLocally(p.text);if(!v||!Array.isArray(v.rows)||v.rows.length<2)throw Error('استخراج محلي غير مكتمل في الصفحة '+p.id);p.result=v;}
+            for(const p of pages){if(p.result)continue;const v=parseDigitalGasPdfLocally(p.text);if(!v||!Array.isArray(v.rows)||v.rows.length<2)throw Error('استخراج محلي غير مكتمل في الصفحة '+p.id);p.result=v;p.localProvisional=true;}
           }else if(pages.some(p=>!p.result)){
             const rawText=pages.filter(p=>!p.result).map(p=>p.text).join('\n');
             if(!opsGasCloudTextAllowed(rawText))throw Error('رُصدت بيانات شخصية أو حساسة؛ استخدم نسخة منقحة أو الإدخال المحلي.');
@@ -7733,7 +7734,7 @@ ${txt}`;
           renderGasOcrEditableTable();
           document.getElementById('gasOcrResultWrap')?.classList.remove('hidden');
           document.getElementById('commitGasOcrBtn').disabled = !_gasOcrExtractedRows.length;
-          stEl.textContent = `تمت قراءة ${gasOcrPages.length} صفحة؛ ${_gasOcrExtractedRows.length} صف للمراجعة. تحقق من كل كمية ومصدرها والتكرار قبل الاعتماد.`;
+          stEl.textContent = `صفحات ${gasOcrPages.length}؛ محلي مطابق للإجمالي ${gasOcrPages.filter(p=>p.localVerified).length}؛ ${_gasOcrExtractedRows.length} صف للمراجعة.${gasOcrPages.some(p=>p.localProvisional)?' يوجد استخراج محلي أولي غير مؤكد الاكتمال. طابقه مع جميع الصفوف في المصدر.':''} تحقق من كل كمية ومصدرها والتكرار قبل الاعتماد.`;
           showToast(`تم استخراج ${_gasOcrExtractedRows.length} صفاً من صورة كشف الغاز!`, '📷');
         } catch (err) {
           if(current()){stEl.textContent = `⚠️ ${explainOpsErrorSmart(err, 'تعذر قراءة الكشف؛ تحقق من المصدر والاتصال')}`;
@@ -7757,7 +7758,9 @@ ${txt}`;
           supplyStatus: 'مستقر', inspectorName: 'استيراد كشف الغاز (AI OCR)', notes: `كشف غاز مستورد آلياً من محطة ${station} (${_gasOcrExtractedRows.length} وكيل)`,
           prices: {}, _source: 'ocr'
         });
-        if (!confirm('هل راجعت جميع الصفوف والكميات؟ سيُستبدل قسم الغاز فقط في التقرير المحدد.'))return;
+        const duplicateAgents=new Set(),seenAgents=new Set();for(const r of _gasOcrExtractedRows){const k=normalizeFirmKey(r.agent);if(seenAgents.has(k))duplicateAgents.add(k);seenAgents.add(k);}
+        if(duplicateAgents.size&&!confirm('توجد '+duplicateAgents.size+' أسماء جهات مكررة. تأكد من المصدر أن هذه مخصصات مستقلة وليست صفوفًا مكررة. إلغاء للمراجعة.'))return;
+        if (!confirm('هل طابقت جميع الصفوف والكميات والصفحات مع الكشف الأصلي؟ سيُستبدل قسم الغاز فقط في التقرير المحدد.'))return;
         if (!document.getElementById('gasOcrSyncToSheetChk')?.checked || !navigator.onLine || !window.__moitOpsToken) {
           showToast('الكشف غير معتمد — يلزم الاتصال وتقرير يومي موجود للحفظ الآمن','⚠️'); return;
         }
