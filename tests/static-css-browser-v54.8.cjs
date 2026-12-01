@@ -29,6 +29,19 @@ async function main(){
       const initial=await styles();
       await p.evaluate(()=>{const el=document.querySelector('.price-input');el.value='1250';el.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('openHistoryModalBtn').click();});
       const changed=await styles();
+      // A real saved snapshot must not be rewritten for an identical change.
+      const save=await p.evaluate(()=>{
+       const main=document.querySelector('main'),field=document.querySelector('.price-input'),orig=Storage.prototype.setItem;
+       const key='moit_aden_last_saved_report_v2';let writes=0;const initial=localStorage.getItem(key);
+       Storage.prototype.setItem=function(k,v){if(k===key)writes++;return orig.call(this,k,v);};
+       try{
+        field.dispatchEvent(new Event('change',{bubbles:true}));const duplicate=writes;
+        field.value='1275';field.dispatchEvent(new Event('input',{bubbles:true}));
+        const changed=JSON.parse(localStorage.getItem(key));const delta=writes-duplicate;
+        return {duplicate,delta,price:changed.prices[field.dataset.priceId],hadInitial:!!initial};
+       }finally{Storage.prototype.setItem=orig;}
+      });
+      assert.deepEqual(save,{duplicate:0,delta:1,price:'1275',hadInitial:true},'identical automatic save skipped; changed input durable immediately');
       const geometry=await p.evaluate(()=>({rtl:document.documentElement.dir==='rtl',overflow:document.documentElement.scrollWidth-innerWidth,priced:document.getElementById('kpiPricedCount').textContent,modal:getComputedStyle(document.getElementById('historyModal')).display}));
       assert(geometry.rtl&&geometry.overflow<=1&&geometry.priced==='1'&&geometry.modal!=='none',JSON.stringify({filename,geometry}));
       results.push({initial,changed});await p.close();

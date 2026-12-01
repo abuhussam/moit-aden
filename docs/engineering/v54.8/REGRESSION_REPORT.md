@@ -1,2 +1,5 @@
 # Regression status
 Run 46755376424 passed source/build (including prepare-hosting unit suites), recovery, session sync, admin, actual PDF, full frontend, silent update, source equivalence. Run 46757190953 passed source/build then failed new library browser test; remaining steps SKIPPED. Current branch new fixes need exact-head campaign. No prior assertion removed. Production main and backend not edited.
+
+## Run 46757943339
+PASS source/build, optional-library browser, IDB storage-resilience browser, source equivalence. FAIL performance only (startup threshold). Downstream admin, report recovery, sync, PDF, full frontend and silent-update regression were SKIPPED for this commit. New workflow retains every hard gate and runs independent regression steps after source/build/tool success even if another gate fails. No main merge, Firebase change, backend write, Gemini call or production report used.

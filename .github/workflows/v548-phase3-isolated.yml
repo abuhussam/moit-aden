@@ -2,7 +2,7 @@ name: v54.8 phase 3 performance and full regression
 on:
   push:
     branches: [feature/v54.8-offline-integrity-performance]
-    paths: ['.github/workflows/v548-phase3-isolated.yml', 'tests/performance-browser-v54.8.cjs', 'tests/price-baseline-equivalence-v54.8.cjs', 'tests/optional-libraries-browser-v54.8.cjs', 'tests/optional-libraries-v54.8.test.cjs', 'tests/storage-resilience-browser-v54.8.cjs', 'tests/session-sync-browser-v54.8.cjs', 'tests/static-css-browser-v54.8.cjs', 'tests/network-transport-v54.8.cjs', 'tests/startup-reference-v54.8.cjs', 'tests/phase3-release-browser.cjs', 'prepare-hosting.sh', 'index.html']
+    paths: ['.github/workflows/v548-phase3-isolated.yml', 'tests/performance-browser-v54.8.cjs', 'tests/price-baseline-equivalence-v54.8.cjs', 'tests/optional-libraries-browser-v54.8.cjs', 'tests/optional-libraries-v54.8.test.cjs', 'tests/storage-resilience-browser-v54.8.cjs', 'tests/session-sync-browser-v54.8.cjs', 'tests/static-css-browser-v54.8.cjs', 'tests/network-transport-v54.8.cjs', 'tests/startup-reference-v54.8.cjs', 'tests/pdf-memory-performance-v54.8.cjs', 'tests/phase3-release-browser.cjs', 'prepare-hosting.sh', 'index.html']
 permissions:
   contents: read
 jobs:
@@ -41,23 +41,28 @@ jobs:
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Real browser optional library readiness
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/optional-libraries-browser-v54.8.cjs | tee v548-optional-libraries.log
       - name: Actual IndexedDB recovery, interruption and quota-fault tests
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/storage-resilience-browser-v54.8.cjs | tee v548-storage.log
       - name: Static CSS cascade equivalence against original CDN renderer
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/static-css-browser-v54.8.cjs | tee v548-css.log
       - name: Actual browser network transport and authentication timeout
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/network-transport-v54.8.cjs | tee v548-network.log
       - name: Build exact phase 2 control and verify source equivalence
         id: controls
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -euo pipefail
           git worktree add --detach "$RUNNER_TEMP/v548-control" 0a91c2d256056cba687b7df2bb7e4381b0959908
@@ -75,6 +80,11 @@ jobs:
         run: |
           set -o pipefail
           node tests/performance-browser-v54.8.cjs "$RUNNER_TEMP/v548-control/hosting-dist" hosting-dist | tee v548-performance.log
+      - name: PDF timing and repeated restoration heap diagnostics
+        if: ${{ !cancelled() && steps.controls.conclusion == 'success' }}
+        run: |
+          set -o pipefail
+          node tests/pdf-memory-performance-v54.8.cjs "$RUNNER_TEMP/v5474-control/hosting-dist" hosting-dist | tee v548-pdf-memory.log
       - name: Real district report recovery browser tests
         if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
@@ -115,6 +125,7 @@ jobs:
             v548-performance.json
             v548-startup-reference.json
             v548-network.json
+            v548-pdf-memory.json
             pdf-acceptance/
           retention-days: 7
           if-no-files-found: warn

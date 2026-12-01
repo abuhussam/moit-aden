@@ -29,7 +29,7 @@ const p='hosting-dist/index.html',tag='<script src="https://cdn.tailwindcss.com/
 const html=fs.readFileSync(p,'utf8'),css=fs.readFileSync(process.argv[2],'utf8');
 assert.equal(html.split(tag).length,2,'district Tailwind source marker');
 assert(css.length>10000&&css.includes('.hidden')&&css.includes('.flex')&&!/<\/style/i.test(css),'compiled CSS validation');
-fs.writeFileSync(p,html.replace(tag,'<style id="moit-compiled-tailwind" data-version="3.4.17">'+css+'</style>'));
+fs.writeFileSync(p,html.replace(tag,()=>'<style id="moit-compiled-tailwind" data-version="3.4.17">'+css+'</style>'));
 MOIT_CSS
 node <<'MOIT_BUILD'
 const fs=require('node:fs'),crypto=require('node:crypto'),path=require('node:path');

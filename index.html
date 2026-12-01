@@ -4477,6 +4477,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       window.applyFullFormState = applyFullFormState;
       function applyFullFormState(state) {
         if (!state || typeof state !== 'object') return;
+        const fieldsById=attr=>{const fields=new Map();for(const el of document.querySelectorAll('['+attr+']')){const id=el.getAttribute(attr);if(!fields.has(id))fields.set(id,el);}return fields;};
         const selectHistorical=(el,val)=>{if(!el)return;const v=val==null?'':String(val);if(el.tagName==='SELECT'&&v&&!Array.from(el.options).some(o=>o.value===v)){const option=new Option(v,v);option.dataset.moitHistorical='true';el.add(option);}el.value=v;};
         window.__loadedCloudBase=null;window.__loadedCloudKey=state.cloudKey===getReportSyncKey(state.directorate,state.visitDate)?state.cloudKey:'';window.__loadedCloudRevision=window.__loadedCloudKey?Number(state.cloudRevision)||0:0;window.__loadedCloudReportId=window.__loadedCloudKey?state.cloudReportId||'':'';window.__loadedReportExtra=state.reportExtra||{};window.__loadedRestoreWarnings=state.restoreWarnings||[];window.__loadedRequiredEvidenceIds=state.requiredEvidenceIds||[];
         if (state.directorate !== undefined) {
@@ -4505,22 +4506,25 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
         if (state.prices) {
           document.querySelectorAll('.price-input').forEach(el=>el.value='');
+          const fields=fieldsById('data-price-id');
           Object.entries(state.prices).forEach(([id, val]) => {
-            const inp = document.querySelector(`[data-price-id="${CSS.escape(String(id))}"]`);
+            const inp=fields.get(String(id));
             if (inp && val !== undefined && val !== '') inp.value = fmtNum(val);
           });
         }
         if (state.poultryWeights) {
           document.querySelectorAll('[data-poultry-wt]').forEach(el=>el.value='');
+          const fields=fieldsById('data-poultry-wt');
           Object.entries(state.poultryWeights).forEach(([id, val]) => {
-            const inp = document.querySelector(`[data-poultry-wt="${CSS.escape(String(id))}"]`);
+            const inp=fields.get(String(id));
             if (inp && val !== undefined) inp.value = val;
           });
         }
         if (state.poultryStatus) {
           document.querySelectorAll('[data-poultry-st]').forEach(el=>el.value='');
+          const fields=fieldsById('data-poultry-st');
           Object.entries(state.poultryStatus).forEach(([id, val]) => {
-            const sel = document.querySelector(`[data-poultry-st="${CSS.escape(String(id))}"]`);
+            const sel=fields.get(String(id));
             if (sel && val !== undefined) selectHistorical(sel,val);
           });
         }
@@ -4551,15 +4555,17 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
         if (state.violations) {
           document.querySelectorAll('.viol-input').forEach(el=>el.value=state.restoreWarnings?.includes('MISSING_violations')?'':'0');
+          const fields=fieldsById('data-viol-id');
           Object.entries(state.violations).forEach(([id, val]) => {
-            const inp = document.querySelector(`[data-viol-id="${id}"]`);
+            const inp=fields.get(String(id));
             if (inp && val !== undefined) inp.value = val;
           });
         }
         if (state.actions) {
           document.querySelectorAll('.act-input').forEach(el=>el.value=state.restoreWarnings?.includes('MISSING_actions')?'':'0');
+          const fields=fieldsById('data-act-id');
           Object.entries(state.actions).forEach(([id, val]) => {
-            const inp = document.querySelector(`[data-act-id="${id}"]`);
+            const inp=fields.get(String(id));
             if (inp && val !== undefined) inp.value = val;
           });
         }
@@ -11560,7 +11566,7 @@ ${catalogText}`;
     /* ===== v40: MOBILE AUTO-DRAFT RECOVERY + PRE-SAVE FX/EXTREME SANITY LOCK ===== */
     const DIR_AUTODRAFT_KEY_V40 = 'MOIT_DIR_AUTODRAFT_V40';
 
-    function collectDirAutoDraftV40() {
+    function collectDirAutoDraftV40(fullState=typeof window.collectFullFormState==='function'?window.collectFullFormState():null) {
       const prices = {};
       document.querySelectorAll('.price-input').forEach(inp => {
         const id = inp.getAttribute('data-price-id') || inp.getAttribute('data-id') || inp.id;
@@ -11594,7 +11600,7 @@ ${catalogText}`;
       });
       return {
         savedAt: new Date().toISOString(),
-        fullState: typeof window.collectFullFormState === 'function' ? window.collectFullFormState() : null,
+        fullState,
         gasObservationVersion:1,gasZeroConfirmed:document.getElementById('v54GasZeroConfirmed')?.checked===true,
         directorate: document.getElementById('directorateSelect')?.value || '',
         visitDate: document.getElementById('visitDateInput')?.value || '',
@@ -11694,13 +11700,14 @@ ${catalogText}`;
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
           try {
-            const d = collectDirAutoDraftV40();
-            if(!d.fullState?.directorate && !d.directorate)return;
+            const fullState=typeof window.collectFullFormState==='function'?window.collectFullFormState():null;
             const primary=JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')||'null');
-            if(primary && d.fullState){
+            if(primary && fullState){
               const {_savedAt,_savedAtIso,...saved}=primary;
-              if(JSON.stringify(saved)===JSON.stringify(d.fullState))return; // primary already holds a complete copy, including photos
+              if(JSON.stringify(saved)===JSON.stringify(fullState))return; // no secondary DOM scans when the durable primary is identical
             }
+            const d=collectDirAutoDraftV40(fullState);
+            if(!d.fullState?.directorate && !d.directorate)return;
             localStorage.setItem(DIR_AUTODRAFT_KEY_V40, JSON.stringify(d));
           } catch (_e) { /* quota safe */ }
         }, 2000);
