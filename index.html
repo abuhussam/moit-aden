@@ -8952,7 +8952,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const wt=performance.now(); await new Promise(r=>setTimeout(r,delay)); waitMs+=performance.now()-wt;
         }
         throw moitOcrError542('OCR_TIMEOUT','انتهت مهلة الانتظار');
-      } catch (e) { lastCode=e.code||(e.name==='AbortError'?'OCR_TIMEOUT':'NETWORK_OR_RESPONSE_ERROR'); throw e; }
+      } catch (e) {
+        lastCode=e?.code||(e?.name==='AbortError'?'OCR_TIMEOUT':'NETWORK_OR_RESPONSE_ERROR');
+        // Abort of the browser is not proof of cancellation on Apps Script.
+        if(e?.code)throw e;
+        throw moitOcrError542(lastCode,lastCode==='OCR_TIMEOUT'?'انتهت مهلة الاتصال؛ حالة التنفيذ السحابي غير مؤكدة. لا تعِد الإرسال تلقائياً.':'تعذر تأكيد نتيجة الاتصال؛ لا تعِد الإرسال تلقائياً.');
+      }
       finally {
         moitOcrMetric542({kind:'request',jobId:context.jobId,pageId:context.pageId,requestId,code:lastCode,bodyBytes,networkCalls,waitMs:Math.round(waitMs),roundTripMs:Math.round(receivedMs),parseMs:Math.round(parseMs),elapsedMs:Math.round(performance.now()-started),providerCalls:lastMetrics?providerCalls:null,generationCalls:lastMetrics?generationCalls:null,serverWallMs:serverWall,serverMetrics:lastMetrics,networkOnlyMs:null,ocrCacheHit,model:responseModel});
       }
