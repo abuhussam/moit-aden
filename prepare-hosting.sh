@@ -8,6 +8,7 @@ node tests/adaptive-pdf-v54.5.test.cjs
 node tests/layout-v54.6.test.cjs
 node tests/ai-transport-v54.7.test.cjs
 node tests/ai-admission-wait-v54.7.test.cjs
+node tests/ai-client-v54.7.test.cjs
 rm -rf hosting-dist
 mkdir -p hosting-dist
 cp index.html ops.html \
