@@ -2,7 +2,7 @@ name: v54.8 phase 3 performance and full regression
 on:
   push:
     branches: [feature/v54.8-offline-integrity-performance]
-    paths: ['.github/workflows/v548-phase3-isolated.yml', 'tests/performance-browser-v54.8.cjs', 'tests/price-baseline-equivalence-v54.8.cjs', 'index.html']
+    paths: ['.github/workflows/v548-phase3-isolated.yml', 'tests/performance-browser-v54.8.cjs', 'tests/price-baseline-equivalence-v54.8.cjs', 'tests/optional-libraries-browser-v54.8.cjs', 'tests/optional-libraries-v54.8.test.cjs', 'tests/storage-resilience-browser-v54.8.cjs', 'tests/session-sync-browser-v54.8.cjs', 'index.html']
 permissions:
   contents: read
 jobs:
@@ -34,13 +34,17 @@ jobs:
           bash prepare-hosting.sh | tee v548-build.log
       - name: Install pinned browser and PDF tooling
         run: |
-          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Real browser optional library readiness
         run: |
           set -o pipefail
           node tests/optional-libraries-browser-v54.8.cjs | tee v548-optional-libraries.log
+      - name: Actual IndexedDB recovery, interruption and quota-fault tests
+        run: |
+          set -o pipefail
+          node tests/storage-resilience-browser-v54.8.cjs | tee v548-storage.log
       - name: Build exact phase 2 control and verify source equivalence
         run: |
           set -euo pipefail

@@ -1,0 +1,2 @@
+# DATA acceptance matrix (evidence scope)
+PASS synthetic/browser: DATA-02,03,04,06,07,08,09,10,11,13,14,15 (references, not actual Drive image reads),16,17,19,20 (local corrupt raw). PARTIAL: DATA-01 all-field contract and DATA-05 historical gas registry changes need full independent proof; DATA-12 synthetic recovery passes, actual Sira BLOCKED; DATA-18 true GAS round-trip BLOCKED. Prior run 46755376424 passed recovery and contracts; current revision must rerun. No deletion or production data changes authorized.

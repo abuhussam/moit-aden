@@ -34,7 +34,7 @@ async function main(){
   const browser=await engine.launch({headless:true});
   try{
    const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
-   const errors=[],actions=[],committed=new Map();let drop=false,authRejected=false;
+   const errors=[],actions=[],committed=new Map();let drop=false,authRejected=false,failBeforeCommit=false;
    const receipt=p=>({status:'success',state:'COMMITTED',operationId:p.operationId,directorate:p.directorate,visitDate:p.visitDate,reportId:'REP-'+p.operationId,revision:p.baseRevision+1,payloadHash:fixtureHash(p),auditLogged:true,evidenceFailedCount:0});
    await ctx.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url());
@@ -53,6 +53,7 @@ async function main(){
       const r=committed.get(d.operationId);return send(r?{status:'success',found:true,state:'COMMITTED',operationId:r.operationId,reportId:r.reportId,revision:r.revision,payloadHash:r.payloadHash,receipt:r}:{status:'success',found:false,state:'NOT_FOUND'});
     }
     if(d.action==='report_upsert'){
+      if(failBeforeCommit){failBeforeCommit=false;return route.abort('connectionreset');}
       const r=receipt(d);committed.set(d.operationId,r);
       if(drop){drop=false;return route.abort();}
       return send(r);
@@ -119,6 +120,23 @@ async function main(){
    check(actions.filter(x=>x.action==='report_upsert'&&x.op===next.operationId).length===1,'journal reconciles without reupload');
    check(actions.some(x=>x.action==='operation_status'&&x.op===next.operationId),'status queried after loss');
    check(await page.evaluate(()=>window.__pdfCalls[1].visitDate==='2026-12-02'),'PDF bound to queued snapshot');
+   // NET-10/12: live browser request reset before the synthetic service commits.
+   // A conflicting queue entry must not block this independent operation.
+   const retry={...first,operationId:'OP-PRECOMMIT-'+name,visitDate:'2026-12-03',key:dir+'|2026-12-03',payload:{...first.payload,operationId:'OP-PRECOMMIT-'+name,visitDate:'2026-12-03'},attempted:false};
+   const conflict={...first,operationId:'OP-REVIEW-'+name,visitDate:'2026-12-04',key:dir+'|2026-12-04',payload:{...first.payload,operationId:'OP-REVIEW-'+name,visitDate:'2026-12-04'},attempted:true,needsReview:true,lastErrorCode:'EVIDENCE_OWNER_MISMATCH'};
+   failBeforeCommit=true;await seedDurably(page,[conflict,retry]);
+   await page.waitForFunction(op=>getOfflineOutbox().some(x=>x.operationId===op&&x.attempted&&x.nextRetryAt>0)&&!_outboxSyncRunning,retry.operationId);
+   check(!committed.has(retry.operationId),'connection reset before commit');
+   await ctx.setOffline(true);
+   check(await page.evaluate(op=>getOfflineOutbox().some(x=>x.operationId===op),retry.operationId),'queue survives interrupted connection');
+   await ctx.setOffline(false);
+   await page.waitForFunction(op=>!getOfflineOutbox().some(x=>x.operationId===op),retry.operationId,{timeout:30000});
+   check(committed.has(retry.operationId),'automatic retry after connection reset');
+   check(actions.filter(x=>x.op===retry.operationId&&x.action==='report_upsert').length===2,'same operation retried after journal NOT_FOUND');
+   check(actions.some(x=>x.op===retry.operationId&&x.action==='operation_status'),'journal read precedes retry');
+   check(await page.evaluate(op=>getOfflineOutbox().length===1&&getOfflineOutbox()[0].operationId===op,conflict.operationId),'independent conflict preserved');
+   check(!actions.some(x=>x.op===conflict.operationId&&x.action==='report_upsert'),'permanent conflict never resent');
+   await waitQueueIdle(page);
    // Session rejected by backend; queue survives and waits for new authentication.
    const last={...next,operationId:'OP-EXPIRED-'+name,payload:{...next.payload,operationId:'OP-EXPIRED-'+name},attempted:false};
    authRejected=true;

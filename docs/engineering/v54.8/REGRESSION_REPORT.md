@@ -1,0 +1,2 @@
+# Regression status
+Run 46755376424 passed source/build (including prepare-hosting unit suites), recovery, session sync, admin, actual PDF, full frontend, silent update, source equivalence. Run 46757190953 passed source/build then failed new library browser test; remaining steps SKIPPED. Current branch new fixes need exact-head campaign. No prior assertion removed. Production main and backend not edited.

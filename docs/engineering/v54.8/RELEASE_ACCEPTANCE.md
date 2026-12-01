@@ -1,0 +1,2 @@
+# Release gate — NO-GO
+Do not merge or publish. Phase 1/2 isolated test evidence is not all original case IDs nor live integration. Phase 3 prior startup gate FAIL, current tests pending. Mandatory remaining: exact v54.7.4 comparison, full network/device matrix, true lab round-trip, sustained heap/PDF timings, actual Sira recovery, security/backend review, final campaign and SHA-verified ZIP. No exception approved. PASS applies only to executed case/commit. No final ZIP named Final while any mandatory gate remains FAIL/BLOCKED/NOT RUN.

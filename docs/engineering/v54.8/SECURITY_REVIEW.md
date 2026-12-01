@@ -1,0 +1,2 @@
+# Security
+Session kept in memory, scoped; stored queue strips top-level and payload session/PIN; server remains authority. Existing server source login_/auth_ checks scope, expiry and cache token; no secure reveal capability established. No secrets copied into docs. Client does not grant administrative cloud privileges offline. Synthetic contract/browser evidence only; deployed revocation and XSS/full security review remain incomplete. Administrative reveal BLOCKED; see BACKEND_LIMITATIONS.md.

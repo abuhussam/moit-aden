@@ -8842,7 +8842,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     }
     async function moitWriteQueueRecord(record,expectedRevision,owner){
       return moitQueueTransaction('readwrite',(store,result,abort)=>{
-        const l=store.get('lease');l.onsuccess=()=>{if(l.result?.owner!==owner||l.result.expiresAt<=Date.now()){abort(Error('OUTBOX_LEASE_LOST'));return;}const q=store.get('queue');q.onsuccess=()=>{if((q.result?.revision||0)!==expectedRevision){abort(Error('OUTBOX_CHANGED'));return;}store.put(record);if(expectedRevision===0)store.put({id:'migration_backup',raw:record.raw,legacyDigest:record.legacyDigest,createdAt:Date.now()});result(record);};};
+        const l=store.get('lease');l.onsuccess=()=>{if(l.result?.owner!==owner||l.result.expiresAt<=Date.now()){abort(Error('OUTBOX_LEASE_LOST'));return;}const q=store.get('queue');q.onsuccess=()=>{try{if((q.result?.revision||0)!==expectedRevision){abort(Error('OUTBOX_CHANGED'));return;}store.put(record);if(expectedRevision===0)store.put({id:'migration_backup',raw:record.raw,legacyDigest:record.legacyDigest,createdAt:Date.now()});result(record);}catch(e){abort(e);}};};
       });
     }
     async function moitLoadQueueUnderLease(owner){
@@ -8870,7 +8870,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const rec=await moitReadQueueRecord();
         if(moitQueueLockPending||moitQueueLease||rec&&rec.revision<moitQueueRevision)return;
         if(rec&&localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER){moitQueueCache=validateMoitQueue(rec.raw);moitQueueRevision=rec.revision;moitQueueLoaded=true;window.__moitOutboxCorrupt=false;}
-        else if(rec){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;}
+        else if(rec||localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;}
         renderOfflineOutboxBanner();
       }catch(_){if(!moitQueueLockPending&&!moitQueueLease){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;renderOfflineOutboxBanner();}}
     }
