@@ -875,7 +875,26 @@ const MoitReportIntegrity=(()=>{
     if(entry.attempted===false)return true;
     return !!(entry.needsReview&&['EVIDENCE_OWNER_MISMATCH','REVISION_CONFLICT','REVISION_REQUIRED','VALIDATION_ERROR','TOTAL_MISMATCH','INCOMPLETE_GAS','DUPLICATE_VIOLATION'].includes(entry.lastErrorCode)&&status?.status==='success'&&status.found===false&&status.state==='NOT_FOUND');
   }
-  return Object.freeze({cloud,checkEvidence,canCancel,scope});
+  function pending(payload,head,authoritative){
+    if(!dict(payload)||!payload.operationId||!text(payload.directorate)||!date(payload.visitDate))throw Error('INVALID_PENDING');
+    if(!head||head.directorate!==payload.directorate||head.visitDate!==payload.visitDate||typeof head.found!=='boolean'||!Number.isSafeInteger(head.revision))throw Error('INVALID_HEAD');
+    if(head.found&&(!authoritative||authoritative.cloudReportId!==head.reportId||authoritative.cloudRevision!==head.revision))throw Error('REVIEW_LATEST_REPORT');
+    if(payload.baseRevision!==head.revision||!head.found&&head.revision!==0)throw Error('REVIEW_REVISION_CONFLICT');
+    const snapshot=cloud({...payload,reportId:head.reportId||'PENDING_REVIEW',revision:head.revision||1,extraDataJson:payload.extraData},[]);
+    snapshot.cloudKey=head.found?scope(payload.directorate,payload.visitDate):'';
+    snapshot.cloudRevision=head.revision;snapshot.cloudReportId=head.reportId||'';
+    const previous=authoritative?.logRows||[],byId=new Map(previous.map(x=>[x.violationId,x])),seen=new Set();
+    snapshot.logRows=structured(payload.logRows,'array','PENDING_EVIDENCE',[]).map(row=>{
+      if(!row.violationId||seen.has(row.violationId))throw Error('DUPLICATE_VIOLATION');seen.add(row.violationId);
+      const old=byId.get(row.violationId);
+      if(old)return {...old,firm:text(row.firm),type:text(row.type),proc:text(row.proc),status:text(row.status),photos:Array.isArray(row.photos)?clone(row.photos):[]};
+      return {violationId:row.violationId,firm:text(row.firm),type:text(row.type),proc:text(row.proc),status:text(row.status),photos:Array.isArray(row.photos)?clone(row.photos):[],evidenceOwner:'',ownerReportId:'',cloudPhotoRefs:[]};
+    });
+    for(const row of previous)if(!seen.has(row.violationId))snapshot.logRows.push(clone(row));
+    snapshot.requiredEvidenceIds=previous.map(r=>r.violationId);
+    return snapshot;
+  }
+  return Object.freeze({cloud,pending,checkEvidence,canCancel,scope});
 })();
 window.MoitReportIntegrity=MoitReportIntegrity;
 // END V548_REPORT_INTEGRITY
@@ -4321,6 +4340,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       window.applyFullFormState = applyFullFormState;
       function applyFullFormState(state) {
         if (!state || typeof state !== 'object') return;
+        const selectHistorical=(el,val)=>{if(!el)return;const v=val==null?'':String(val);if(el.tagName==='SELECT'&&v&&!Array.from(el.options).some(o=>o.value===v)){const option=new Option(v,v);option.dataset.moitHistorical='true';el.add(option);}el.value=v;};
         window.__loadedCloudBase=null;window.__loadedCloudKey=state.cloudKey===getReportSyncKey(state.directorate,state.visitDate)?state.cloudKey:'';window.__loadedCloudRevision=window.__loadedCloudKey?Number(state.cloudRevision)||0:0;window.__loadedCloudReportId=window.__loadedCloudKey?state.cloudReportId||'':'';window.__loadedReportExtra=state.reportExtra||{};window.__loadedRestoreWarnings=state.restoreWarnings||[];window.__loadedRequiredEvidenceIds=state.requiredEvidenceIds||[];
         if (state.directorate !== undefined) {
           document.getElementById('directorateSelect').value = state.directorate;
@@ -4334,7 +4354,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         if (state.sarBuy !== undefined) document.getElementById('sarBuy').value = fmtNum(state.sarBuy);
         if (state.violatingFirms !== undefined) document.getElementById('violatingFirmsInput').value = state.violatingFirms;
         if (state.firmsCovered !== undefined) document.getElementById('summaryFirmsCovered').value = state.firmsCovered;
-        if (state.supplyStatus !== undefined) document.getElementById('supplyStatusSelect').value = state.supplyStatus;
+        if (state.supplyStatus !== undefined) selectHistorical(document.getElementById('supplyStatusSelect'),state.supplyStatus);
         if (state.supplyDetails !== undefined) document.getElementById('supplyDetailsTextarea').value = state.supplyDetails;
         if (state.notes !== undefined) document.getElementById('notesTextarea').value = state.notes;
         if (state.visitIntro !== undefined && document.getElementById('visitIntroTextarea')) document.getElementById('visitIntroTextarea').value = state.visitIntro || '';
@@ -4364,12 +4384,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           document.querySelectorAll('[data-poultry-st]').forEach(el=>el.value='');
           Object.entries(state.poultryStatus).forEach(([id, val]) => {
             const sel = document.querySelector(`[data-poultry-st="${CSS.escape(String(id))}"]`);
-            if (sel && val !== undefined) sel.value = val;
+            if (sel && val !== undefined) selectHistorical(sel,val);
           });
         }
 
         if (document.getElementById('gasStationSelect')) {
-          document.getElementById('gasStationSelect').value = state.gasStation||'';
+          selectHistorical(document.getElementById('gasStationSelect'),state.gasStation);
         }
         document.getElementById('v54GasZeroConfirmed').checked=state.gasZeroConfirmed===true;
         if (Array.isArray(state.gasRows)) {
@@ -4384,7 +4404,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             if (tr.querySelector('.gas-loc')) tr.querySelector('.gas-loc').value = g.loc || '';
             if (tr.querySelector('.gas-phone')) tr.querySelector('.gas-phone').value = g.phone || '';
             if (tr.querySelector('.gas-qty') && g.qty !== undefined) tr.querySelector('.gas-qty').value = g.qty;
-            if (tr.querySelector('.gas-status') && g.status) tr.querySelector('.gas-status').value = g.status;
+            if (tr.querySelector('.gas-status') && g.status) selectHistorical(tr.querySelector('.gas-status'),g.status);
             if (tr.querySelector('.gas-notes')) tr.querySelector('.gas-notes').value = g.notes || '';
             applyGasRowVisualStyle(tr);
           });
@@ -4422,7 +4442,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             if (r.type !== undefined) tr.querySelector('.log-type').value = r.type;
             if (r.autoSuggestion === r.type && r.type) tr._autoViolationName = r.type;
             if (r.proc !== undefined) tr.querySelector('.log-proc').value = r.proc;
-            if (r.status !== undefined) tr.querySelector('.log-status').value = r.status;
+            if (r.status !== undefined) selectHistorical(tr.querySelector('.log-status'),r.status);
             if (Array.isArray(r.photos)) {
               tr._photos = r.photos.slice(0, 2);
             } else if (r.photoDataUrl) {
@@ -4431,6 +4451,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               tr._photos = [];
             }
             if (typeof tr._refreshEvidenceUI === 'function') tr._refreshEvidenceUI();
+            if(r.evidenceOwner===''&&(r.firm||r.type||r.proc||r.photos?.length)){
+              const note=document.createElement('button');note.type='button';note.className='text-xs text-rose-700 font-bold underline';note.textContent='دليل يحتاج مراجعة — فصل الصف من النموذج';
+              note.onclick=()=>{if(!confirm('سيبقى الصف وصوره في نسخة الاسترداد الأصلية. افصل هذا الصف من النموذج، ثم أضف مخالفة جديدة فقط إذا كانت واقعة مستقلة تخص هذا التقرير. هل تتابع؟'))return;if(!window.moitBackupDistrictSnapshot('evidence-review'))return;const i=[...tr.parentElement.children].indexOf(tr);tr.remove();if(!document.querySelector('#logTbody tr'))appendLogRow(i+1);recalculateKPIs();document.querySelector('main').dispatchEvent(new Event('change'));};tr.querySelector('.log-thumbs-wrap').append(note);tr.querySelector('.log-thumbs-wrap').classList.remove('hidden');
+            }
           });
         }
 
@@ -8710,6 +8734,38 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     function downloadOutboxBackup(raw,name){
       const blob=new Blob([raw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
     }
+    async function reviewOutboxEntry(operationId){
+      if(_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling)return;
+      window.__moitOutboxCancelling=true;
+      try{
+        const entry=getOfflineOutbox().find(x=>x.operationId===operationId);
+        if(!entry||!entry.needsReview)throw Error('REVIEW_REQUIRED');
+        if(entry.directorate!==document.getElementById('directorateSelect')?.value){showToast('اختر مديرية التقرير المعلق أولاً','⚠️');return;}
+        if(!navigator.onLine){showToast('تتطلب مراجعة السجل اتصالاً بالسحابة؛ المعلق محفوظ','⚠️');return;}
+        if(!moitDirSession(entry.directorate))await window.promptCloudPinBeforeSubmit(entry.directorate,'توثيق مراجعة التقرير المعلق');
+        const status=await moitReadBeforeSubmit(entry.webhookUrl,{action:'operation_status',directorate:entry.directorate,operationId});
+        if(!MoitReportIntegrity.canCancel(entry,status)){showToast('العملية تحتاج تسوية من غرفة العمليات قبل استبدالها','⚠️');return;}
+        const head=await moitReadBeforeSubmit(entry.webhookUrl,{action:'report_head',directorate:entry.directorate,visitDate:entry.visitDate});
+        let rec=null,authoritative=null;
+        if(head.found){
+          const data=await moitReadBeforeSubmit(entry.webhookUrl,{action:'read_data',directorate:entry.directorate,days:'all'});
+          rec=(data.reports||[]).find(r=>r.reportId===head.reportId&&r.directorate===entry.directorate&&r.visitDate===entry.visitDate&&r.revision===head.revision);
+          if(!rec)throw Error('REVIEW_LATEST_REPORT');
+          authoritative=MoitReportIntegrity.cloud(rec,data.evidenceRows);
+          downloadOutboxBackup(JSON.stringify({pending:entry.payload,cloud:rec,cloudEvidence:data.evidenceRows.filter(e=>e.reportId===rec.reportId&&e.directorate===entry.directorate&&e.visitDate===entry.visitDate)},null,2),'MOIT-pending-comparison.json');
+        }
+        if(head.found&&entry.payload.baseRevision!==head.revision){
+          showToast('يوجد إصدار أحدث؛ تم تنزيل نسخة المقارنة. افتح آخر سجل سحابي وأعد تطبيق التعديلات يدوياً','⚠️');return;
+        }
+        const snapshot=MoitReportIntegrity.pending(entry.payload,head,authoritative);
+        if(entry.directorate!==document.getElementById('directorateSelect')?.value||!getOfflineOutbox().some(x=>JSON.stringify(x)===JSON.stringify(entry)))throw Error('OUTBOX_CHANGED');
+        if(!confirm('استعادة التقرير المعلق للمراجعة؟ تبقى النسخة المعلقة محفوظة، وستحتاج لفصل أي دليل مجهول الملكية قبل الإرسال.'))return;
+        if(!window.moitBackupDistrictSnapshot('pending-restore'))return;
+        window.applyFullFormState(snapshot);window.__loadedCloudBase=rec;
+        showToast('تمت استعادة نسخة المعلق للمراجعة؛ لم يرسل التقرير ولم تحذف النسخة الأصلية','⚠️');
+      }catch(_){showToast('تعذر استعادة المعلق بأمان؛ احتفظ بالنسخة الأصلية وراجع السجل السحابي','⚠️');}
+      finally{window.__moitOutboxCancelling=false;}
+    }
     async function cancelOutboxEntry(operationId){
       if(_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling){showToast('انتظر انتهاء العملية الحالية','⚠️');return;}
       window.__moitOutboxCancelling=true;
@@ -8761,9 +8817,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             📍 ${moitEsc(item.directorate)} — 📅 ${moitEsc(item.visitDate ? fmtDateDMY(item.visitDate) : '-')} (${moitEsc(item.queuedAt || '')})
             ${item.lastErrorCode?`<small class="text-rose-800">${moitEsc(item.lastErrorCode)} — ${moitEsc(item.lastError||'')}</small>`:''}
             <button type="button" data-pending-export="${moitEsc(item.operationId)}" class="underline font-bold">تنزيل نسخة للمراجعة</button>
+            ${item.needsReview?`<button type="button" data-pending-review="${moitEsc(item.operationId)}" class="underline font-bold">استعادة للمراجعة</button>`:''}
             <button type="button" data-pending-cancel="${moitEsc(item.operationId)}" class="underline font-bold text-rose-700">إلغاء هذا التقرير</button>
           </span>
         `).join('');
+        listEl.querySelectorAll('[data-pending-review]').forEach(btn=>btn.addEventListener('click',()=>reviewOutboxEntry(btn.dataset.pendingReview)));
         listEl.querySelectorAll('[data-pending-cancel]').forEach(btn=>btn.addEventListener('click',()=>cancelOutboxEntry(btn.dataset.pendingCancel)));
         listEl.querySelectorAll('[data-pending-export]').forEach(btn=>btn.addEventListener('click',()=>{
           const item=getOfflineOutbox().find(x=>x.operationId===btn.dataset.pendingExport);if(!item)return;

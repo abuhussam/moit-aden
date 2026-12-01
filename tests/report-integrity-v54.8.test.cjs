@@ -22,4 +22,8 @@ assert.equal(m.canCancel({attempted:true,needsReview:true,lastErrorCode:'EVIDENC
 for(const state of ['PREPARED','PARTIAL_COMMIT','COMMITTED'])assert.equal(m.canCancel({attempted:true,needsReview:true,lastErrorCode:'EVIDENCE_OWNER_MISMATCH'},{status:'success',found:true,state}),false);
 assert.throws(()=>m.checkEvidence({...st,logRows:[]}),/EXISTING_EVIDENCE_REVIEW/);
 assert.throws(()=>m.checkEvidence({...st,logRows:[{...st.logRows[0],firm:''}]}),/EXISTING_EVIDENCE_REVIEW/);
+const p={...rec,operationId:'OP-FIXTURE',baseRevision:4,extraData:JSON.parse(rec.extraDataJson),logRows:[{violationId:'VIO-A',firm:'تعديل',type:'مخالفة',photos:[]},{violationId:'VIO-FOREIGN',firm:'أخرى',type:'مخالفة',photos:[]}]};
+const h={directorate:rec.directorate,visitDate:rec.visitDate,found:true,revision:4,reportId:rec.reportId};
+const recovered=m.pending(p,h,st);assert.equal(recovered.logRows[0].ownerReportId,rec.reportId);assert.equal(recovered.logRows[1].evidenceOwner,'');assert.throws(()=>m.checkEvidence(recovered),/EVIDENCE_OWNER_MISMATCH/);assert.throws(()=>m.pending({...p,baseRevision:3},h,st),/REVIEW_REVISION_CONFLICT/);
+const fresh=m.pending({...p,baseRevision:0},{directorate:p.directorate,visitDate:p.visitDate,found:false,revision:0},null);assert.equal(fresh.cloudRevision,0);assert.throws(()=>m.checkEvidence(fresh),/EVIDENCE_OWNER_MISMATCH/);
 console.log('v54.8 phase1 integrity contracts PASS');
