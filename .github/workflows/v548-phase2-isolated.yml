@@ -82,3 +82,5 @@ jobs:
 # Second-tab startup readiness and no unauthenticated background lock contention.
 
 # Deadline-preserving wake scheduler and deterministic regression for early wake / busy lease.
+
+# Verify durable test setup and automatic wake after every completed storage transaction.

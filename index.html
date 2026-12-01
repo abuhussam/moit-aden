@@ -9052,7 +9052,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           if(manual)showToast('تعذر تأمين أو حفظ عملية صندوق الانتظار؛ لم يتم تأكيد الإجراء','⚠️');
         }finally{
           if(timer!==null)clearInterval(timer);if(owner)try{await moitRenewQueueLease(owner,true);}catch(_){}
-          moitQueueLease=null;moitQueueLockPending=false;renderOfflineOutboxBanner();
+          moitQueueLease=null;moitQueueLockPending=false;
+          // Every completed durable mutation (including one from a review or a
+          // freshly saved report) hands control back to the single wake planner.
+          try{renderOfflineOutboxBanner();moitArmNextRetry();}catch(_){}
         }
       };
       if(typeof navigator.locks?.request!=='function')return run();

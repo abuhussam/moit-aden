@@ -13,6 +13,20 @@ const server=http.createServer((req,res)=>{
 });
 const dir='صيرة (كريتر)',date='2026-12-01',token='fixture-sync-session',key='moit_aden_offline_outbox_v1';
 let checks=0;const check=(v,m)=>{assert.ok(v,m);checks++};
+async function waitQueueIdle(page){
+  await page.waitForFunction(()=>!moitQueueLease&&!moitQueueLockPending&&!_outboxSyncRunning&&!moitSyncDispatching&&!window.__moitDirectSubmitBusy&&!window.__moitOutboxCancelling,null,{polling:100,timeout:20000});
+}
+// An ifAvailable lock may legitimately decline. Never assume that a test
+// fixture was installed just because its wrapper promise resolved.
+async function seedDurably(page,rows){
+  for(let tries=0;tries<5;tries++){
+    await waitQueueIdle(page);
+    const written=await page.evaluate(async rows=>await moitWithOutboxLock(async()=>{await saveOfflineOutbox(rows);const record=await moitReadQueueRecord();return JSON.stringify(JSON.parse(record.raw))===JSON.stringify(rows);},{manual:false}),rows);
+    if(written===true)return;
+    await page.waitForTimeout(100);
+  }
+  throw Error('FIXTURE_DURABLE_WRITE_NOT_CONFIRMED');
+}
 async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  try{
@@ -57,7 +71,8 @@ async function main(){
    },{dir,date});
    const migrated=await page.evaluate(async()=>{const r=await moitReadQueueRecord();return {marker:localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER,rows:JSON.parse(r.raw)};});
    check(migrated.marker&&migrated.rows.length===1&&migrated.rows[0].payload.logRows[0].photos[0]==='data:image/png;base64,synthetic'&&!migrated.rows[0].payload.sessionToken,'legacy migration preserves image and strips credentials');
-   await page.evaluate(async()=>{await moitWithOutboxLock(()=>saveOfflineOutbox([]));});
+   await seedDurably(page,[]);
+   check(await page.evaluate(()=>getOfflineOutbox().length===0),'legacy test cleanup committed');
    // Actual click on submit when no connection and no authenticated session.
    await ctx.setOffline(true);
    await page.locator('#sendToGsBtn').evaluate(b=>b.click());
@@ -91,7 +106,8 @@ async function main(){
    // Create an independent immutable synthetic queued operation. Lose its reply after commit.
    const next={...first,operationId:'OP-LOST-'+name,visitDate:'2026-12-02',key:dir+'|2026-12-02',payload:{...first.payload,operationId:'OP-LOST-'+name,visitDate:'2026-12-02'},attempted:false};
    drop=true;
-   await page.evaluate(async x=>{await moitWithOutboxLock(()=>saveOfflineOutbox([x]));void processOfflineOutbox(false);},next);
+   await seedDurably(page,[next]);
+   // No manual processOfflineOutbox call: durable-save completion wakes the scheduler.
    await page.waitForFunction(()=>getOfflineOutbox()[0]?.attempted===true&&!_outboxSyncRunning);
    check(committed.has(next.operationId),'reply lost after synthetic commit');
    const retryDue=await page.evaluate(()=>getOfflineOutbox()[0]?.nextRetryAt);
@@ -106,15 +122,21 @@ async function main(){
    // Session rejected by backend; queue survives and waits for new authentication.
    const last={...next,operationId:'OP-EXPIRED-'+name,payload:{...next.payload,operationId:'OP-EXPIRED-'+name},attempted:false};
    authRejected=true;
-   await page.evaluate(async x=>{await moitWithOutboxLock(()=>saveOfflineOutbox([x]));void processOfflineOutbox(false);},last);
-   await page.waitForFunction(dir=>!moitDirSession(dir)&&!_outboxSyncRunning,dir);
+   await seedDurably(page,[last]);
+   try{
+     await page.waitForFunction(({dir,op})=>!moitDirSession(dir)&&!_outboxSyncRunning&&getOfflineOutbox().some(x=>x.operationId===op&&x.lastErrorCode==='AUTH_REQUIRED'),{dir,op:last.operationId},{polling:100,timeout:25000});
+   }catch(e){
+     console.error('EXPIRED_SESSION_DIAGNOSTIC',JSON.stringify({browser:name,actions:actions.slice(-12).map(x=>({action:x.action,op:x.op})),view:await page.evaluate(dir=>({session:!!moitDirSession(dir),deadline:moitSyncWakeup.deadline(),pending:moitQueueLockPending,lease:!!moitQueueLease,dispatching:moitSyncDispatching,rows:getOfflineOutbox().map(x=>({op:x.operationId,error:x.lastErrorCode,attempted:x.attempted}))}),dir)}));throw e;
+   }
+   check(!committed.has(last.operationId),'expired session does not commit');
    check(await page.evaluate(()=>getOfflineOutbox().length===1),'expired auth preserves queue');
    check(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fixture-sync-session')),'no session persisted');
    // Reload keeps durable queue, not authentication. No automatic cloud write without session.
+   await waitQueueIdle(page);
    await page.reload({waitUntil:'load',timeout:60000});
    await page.waitForFunction(()=>typeof processOfflineOutbox==='function'&&getOfflineOutbox().length===1);
    check(await page.evaluate(dir=>!moitDirSession(dir),dir),'reload needs authentication');
-   await page.evaluate(()=>moitQueueInit);
+   await page.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease,null,{polling:100,timeout:20000});
    check(await page.evaluate(async()=>{const r=await moitReadQueueRecord();return JSON.parse(r.raw).length===1&&localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER;}),'durable record survives reload');
    // Real IndexedDB lease fallback: force absence of Web Locks in a second page.
    const other=await ctx.newPage();
@@ -124,14 +146,14 @@ async function main(){
    try{await other.waitForFunction(()=>document.readyState==='complete'&&typeof moitQueueLoaded!=='undefined'&&moitQueueLoaded&&!window.__moitOutboxCorrupt&&typeof navigator.locks==='undefined',null,{timeout:20000});}
    catch(e){console.error('FALLBACK_STARTUP_NAV',JSON.stringify({browser:name,nav,errors}));throw e;}
    check(await other.evaluate(()=>getOfflineOutbox().length===1),'second tab loads same durable queue without Web Locks');
-   await page.waitForFunction(()=>moitQueueLoaded&&!moitQueueLease&&!_outboxSyncRunning);
+   await waitQueueIdle(page);
    const owner=await page.evaluate(()=>moitAcquireQueueLease());
    check(!!owner,'lease acquired');
    try{
      check(await other.evaluate(async()=>{let ran=false;await moitWithOutboxLock(()=>{ran=true;},{manual:false});return !ran;}),'fallback excludes concurrent tab');
      check(await other.evaluate(async()=>{const r=await moitReadQueueRecord();try{await moitWriteQueueRecord({...r,revision:r.revision+1},r.revision,'wrong-owner');return false;}catch(_){return true;}}),'fenced transaction rejects foreign owner');
    }finally{await page.evaluate(owner=>moitRenewQueueLease(owner,true),owner);}
-   await other.waitForFunction(()=>!moitQueueLease&&!moitQueueLockPending&&!_outboxSyncRunning);
+   await waitQueueIdle(other);
    check(await other.evaluate(async()=>{let ran=false;await moitWithOutboxLock(()=>{ran=true;},{manual:true});return ran;}),'fallback acquires after release');
    check(await other.evaluate(async()=>{let secondRan=false,ownerPreserved=false;await Promise.all([moitWithOutboxLock(async()=>{const owner=moitQueueLease;await new Promise(r=>setTimeout(r,80));ownerPreserved=!!owner&&owner===moitQueueLease;},{manual:false}),moitWithOutboxLock(()=>{secondRan=true;},{manual:false})]);return ownerPreserved&&!secondRan;}),'same-tab fallback preserves lease ownership');
    await other.close();
