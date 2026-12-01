@@ -1,0 +1,54 @@
+{
+  "release": "v54.7",
+  "phase": 2,
+  "testedCodeCommit": "c5c88fa3f5f7acf15a81446bade65011c9728340",
+  "baseMain": "18ebd6391352b790fa2fc93379442bfc62c68574",
+  "sourceBlobs": {
+    "index": "0c80d23e2c1304a407fd89cce7a800d7da66d44a",
+    "ops": "3bf6fd66b2070da1baa1b2b912d92b7324bbd2f1",
+    "client": "32b75202a0492c5870685d0b1fb444af7934f121",
+    "build": "2444670bee95fbcb8137765b6be3a9d46821d61a",
+    "sw": "ee137c2d13382230d45cfb23f6e9976db6c0a854"
+  },
+  "regression": {
+    "pass": 361,
+    "fail": 0,
+    "runner": "repository acceptance functions in isolated JS runtime, not full shell build",
+    "suiteCounts": [
+      60,
+      72,
+      68,
+      106,
+      20,
+      15,
+      20
+    ]
+  },
+  "browser": {
+    "pass": 38,
+    "fail": 0,
+    "version": "144.0.7559.96",
+    "pageErrors": 0,
+    "peakSyntheticBrowserTasks": 9,
+    "batchMockProviderCalls": 30,
+    "scope": "actual Chromium client and canvas, synthetic PDF.js page adapters; local Python HTTP bridge to full backend Node VM with simulated Google services (direct localhost navigation blocked)"
+  },
+  "backend": {
+    "helperPass": 26,
+    "fullVmPass": 28,
+    "fail": 0,
+    "realGeminiCalls": 0
+  },
+  "ciRunsStarted": 0,
+  "decision": "NO_GO",
+  "unverified": [
+    "published Apps Script version and live integration",
+    "actual free quota eligibility",
+    "real PDF.js document accuracy",
+    "full UI Chromium/Firefox",
+    "automatic redaction of images",
+    "restart across browser reload",
+    "real latency and memory"
+  ],
+  "next": "Complete LAB and remaining G2-G4 acceptance before any production enablement"
+}

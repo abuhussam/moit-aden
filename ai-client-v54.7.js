@@ -1,0 +1,177 @@
+/* MOIT v54.7 client admission adapter. No provider credentials or direct provider calls. */
+(function(root){
+'use strict';
+const error=(code,message,unknown=false)=>Object.assign(new Error(message||code),{code,executionUnknown:unknown});
+const privateText=value=>/(?:\+?967[\s-]*)?7[01378](?:[\s-]*\d){7}(?!\d)|رقم الهوية|الرقم الوطني|سري للغاية|بيانات شخصية/.test(String(value||'').normalize('NFKC').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا'));
+function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}){
+  const caps=new Map();
+  async function capabilities(session,current,scope=''){
+    if(!session||!current())throw error('AUTH_REQUIRED','يلزم توثيق الجلسة');
+    const key=session+'|'+scope,old=caps.get(key);
+    if(old&&old.until>clock())return old.promise;
+    const promise=(async()=>{
+      const r=await post({action:'ai_capabilities_v547'},8000);
+      if(!current())throw error('CANCELLED','تغيرت الجلسة');
+      // The exact v54.2 dispatcher rejects unknown directorate actions at its admin-only gate.
+      if(r?.code==='UNKNOWN_ACTION'||scope&&scope!=='ADMIN'&&r?.code==='FORBIDDEN'&&r.error==='يتطلب تصريح غرفة العمليات')return false;
+      if(r?.status==='success'&&r.contract==='v54.7'&&typeof r.enabled==='boolean')return r.enabled;
+      throw error(r?.code||'AI_CAPABILITY_UNKNOWN','تعذر التحقق من عقد الجدولة؛ لم يرسل طلب توليد');
+    })();
+    caps.set(key,{until:clock()+10000,promise});while(caps.size>12)caps.delete(caps.keys().next().value);
+    try{return await promise;}catch(e){if(caps.get(key)?.promise===promise)caps.delete(key);throw e;}
+  }
+  async function run(payload,opt){
+    const {session,current,sameSession=current,scope='',legacy,attest=()=>false,onState=()=>{},onCapacity=()=>{}}=opt;
+    const strict=await capabilities(session,sameSession,scope);
+    if(!current())throw error('CANCELLED','ألغيت المهمة');
+    if(!strict)return legacy();
+    if(!await attest()||!current())throw error('PRIVACY_REQUIRED','يلزم مصدر عام منقح ومصرح به');
+    const id='AI-'+clock()+'-'+uuid(),end=clock()+Math.min(115000,Math.max(3000,opt.timeoutMs||65000));
+    const envelope={...payload,aiRequestId:id,aiDataClass:'PUBLIC_REDACTED',aiPrivacyConfirmed:true};
+    const matches=r=>r&&r.aiRequestId===id&&(r.aiJobId==null||r.aiJobId===envelope.aiJobId)&&(r.aiPageId==null||r.aiPageId===envelope.aiPageId);
+    const matchesResult=r=>matches(r)&&(r.aiJobId??null)===(envelope.aiJobId??null)&&(r.aiPageId??null)===(envelope.aiPageId??null);
+    let sent=false,statusOnly=false;
+    const cancel=async()=>{if(sent&&sameSession())try{await post({action:'ai_cancel_v547',aiRequestId:id},4000);}catch(_){}};
+    const guard=async()=>{if(!current()){await cancel();throw error('CANCELLED','ألغيت المهمة؛ قد يستمر الطلب المقبول',sent);}};
+    try{
+      while(clock()<end-500){
+        await guard();let r;
+        const action=statusOnly?{action:'ai_status_v547',aiRequestId:id}:envelope;
+        if(!statusOnly)sent=true;
+        try{r=await post(action,Math.min(statusOnly?8000:30000,end-clock()));}
+        catch(_){if(statusOnly)throw error('AI_RESULT_UNKNOWN','تعذر استعلام حالة الطلب؛ لا تعِد التوليد',true);statusOnly=true;onState('OUTCOME_UNKNOWN');continue;}
+        await guard();
+        if(statusOnly){
+          if(r?.status!=='success'||!matches(r))throw error('AI_RESULT_UNKNOWN','تعذر التحقق من حالة الطلب',true);
+          if(r.state==='COMPLETED'&&matchesResult(r.result))r=r.result;
+          else if(r.state==='RUNNING'){onState('RUNNING');await sleep(Math.min(1500,Math.max(0,end-clock())));continue;}
+          else throw error('AI_RESULT_UNKNOWN','نتيجة الطلب غير مؤكدة أو غير متاحة؛ لا تعِد الإرسال',true);
+        }
+        if(!matches(r)){
+          if(r?.status==='error'&&['OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY'].includes(r.code))throw error(r.code,r.error);
+          throw error('AI_RESULT_UNKNOWN','هوية الرد غير مطابقة؛ لا تعِد التوليد',true);
+        }
+        if(r.ocrQuotaVerified===true&&Number.isSafeInteger(r.ocrWorkerLimit)&&r.ocrWorkerLimit>=1&&r.ocrWorkerLimit<=9)onCapacity(r.ocrWorkerLimit);
+        if(r.status==='success'&&typeof r.text==='string'&&r.text){if(!matchesResult(r))throw error('AI_RESULT_UNKNOWN','هوية الصفحة أو المهمة غير مطابقة',true);onState('COMPLETED');return r;}
+        if(r.code==='AI_IN_PROGRESS'){statusOnly=true;onState('RUNNING');continue;}
+        if(!statusOnly&&r.code==='AI_QUEUE_BUSY'&&r.retrySafe===true){
+          const hint=r.retryAfterMs;
+          if(typeof hint!=='number'||!Number.isFinite(hint)||hint<0||clock()+Math.max(1000,hint)>=end-500)break;
+          onState('QUEUED');await sleep(Math.max(1000,hint));continue;
+        }
+        throw error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',/UNKNOWN|NETWORK|HTTP_ERROR/.test(r.code||''));
+      }
+      await cancel();throw error('AI_RESULT_UNKNOWN','انتهت نافذة الطلب؛ لم يُعَد توليده بهوية جديدة',sent);
+    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&e.code!=='AI_RESULT_UNKNOWN')await cancel();throw e;}
+  }
+  return {capabilities,run};
+}
+async function pages(items,work,current,capacity){
+  let next=0;const active=new Set();
+  try{while(current()&&(next<items.length||active.size)){
+    const raw=capacity(),limit=Number.isSafeInteger(raw)?Math.max(1,Math.min(9,raw)):1;
+    while(current()&&next<items.length&&active.size<limit){const p=items[next++];let task;task=Promise.resolve().then(()=>work(p)).finally(()=>active.delete(task));active.add(task);}
+    if(!active.size)break;await Promise.race(active);
+  }}finally{await Promise.allSettled(active);}
+}
+
+// Page-scoped PDF preparation for the operations gas importer. All pages or a visible error.
+async function prepareGasPdf(pdf,current,ops={},makeCanvas=()=>document.createElement('canvas')){
+  const out=[];let bytes=0;
+  try{
+    if(!Number.isSafeInteger(pdf.numPages)||pdf.numPages<1||pdf.numPages>30)throw error('PDF_PAGE_LIMIT','الحد من صفحة واحدة إلى 30 صفحة دون اقتطاع');
+    const rasterOps=Object.keys(ops).filter(k=>/paint.*(?:Image|Jpeg)/.test(k)).map(k=>ops[k]);
+    for(let n=1;n<=pdf.numPages;n++){
+      if(!current())throw error('CANCELLED');
+      const page=await pdf.getPage(n);let canvas=null;
+      try{
+        let text='',textRows=[],hasRaster=true;
+        try{
+          const tc=await page.getTextContent(),rows=new Map();
+          for(const it of tc.items||[]){const s=String(it.str||'').trim();if(!s)continue;const y=Math.round(it.transform[5]/5)*5;if(!rows.has(y))rows.set(y,[]);rows.get(y).push({x:it.transform[4],s});}
+          textRows=Array.from(rows.keys()).sort((a,b)=>b-a).map(y=>rows.get(y).sort((a,b)=>b.x-a.x));
+          text=textRows.map(row=>row.map(it=>it.s).join(' | ')).join('\n');
+          const list=await page.getOperatorList();hasRaster=!rasterOps.length||!Array.isArray(list.fnArray)&&!ArrayBuffer.isView(list.fnArray)||Array.from(list.fnArray).some(x=>rasterOps.includes(x));
+        }catch(_){hasRaster=true;}
+        if(!current())throw error('CANCELLED');
+        const vp0=page.getViewport({scale:1}),scale=Math.min(2,1700/Math.max(vp0.width,vp0.height)),vp=page.getViewport({scale});
+        if(!Number.isFinite(scale)||scale<=0)throw error('PDF_PAGE_INVALID','أبعاد صفحة غير صالحة');
+        canvas=makeCanvas();canvas.width=Math.max(1,Math.round(vp.width));canvas.height=Math.max(1,Math.round(vp.height));
+        await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+        if(!current())throw error('CANCELLED');
+        const dataUrl=canvas.toDataURL('image/jpeg',.88),base64=dataUrl.split(',')[1];
+        if(!base64)throw error('PDF_PAGE_INVALID','تعذر تحويل الصفحة إلى صورة');
+        bytes+=base64.length;if(bytes>16*1024*1024)throw error('PDF_SIZE_LIMIT','قسّم الكشف إلى دفعات أصغر؛ لم تُحذف أي صفحة');
+        const route=!hasRaster&&!page.rotate&&text.length>=60&&/(?:اسم\s+(?:المسوق|الوكيل)|المعرض)/.test(text)&&/(?:الكمية|عدد\s+الأسطوانات)/.test(text)?'text':'vision';
+        out.push({id:n,text,textRows,base64,mime:'image/jpeg',route,result:null,blocked:false});
+      }finally{if(canvas){canvas.width=0;canvas.height=0;}page.cleanup?.();}
+    }
+    return out;
+  }finally{await pdf.destroy?.();}
+}
+
+// Only recognized, complete coordinate tables qualify for a local result; uncertainty falls back to review.
+function localGasPage(p){
+  if(p.route!=='text'||!Array.isArray(p.textRows)||!p.textRows.length||p.textRows.length>800)return null;
+  const digits=s=>String(s??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  const norm=s=>digits(s).normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+  const aliases={agent:['اسم الوكيل','اسم المسوق','اسم المعرض'],qty:['الكميه','عدد الاسطوانات','كميه الغاز'],loc:['العنوان','الموقع','المنطقه'],phone:['رقم الجوال','الهاتف','رقم الهاتف'],status:['الحاله','حاله الصرف'],notes:['ملاحظات','الملاحظات'],serial:['م','مسلسل','الرقم']};
+  const header=s=>Object.keys(aliases).find(k=>aliases[k].includes(norm(s)))||'';
+  const integer=s=>{let t=digits(s).trim().replace(/[٬،]/g,',');if(/^\d{1,3}(,\d{3})+$/.test(t))t=t.replace(/,/g,'');if(!/^\d+$/.test(t))return null;const n=Number(t);return Number.isSafeInteger(n)&&n>=0?n:null;};
+  const result={directorate:'',visitDate:'',station:'',rows:[]};let cols=null,declaredTotal=null,sum=0;
+  const dirNames=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
+  for(const row of p.textRows){
+    if(!row.length)continue;
+    if(row.some(c=>typeof c.s!=='string'||!Number.isFinite(c.x)))return null;
+    const hs=row.map(c=>({x:c.x,k:header(c.s)})),keys=hs.map(c=>c.k);
+    if(keys.includes('agent')&&keys.includes('qty')){
+      if(cols||keys.some(k=>!k)||new Set(keys).size!==keys.length||hs.some((c,i)=>i&&Math.abs(c.x-hs[i-1].x)<12))return null;
+      cols=hs;continue;
+    }
+    if(!cols&&row.length===1){
+      const raw=row[0].s.trim(),t=norm(raw);
+      if(/^(الجمهوريه اليمنيه|وزاره الصناعه والتجاره|الشركه اليمنيه للغاز|كشف توزيع الغاز|كشف صرف الغاز)$/.test(t))continue;
+      const d=/^مديريه\s*[:：]?\s*(.+)$/.exec(t);if(d){const found=dirNames.find(x=>norm(x)===d[1]);if(!found||result.directorate&&result.directorate!==found)return null;result.directorate=found;continue;}
+      const dt=/^التاريخ\s*[:：]?\s*(\d{4}-\d{2}-\d{2})$/.exec(t);if(dt){const date=new Date(dt[1]+'T00:00:00Z');if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==dt[1]||result.visitDate&&result.visitDate!==dt[1])return null;result.visitDate=dt[1];continue;}
+      const st=/^(?:محطه|منشاه)\s*[:：]?\s*(البريقه|جعوله|العريش|بئر احمد)$/.exec(t);if(st){const station=({'البريقه':'منشأة البريقة','جعوله':'جعولة','العريش':'العريش','بئر احمد':'بئر أحمد'})[st[1]];if(result.station&&result.station!==station)return null;result.station=station;continue;}
+    }
+    if(!cols||declaredTotal!==null)return null;
+    if(row.length===2&&row.some(c=>/^(الاجمالي|المجموع)$/.test(norm(c.s)))){
+      const totalCell=row.find(c=>! /^(الاجمالي|المجموع)$/.test(norm(c.s)));declaredTotal=integer(totalCell?.s);if(declaredTotal===null)return null;continue;
+    }
+    const cells={};
+    for(const c of row){const ds=cols.map(h=>Math.abs(h.x-c.x)),min=Math.min(...ds),i=ds.indexOf(min);if(min>18||ds.filter(n=>n===min).length!==1||Object.hasOwn(cells,cols[i].k))return null;cells[cols[i].k]=c.s.trim();}
+    if(!cells.agent||!Object.hasOwn(cells,'qty')||cells.serial!=null&&integer(cells.serial)===null)return null;
+    const qty=integer(cells.qty);if(qty===null)return null;
+    const statusRaw=norm(cells.status||'');const status=['صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة'].find(x=>norm(x)===statusRaw)||'غير محدد';
+    if(cells.status&&status==='غير محدد')return null;
+    sum+=qty;if(!Number.isSafeInteger(sum))return null;
+    result.rows.push({agent:cells.agent,qty,loc:cells.loc||'',phone:cells.phone||'',status,notes:cells.notes||''});
+  }
+  if(!cols||!result.rows.length||declaredTotal===null||declaredTotal!==sum)return null;
+  return result;
+}
+
+function mergeGasPages(pages){
+  const result={directorate:'',visitDate:'',station:'',rows:[]};
+  if(!pages.length)throw error('GAS_INCOMPLETE','لا صفحات');
+  for(const p of pages){
+    const v=p.result;
+    if(!v||!Array.isArray(v.rows)||v.rows.length>500||(!v.rows.length&&v.noData!==true)||v.rows.length&&v.noData===true)throw error('GAS_INCOMPLETE','الصفحة '+p.id+' غير مكتملة');
+    for(const key of ['directorate','visitDate','station']){
+      if(v[key]!=null&&typeof v[key]!=='string')throw error('GAS_SCHEMA','حقل نطاق غير صالح');
+      const val=String(v[key]||'').normalize('NFKC').trim();
+      if(val&&result[key]&&val!==result[key])throw error('GAS_SCOPE_CONFLICT','تعارض المديرية أو التاريخ أو المحطة بين الصفحات');
+      if(val)result[key]=val;
+    }
+    for(const row of v.rows){
+      if(!row||typeof row.agent!=='string'||!row.agent.trim()||row.agent.length>200)throw error('GAS_SCHEMA','صف غير صالح في الصفحة '+p.id);
+      result.rows.push({...row,sourcePage:p.id});
+    }
+  }
+  if(result.rows.length>500)throw error('GAS_ROW_LIMIT','تجاوز 500 صف؛ قسّم الكشف دون اقتطاع');
+  return result;
+}
+
+root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage});
+})(typeof globalThis!=='undefined'?globalThis:window);

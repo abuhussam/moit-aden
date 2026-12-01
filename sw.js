@@ -2,7 +2,7 @@
 'use strict';
 const BUILD='__MOIT_BUILD_ID__', GENERATED=!BUILD.startsWith('__MOIT_');
 const VERSION=GENERATED?BUILD:'v54.4.1-source', PREFIX='moit-aden-gh-', CACHE=PREFIX+VERSION;
-const CORE=['index.html','ops.html','analytics-v54.js','hybrid-v54.js','closure-v54.js','auto-update-v54.js','manifest.json','manifest-ops.json','icon-192.png','icon-512.png'];
+const CORE=['index.html','ops.html','analytics-v54.js','hybrid-v54.js','closure-v54.js','auto-update-v54.js','ai-client-v54.7.js','manifest.json','manifest-ops.json','icon-192.png','icon-512.png'];
 const ROOT=new URL('./',self.registration.scope).pathname;
 const URLS=new Map(CORE.map(x=>[new URL(x,self.registration.scope).pathname,x]));
 const MANIFEST=new URL('moit-build.json',self.registration.scope);

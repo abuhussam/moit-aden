@@ -10,7 +10,7 @@ class U{
 }
 class Req{constructor(url,opts={}){this.url=String(url);Object.assign(this,opts);this.method=opts.method||"GET";this.mode=opts.mode||"cors"}}
 class Res{constructor(value,ok=true){this.value=value;this.ok=ok;this.type="basic"}clone(){return new Res(this.value,this.ok)}async json(){return this.value}async arrayBuffer(){return new Uint8Array([typeof this.value==="number"?this.value:1]).buffer}static error(){return {error:true}}}
-const core=["index.html","ops.html","analytics-v54.js","hybrid-v54.js","closure-v54.js","auto-update-v54.js","manifest.json","manifest-ops.json","icon-192.png","icon-512.png"];
+const core=["index.html","ops.html","analytics-v54.js","hybrid-v54.js","closure-v54.js","auto-update-v54.js","ai-client-v54.7.js","manifest.json","manifest-ops.json","icon-192.png","icon-512.png"];
 const hash=n=>n.toString(16).padStart(2,"0").repeat(32);
 function workerHarness({badHash=false,badManifest=false,changedManifest=false,httpFail=false,clients=[],lists=null}={}){
  const events={},stores=new Map(),network=[],removed=[],messages=[];let clock=100000,skips=0,manifestReads=0,listCount=0;
@@ -26,8 +26,8 @@ function workerHarness({badHash=false,badManifest=false,changedManifest=false,ht
  return {fire,stores,network,removed,messages,skips:()=>skips,advance:n=>clock+=n};
 }
 let w=workerHarness();w.stores.set("moit-aden-gh-"+OLD,new Map());await w.fire("install");
-ok(w.stores.get("moit-aden-gh-"+ID).size===core.length,"all ten core assets staged");
-ok(w.network.length===12&&w.network.every(r=>r.cache==="no-store"),"manifest checks before/after and bypass HTTP cache");
+ok(w.stores.get("moit-aden-gh-"+ID).size===core.length,"all eleven core assets staged");
+ok(w.network.length===core.length+2&&w.network.every(r=>r.cache==="no-store"),"manifest checks before/after and bypass HTTP cache");
 ok(w.stores.has("moit-aden-gh-"+OLD),"install leaves active generation untouched");
 for(const [opt,label] of [[{badHash:true},"corrupt asset"],[{badManifest:true},"wrong manifest"],[{changedManifest:true},"deploy changed mid-install"],[{httpFail:true},"HTTP failure"]]){
  w=workerHarness(opt);w.stores.set("moit-aden-gh-"+OLD,new Map());let failed=false;try{await w.fire("install")}catch(_){failed=true}ok(failed&&!w.stores.has("moit-aden-gh-"+ID)&&w.stores.has("moit-aden-gh-"+OLD),label+" aborts only new cache");

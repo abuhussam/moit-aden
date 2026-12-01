@@ -5,6 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="moit-build-id" content="__MOIT_BUILD_ID__" />
   <script src="./auto-update-v54.js"></script>
+  <script src="./ai-client-v54.7.js"></script>
   <meta id="bakedGsUrlMeta" name="moit-gs-url" content="https://script.google.com/macros/s/AKfycbyXCIhaQynkJJ3J9xb5sPLXOFMgiu2OcPT4GubAXmQy6gBjDrVVSOzKlDxN8CEhmgTI/exec" />
   <meta id="bakedStaffRegistryMeta" name="moit-staff-registry" content="{}" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8905,7 +8906,34 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       return Object.freeze({responseDelay,errorDelay,plan,wait,reason,matched});
     })();
     // END V55_ADAPTIVE_RETRY
+    const ai547Clients=new Map();
+    function ai547Client(url,scope,session,sameSession){
+      const key=JSON.stringify([url,scope,session]);
+      if(!ai547Clients.has(key)){
+        const post=async(payload,ms)=>{
+          if(!sameSession())throw Error('AUTH_REQUIRED');
+          const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),ms);
+          try{
+            const res=await fetch(url,{method:'POST',redirect:'follow',credentials:'omit',signal:ctrl.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...payload,...(scope==='ADMIN'?{}:{directorate:scope})})});
+            if(!res.ok)throw Error('AI_HTTP');
+            const result=await res.json();
+            if(!sameSession())throw Error('AUTH_REQUIRED');
+            return result;
+          }finally{clearTimeout(timer)}
+        };
+        ai547Clients.set(key,MoitAi547.create({post}));
+        while(ai547Clients.size>12)ai547Clients.delete(ai547Clients.keys().next().value);
+      }
+      return ai547Clients.get(key);
+    }
     async function moitOcrPost542(url, payload, context, timeoutMs = 65000) {
+      if(typeof MoitAi547!=='undefined'){
+        const session=moitDirSession(context.directorate),sameSession=()=>!!session&&moitDirSession(context.directorate)===session;
+        const client=ai547Client(url,context.directorate,session,sameSession);
+        const current=()=>sameSession()&&context.current();
+        const result=await client.run({...payload,aiJobId:context.jobId,aiPageId:context.pageId},{session,current,sameSession,scope:context.directorate,timeoutMs,legacy:()=>null,attest:()=>payload.ocrPrivacyConfirmed===true,onState:context.onState,onCapacity:context.onCapacity});
+        if(result){if(typeof context.onResult==='function')context.onResult({model:result.model||null,cacheHit:result.ocrCacheHit===true});return extractJsonFromGeminiText(result.text);}
+      }
       const requestId = 'AI-' + moitUUID(), started = performance.now();
       const envelope = {...payload, directorate: context.directorate, aiRequestId: requestId, aiJobId: context.jobId, aiPageId: context.pageId};
       const body = JSON.stringify(envelope), bodyBytes = new TextEncoder().encode(body).byteLength;
@@ -8947,12 +8975,21 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const safe = j.schedulerVersion === 'v54.2-p1' && j.retrySafe === true && ['AI_QUEUE_BUSY','AI_IN_PROGRESS','DISCOVERY_BUSY'].includes(lastCode);
           const terminal=()=>{const e=moitOcrError542(lastCode,j.error||'تعذر قراءة المستند');const ms=MoitAdaptive55.responseDelay(j,lastCode,requestId,context.jobId,context.pageId);if(ms!==null)e.autoRetryMs=ms;return e;};
           if (!safe || poll === 6) throw terminal();
-          const delay = Math.max(1000,Math.min(8000,Number(j.retryAfterMs)||1500));
+          // Never shorten a documented server cooldown. An invalid hint is not an authorization to poll.
+          const hint = j.retryAfterMs;
+          if (hint != null && (typeof hint !== 'number' || !Number.isFinite(hint) || hint < 0)) throw terminal();
+          const delay = Math.max(1000,hint ?? 1500);
           if (performance.now()-started+delay+1000>=timeoutMs) throw terminal();
           const wt=performance.now(); await new Promise(r=>setTimeout(r,delay)); waitMs+=performance.now()-wt;
         }
         throw moitOcrError542('OCR_TIMEOUT','انتهت مهلة الانتظار');
-      } catch (e) { lastCode=e.code||(e.name==='AbortError'?'OCR_TIMEOUT':'NETWORK_OR_RESPONSE_ERROR'); throw e; }
+      } catch (e) {
+        const knownCode=typeof e?.code==='string'&&/^[A-Z_]{3,60}$/.test(e.code);
+        lastCode=knownCode?e.code:(e?.name==='AbortError'?'OCR_TIMEOUT':'NETWORK_OR_RESPONSE_ERROR');
+        // DOMException.code is numeric (e.g. 20). Browser abort is not server cancellation.
+        if(knownCode)throw e;
+        throw moitOcrError542(lastCode,lastCode==='OCR_TIMEOUT'?'انتهت مهلة الاتصال؛ حالة التنفيذ السحابي غير مؤكدة. لا تعِد الإرسال تلقائياً.':'تعذر تأكيد نتيجة الاتصال؛ لا تعِد الإرسال تلقائياً.');
+      }
       finally {
         moitOcrMetric542({kind:'request',jobId:context.jobId,pageId:context.pageId,requestId,code:lastCode,bodyBytes,networkCalls,waitMs:Math.round(waitMs),roundTripMs:Math.round(receivedMs),parseMs:Math.round(parseMs),elapsedMs:Math.round(performance.now()-started),providerCalls:lastMetrics?providerCalls:null,generationCalls:lastMetrics?generationCalls:null,serverWallMs:serverWall,serverMetrics:lastMetrics,networkOnlyMs:null,ocrCacheHit,model:responseModel});
       }
@@ -9032,7 +9069,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       function create(pages,scope,mode){return {scope,mode,workerLimit:2,jobId:'OCR-'+moitUUID(),pages:pages.map((page,i)=>({page,id:'page-'+(i+1),state:'queued',result:null,code:null,attempts:0}))};}
       const retryable=c=>['AI_QUEUE_BUSY','DISCOVERY_BUSY','QUOTA_EXCEEDED','QUOTA_DAILY','GEMINI_BACKOFF','GEMINI_SERVICE_BACKOFF','RATE_LIMIT','AI_RATE_LIMIT','AI_TPM_LIMIT','AI_RPD_LIMIT','AI_RPM_LIMIT','OFFLINE','PRIVACY_REQUIRED','AI_SESSION_REQUIRED','NO_HEALTHY_KEY','AUTH_ERROR','NO_API_KEY','MODEL_NOT_FOUND','MALFORMED_JSON','INCOMPLETE_RESPONSE','EMPTY_RESPONSE','INVALID_OCR_SCHEMA','INVALID_OCR_ITEM','INVALID_OCR_NUMBER','INVALID_OCR_FX','INVALID_GAS_SCHEMA','INVALID_GAS_FIELD','INVALID_GAS_AGENT','INVALID_GAS_QTY','INVALID_GAS_STATUS','INVALID_GAS_STATION','INVALID_OCR_EMPTY','INVALID_GAS_EMPTY'].includes(c);
       const quota=c=>/QUOTA|RATE_LIMIT|RPM|RPD|TPM|BACKOFF/.test(c||'');
-      const privateText=page=>/(?:\+?967[\s-]*)?7[01378](?:[\s-]*\d){7}\b|رقم الهوية|الرقم الوطني|سري للغاية|بيانات شخصية/.test(norm(page.extractedText));
+      const privateText=page=>typeof MoitAi547!=='undefined'?MoitAi547.privateText(page.extractedText):/(?:\+?967[\s-]*)?7[01378](?:[\s-]*\d){7}\b|رقم الهوية|الرقم الوطني|سري للغاية|بيانات شخصية/.test(norm(page.extractedText));
       const summary=j=>({workerLimit:j.workerLimit,total:j.pages.length,complete:j.pages.filter(p=>p.state==='done').length,active:j.pages.filter(p=>p.state==='active').length,failed:j.pages.filter(p=>p.state==='failed'||p.state==='waiting').length,local:j.pages.filter(p=>p.state==='done'&&(p.route==='local'||p.route==='cache')).length});
       async function runBatch(job,{catalog,current,cloud,send,onProgress=()=>{},force=false,autoIds=null}){
         let paused=false,pauseCode=null,pauseDelay=null;const notify=()=>{if(current())onProgress(summary(job));};
@@ -11162,18 +11199,25 @@ function makeReportCore(catalog,violations,actions){
       if(consent&&url&&navigator.onLine&&!session&&pages.some(p=>pending(p)&&!OcrP2.privateText(p.page))){msg("توثيق المديرية قبل التحليل السحابي.");await window.promptCloudPinBeforeSubmit(dir,"توثيق جلسة استيراد التقرير");if(!current(g))return;session=moitDirSession(dir)}
       const valid=()=>current(g)&&(!session||moitDirSession(dir)===session);
       const adaptive=typeof MoitAdaptive55!=='undefined'?MoitAdaptive55:null;
-      let autoIds=null;
-      do{
-      for(const p of pages){if(!valid())break;if(!pending(p)||autoIds&&!autoIds.has(p.id))continue;p.code=null;p.autoRetryMs=null;
-        try{
-          if(!consent||OcrP2.privateText(p.page)){p.state="waiting";p.code="PRIVACY_REQUIRED";continue}if(!navigator.onLine||!url||!session){p.state="waiting";p.code=navigator.onLine?"AI_SESSION_REQUIRED":"OFFLINE";continue}
-          p.state="active";renderPages();msg("تحليل الصفحة "+p.id+" من "+pages.length+" — طلب واحد في كل مرة.");
-          const imageBase64=p.page.base64||(await ensureOcrReviewImage542(p.page)).split(",")[1];if(!valid())break;
-          const raw=await moitOcrPost542(url,{action:"gemini_vision",prompt:prompt(),imageBase64,mimeType:p.page.mime,ocrDocumentVersion:"v54.2-p2",ocrPrivacyConfirmed:true},{directorate:dir,jobId,pageId:"report-page-"+p.id,current:valid},65000);
-          if(!valid())break;p.result=core.validate(raw);p.state="done";
-        }catch(e){if(!valid())break;p.code=e.code||(e.name==="AbortError"?"OCR_TIMEOUT":/^REPORT_SCHEMA_/.test(e.message)?e.message:"NETWORK_OR_RESPONSE_ERROR");p.state=retry(p.code)||p.code==='INCOMPLETE_RESPONSE'||p.code==='EMPTY_RESPONSE'||p.code==='MALFORMED_JSON'?"waiting":"failed";p.autoRetryMs=adaptive?.errorDelay(e)??null;if(rate(p.code)){for(const q of pages)if(q.state==="queued"){q.state="waiting";q.code=p.code;q.autoRetryMs=p.autoRetryMs}break}}
-        finally{if(valid())renderPages()}
+      let autoIds=null,strict=false,capacity=1;
+      if(consent&&url&&session&&navigator.onLine&&typeof MoitAi547!=='undefined'&&pages.some(p=>pending(p)&&!OcrP2.privateText(p.page))){
+        strict=await ai547Client(url,dir,session,()=>moitDirSession(dir)===session).capabilities(session,valid,dir);capacity=strict?2:1;
       }
+      do{
+      let stopped=false,pauseCode=null,pauseDelay=null;
+      const work=async p=>{if(!valid()||stopped||!pending(p)||autoIds&&!autoIds.has(p.id))return;p.code=null;p.autoRetryMs=null;
+        try{
+          if(!consent||OcrP2.privateText(p.page)){p.state="waiting";p.code="PRIVACY_REQUIRED";return}if(!navigator.onLine||!url||!session){p.state="waiting";p.code=navigator.onLine?"AI_SESSION_REQUIRED":"OFFLINE";return}
+          p.state="active";renderPages();msg("تحليل الصفحة "+p.id+" من "+pages.length+(strict?" — جدولة مركزية":" — طلب واحد في كل مرة."));
+          const imageBase64=p.page.base64||(await ensureOcrReviewImage542(p.page)).split(",")[1];if(!valid())return;
+          const raw=await moitOcrPost542(url,{action:"gemini_vision",prompt:prompt(),imageBase64,mimeType:p.page.mime,ocrDocumentVersion:"v54.2-p2",ocrPrivacyConfirmed:true},{directorate:dir,jobId,pageId:"report-page-"+p.id,current:valid,onCapacity:n=>{if(strict&&valid()&&!stopped)capacity=Math.min(9,n)},onState:s=>{if(valid()&&s==="QUEUED")msg("الصفحة "+p.id+" في طابور الانتظار")}},65000);
+          if(!valid())return;p.result=core.validate(raw);p.state="done";
+        }catch(e){if(!valid())return;p.code=e.code||(e.name==="AbortError"?"OCR_TIMEOUT":/^REPORT_SCHEMA_/.test(e.message)?e.message:"NETWORK_OR_RESPONSE_ERROR");p.state=retry(p.code)||p.code==='INCOMPLETE_RESPONSE'||p.code==='EMPTY_RESPONSE'||p.code==='MALFORMED_JSON'?"waiting":"failed";p.autoRetryMs=strict?null:(adaptive?.errorDelay(e)??null);if(rate(p.code)){stopped=true;pauseCode=p.code;pauseDelay=p.autoRetryMs;capacity=1;}}
+        finally{if(valid())renderPages()}
+      };
+      if(strict)await MoitAi547.pages(pages.filter(p=>pending(p)&&(!autoIds||autoIds.has(p.id))),work,()=>valid()&&!stopped,()=>capacity);
+      else for(const p of pages){if(!valid()||stopped)break;await work(p)}
+      if(stopped)for(const q of pages)if(q.state==="queued"){q.state="waiting";q.code=pauseCode;q.autoRetryMs=pauseDelay}
       const plan=!autoRetryUsed&&adaptive?.plan(pages);
       if(plan&&valid()){autoRetryUsed=true;autoIds=plan.ids;if(!await adaptive.wait(plan,valid,(sec,count)=>msg('انتظار آمن '+sec+' ثانية لاستئناف '+count+' صفحة (محاولة واحدة).')))break;}
       else break;

@@ -1,0 +1,67 @@
+{
+  "release": "v54.7",
+  "phase": 3,
+  "decision": "RC_NO_GO_PRODUCTION",
+  "testedPublicCommit": "0f86d92eea3b024620efc3f8cb9268970e941389",
+  "baseMain": "18ebd6391352b790fa2fc93379442bfc62c68574",
+  "buildId": "925a05bade555d06",
+  "privateBackendSha256": "9067683ab9fdc2b27771c43c79344a1f0ec69a6395daee84753d82e28d402b1e",
+  "ci": [
+    {
+      "id": 46645761895,
+      "conclusion": "failure",
+      "reason": "Playwright 1.51.1 unsupported Ubuntu 26.04; full build passed"
+    },
+    {
+      "id": 46646089436,
+      "conclusion": "success",
+      "artifact": 15488100796,
+      "artifactSha256": "0925e694043bd9331e6e78ce9e83211f50b73c1eb7adff7057e2ddb04098aa8f"
+    }
+  ],
+  "tests": {
+    "githubNodeRegression": 361,
+    "githubRealBrowserPDFBuild": 55,
+    "chromiumMockBackend": 38,
+    "backendHelper": 26,
+    "backendFull": 28,
+    "phase3DispatcherMonitor": 7,
+    "totalAcrossSuites": 515,
+    "latestSuiteFailures": 0,
+    "overlap": true
+  },
+  "mandatoryMatrix": {
+    "isolatedPass": 16,
+    "partial": 29,
+    "blocked": 1,
+    "total": 46
+  },
+  "integrity": {
+    "publicFiles": 13,
+    "manifestHashes": 11,
+    "crc": "PASS",
+    "knownSecretPatternFindings": 0
+  },
+  "production": {
+    "merge": false,
+    "deployment": false,
+    "realGeminiCalls": 0,
+    "liveGoogleWrites": 0,
+    "billingChange": false
+  },
+  "gates": {
+    "G0": "PARTIAL",
+    "G1": "PARTIAL",
+    "G2": "PARTIAL",
+    "G3": "PARTIAL",
+    "G4": "BLOCKED",
+    "G5": "BLOCKED"
+  },
+  "remaining": [
+    "live deployed Apps Script identity and actual LAB integration",
+    "actual free entitlement and quotas",
+    "authenticated UI workflows and rollback",
+    "durable reload resume and automatic image redaction",
+    "real Arabic operational PDF accuracy and theme/zoom matrix"
+  ]
+}

@@ -1,0 +1,46 @@
+const fs=require('node:fs'),path=require('node:path');
+function acceptance(ai){
+ const checks=[],ok=(v,k)=>{if(!v)throw Error('FAIL '+k);checks.push(k)};
+ const row=(...xs)=>xs.map((s,i)=>({s,x:500-i*100}));
+ const fixture={route:'text',textRows:[row('مديرية: المعلا'),row('التاريخ: ٢٠٢٦-١٢-٠١'),row('محطة: جعولة'),row('اسم الوكيل','الكمية','الحالة','رقم الجوال'),row('وكيل أ','٠','موقف','٧٧١٢٣٤٥٦٧'),row('وكيل ب','۱۰۰','صرف طبيعي',''),row('الإجمالي','100')]};
+ const changed=(index,replacement)=>({...fixture,textRows:fixture.textRows.map((r,i)=>i===index?replacement:r)});
+ const good=ai.localGasPage(fixture);
+ ok(good?.rows.length===2&&good.rows[0].qty===0&&good.rows[1].qty===100,'local complete coordinate table, Arabic/Persian digits and zero');
+ ok(good.directorate==='المعلا'&&good.visitDate==='2026-12-01'&&good.station==='جعولة','explicit metadata');
+ ok(good.rows[0].phone==='٧٧١٢٣٤٥٦٧'&&ai.privateText(good.rows[0].phone),'private local data stays local');
+ ok(ai.localGasPage(changed(6,row('الإجمالي','101')))===null,'declared total mismatch rejected');
+ ok(ai.localGasPage(changed(4,row('وكيل أ','','موقف','٧٧١٢٣٤٥٦٧')))===null,'missing quantity not zero');
+ ok(ai.localGasPage(changed(3,row('اسم الوكيل','الكمية','الكمية','رقم الجوال')))===null,'ambiguous columns rejected');
+ ok(ai.localGasPage({...fixture,textRows:fixture.textRows.slice(0,-1)})===null,'no explicit total no local acceptance');
+ ok(ai.localGasPage({...fixture,route:'vision'})===null,'raster never qualifies as digital table');
+ ok(ai.localGasPage(changed(1,row('التاريخ: 2026-02-30')))===null,'invalid source date rejected');
+ ok(ai.localGasPage(changed(5,row('وكيل ب','100','غير مفهوم','')))===null,'unknown status rejected');
+ ok(ai.localGasPage({...fixture,textRows:[...fixture.textRows,row('unparsed footer')]})===null,'unparsed content rejected');
+ const merged=ai.mergeGasPages([{id:1,result:good},{id:2,result:{rows:[{agent:'ج',qty:null}]}}]);
+ ok(merged.rows.length===3&&merged.rows[2].sourcePage===2&&merged.rows[2].qty===null,'page order and missing quantity preserved');
+ const rejects=(fn,code)=>{try{fn();return false}catch(e){return e.code===code}};
+ ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:null}]),'GAS_INCOMPLETE'),'partial merge forbidden');
+ ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{rows:[]}}]),'GAS_INCOMPLETE'),'empty page requires explicit noData');
+ ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{station:'العريش',rows:[{agent:'ج',qty:1}]}}]),'GAS_SCOPE_CONFLICT'),'scope conflict forbidden');
+ return (async()=>{
+   let t=1796120000000,calls=[],legacy=0,mode='legacy',session='fixture',seq=0;
+   const client=ai.create({clock:()=>t,uuid:()=>('fixture-'+(++seq)),sleep:async n=>{t+=n},post:async d=>{calls.push(d);if(d.action==='ai_capabilities_v547'){if(mode==='legacy')return {status:'error',code:'FORBIDDEN',error:'يتطلب تصريح غرفة العمليات'};return {status:'success',contract:'v54.7',enabled:true};}
+     if(d.action==='ai_cancel_v547')return {status:'success',aiRequestId:d.aiRequestId,state:'CANCELLED'};
+     const g=calls.filter(x=>x.action==='gemini_brief'),id=d.aiRequestId;
+     if(mode==='queue'&&g.length===1)return {status:'error',aiRequestId:id,code:'AI_QUEUE_BUSY',retrySafe:true,retryAfterMs:2000};
+     if(mode==='lost'&&d.action==='gemini_brief')throw Error('transport lost');
+     if(d.action==='ai_status_v547')return {status:'success',aiRequestId:id,state:'COMPLETED',result:{status:'success',aiRequestId:id,aiJobId:'job-fixture',aiPageId:'p1',text:'{}'}};
+     return {status:'success',aiRequestId:id,aiJobId:'job-fixture',aiPageId:'p1',text:'{}'};
+   }});
+   const payload={action:'gemini_brief',aiJobId:'job-fixture',aiPageId:'p1',prompt:'fixture'};
+   const options={session,current:()=>true,scope:'المعلا',attest:()=>true,legacy:()=>{legacy++;return null},timeoutMs:10000};
+   await client.run(payload,options);ok(legacy===1&&calls.length===1,'exact legacy district response falls back');
+   mode='queue';t+=11000;calls=[];await client.run(payload,options);let g=calls.filter(x=>x.action==='gemini_brief');ok(g.length===2&&g[0].aiRequestId===g[1].aiRequestId,'same queue identity');
+   mode='lost';t+=11000;calls=[];await client.run(payload,options);ok(calls.filter(x=>x.action==='gemini_brief').length===1&&calls.some(x=>x.action==='ai_status_v547'&&!x.prompt),'lost response status recovery no regeneration');
+   mode='strict';t+=11000;calls=[];let denied=false;try{await client.run(payload,{...options,attest:()=>false})}catch(e){denied=e.code==='PRIVACY_REQUIRED'}ok(denied&&calls.length===1,'privacy refusal sends no payload');
+   let active=0,peak=0,done=[];await ai.pages(Array.from({length:30},(_,i)=>i),async i=>{active++;peak=Math.max(peak,active);await Promise.resolve();done[i]=i;active--},()=>true,()=>3);
+   ok(peak===3&&done.length===30&&done.every((x,i)=>x===i),'bounded page dispatch and stable output indexing');
+   return {passed:checks.length,checks};
+ })();
+}
+const box={};new Function('globalThis',fs.readFileSync(path.join(__dirname,'..','ai-client-v54.7.js'),'utf8'))(box);acceptance(box.MoitAi547).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e);process.exitCode=1});
