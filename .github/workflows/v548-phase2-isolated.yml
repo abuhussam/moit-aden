@@ -74,3 +74,5 @@ jobs:
 # Acceptance retry: preserve the existing PDF source gate's event-handler boundary.
 
 # Retry with authentication and queue diagnostics; endpoint follows the verified production meta.
+
+# Transactional queue migration, lease fencing and contract-correct synthetic read scope; full regression gate.

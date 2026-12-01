@@ -1,6 +1,9 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium,firefox}=require('playwright');
+const {createHash}=require('node:crypto');
+const stable=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(stable).join(',')+']':'{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
+function fixtureHash(p){const num=v=>v==null||v===''?null:Number(String(v).replaceAll(',','')),text=v=>v==null?'':String(v),c={action:'report_upsert',directorate:p.directorate,visitDate:p.visitDate,baseRevision:p.baseRevision,gasStation:text(p.gasStation),gasRows:(p.gasRows||[]).map(r=>({...r,qty:num(r.qty)}))};for(const k of ['usdSell','usdBuy','sarSell','sarBuy','gasTotal','violationsTotal','violatingFirms','actionsTotal','firmsCovered'])c[k]=num(p[k]);for(const k of ['supplyStatus','notes','inspectorName','directorName','visitIntro','visitAreas','visitActivities'])c[k]=text(p[k]);c.prices=Object.fromEntries(Object.entries(p.prices||{}).map(([k,v])=>[k,num(v)]));c.extraData=JSON.parse(JSON.stringify(p.extraData||{}));for(const k of ['violations','actions','poultryWeights'])if(c.extraData[k])c.extraData[k]=Object.fromEntries(Object.entries(c.extraData[k]).map(([f,v])=>[f,num(v)]));if(c.extraData.seizRows)c.extraData.seizRows=c.extraData.seizRows.map(r=>({...r,qty:num(r.qty)}));c.logRows=p.logRows||[];c.extraData.reconciliation={declaredViolations:c.violationsTotal,documentedViolations:c.logRows.length,declaredActions:c.actionsTotal,documentedActions:c.logRows.filter(r=>text(r.proc).trim()).length,uniqueDocumentedFirms:new Set(c.logRows.map(r=>text(r.firm).trim())).size,reason:text(c.extraData.reconciliation?.reason)};return createHash('sha256').update(stable(c),'utf8').digest('hex');}
 const dist=path.resolve(__dirname,'../hosting-dist'),allow=new Set(fs.readdirSync(dist));
 const server=http.createServer((req,res)=>{
  const n=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
@@ -18,7 +21,7 @@ async function main(){
   try{
    const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
    const errors=[],actions=[],committed=new Map();let drop=false,authRejected=false;
-   const receipt=p=>({status:'success',state:'COMMITTED',operationId:p.operationId,directorate:p.directorate,visitDate:p.visitDate,reportId:'REP-'+p.operationId,revision:p.baseRevision+1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0});
+   const receipt=p=>({status:'success',state:'COMMITTED',operationId:p.operationId,directorate:p.directorate,visitDate:p.visitDate,reportId:'REP-'+p.operationId,revision:p.baseRevision+1,payloadHash:fixtureHash(p),auditLogged:true,evidenceFailedCount:0});
    await ctx.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url());
     if(u.origin===origin&&req.method()==='GET')return route.continue();
@@ -28,7 +31,9 @@ async function main(){
     actions.push({action:d.action,op:d.operationId,dir:d.directorate});
     const send=j=>route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(j)});
     if(d.action==='verify_dir_pin')return send({status:'success',valid:true,sessionToken:token,directorate:dir,expiresAt:Date.now()+600000});
-    if(d.sessionToken!==token||d.directorate!==dir||authRejected)return send({status:'error',code:'AUTH_REQUIRED'});
+    // GAS readData_ uses the authenticated session's scope; scoped mutations still require exact directorate.
+    const sessionScopedRead=['read_data','agent_registry_read','operation_status'].includes(d.action);
+    if(d.sessionToken!==token||authRejected||(!sessionScopedRead&&d.directorate!==dir)||(sessionScopedRead&&d.directorate&&d.directorate!==dir))return send({status:'error',code:'AUTH_REQUIRED'});
     if(d.action==='report_head')return send({status:'success',found:false,directorate:d.directorate,visitDate:d.visitDate,revision:0});
     if(d.action==='operation_status'){
       const r=committed.get(d.operationId);return send(r?{status:'success',found:true,state:'COMMITTED',operationId:r.operationId,reportId:r.reportId,revision:r.revision,payloadHash:r.payloadHash,receipt:r}:{status:'success',found:false,state:'NOT_FOUND'});
@@ -59,6 +64,7 @@ async function main(){
    await page.waitForFunction(()=>getOfflineOutbox().length===1);
    const first=await page.evaluate(()=>getOfflineOutbox()[0]);
    check(first.attempted===false&&!first.payload.sessionToken&&!first.payload.dirPin,'offline durable before auth');
+   check(await page.evaluate(p=>moitCanonicalReportHash(p),first.payload)===fixtureHash(first.payload),'canonical server digest agreement');
    check(!actions.some(x=>x.action==='report_upsert'||x.action==='verify_dir_pin'),'offline no network');
    await ctx.setOffline(false);
    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
@@ -104,6 +110,19 @@ async function main(){
    await page.reload({waitUntil:'load',timeout:60000});
    await page.waitForFunction(()=>typeof processOfflineOutbox==='function'&&getOfflineOutbox().length===1);
    check(await page.evaluate(dir=>!moitDirSession(dir),dir),'reload needs authentication');
+   await page.evaluate(()=>moitQueueInit);
+   check(await page.evaluate(async()=>{const r=await moitReadQueueRecord();return JSON.parse(r.raw).length===1&&localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER;}),'durable record survives reload');
+   // Real IndexedDB lease fallback: force absence of Web Locks in a second page.
+   const other=await ctx.newPage();await other.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
+   await other.evaluate(async()=>{await moitQueueInit;Object.defineProperty(navigator,'locks',{value:undefined,configurable:true});});
+   const owner=await page.evaluate(()=>moitAcquireQueueLease());
+   check(!!owner,'lease acquired');
+   try{
+     check(await other.evaluate(async()=>{let ran=false;await moitWithOutboxLock(()=>{ran=true;},{manual:false});return !ran;}),'fallback excludes concurrent tab');
+     check(await other.evaluate(async()=>{const r=await moitReadQueueRecord();try{await moitWriteQueueRecord({...r,revision:r.revision+1},r.revision,'wrong-owner');return false;}catch(_){return true;}}),'fenced transaction rejects foreign owner');
+   }finally{await page.evaluate(owner=>moitRenewQueueLease(owner,true),owner);}
+   check(await other.evaluate(async()=>{let ran=false;await moitWithOutboxLock(()=>{ran=true;},{manual:true});return ran;}),'fallback acquires after release');
+   await other.close();
    check(errors.length===0,name+' no page errors: '+errors.join('; '));
    console.log('Phase2 real browser PASS',name,checks);
    await ctx.close();

@@ -937,6 +937,22 @@ function moitFormComparable(state){const {cloudRevision,cloudKey,_savedAt,_saved
 function moitSameSubmissionState(a,b){return moitFormComparable(a)===moitFormComparable(b)&&a.cloudKey===b.cloudKey&&a.cloudRevision===b.cloudRevision;}
 async function moitReadBeforeSubmit(url,body){const session=moitDirSession(body.directorate);if(!session)throw Error('يلزم توثيق جلسة المديرية للتحقق من التقرير');const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),30000);try{const res=await fetch(url,{signal:ctrl.signal,method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,sessionToken:session})});const j=await res.json();if(session!==moitDirSession(body.directorate))throw Object.assign(Error('تغيرت جلسة المديرية أثناء التحقق'),{_code:'AUTH_REQUIRED'});if(!res.ok||j.status!=='success')throw Object.assign(Error(j.error||'تعذر التحقق من الخادم'),{_code:j.code||'UNVERIFIED_RESPONSE'});return j;}finally{clearTimeout(tm);}}
 async function moitFormDigest(state){try{const bytes=new TextEncoder().encode(moitFormComparable(state));return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');}catch(_){return '';}}
+async function moitCanonicalReportHash(p){
+  const txt=v=>v==null?'':String(v),num=(v,integer=false)=>{const q=parseNumStrict(v,{nonNegative:true,integer});if(!q.ok)throw Error('INVALID_CANONICAL_NUMBER');return q.value;};
+  const obj=(v,fallback)=>v==null?fallback:typeof v==='string'?JSON.parse(v):JSON.parse(JSON.stringify(v));
+  const c={action:'report_upsert',directorate:p.directorate,visitDate:p.visitDate,baseRevision:p.baseRevision,gasStation:txt(p.gasStation),gasRows:obj(p.gasRows,[]).map(r=>({...r,qty:num(r.qty,true)}))};
+  ['usdSell','usdBuy','sarSell','sarBuy','gasTotal','violationsTotal','violatingFirms','actionsTotal','firmsCovered'].forEach((k,i)=>c[k]=num(p[k],i>=4));
+  for(const k of ['supplyStatus','notes','inspectorName','directorName','visitIntro','visitAreas','visitActivities'])c[k]=txt(p[k]);
+  c.prices=obj(p.prices,{});for(const k of Object.keys(c.prices))c.prices[k]=num(c.prices[k]);
+  c.extraData=obj(p.extraData,{});
+  for(const k of ['violations','actions','poultryWeights'])if(c.extraData[k]!=null){const a=obj(c.extraData[k],{});for(const f of Object.keys(a))a[f]=num(a[f],k!=='poultryWeights');c.extraData[k]=a;}
+  if(c.extraData.seizRows!=null)c.extraData.seizRows=obj(c.extraData.seizRows,[]).map(r=>({...r,qty:num(r.qty)}));
+  c.logRows=obj(p.logRows,[]);
+  c.extraData.reconciliation={declaredViolations:c.violationsTotal,documentedViolations:c.logRows.length,declaredActions:c.actionsTotal,documentedActions:c.logRows.filter(r=>txt(r.proc).trim()).length,uniqueDocumentedFirms:new Set(c.logRows.map(r=>txt(r.firm).trim())).size,reason:txt(c.extraData.reconciliation?.reason)};
+  const stable=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(stable).join(',')+']':'{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable(c)));
+  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+}
 function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMITTED'&&j.operationId===p.operationId&&j.reportId&&(!p.reportId||p.reportId===j.reportId)&&j.directorate===p.directorate&&j.visitDate===p.visitDate&&Number.isSafeInteger(p.baseRevision)&&p.baseRevision>=0&&Number.isSafeInteger(j.revision)&&j.revision===p.baseRevision+1&&/^[a-f0-9]{64}$/i.test(j.payloadHash||'')&&j.auditLogged===true&&j.evidenceFailedCount===0);}
 (function(){const original=window.fetch.bind(window);window.fetch=async function(resource,init={}){
  const url=typeof resource==='string'?resource:resource?.url; if(!url)return original(resource,init);
@@ -4235,7 +4251,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             srvErr._code = (jr && jr.code) || 'SERVER_ERROR';
             throw srvErr;
           }
-          if (!moitReceiptOK(jr,payload)) throw new Error('لم يكتمل اعتماد العملية؛ ستبقى المسودة والأدلة في صندوق الانتظار');
+          if (!moitReceiptOK(jr,payload)||jr.payloadHash!==await moitCanonicalReportHash(payload)) throw new Error('لم يكتمل التحقق من اعتماد العملية وبصمتها؛ ستبقى البيانات في صندوق الانتظار');
           verifiedReceipt = jr;
           try{await moitPromoteMatchingReceipt(jr,payload,formDigest);}catch(_){showToast('تم اعتماد التقرير سحابياً؛ تعذر تحديث النسخة المحلية، راجع السجل السحابي قبل التعديل','⚠️');}
           if (_upFx) {
@@ -8714,7 +8730,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     // BEGIN V548_DURABLE_QUEUE
     // One authoritative queue. IndexedDB transaction completion precedes any
     // network write. Legacy localStorage becomes a fail-closed migration marker.
-    const MOIT_QUEUE_MARKER='{"format":"MOIT_V548_IDB","version":1}';
+    const MOIT_QUEUE_MARKER='{"format":"MOIT_V548_IDB","version":1}',MOIT_QUEUE_MIGRATED='moit_v548_outbox_migrated';
     let moitQueueDb=null,moitQueueCache=[],moitQueueLoaded=false,moitQueueLease=null,moitQueueRevision=0,moitQueueLocal=false,moitQueueInit=null;
     const moitQueueChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('moit-v548-queue'):null;
     const moitQueueClone=v=>JSON.parse(JSON.stringify(v));
@@ -8747,9 +8763,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     const moitReadQueueRecord=()=>moitQueueTransaction('readonly',(store,result,abort)=>{const q=store.get('queue');q.onsuccess=()=>result(q.result||null);});
     const moitQueueDigest=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,'0')).join('');
     async function moitAcquireQueueLease(){
-      const owner=moitUUID(),now=Date.now();
+      const owner=moitUUID();
       return moitQueueTransaction('readwrite',(store,result)=>{
-        const q=store.get('lease');q.onsuccess=()=>{if(q.result?.expiresAt>now){result(null);return;}store.put({id:'lease',owner,expiresAt:now+90000});result(owner);};
+        const q=store.get('lease');q.onsuccess=()=>{const now=Date.now();if(q.result?.expiresAt>now){result(null);return;}store.put({id:'lease',owner,expiresAt:now+90000});result(owner);};
       });
     }
     async function moitRenewQueueLease(owner,release=false){
@@ -8759,13 +8775,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     }
     async function moitWriteQueueRecord(record,expectedRevision,owner){
       return moitQueueTransaction('readwrite',(store,result,abort)=>{
-        const l=store.get('lease');l.onsuccess=()=>{if(l.result?.owner!==owner||l.result.expiresAt<=Date.now()){abort(Error('OUTBOX_LEASE_LOST'));return;}const q=store.get('queue');q.onsuccess=()=>{if((q.result?.revision||0)!==expectedRevision){abort(Error('OUTBOX_CHANGED'));return;}store.put(record);result(record);};};
+        const l=store.get('lease');l.onsuccess=()=>{if(l.result?.owner!==owner||l.result.expiresAt<=Date.now()){abort(Error('OUTBOX_LEASE_LOST'));return;}const q=store.get('queue');q.onsuccess=()=>{if((q.result?.revision||0)!==expectedRevision){abort(Error('OUTBOX_CHANGED'));return;}store.put(record);if(expectedRevision===0)store.put({id:'migration_backup',raw:record.raw,legacyDigest:record.legacyDigest,createdAt:Date.now()});result(record);};};
       });
     }
     async function moitLoadQueueUnderLease(owner){
       const legacy=localStorage.getItem(OFFLINE_OUTBOX_KEY)||'[]';let rec=await moitReadQueueRecord();
       if(!rec){
-        if(legacy===MOIT_QUEUE_MARKER)throw Error('OUTBOX_IDB_MISSING');
+        if(legacy===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED))throw Error('OUTBOX_IDB_MISSING');
         const arr=validateMoitQueue(legacy),raw=JSON.stringify(arr);
         rec={id:'queue',raw,revision:1,legacyDigest:await moitQueueDigest(legacy)};
         await moitWriteQueueRecord(rec,0,owner);
@@ -8777,6 +8793,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         localStorage.setItem(OFFLINE_OUTBOX_KEY,MOIT_QUEUE_MARKER);
       }
       if(localStorage.getItem(OFFLINE_OUTBOX_KEY)!==MOIT_QUEUE_MARKER)throw Error('OUTBOX_MARKER_FAILED');
+      localStorage.setItem(MOIT_QUEUE_MIGRATED,'1');
       moitQueueCache=validateMoitQueue(rec.raw);moitQueueRevision=rec.revision;moitQueueLoaded=true;window.__moitOutboxCorrupt=false;
     }
     async function moitRefreshQueue(){
@@ -8791,7 +8808,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     }
     function getOfflineOutbox(){
       if(moitQueueLocal){try{moitQueueCache=validateMoitQueue(localStorage.getItem(OFFLINE_OUTBOX_KEY)||'[]');window.__moitOutboxCorrupt=false;}catch(_){window.__moitOutboxCorrupt=true;}}
-      else if(moitQueueLoaded&&localStorage.getItem(OFFLINE_OUTBOX_KEY)!==MOIT_QUEUE_MARKER)window.__moitOutboxCorrupt=true;
+      else if(moitQueueLoaded){try{if(localStorage.getItem(OFFLINE_OUTBOX_KEY)!==MOIT_QUEUE_MARKER)window.__moitOutboxCorrupt=true;}catch(_){window.__moitOutboxCorrupt=true;}}
       return window.__moitOutboxCorrupt?[]:moitQueueClone(moitQueueCache);
     }
     async function saveOfflineOutbox(arr){
@@ -8806,12 +8823,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const next={...old,raw,revision:old.revision+1};
         await moitWriteQueueRecord(next,old.revision,moitQueueLease);moitQueueRevision=next.revision;
       }
-      moitQueueCache=safe;moitQueueLoaded=true;renderOfflineOutboxBanner();moitQueueChannel?.postMessage('changed');
+      moitQueueCache=safe;moitQueueLoaded=true;try{renderOfflineOutboxBanner();moitQueueChannel?.postMessage('changed');}catch(_){}
     }
     async function moitExportQueueRecovery(){
       const legacy=localStorage.getItem(OFFLINE_OUTBOX_KEY);
-      let indexed=null;try{indexed=await moitReadQueueRecord();}catch(_){}
-      downloadOutboxBackup(JSON.stringify({legacy,indexed},null,2),'MOIT-outbox-recovery.json');
+      let indexed=null,migrationBackup=null;try{indexed=await moitReadQueueRecord();migrationBackup=await moitQueueTransaction('readonly',(store,result)=>{const q=store.get('migration_backup');q.onsuccess=()=>result(q.result||null);});}catch(_){}
+      downloadOutboxBackup(JSON.stringify({legacy,indexed,migrationBackup},null,2),'MOIT-outbox-recovery.json');
     }
     // END V548_DURABLE_QUEUE
     function getReportSyncKey(dir, dt) {
@@ -9001,15 +9018,15 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         try{
           try{await moitOpenQueueDb();}catch(e){
             // Legacy fallback only when no migration marker and Web Locks are available.
-            if(localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER||typeof navigator.locks?.request!=='function')throw e;
+            if(localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)||typeof navigator.locks?.request!=='function')throw e;
             moitQueueLocal=true;moitQueueLoaded=true;moitQueueLease='local-web-lock';getOfflineOutbox();
             return await fn();
           }
           moitQueueLocal=false;owner=await moitAcquireQueueLease();
-          if(!owner){if(manual)showToast('توجد عملية في تبويب آخر؛ التقرير محفوظ','⚠️');return;}
+          if(!owner){if(manual)showToast('توجد عملية في تبويب آخر؛ التقرير محفوظ','⚠️');else scheduleMoitSync(2500);return;}
           moitQueueLease=owner;
           timer=setInterval(()=>{void moitRenewQueueLease(owner).catch(()=>{});},15000);
-          await moitLoadQueueUnderLease(owner);
+          try{await moitLoadQueueUnderLease(owner);}catch(e){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;throw e;}
           return await fn();
         }catch(e){
           if(!moitQueueLoaded||String(e?.message||'').startsWith('OUTBOX_LEGACY')||String(e?.message||'').startsWith('OUTBOX_CORRUPT')){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;renderOfflineOutboxBanner();}
@@ -9021,7 +9038,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       };
       if(typeof navigator.locks?.request!=='function')return run();
       try{return await navigator.locks.request('moit-v548-outbox',{mode:'exclusive',ifAvailable:true},lock=>{
-        if(!lock){if(manual)showToast('توجد عملية رفع أو مراجعة في تبويب آخر؛ انتظر اكتمالها','⚠️');return;}
+        if(!lock){if(manual)showToast('توجد عملية رفع أو مراجعة في تبويب آخر؛ انتظر اكتمالها','⚠️');else scheduleMoitSync(2500);return;}
         return run();
       });}catch(_){if(manual)showToast('تعذر تأمين عملية صندوق الانتظار؛ راجع الحالة قبل إعادة المحاولة','⚠️');}
     }
@@ -9088,7 +9105,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               body: JSON.stringify(outboxPayload)
             });resJson=await postRes.json();}finally{clearTimeout(tm);}
             }
-            if (postRes.ok && session===moitDirSession(item.directorate) && moitReceiptOK(resJson,outboxPayload)) {
+            if (postRes.ok && session===moitDirSession(item.directorate) && moitReceiptOK(resJson,outboxPayload)&&resJson.payloadHash===await moitCanonicalReportHash(outboxPayload)) {
               // Persist confirmed removal before PDF; crash recovery uses the journal if storage fails.
               await removeFromOfflineOutbox(item.directorate,item.visitDate,item.operationId);
               markReportSyncedLocal(item.directorate, item.visitDate);
