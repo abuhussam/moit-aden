@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 node tests/auto-update-v54.4.1.test.cjs
 node tests/report-import-v54.4.test.cjs
 node tests/adaptive-pdf-v54.5.test.cjs
+node tests/layout-v54.6.test.cjs
 rm -rf hosting-dist
 mkdir -p hosting-dist
 cp index.html ops.html \
