@@ -39,7 +39,7 @@ async function run(name,engine,origin){
  for(let i=0;i<20&&!state.posts;i++)await pause(50);check(state.posts===1,'delayed synthetic save started');
  const id='1111111111111111';set(id);await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
  await a.waitForFunction(async id=>{const r=await navigator.serviceWorker.getRegistration();const x=await caches.match(location.origin+'/__moit_internal__/latest',{cacheName:'moit-aden-update-meta-v2'});return r.active?.state==='activated'&&!!x&&(await x.json()).id===id},id,{timeout:25000});
- const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitSwUpdateBar').count()===0,'no update banner on new build');
+ const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');
  check(await a.locator('#draft').inputValue()==='legacy dirty'&&await other.locator('#draft').inputValue()==='ops dirty','legacy dirty forms preserved');check((await asset(a,OLD)).includes(OLD),'legacy versioned resource retained');
  await a.waitForFunction(()=>window.saveResult==='OK');check(state.posts===1,'delayed POST completed exactly once');
  check(await n.evaluate(()=>localStorage.getItem('report'))==='protected'&&await a.evaluate(()=>sessionStorage.getItem('draft'))==='session','localStorage and sessionStorage preserved');
