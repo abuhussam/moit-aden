@@ -1,0 +1,8 @@
+# Silent update architecture
+- Build generates content-derived ID, SHA256 manifest and SRI on local scripts. Keep hosting-dist allowlist.
+- Installation verifies all 11 core resources and the manifest before and after download, then marks a generation complete and calls skipWaiting. No clients.claim, no vote, no forced reload.
+- Controlled index/ops navigation checks the deployed manifest with no-store, stages an independent verified generation, and returns matching HTML; failure uses the latest complete cached build or the worker's own complete build. Cache metadata is isolated from report data. Same build ID with changed hashes is rejected.
+- Versioned JS requests never fall through to another generation. Unversioned core requests use a client pin when known. API and external requests are untouched.
+- New documents announce their generation on startup/focus/periodic checks/controllerchange. Unknown legacy windows veto garbage collection, not updates. GC retains active/pinned/latest generations and a ten-minute grace. Unmarked legacy/partial caches are conservatively retained, so cleanup is not an unconditional storage bound.
+- The first uncontrolled navigation relies on the HTTP response, revalidation headers and SRI; a deployment race can reject a mismatched script before SW control, not guarantee an offline fallback for a first-time user. Browser eviction can remove any cached build. External CDN resources remain outside this cache policy.
+- Production workflow serializes live deployment, checks current main, verifies live manifest; no secret changes. Rollback should rebuild previous application with this updater, not blindly restore the old voting worker.
