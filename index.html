@@ -3337,6 +3337,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       if (typeof updateDirHudTelemetry === 'function') updateDirHudTelemetry();
     }
 
+    // Single lexical bridge: history viewer is outside initApp; PDF state stays private.
+    let districtHistoryPdfExport=null;
     function initApp() {
       if (!window.__PRISTINE_HTML__) {
         window.__PRISTINE_HTML__ = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
@@ -6405,6 +6407,16 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
 
       // Print button & Official A4 Print Preview Modal
+      // BEGIN V5473_HISTORY_BRIDGE
+      districtHistoryPdfExport=async function(btn,rec,evidence,scope){
+        if(!btn||btn.disabled||pdfExportInFlight)return false;
+        if(!rec||!scope||rec.directorate!==scope.directorate||scope.directorate!==document.getElementById('directorateSelect')?.value||!scope.token||scope.token!==moitDirSession(scope.directorate)){
+          showToast('أعد فتح سجل المديرية للتحقق من صلاحية الجلسة','🔒');return false;
+        }
+        try{return await exportA4PdfFile(btn,archivedDistrictPdfSnapshot(rec,evidence))}
+        catch(_){showToast('تعذر قراءة بيانات السجل المحفوظ؛ أعد تحميل السجلات','⚠️');return false}
+      };
+      // END V5473_HISTORY_BRIDGE
       const printPreviewModal = document.getElementById('printPreviewModal');
       const printPreviewSheet = document.getElementById('printPreviewSheet');
 
@@ -7776,15 +7788,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
         wrap.querySelectorAll('[data-pdf-cloud-idx]').forEach(btn=>{
           btn.addEventListener('click',async()=>{
-            if(btn.disabled||pdfExportInFlight)return;
-            const rec=cachedCloudReports[Number(btn.getAttribute('data-pdf-cloud-idx'))],scope=cachedHistoryScope;
-            if(!rec||!scope||rec.directorate!==scope.directorate||scope.directorate!==document.getElementById('directorateSelect')?.value||!scope.token||scope.token!==moitDirSession(scope.directorate)){
-              showToast('أعد فتح سجل المديرية للتحقق من صلاحية الجلسة','🔒');return;
-            }
-            try{
-              const snapshot=archivedDistrictPdfSnapshot(rec,cachedHistoryEvidence);
-              await exportA4PdfFile(btn,snapshot);
-            }catch(_){showToast('تعذر قراءة بيانات السجل المحفوظ؛ أعد تحميل السجلات','⚠️')}
+            if(btn.disabled)return;
+            if(typeof districtHistoryPdfExport!=='function'){showToast('لم يكتمل تجهيز محرك التقارير؛ أعد المحاولة','⚠️');return;}
+            const rec=cachedCloudReports[Number(btn.getAttribute('data-pdf-cloud-idx'))];
+            await districtHistoryPdfExport(btn,rec,cachedHistoryEvidence,cachedHistoryScope);
           });
         });
         wrap.querySelectorAll('[data-fill-cloud-idx]').forEach(btn => {
