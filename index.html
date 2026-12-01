@@ -5767,8 +5767,32 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
 
       // BEGIN V5472_PAGINATION — measure actual DOM, not a fixed number of pages.
-      async function paginateDistrictPdf(sourcePages, mount) {
-        const d=mount.ownerDocument, W=794,H=1122, safety=14;
+      // A4 layout has fixed, independent physical regions. Footer text and font
+      // reflow cannot reduce the already allocated body height.
+      function districtPdfGeometry(p,safety=20){
+        const head=p.children[0],body=p.children[1],foot=p.children[2],pr=p.getBoundingClientRect(),hr=head.getBoundingClientRect(),br=body.getBoundingClientRect(),fr=foot.getBoundingClientRect(),limit=Math.min(br.bottom,fr.top)-safety;
+        const bad=[];
+        const fail=(code,value)=>bad.push({code,value:Math.round(value*100)/100});
+        if(Math.abs(pr.width-794)>1||Math.abs(pr.height-1122)>1)fail('paper-size',pr.height);
+        if(Math.abs(br.height-912)>1)fail('body-size',br.height);
+        if(hr.bottom>br.top+1)fail('header-overlap',hr.bottom-br.top);
+        if(br.bottom>fr.top+1)fail('footer-overlap',br.bottom-fr.top);
+        if(fr.bottom>pr.bottom-1)fail('footer-outside',fr.bottom-pr.bottom);
+        if(body.scrollHeight>body.clientHeight+1)fail('body-scroll',body.scrollHeight-body.clientHeight);
+        for(const zone of [head,foot]){
+          if(zone.scrollHeight>zone.clientHeight+1)fail('chrome-scroll',zone.scrollHeight-zone.clientHeight);
+          const z=zone.getBoundingClientRect();
+          for(const n of zone.querySelectorAll('td,th,img,span')){const q=n.getBoundingClientRect();if(q.bottom>z.bottom+1||q.left<pr.left+20||q.right>pr.right-20)fail('chrome-descendant',q.bottom-z.bottom)}
+        }
+        for(const x of body.children){
+          const q=x.getBoundingClientRect();
+          if(q.bottom>limit||q.left<br.left-1||q.right>br.right+1||x.scrollWidth>x.clientWidth+2)fail('block-bounds',q.bottom-limit);
+          for(const n of x.querySelectorAll('tr,td,th,img')){const z=n.getBoundingClientRect();if(z.bottom>limit+1||z.left<br.left-1||z.right>br.right+1)fail('cell-bounds',z.bottom-limit)}
+        }
+        return {ok:bad.length===0,bad,bodyHeight:br.height,footerHeight:fr.height,headerHeight:hr.height};
+      }
+      async function paginateDistrictPdf(sourcePages, mount, safety=20) {
+        const d=mount.ownerDocument, W=794,H=1122;
         const source=d.createElement('div');source.innerHTML=MoitClosure.safeReportHtml(sourcePages.join(''),d);
         const originals=Array.from(source.children);
         if(!originals.length)throw Error('PDF_EMPTY');
@@ -5815,24 +5839,18 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const clone=n=>n.cloneNode(true);
         function newPage(){
           page=originals[0].cloneNode(false);page.classList.add('moit-pdf-page');
-          Object.assign(page.style,{width:W+'px',height:H+'px',maxWidth:'none',minHeight:H+'px',padding:'18px 22px',margin:'0',overflow:'visible',display:'flex',flexDirection:'column',justifyContent:'flex-start',gap:'0',flexShrink:'0'});
-          const h=clone(header),f=clone(footer);h.style.flexShrink='0';f.style.flexShrink='0';
-          body=d.createElement('div');body.className='pdf-page-body';Object.assign(body.style,{flex:'1 1 0',minHeight:'0',display:'flex',flexDirection:'column',justifyContent:'flex-start',gap:'12px',padding:'6px 0',overflow:'visible'});
+          Object.assign(page.style,{width:W+'px',height:H+'px',maxWidth:W+'px',minWidth:W+'px',maxHeight:H+'px',minHeight:H+'px',boxSizing:'border-box',padding:'18px 22px',margin:'0',overflow:'visible',display:'grid',gridTemplateRows:'110px 912px 64px',gridTemplateColumns:'minmax(0,1fr)',alignContent:'start',gap:'0',flexShrink:'0'});
+          const h=clone(header),f=clone(footer);
+          Object.assign(h.style,{boxSizing:'border-box',height:'110px',minHeight:'110px',maxHeight:'110px',margin:'0',overflow:'visible'});
+          Object.assign(f.style,{boxSizing:'border-box',height:'64px',minHeight:'64px',maxHeight:'64px',margin:'0',padding:'6px 0 4px',lineHeight:'16px',overflow:'visible'});
+          // Always reserve a distinct line for page numbers, from 1 to 1000+
+          // pages. No final label can cause footer wrapping to steal body space.
+          Object.assign(f.lastElementChild.style,{display:'block',whiteSpace:'nowrap',lineHeight:'16px'});
+          f.lastElementChild.textContent='صفحة 8888 من 8888';
+          body=d.createElement('div');body.className='pdf-page-body';Object.assign(body.style,{height:'912px',minHeight:'912px',maxHeight:'912px',boxSizing:'border-box',display:'flex',flexDirection:'column',justifyContent:'flex-start',gap:'12px',padding:'6px 0',overflow:'visible'});
           page.append(h,body,f);mount.append(page);pages.push(page);
         }
-        function fits(){
-          const br=body.getBoundingClientRect(), fr=page.lastElementChild.getBoundingClientRect(), pr=page.getBoundingClientRect();
-          if(body.scrollHeight>body.clientHeight+1||fr.bottom>pr.bottom-1)return false;
-          const limit=Math.min(br.bottom,fr.top)-safety;
-          return Array.from(body.children).every(x=>{
-            const r=x.getBoundingClientRect();
-            if(r.bottom>limit||r.left<br.left-1||r.right>br.right+1||x.scrollWidth>x.clientWidth+2)return false;
-            // Check the actual descendant geometry as well as its wrapper.
-            return Array.from(x.querySelectorAll('tr,td,th,img')).every(n=>{
-              const q=n.getBoundingClientRect();return q.bottom<=limit+1&&q.left>=br.left-1&&q.right<=br.right+1;
-            });
-          });
-        }
+        function fits(){return districtPdfGeometry(page,safety).ok}
         function tryAdd(n){n.style.flexShrink='0';n.style.minWidth='0';n.style.overflowWrap='anywhere';body.append(n);if(fits())return true;n.remove();return false}
         function addAtomic(n){if(tryAdd(n))return;if(body.children.length){newPage();if(tryAdd(n))return}throw Error('PDF_ATOMIC_OVERFLOW')}
         function continuation(b){if(!b)return null;const n=clone(b);const td=n.querySelector('td:last-child');if(td){const suffix=d.createElement('span');suffix.textContent=' — تابع';td.append(suffix)}return n}
@@ -5943,7 +5961,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const p=pages[i];page=p;body=p.children[1];
           const f=p.lastElementChild.lastElementChild;f.textContent='صفحة '+(i+1)+' من '+pages.length;
           p.style.pageBreakAfter=i===pages.length-1?'auto':'always';
-          if(!fits())throw Error('PDF_FINAL_OVERFLOW');
+          const layout=districtPdfGeometry(p,safety);if(!layout.ok)throw Error('PDF_FINAL_OVERFLOW page='+ (i+1)+' '+JSON.stringify(layout));
           for(const r of p.querySelectorAll('tr')){
             const k=rowKey(r),cont=Array.from(r.classList).find(c=>/^pdf-cont-pdf-row-\d+$/.test(c));
             if(k)outRows.set(k,(outRows.get(k)||0)+1);
@@ -5975,8 +5993,20 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       async function buildMeasuredDistrictPages(snapshot=null,mount=null){
         const own=!mount, host=mount||document.createElement('div');
         if(own){Object.assign(host.style,{position:'fixed',left:'0',top:'0',width:'794px',zIndex:'-9999',background:'#fff',overflow:'visible'});host.setAttribute('dir','ltr');document.body.append(host)}
-        try{return await paginateDistrictPdf(buildFourA4PagesArray(snapshot),host)}
-        finally{if(own)host.remove()}
+        try{
+          const source=buildFourA4PagesArray(snapshot);
+          // Reflow from the immutable source if final browser layout has
+          // changed after measurement. Never crop or reduce font size.
+          for(const reserve of [20,36,56]){
+            host.replaceChildren();
+            try{return await paginateDistrictPdf(source,host,reserve)}
+            catch(err){
+              if(!/^PDF_FINAL_OVERFLOW\b/.test(String(err.message))||reserve===56)throw err;
+              console.warn('PDF_LAYOUT_REPACK',reserve,String(err.message));
+            }
+          }
+          throw Error('PDF_LAYOUT_UNAVAILABLE');
+        }finally{if(own)host.remove()}
       }
       // END V5472_PAGINATION
       async function getA4ReportInnerHtml() {
@@ -6068,6 +6098,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               const pageEl = mountBox.firstElementChild;
               if(document.fonts)await document.fonts.ready;
               for(const img of (pageEl.querySelectorAll?.('img')||[]))if(img.decode)await img.decode();
+              const captureLayout=districtPdfGeometry(pageEl);
+              if(!captureLayout.ok)throw Error('PDF_CAPTURE_OVERFLOW page='+ (i+1)+' '+JSON.stringify(captureLayout));
               const canvas = await html2canvas(pageEl, {
                 scale: 2,
                 useCORS: true,
@@ -6080,7 +6112,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 scrollX: 0,
                 scrollY: 0,
                 backgroundColor: '#ffffff',
-                logging: false
+                logging: false,
+                onclone: (cloned, element) => {
+                  const layout=districtPdfGeometry(element);
+                  if(!layout.ok)throw Error('PDF_CLONED_OVERFLOW page='+ (i+1)+' '+JSON.stringify(layout));
+                }
               });
               const imgData = canvas.toDataURL('image/jpeg', 0.98);
               if (i > 0) pdf.addPage();
@@ -6105,6 +6141,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           }
           throw Error('PDF_ENGINE_UNAVAILABLE');
         } catch (err) {
+          console.error('PDF_EXPORT_FAILED',String(err?.message||err));
           showToast(snapshot?'تعذر إنشاء PDF؛ التقرير المعتمد لا يحتاج إعادة إرسال':'تعذر إنشاء PDF، يمكنك استخدام الطباعة الرسمية', '⚠️');
           return false;
         } finally {
