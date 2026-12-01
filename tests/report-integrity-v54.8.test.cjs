@@ -20,4 +20,6 @@ assert.equal(m.canCancel({attempted:false},null),true);
 assert.equal(m.canCancel({}, {status:'success',found:false,state:'NOT_FOUND'}),false);
 assert.equal(m.canCancel({attempted:true,needsReview:true,lastErrorCode:'EVIDENCE_OWNER_MISMATCH'},{status:'success',found:false,state:'NOT_FOUND'}),true);
 for(const state of ['PREPARED','PARTIAL_COMMIT','COMMITTED'])assert.equal(m.canCancel({attempted:true,needsReview:true,lastErrorCode:'EVIDENCE_OWNER_MISMATCH'},{status:'success',found:true,state}),false);
+assert.throws(()=>m.checkEvidence({...st,logRows:[]}),/EXISTING_EVIDENCE_REVIEW/);
+assert.throws(()=>m.checkEvidence({...st,logRows:[{...st.logRows[0],firm:''}]}),/EXISTING_EVIDENCE_REVIEW/);
 console.log('v54.8 phase1 integrity contracts PASS');

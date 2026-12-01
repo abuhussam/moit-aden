@@ -853,18 +853,21 @@ const MoitReportIntegrity=(()=>{
     });
     if(!st.gasRows.length&&rec.gasTotal!=null&&rec.gasTotal!==''&&(!st.gasZeroConfirmed))warnings.push('GAS_DETAILS_MISSING');
     if(missing.length)warnings.push(...missing.map(k=>'MISSING_'+k));
+    st.requiredEvidenceIds=[...ids];
     st.restoreWarnings=warnings;
     return st;
   }
   function checkEvidence(state){
     const key=scope(state.directorate,state.visitDate),ids=new Set();
     for(const row of state.logRows||[]){
+      if(row.ownerReportId&&(!text(row.firm).trim()||!text(row.type).trim()))throw Error('EXISTING_EVIDENCE_REVIEW');
       if(row.autoSuggestion||!(row.firm||row.type||row.proc||row.photos?.length||row.cloudPhotoRefs?.some(Boolean)))continue;
       if(!row.violationId||ids.has(row.violationId))throw Error('DUPLICATE_VIOLATION');
       ids.add(row.violationId);
       if(row.evidenceOwner!==key||row.ownerReportId&&row.ownerReportId!==state.cloudReportId)throw Error('EVIDENCE_OWNER_MISMATCH');
       if(row.cloudPhotoRefs?.some(Boolean)&&row.photos?.length)throw Error('CLOUD_PHOTO_REVIEW');
     }
+    if((state.requiredEvidenceIds||[]).some(id=>!ids.has(id)))throw Error('EXISTING_EVIDENCE_REVIEW');
     return true;
   }
   // An absent journal entry is insufficient for an ambiguous/in-flight write.
@@ -3173,7 +3176,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       tr.className = `row-interactive ${idx % 2 === 0 ? 'bg-slate-50/70' : 'bg-white'}`;
       tr._photos = [];
       tr._violationId = 'VIO-' + moitUUID();
-      tr._evidenceOwner=MoitReportIntegrity.scope(document.getElementById('directorateSelect')?.value,document.getElementById('visitDateInput')?.value);
+      tr._evidenceOwner=MoitReportIntegrity.scope(document.getElementById('directorateSelect')?.value,document.getElementById('visitDateInput')?.value);tr._freshEvidence=true;
       tr.innerHTML = `
         <td class="py-1.5 px-2 text-center font-extrabold text-indigo-800 bg-indigo-50/40">${idx}</td>
         <td class="py-1.5 px-2"><input type="text" list="directorateFirmsDatalist" placeholder="اختر أو اكتب اسم المنشأة..." class="input-cell text-xs text-right log-firm" /></td>
@@ -3521,6 +3524,15 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         }
       }
 
+      function backupDistrictSnapshot(reason){
+        try{
+          const snapshot=collectFullFormState(),entry={reason,savedAt:new Date().toISOString(),state:snapshot};
+          const k='moit_v548_recovery_'+moitUUID(),raw=JSON.stringify(entry);
+          localStorage.setItem(k,raw);if(localStorage.getItem(k)!==raw)throw Error('STORAGE_VERIFY');
+          return true;
+        }catch(_){showToast('تعذر حفظ نسخة استرداد؛ لم يتم استبدال النموذج','⚠️');return false;}
+      }
+      window.moitBackupDistrictSnapshot=backupDistrictSnapshot;
       function hasDistrictObservations() {
         return [...document.querySelectorAll('.price-input,.gas-agent,.gas-qty,.gas-loc,.gas-phone,.gas-notes,.log-firm,.log-type,.log-proc,.seiz-item,.seiz-firm,.seiz-qty,#usdSell,#usdBuy,#sarSell,#sarBuy,#notesTextarea,#visitIntroTextarea')].some(el=>String(el.value||'').trim()) ||
           [...document.querySelectorAll('.viol-input,.act-input,#summaryFirmsCovered,#violatingFirmsInput')].some(el=>parseNum(el.value)!==0) ||
@@ -3534,19 +3546,19 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           if(e.isTrusted && before && before!==el.value && hasDistrictObservations() && !confirm('تم تغيير المديرية أو تاريخ النزول بينما يحتوي النموذج على بيانات. هل تقصد نقل بيانات النموذج الحالي إلى النطاق الجديد؟ اختر إلغاء للإبقاء على التقرير السابق.')){
             el.value=before;e.stopImmediatePropagation();return;
           }
-          if(e.isTrusted&&before!==el.value){
+          if(before!==el.value){
             const newValue=el.value,newKey=MoitReportIntegrity.scope(document.getElementById('directorateSelect').value,document.getElementById('visitDateInput').value);
             const rows=[...document.querySelectorAll('#logTbody tr')],used=rows.some(tr=>tr.querySelector('.log-firm')?.value||tr.querySelector('.log-type')?.value||tr.querySelector('.log-proc')?.value||tr._photos?.length||tr._cloudPhotoRefs?.some(Boolean));
-            if(before&&used){
+            if(before&&used&&e.isTrusted){
               if(!confirm('سيتم حفظ نسخة من التقرير السابق وفصل سجل مخالفاته وأدلته عن التقرير الجديد. هل تتابع؟')){el.value=before;e.stopImmediatePropagation();return;}
               el.value=before;
-              if(saveReportInternally(true,false)!==true){e.stopImmediatePropagation();return;}
+              if(!backupDistrictSnapshot('scope-change')){e.stopImmediatePropagation();return;}
               el.value=newValue;
               document.getElementById('logTbody').replaceChildren();
               for(let i=1;i<=6;i++)appendLogRow(i);
               for(const inp of document.querySelectorAll('.viol-input,.act-input,#violatingFirmsInput'))inp.value='0';
             }
-            window.__loadedCloudKey='';window.__loadedCloudRevision=0;window.__loadedCloudReportId='';window.__loadedCloudBase=null;window.__loadedReportExtra={};window.__loadedRestoreWarnings=[];
+            if(!used||e.isTrusted){window.__loadedCloudKey='';window.__loadedCloudRevision=0;window.__loadedCloudReportId='';window.__loadedCloudBase=null;window.__loadedReportExtra={};window.__loadedRestoreWarnings=[];window.__loadedRequiredEvidenceIds=[];}
             for(const tr of document.querySelectorAll('#logTbody tr'))if(!tr.querySelector('.log-firm')?.value&&!tr.querySelector('.log-type')?.value&&!tr.querySelector('.log-proc')?.value&&!tr._photos?.length&&!tr._cloudPhotoRefs?.some(Boolean)){tr._evidenceOwner=newKey;tr._ownerReportId='';}
             recalculateKPIs();
           }
@@ -3996,7 +4008,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         if(navigator.onLine&&(replacePending||fullState.cloudKey!==currentKey||!fullState.cloudRevision)){
           try{
             if(replacePending){const j=await moitReadBeforeSubmit(webhookUrl,{action:'operation_status',directorate,operationId:replacePending.operationId});
-              if(j.found!==false||j.state!=='NOT_FOUND'){showToast('العملية السابقة تحتاج استئنافًا أو مراجعة من غرفة العمليات؛ لم يتم استبدالها','⚠️');return;}}
+              if(!MoitReportIntegrity.canCancel(replacePending,j)){showToast('العملية السابقة تحتاج استئنافًا أو مراجعة من غرفة العمليات؛ لم يتم استبدالها','⚠️');return;}}
             const head=await moitReadBeforeSubmit(webhookUrl,{action:'report_head',directorate,visitDate});
             if(head.directorate!==directorate||head.visitDate!==visitDate||typeof head.found!=='boolean'||!Number.isSafeInteger(head.revision)||(head.found?(head.revision<1||!head.reportId):head.revision!==0))throw Error('استجابة هوية التقرير غير صالحة');
             if(head.found){
@@ -4043,6 +4055,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           logRows: enrichedLogRows,
           extraData: {
             ...(fullState.reportExtra||{}),
+            ...(fullState.shift?{shift:fullState.shift}:{}),
             observationStates:{gasTotal:gasObservation.state},
             supplyDetails: fullState.supplyDetails || '',
             inspectorTitle: fullState.inspectorTitle || '',
@@ -4217,10 +4230,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       function collectFullFormState(includeSuggestions = true) {
         const state = {
           cloudRevision: window.__loadedCloudRevision||0,cloudKey:window.__loadedCloudKey||'',cloudReportId:window.__loadedCloudReportId||'',
-          reportExtra:window.__loadedReportExtra||{},restoreWarnings:window.__loadedRestoreWarnings||[],
+          reportExtra:window.__loadedReportExtra||{},restoreWarnings:window.__loadedRestoreWarnings||[],requiredEvidenceIds:window.__loadedRequiredEvidenceIds||[],
           directorate: document.getElementById('directorateSelect').value || '',
           visitDate: document.getElementById('visitDateInput').value || '',
-          shift: '',
+          shift: document.getElementById('shiftSelect')?.value||'',
           usdSell: document.getElementById('usdSell').value || '',
           usdBuy: document.getElementById('usdBuy').value || '',
           sarSell: document.getElementById('sarSell').value || '',
@@ -4278,6 +4291,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         });
 
         document.querySelectorAll('#logTbody tr').forEach(tr => {
+          if(tr._freshEvidence&&!/^[^|]+\|\d{4}-\d{2}-\d{2}$/.test(tr._evidenceOwner||''))tr._evidenceOwner=MoitReportIntegrity.scope(state.directorate,state.visitDate);
           state.logRows.push({
             violationId: tr._violationId || (tr._violationId = 'VIO-' + moitUUID()),
             evidenceOwner:tr._evidenceOwner||'',ownerReportId:tr._ownerReportId||'',cloudPhotoRefs:(tr._cloudPhotoRefs||[]).slice(0,2),
@@ -4307,7 +4321,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       window.applyFullFormState = applyFullFormState;
       function applyFullFormState(state) {
         if (!state || typeof state !== 'object') return;
-        window.__loadedCloudBase=null;window.__loadedCloudKey=state.cloudKey===getReportSyncKey(state.directorate,state.visitDate)?state.cloudKey:'';window.__loadedCloudRevision=window.__loadedCloudKey?Number(state.cloudRevision)||0:0;window.__loadedCloudReportId=window.__loadedCloudKey?state.cloudReportId||'':'';window.__loadedReportExtra=state.reportExtra||{};window.__loadedRestoreWarnings=state.restoreWarnings||[];
+        window.__loadedCloudBase=null;window.__loadedCloudKey=state.cloudKey===getReportSyncKey(state.directorate,state.visitDate)?state.cloudKey:'';window.__loadedCloudRevision=window.__loadedCloudKey?Number(state.cloudRevision)||0:0;window.__loadedCloudReportId=window.__loadedCloudKey?state.cloudReportId||'':'';window.__loadedReportExtra=state.reportExtra||{};window.__loadedRestoreWarnings=state.restoreWarnings||[];window.__loadedRequiredEvidenceIds=state.requiredEvidenceIds||[];
         if (state.directorate !== undefined) {
           document.getElementById('directorateSelect').value = state.directorate;
           refreshDirectorateDropdowns();
@@ -4403,7 +4417,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             const tr = trs[idx];
             if (!tr) return;
             if (r.violationId) tr._violationId = r.violationId;
-            tr._evidenceOwner=r.evidenceOwner||MoitReportIntegrity.scope(state.directorate,state.visitDate);tr._ownerReportId=r.ownerReportId||'';tr._cloudPhotoRefs=Array.isArray(r.cloudPhotoRefs)?r.cloudPhotoRefs.slice(0,2):[];
+            tr._freshEvidence=!r.violationId;tr._evidenceOwner=r.evidenceOwner!==undefined?r.evidenceOwner:MoitReportIntegrity.scope(state.directorate,state.visitDate);tr._ownerReportId=r.ownerReportId||'';tr._cloudPhotoRefs=Array.isArray(r.cloudPhotoRefs)?r.cloudPhotoRefs.slice(0,2):[];
             if (r.firm !== undefined) tr.querySelector('.log-firm').value = r.firm;
             if (r.type !== undefined) tr.querySelector('.log-type').value = r.type;
             if (r.autoSuggestion === r.type && r.type) tr._autoViolationName = r.type;
@@ -7699,8 +7713,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           if(!rec||!cachedHistoryScope||cachedHistoryScope.directorate!==rec.directorate||rec.directorate!==document.getElementById('directorateSelect')?.value||cachedHistoryScope.token!==moitDirSession(rec.directorate))throw Error('AUTH_REQUIRED');
           const snapshot=MoitReportIntegrity.cloud(rec,cachedHistoryEvidence);
           if(hasDistrictObservationsForHistory()&&!confirm('سيتم استبدال النموذج الحالي بنسخة السجل المحفوظ. هل تتابع؟'))return false;
-          const previous=collectFullFormState();
-          try{localStorage.setItem('moit_v548_before_history_restore',JSON.stringify(previous));}catch(_){throw Error('STORAGE_BACKUP_FAILED');}
+          if(!window.moitBackupDistrictSnapshot('history-restore'))throw Error('STORAGE_BACKUP_FAILED');
           applyFullFormState(snapshot);
           window.__loadedCloudBase=rec;
           document.getElementById('dirCloudHistoryModal')?.classList.add('hidden');
@@ -7710,7 +7723,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         }catch(e){showToast(e.message==='AUTH_REQUIRED'?'أعد توثيق المديرية وتحميل السجل':e.message==='STORAGE_BACKUP_FAILED'?'تعذر حفظ نسخة النموذج الحالي؛ لم تتم التعبئة':'تعذر استرجاع السجل بأمان — راجع تفاصيل الغاز والأدلة وهوية التقرير','⚠️');return false;}
       }
       function hasDistrictObservationsForHistory(){
-        return [...document.querySelectorAll('.price-input,.gas-agent,.log-firm,#notesTextarea')].some(x=>String(x.value||'').trim());
+        return [...document.querySelectorAll('.price-input,.gas-agent,.gas-qty,.gas-notes,.log-firm,.log-type,.log-proc,.seiz-item,#notesTextarea,#usdSell,#usdBuy,#sarSell,#sarBuy')].some(x=>String(x.value||'').trim())||[...document.querySelectorAll('.viol-input,.act-input,#summaryFirmsCovered,#violatingFirmsInput')].some(x=>Number(x.value)!==0)||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photos?.length||tr._cloudPhotoRefs?.some(Boolean));
       }
 
       function renderCloudHistoryList() {
@@ -8325,7 +8338,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       }
       const cInp = document.getElementById('visitAreasCustom');
       if (cInp) cInp.value = '';
-      if (actsStr !== undefined && actsStr !== null && String(actsStr).trim()) {
+      if (actsStr !== undefined && actsStr !== null) {
         selectedVisitActivities.clear();
         String(actsStr).split(/[،,]/).map(x => x.trim()).filter(Boolean).forEach(x => selectedVisitActivities.add(x));
       }
@@ -8623,7 +8636,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     function getOfflineOutbox() {
       try {
         const arr = JSON.parse(localStorage.getItem(OFFLINE_OUTBOX_KEY) || '[]');
-        if(!Array.isArray(arr)){window.__moitOutboxCorrupt=true;return [];} let dirty=false; for(const x of arr){if(x.payload){for(const k of ['dirPin','sessionToken']){if(k in x.payload){delete x.payload[k];dirty=true;}} if(!x.payload.operationId){x.payload.operationId=x.operationId||('OP-'+moitUUID());dirty=true;} if(x.operationId!==x.payload.operationId){x.operationId=x.payload.operationId;dirty=true;}}} if(dirty)localStorage.setItem(OFFLINE_OUTBOX_KEY,JSON.stringify(arr)); return arr;
+        if(!Array.isArray(arr)||arr.some(x=>!x||typeof x!=='object'||!x.payload||typeof x.payload!=='object'||Array.isArray(x.payload)||!x.operationId||x.operationId!==x.payload.operationId||x.directorate!==x.payload.directorate||x.visitDate!==x.payload.visitDate)||new Set(arr.map(x=>x.operationId)).size!==arr.length){window.__moitOutboxCorrupt=true;return [];} let dirty=false;for(const x of arr){for(const k of ['dirPin','sessionToken'])if(k in x.payload){delete x.payload[k];dirty=true;}}if(dirty)localStorage.setItem(OFFLINE_OUTBOX_KEY,JSON.stringify(arr));window.__moitOutboxCorrupt=false;return arr;
       } catch (e) { window.__moitOutboxCorrupt=true; return []; }
     }
     function saveOfflineOutbox(arr) {
@@ -8648,13 +8661,14 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       if(getReportSyncKey(current.directorate,current.visitDate)!==getReportSyncKey(payload.directorate,payload.visitDate))return false;
       if(window.__loadedCloudKey===getReportSyncKey(payload.directorate,payload.visitDate)&&Number(window.__loadedCloudRevision)>receipt.revision)return false;
       window.__loadedCloudRevision=receipt.revision;window.__loadedCloudKey=getReportSyncKey(payload.directorate,payload.visitDate);window.__loadedCloudReportId=receipt.reportId;
+      window.__loadedRequiredEvidenceIds=(payload.logRows||[]).map(r=>r.violationId);
       for(const tr of document.querySelectorAll('#logTbody tr'))if(payload.logRows?.some(r=>r.violationId===tr._violationId))tr._ownerReportId=receipt.reportId;
       const fresh=window.collectFullFormState();
       // Persist revision with the exact accepted snapshot; do not overwrite a different locally saved report.
       try{const key='moit_aden_last_saved_report_v2',old=JSON.parse(localStorage.getItem(key)||'null');
         if(!old||getReportSyncKey(old.directorate,old.visitDate)===window.__loadedCloudKey){localStorage.setItem(key,JSON.stringify({...fresh,_savedAt:old?._savedAt||new Date().toISOString(),_savedAtIso:new Date().toISOString()}));}
         const draftKey='MOIT_DIR_AUTODRAFT_V40',draft=JSON.parse(localStorage.getItem(draftKey)||'null');
-        if(draft?.fullState&&moitFormComparable(draft.fullState)===moitFormComparable(current)){draft.fullState.cloudRevision=receipt.revision;draft.fullState.cloudKey=window.__loadedCloudKey;draft.fullState.cloudReportId=receipt.reportId;localStorage.setItem(draftKey,JSON.stringify(draft));}
+        if(draft?.fullState&&moitFormComparable(draft.fullState)===moitFormComparable(current)){draft.fullState.cloudRevision=receipt.revision;draft.fullState.cloudKey=window.__loadedCloudKey;draft.fullState.cloudReportId=receipt.reportId;draft.fullState.requiredEvidenceIds=window.__loadedRequiredEvidenceIds;draft.fullState.logRows=fresh.logRows;localStorage.setItem(draftKey,JSON.stringify(draft));}
       }catch(_){showToast('تم الحفظ سحابياً؛ تعذر حفظ الإصدار محلياً. افتح التقرير من السجل السحابي قبل تعديله','⚠️');}
       return true;
     }
@@ -8682,8 +8696,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         payload: safePayload, formDigest, attempted:false
       };
       const idx = list.findIndex(x => x.operationId === safePayload.operationId);
-      if (idx >= 0) list[idx] = entry; else list.push(entry);
+      if (idx >= 0){if(JSON.stringify(list[idx].payload)!==JSON.stringify(safePayload))throw Error('OPERATION_CONFLICT');return;} else list.push(entry);
       // Single durable storage write: never discard the old snapshot unless its reviewed replacement is stored.
+      if(supersedeId){const original=list.find(x=>x.operationId===supersedeId);if(!original)throw Error('OUTBOX_CHANGED');const k='moit_v548_recovery_'+moitUUID(),raw=JSON.stringify({reason:'outbox-replace',entry:original,savedAt:new Date().toISOString()});localStorage.setItem(k,raw);if(localStorage.getItem(k)!==raw)throw Error('STORAGE_VERIFY');}
       saveOfflineOutbox(supersedeId?list.filter(x=>x.operationId!==supersedeId):list);
     }
     function removeFromOfflineOutbox(dir, dt, operationId) {
@@ -8711,6 +8726,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         if(!MoitReportIntegrity.canCancel(entry,status)){showToast('حالة العملية لا تسمح بالإلغاء الآمن — التقرير محفوظ للمراجعة','⚠️');return;}
         const list=getOfflineOutbox(),current=list.find(x=>x.operationId===operationId);
         if(!current||JSON.stringify(current)!==JSON.stringify(entry))throw Error('OUTBOX_CHANGED');
+        const backupKey='moit_v548_recovery_'+moitUUID(),backup=JSON.stringify({reason:'outbox-cancel',savedAt:new Date().toISOString(),entry});
+        localStorage.setItem(backupKey,backup);if(localStorage.getItem(backupKey)!==backup)throw Error('STORAGE_VERIFY');
         downloadOutboxBackup(JSON.stringify(entry.payload,null,2),'MOIT-cancelled-review.json');
         saveOfflineOutbox(list.filter(x=>x.operationId!==operationId));showToast('تم إلغاء التقرير المحدد محلياً بعد التحقق','✅');
       }catch(_){showToast('تعذر حسم حالة التقرير أو حفظ التغيير — لم يتم تأكيد الإلغاء','⚠️');}
