@@ -15,6 +15,22 @@ cp index.html ops.html \
    analytics-v54.js closure-v54.js hybrid-v54.js auto-update-v54.js ai-client-v54.7.js \
    sw.js manifest.json manifest-ops.json \
    icon-192.png icon-512.png hosting-dist/
+# Compile the exact pinned Tailwind version for the district editor only.
+# The standalone source retains its CDN path; the verified hosting generation
+# contains all utility CSS, covered by the existing index.html manifest hash.
+# No additional public asset or worker protocol change is necessary.
+tw_tmp=$(mktemp -d)
+trap 'rm -rf "$tw_tmp"' EXIT
+printf '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' > "$tw_tmp/input.css"
+npm exec --yes --package=tailwindcss@3.4.17 -- tailwindcss -i "$tw_tmp/input.css" -o "$tw_tmp/output.css" --content "$PWD/index.html" --minify
+node - "$tw_tmp/output.css" <<'MOIT_CSS'
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const p='hosting-dist/index.html',tag='<script src="https://cdn.tailwindcss.com/3.4.17"></script>';
+const html=fs.readFileSync(p,'utf8'),css=fs.readFileSync(process.argv[2],'utf8');
+assert.equal(html.split(tag).length,2,'district Tailwind source marker');
+assert(css.length>10000&&css.includes('.hidden')&&css.includes('.flex')&&!/<\/style/i.test(css),'compiled CSS validation');
+fs.writeFileSync(p,html.replace(tag,'<style id="moit-compiled-tailwind" data-version="3.4.17">'+css+'</style>'));
+MOIT_CSS
 node <<'MOIT_BUILD'
 const fs=require('node:fs'),crypto=require('node:crypto'),path=require('node:path');
 const dir='hosting-dist',names=fs.readdirSync(dir).sort();

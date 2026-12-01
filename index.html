@@ -3607,7 +3607,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const q=parseNumStrict(inp.value,{nonNegative:true});
           if(q.ok&&q.value!==null)map[inp.getAttribute('data-price-id')] = q.value;
         });
-        try { localStorage.setItem('moit_aden_prices_v2_' + dir, JSON.stringify(map)); } catch (err) {}
+        try { const key='moit_aden_prices_v2_'+dir,raw=JSON.stringify(map);if(localStorage.getItem(key)!==raw)localStorage.setItem(key,raw); } catch (err) {}
       }
 
       document.getElementById('loadYesterdayPricesBtn').addEventListener('click', () => {
@@ -3672,14 +3672,16 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           if(before!==el.value){
             const newValue=el.value,newKey=MoitReportIntegrity.scope(document.getElementById('directorateSelect').value,document.getElementById('visitDateInput').value);
             const rows=[...document.querySelectorAll('#logTbody tr')],used=rows.some(tr=>tr.querySelector('.log-firm')?.value||tr.querySelector('.log-type')?.value||tr.querySelector('.log-proc')?.value||tr._photos?.length||tr._cloudPhotoRefs?.some(Boolean));
-            if(before&&used&&e.isTrusted){
-              if(!confirm('سيتم حفظ نسخة من التقرير السابق وفصل سجل مخالفاته وأدلته عن التقرير الجديد. هل تتابع؟')){el.value=before;e.stopImmediatePropagation();return;}
+            if(before&&e.isTrusted&&(used||hasDistrictObservations())){
+              if(used&&!confirm('سيتم حفظ نسخة من التقرير السابق وفصل سجل مخالفاته وأدلته عن التقرير الجديد. هل تتابع؟')){el.value=before;e.stopImmediatePropagation();return;}
               el.value=before;
               if(!backupDistrictSnapshot('scope-change')){e.stopImmediatePropagation();return;}
               el.value=newValue;
-              document.getElementById('logTbody').replaceChildren();
-              for(let i=1;i<=6;i++)appendLogRow(i);
-              for(const inp of document.querySelectorAll('.viol-input,.act-input,#violatingFirmsInput'))inp.value='0';
+              if(used){
+                document.getElementById('logTbody').replaceChildren();
+                for(let i=1;i<=6;i++)appendLogRow(i);
+                for(const inp of document.querySelectorAll('.viol-input,.act-input,#violatingFirmsInput'))inp.value='0';
+              }
             }
             if(!used||e.isTrusted){window.__loadedCloudKey='';window.__loadedCloudRevision=0;window.__loadedCloudReportId='';window.__loadedCloudBase=null;window.__loadedReportExtra={};window.__loadedRestoreWarnings=[];window.__loadedRequiredEvidenceIds=[];}
             for(const tr of document.querySelectorAll('#logTbody tr'))if(!tr.querySelector('.log-firm')?.value&&!tr.querySelector('.log-type')?.value&&!tr.querySelector('.log-proc')?.value&&!tr._photos?.length&&!tr._cloudPhotoRefs?.some(Boolean)){tr._evidenceOwner=newKey;tr._ownerReportId='';}
@@ -3789,6 +3791,16 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           // 1. Save as the active Last Saved Report so it auto-fills on next open
           try {
             const previous=JSON.parse(localStorage.getItem(LS_LAST_REPORT_KEY)||'null');
+            // Keep immediate durability. Only skip an identical, already
+            // persisted automatic snapshot (including cloud identity and photos).
+            if(!showSuccessToast&&!downloadBackupCopy&&previous&&previous._savedAtIso){
+              const {_savedAt:a,_savedAtIso:b,...oldState}=previous;
+              const {_savedAt:c,_savedAtIso:d,...newState}=currentState;
+              if(JSON.stringify(oldState)===JSON.stringify(newState)){
+                saveCurrentPricesAsBaseline();
+                return true;
+              }
+            }
             if(previous?.directorate && previous.visitDate && (previous.directorate!==currentState.directorate || previous.visitDate < currentState.visitDate) && previous.prices){
               const key='moit_aden_radar_reference_v1_'+previous.directorate;
               const existing=JSON.parse(localStorage.getItem(key)||'null');

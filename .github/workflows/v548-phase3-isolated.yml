@@ -2,7 +2,7 @@ name: v54.8 phase 3 performance and full regression
 on:
   push:
     branches: [feature/v54.8-offline-integrity-performance]
-    paths: ['.github/workflows/v548-phase3-isolated.yml', 'tests/performance-browser-v54.8.cjs', 'tests/price-baseline-equivalence-v54.8.cjs', 'tests/optional-libraries-browser-v54.8.cjs', 'tests/optional-libraries-v54.8.test.cjs', 'tests/storage-resilience-browser-v54.8.cjs', 'tests/session-sync-browser-v54.8.cjs', 'index.html']
+    paths: ['.github/workflows/v548-phase3-isolated.yml', 'tests/performance-browser-v54.8.cjs', 'tests/price-baseline-equivalence-v54.8.cjs', 'tests/optional-libraries-browser-v54.8.cjs', 'tests/optional-libraries-v54.8.test.cjs', 'tests/storage-resilience-browser-v54.8.cjs', 'tests/session-sync-browser-v54.8.cjs', 'tests/static-css-browser-v54.8.cjs', 'tests/network-transport-v54.8.cjs', 'tests/startup-reference-v54.8.cjs', 'tests/phase3-release-browser.cjs', 'prepare-hosting.sh', 'index.html']
 permissions:
   contents: read
 jobs:
@@ -17,15 +17,17 @@ jobs:
         with:
           node-version: '22'
       - name: Source and contract gates
+        id: source
         run: |
           set -euo pipefail
           base=5e72bcb90a3997c55ac7fbabc36bc8f7adab653d
-          for file in ops.html analytics-v54.js closure-v54.js hybrid-v54.js ai-client-v54.7.js auto-update-v54.js sw.js manifest.json manifest-ops.json firebase.json prepare-hosting.sh; do
+          for file in ops.html analytics-v54.js closure-v54.js hybrid-v54.js ai-client-v54.7.js auto-update-v54.js sw.js manifest.json manifest-ops.json firebase.json; do
             expected=$(git show "$base:$file" | sha256sum | cut -d' ' -f1)
             actual=$(sha256sum "$file" | cut -d' ' -f1)
             test "$expected" = "$actual"
             printf '%s  %s\n' "$actual" "$file"
           done | tee v548-integrity.log
+          sha256sum prepare-hosting.sh | tee -a v548-integrity.log
           node tests/report-integrity-v54.8.test.cjs
           node tests/session-sync-v54.8.test.cjs
           node tests/optional-libraries-v54.8.test.cjs
@@ -33,6 +35,7 @@ jobs:
           node tests/admin-lifecycle-v54.7.4.test.cjs
           bash prepare-hosting.sh | tee v548-build.log
       - name: Install pinned browser and PDF tooling
+        id: tools
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0
           npx playwright install --with-deps chromium firefox
@@ -45,37 +48,60 @@ jobs:
         run: |
           set -o pipefail
           node tests/storage-resilience-browser-v54.8.cjs | tee v548-storage.log
+      - name: Static CSS cascade equivalence against original CDN renderer
+        run: |
+          set -o pipefail
+          node tests/static-css-browser-v54.8.cjs | tee v548-css.log
+      - name: Actual browser network transport and authentication timeout
+        run: |
+          set -o pipefail
+          node tests/network-transport-v54.8.cjs | tee v548-network.log
       - name: Build exact phase 2 control and verify source equivalence
+        id: controls
         run: |
           set -euo pipefail
           git worktree add --detach "$RUNNER_TEMP/v548-control" 0a91c2d256056cba687b7df2bb7e4381b0959908
           (cd "$RUNNER_TEMP/v548-control" && bash prepare-hosting.sh)
+          git worktree add --detach "$RUNNER_TEMP/v5474-control" 5e72bcb90a3997c55ac7fbabc36bc8f7adab653d
+          (cd "$RUNNER_TEMP/v5474-control" && bash prepare-hosting.sh)
           node tests/price-baseline-equivalence-v54.8.cjs "$RUNNER_TEMP/v548-control/index.html" index.html | tee v548-price-equivalence.log
+      - name: Startup comparison against exact v54.7.4 and phase 2
+        if: ${{ !cancelled() && steps.controls.conclusion == 'success' }}
+        run: |
+          set -o pipefail
+          node tests/startup-reference-v54.8.cjs "$RUNNER_TEMP/v5474-control/hosting-dist" "$RUNNER_TEMP/v548-control/hosting-dist" hosting-dist | tee v548-startup-reference.log
       - name: Real comparative browser performance (hard numerical gates)
+        if: ${{ !cancelled() && steps.controls.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/performance-browser-v54.8.cjs "$RUNNER_TEMP/v548-control/hosting-dist" hosting-dist | tee v548-performance.log
       - name: Real district report recovery browser tests
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/report-integrity-browser-v54.8.cjs | tee v548-browser.log
       - name: Real offline and session synchronization checks
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/session-sync-browser-v54.8.cjs | tee v548-sync.log
       - name: Existing real administration browser checks
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/admin-browser-v54.7.4.cjs | tee v548-admin.log
       - name: Actual PDF regression
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/smart-pdf-browser.cjs | tee v548-pdf.log
       - name: Existing complete frontend regression
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/phase3-release-browser.cjs | tee v548-regression.log
       - name: Silent update regression
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
           set -o pipefail
           node tests/silent-update-browser.cjs | tee v548-update.log
@@ -87,6 +113,8 @@ jobs:
           path: |
             v548-*.log
             v548-performance.json
+            v548-startup-reference.json
+            v548-network.json
             pdf-acceptance/
           retention-days: 7
           if-no-files-found: warn
