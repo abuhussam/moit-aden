@@ -79,6 +79,19 @@ async function acceptance(html,ops){
  ok(archive({...record,extraDataJson:"{}"},[]).state.archiveNotice.includes("غير متاحة"),"legacy archive disclosure");
  for(const invalid of [{prices:"bad json"},{extraDataJson:"[]"},{gasRows:"{}"},{visitDate:"invalid"}]){let rejected=false;try{archive({...record,...invalid},ev)}catch(_){rejected=true}ok(rejected,"reject malformed historical "+Object.keys(invalid)[0])}
  old.state.gasRows[0].qty=999;ok(JSON.parse(record.gasRows)[0].qty===0,"archive snapshot independent of source");
+ // Reproduce the production lexical boundary, not flattened functions.
+ const bridgeSrc=segment("      // BEGIN V5473_HISTORY_BRIDGE","      // END V5473_HISTORY_BRIDGE");
+ const historySrc=segment("        wrap.querySelectorAll('[data-pdf-cloud-idx]').forEach(btn=>{","        wrap.querySelectorAll('[data-fill-cloud-idx]')");
+ const bridgeHarness=new Function("document","moitDirSession","showToast","archivedDistrictPdfSnapshot", "let districtHistoryPdfExport=null;let calls=[];let busy=false; (function initApp(){let pdfExportInFlight=false;const exportA4PdfFile=async(btn,snapshot)=>{calls.push({btn,snapshot});return true}; busy=v=>{pdfExportInFlight=v};"+bridgeSrc+"})(); return {run:(...args)=>districtHistoryPdfExport(...args),calls,setBusy:v=>busy(v)};");
+ let scopeDir=record.directorate,scopeToken="token",messages=[];
+ const bridge=bridgeHarness({getElementById:()=>({value:scopeDir})},()=>scopeToken,m=>messages.push(m),archive);
+ const scope={directorate:record.directorate,token:"token"},button={disabled:false};
+ ok(await bridge.run(button,record,ev,scope)===true&&bridge.calls.length===1&&bridge.calls[0].snapshot.archive,"history bridge invokes private exporter across lexical boundary");
+ scopeToken="expired";ok(await bridge.run(button,record,ev,scope)===false&&bridge.calls.length===1&&messages.at(-1).includes("الجلسة"),"history bridge rejects stale session");
+ scopeToken="token";scopeDir="different";ok(await bridge.run(button,record,ev,scope)===false&&bridge.calls.length===1,"history bridge rejects different district");
+ scopeDir=record.directorate;bridge.setBusy(true);ok(await bridge.run(button,record,ev,scope)===false&&bridge.calls.length===1,"history bridge honors shared private PDF lock");
+ bridge.setBusy(false);ok(await bridge.run(button,{...record,prices:"bad json"},ev,scope)===false&&bridge.calls.length===1,"history bridge rejects malformed saved record");
+ ok(historySrc.includes("await districtHistoryPdfExport(")&&!["pdfExportInFlight","archivedDistrictPdfSnapshot","exportA4PdfFile"].some(x=>historySrc.includes(x)),"history event handler does not access private PDF symbols");
  const direct=segment("      document.getElementById('sendToGsBtn').addEventListener('click', async () => {","      // EXCEL (.XLSX) EXPORT");
  ok(direct.indexOf("if (!moitReceiptOK(jr,payload))")>=0&&direct.indexOf("if (!moitReceiptOK(jr,payload))")<direct.indexOf("await downloadCommittedPdf(jr,pdfPayload)"),"direct PDF behind verified receipt");
  ok(direct.includes("if(verifiedReceipt)")&&direct.indexOf("if(verifiedReceipt)")<direct.indexOf("recordOutboxFailure(payload.operationId"),"post-commit local failure not upload failure");
