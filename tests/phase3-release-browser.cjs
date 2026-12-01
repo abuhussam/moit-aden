@@ -58,22 +58,54 @@ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
    const metrics=await page.evaluate(()=>({rtl:document.documentElement.dir==='rtl',overflow:document.documentElement.scrollWidth-innerWidth,ai:typeof MoitAi547.run,body:!!document.body}));
    check(metrics.rtl&&metrics.body&&metrics.overflow<=1,filename+' '+name+' '+width+'x'+height+' RTL/no horizontal overflow');
    if(filename==='index.html'){
-    const stability=await page.evaluate(async()=>{
-      const main=document.querySelector('main'),btn=document.getElementById('sendToGsBtn');
-      const read=()=>{const a=main.getBoundingClientRect(),b=btn.getBoundingClientRect();return [document.documentElement.scrollWidth,document.documentElement.clientWidth,document.documentElement.scrollHeight,scrollX,scrollY,a.x,a.y,a.width,a.height,b.x,b.y,b.width,b.height,document.documentElement.dir,document.body.getAttribute('style')]};
-      const before=read();let fx=null,frame=null;
-      try{
-        fx=beginDistrictPdfProgress({archive:true});
-        frame=createDistrictPdfFrame();
-        fx.update('اختبار تجهيز الصفحات',1,4);
-        await districtPdfPaint();
-        const root=document.getElementById('moitPdfProgress'),mid=read();
-        const overlay=root.getBoundingClientRect(),valid=frame.frame.contentWindow.innerWidth===794&&root.querySelector('[role=progressbar]').getAttribute('aria-valuenow')==='25'&&overlay.width<=innerWidth+1&&overlay.height<=innerHeight+1;
-        return {valid,stable:JSON.stringify(before)===JSON.stringify(mid),before};
-      }finally{if(frame)frame.dispose();if(fx)fx.close()}
-    });
-    check(stability.valid&&stability.stable,filename+' '+name+' '+width+' actual UI layout stable with isolated frame and overlay');
-    check(await page.evaluate(()=>!document.querySelector('#moitPdfProgress,.moit-pdf-render-enclosure')),filename+' '+name+' '+width+' actual UI cleanup');
+    // Exercise the actual history button in the complete app, not private
+    // functions inside initApp. Only the authenticated read is simulated.
+    await page.waitForFunction(()=>typeof window.moitDownloadCommittedPdf==='function'&&document.querySelectorAll('.price-input').length>0,null,{timeout:20000});
+    const rec={directorate:'المعلا',visitDate:'2026-11-29',reportId:'fixture-history',revision:2,prices:{},gasRows:[],extraDataJson:JSON.stringify({violations:{},actions:{},seizRows:[]}),violTotal:0,actTotal:0,gasTotal:0,notes:'تقرير سابق تجريبي'};
+    const historyUrl=origin+'/synthetic-history.json';
+    let reads=0,writes=0;
+    const watch=req=>{if(req.method()!=='GET'&&new URL(req.url()).origin===origin)writes++};
+    page.on('request',watch);
+    await context.route(historyUrl+'*',route=>{reads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'success',reports:[rec],evidenceRows:[]})})});
+    try{
+      await page.evaluate(({rec,historyUrl})=>{
+        const sel=document.getElementById('directorateSelect');sel.value=rec.directorate;
+        document.getElementById('gsWebhookUrlInput').value=historyUrl;
+        window.__moitDirSessions[rec.directorate]='synthetic-history-token';
+        window.promptCloudPinBeforeSubmit=async()=>true;
+        document.getElementById('visitDateInput').value='2026-12-01';
+      },{rec,historyUrl});
+      await page.locator('#openCloudHistoryBtn').evaluate(b=>b.click());
+      const button=page.locator('[data-pdf-cloud-idx="0"]');
+      await button.waitFor({state:'visible',timeout:15000});
+      // Hold actual capture to inspect the live UI; reject deliberately
+      // afterwards. Full raster success is independently required above.
+      await page.evaluate(()=>{
+        const main=document.querySelector('main'),btn=document.getElementById('sendToGsBtn'),card=document.querySelector('[data-pdf-cloud-idx]');
+        const rect=n=>{const q=n.getBoundingClientRect();return [q.x,q.y,q.width,q.height]};
+        const read=()=>[document.documentElement.scrollWidth,document.documentElement.clientWidth,document.documentElement.scrollHeight,scrollX,scrollY,...rect(main),...rect(btn),...rect(card),document.documentElement.dir,document.body.getAttribute('style')];
+        window.__pdfUiRead=read;window.__pdfUiBefore=read();
+        window.__originalPdfCanvas=window.html2canvas;
+        window.__captureReached=false;
+        window.html2canvas=()=>new Promise((resolve,reject)=>{window.__captureReached=true;window.__finishPdfProbe=()=>reject(Error('INJECTED_UI_CAPTURE_FAILURE'))});
+      });
+      await button.evaluate(b=>b.click());
+      await page.waitForFunction(()=>window.__captureReached===true,null,{timeout:20000});
+      const stability=await page.evaluate(()=>{
+        const root=document.getElementById('moitPdfProgress'),frame=document.querySelector('.moit-pdf-render-enclosure iframe'),card=document.querySelector('[data-pdf-cloud-idx]');
+        const overlay=root?.getBoundingClientRect(),before=window.__pdfUiBefore,mid=window.__pdfUiRead();
+        const valid=!!root&&!!frame&&frame.contentWindow.innerWidth===794&&root.querySelector('[role=progressbar]').getAttribute('aria-valuenow')==='0'&&overlay.width<=innerWidth+1&&overlay.height<=innerHeight+1&&card.disabled;
+        return {valid,stable:JSON.stringify(before)===JSON.stringify(mid),before,mid};
+      });
+      check(stability.valid&&stability.stable,filename+' '+name+' '+width+' actual UI layout stable with isolated frame and overlay '+JSON.stringify(stability));
+      await page.evaluate(()=>window.__finishPdfProbe());
+      await page.waitForFunction(()=>!document.querySelector('#moitPdfProgress,.moit-pdf-render-enclosure')&&!document.querySelector('[data-pdf-cloud-idx]').disabled);
+      check(await page.evaluate(()=>document.getElementById('visitDateInput').value==='2026-12-01'&&!document.getElementById('dirCloudHistoryModal').classList.contains('hidden')&&JSON.stringify(window.__pdfUiBefore)===JSON.stringify(window.__pdfUiRead())),filename+' '+name+' '+width+' actual UI cleanup, historical scope and draft preserved');
+      check(reads===1&&writes===0,filename+' '+name+' '+width+' history export read-only');
+    }finally{
+      await page.evaluate(()=>{if(window.__finishPdfProbe)window.__finishPdfProbe();if(window.__originalPdfCanvas)window.html2canvas=window.__originalPdfCanvas});
+      page.off('request',watch);await context.unroute(historyUrl+'*');
+    }
    }
    check(errors.length===0,filename+' '+name+' '+width+'x'+height+' uncaught errors');
    check(await page.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,filename+' '+name+' '+width+'x'+height+' no update UI');
