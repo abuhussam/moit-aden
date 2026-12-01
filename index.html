@@ -839,9 +839,265 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
  try{const j=await res.clone().json();if(j.code==='AUTH_REQUIRED'&&body.sessionToken===window.__moitDirSessions[dir])delete window.__moitDirSessions[dir];}catch(_){}return res;
 };})();
 </script>
+  <style id="moit-live-layout">
+    /* ===== v28: FUTURISTIC DATA-DRIVEN TELEMETRY TABS (HUD) ===== */
+    .hud-tab-track {
+      position: relative;
+      isolation: isolate;
+    }
+    .hud-liquid-pill {
+      position: absolute;
+      z-index: 0;
+      pointer-events: none;
+      border-radius: 0.78rem;
+      background: linear-gradient(135deg, rgba(16, 42, 78, 0.96), rgba(15, 76, 92, 0.94));
+      box-shadow: 0 6px 18px -4px rgba(16, 42, 78, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 1px rgba(212, 175, 55, 0.35);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      opacity: 0;
+      top: 0;
+      left: 0;
+      will-change: transform, width;
+    }
+    .hud-tab-track .tab-btn,
+    .hud-tab-track .subtab-btn {
+      position: relative;
+      z-index: 1;
+      overflow: hidden;
+      padding-bottom: 10px !important;
+      transition: color 0.22s ease, border-color 0.22s ease, box-shadow 0.25s ease, transform 0.2s ease, background-color 0.22s ease;
+    }
+    .hud-tab-track.hud-pill-ready .tab-btn.active,
+    .hud-tab-track.hud-pill-ready .subtab-btn.active {
+      background: transparent !important;
+      border-color: rgba(212, 175, 55, 0.45) !important;
+      color: #ffffff !important;
+      box-shadow: none !important;
+    }
+    .hud-tab-bar-bottom {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 2px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .hud-tab-track .tab-btn.active .hud-tab-bar-bottom,
+    .hud-tab-track .subtab-btn.active .hud-tab-bar-bottom {
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .hud-tab-bar-fill {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981, #34d399);
+      transition: width 0.48s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
+    }
+    .hud-bar-gold { background: linear-gradient(90deg, #d4af37, #fde047) !important; }
+    .hud-bar-amber { background: linear-gradient(90deg, #f59e0b, #fbbf24) !important; }
+    .hud-bar-rose { background: linear-gradient(90deg, #e11d48, #fb7185) !important; }
+    .hud-bar-cyan { background: linear-gradient(90deg, #06b6d4, #38bdf8) !important; }
+    .hud-bar-emerald { background: linear-gradient(90deg, #059669, #34d399) !important; }
+
+    .hud-micro-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      line-height: 1.3;
+      background: rgba(15, 23, 42, 0.08);
+      color: #0f172a;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+    .tab-btn.active .hud-micro-pill,
+    .subtab-btn.active .hud-micro-pill {
+      background: rgba(255, 255, 255, 0.16) !important;
+      color: #f8fafc !important;
+      border-color: rgba(255, 255, 255, 0.22) !important;
+    }
+    .hud-pill-ok { background: rgba(16, 185, 129, 0.14); color: #065f46; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .hud-pill-warn { background: rgba(245, 158, 11, 0.16); color: #92400e; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .hud-pill-crit { background: rgba(225, 29, 72, 0.14); color: #9f1239; border: 1px solid rgba(225, 29, 72, 0.35); }
+    .hud-pill-ai { background: rgba(79, 70, 229, 0.14); color: #3730a3; border: 1px solid rgba(99, 102, 241, 0.3); }
+
+    .hud-ring-svg {
+      width: 18px;
+      height: 18px;
+      transform: rotate(-90deg);
+      flex-shrink: 0;
+    }
+    .hud-ring-bg {
+      fill: none;
+      stroke: rgba(148, 163, 184, 0.32);
+      stroke-width: 2.6;
+    }
+    .tab-btn.active .hud-ring-bg {
+      stroke: rgba(255, 255, 255, 0.22);
+    }
+    .hud-ring-fg {
+      fill: none;
+      stroke: #10b981;
+      stroke-width: 2.8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
+    }
+
+    @keyframes hudBeaconPulse {
+      0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 currentColor; }
+      55% { transform: scale(1.15); opacity: 0.92; box-shadow: 0 0 0 5px transparent; }
+    }
+    .hud-live-beacon {
+      display: inline-block;
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 999px;
+      animation: hudBeaconPulse 2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    .hud-beacon-emerald { background: #10b981; color: rgba(16, 185, 129, 0.55); }
+    .hud-beacon-amber { background: #f59e0b; color: rgba(245, 158, 11, 0.6); }
+    .hud-beacon-rose { background: #f43f5e; color: rgba(244, 63, 94, 0.6); }
+
+    .hud-ready-glow {
+      box-shadow: 0 0 0 1.5px rgba(212, 175, 55, 0.65), 0 4px 14px -2px rgba(16, 185, 129, 0.32) !important;
+    }
+
+    .hud-dot-matrix {
+      display: inline-grid;
+      grid-template-columns: repeat(4, 5.5px);
+      gap: 2px;
+      padding: 2.5px 4px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.08);
+      align-items: center;
+    }
+    .tab-btn.active .hud-dot-matrix {
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .hud-dir-dot {
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.45);
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .hud-dir-dot.lit {
+      background: #10b981;
+      box-shadow: 0 0 5px rgba(16, 185, 129, 0.85);
+    }
+
+    .hud-sparkline {
+      width: 34px;
+      height: 14px;
+      overflow: visible;
+      flex-shrink: 0;
+    }
+
+    .hud-heat-track {
+      display: inline-block;
+      width: 28px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+      overflow: hidden;
+      vertical-align: middle;
+    }
+    .hud-heat-fill {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.45s ease, background 0.3s ease;
+    }
+
+    /* Desktop HUD Quick-Peek Popover */
+    #opsHudQuickPeek {
+      position: fixed;
+      z-index: 95;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(6px) scale(0.97);
+      transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      min-width: 230px;
+      max-width: 300px;
+      background: linear-gradient(155deg, rgba(11, 27, 52, 0.96), rgba(15, 42, 68, 0.95));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(212, 175, 55, 0.42);
+      border-radius: 14px;
+      padding: 10px 12px;
+      color: #f8fafc;
+      box-shadow: 0 18px 40px -10px rgba(2, 6, 23, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+      direction: rtl;
+    }
+    #opsHudQuickPeek.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    @media (hover: none), (max-width: 768px) {
+      #opsHudQuickPeek { display: none !important; }
+    }
+
+  
+    /* ===== v42: GOLD MASTER DARK-MODE CONTRAST & CLEAN PRINT RULES ===== */
+    body.dark-mode .hud-micro-pill {
+      background: rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+    body.dark-mode .hud-pill-ok { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
+    body.dark-mode .hud-pill-warn { background: rgba(245, 158, 11, 0.24); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+    body.dark-mode .hud-pill-crit { background: rgba(244, 63, 94, 0.24); color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
+    body.dark-mode .hud-pill-ai { background: rgba(99, 102, 241, 0.24); color: #c7d2fe; border-color: rgba(129, 140, 248, 0.45); }
+    body.dark-mode #arcPaginationBar {
+      background-color: #131f33 !important;
+      border-color: #334155 !important;
+      color: #e2e8f0 !important;
+    }
+    body.dark-mode #arcPaginationBar button {
+      background-color: #1e293b !important;
+      border-color: #475569 !important;
+      color: #f8fafc !important;
+    }
+    body.dark-mode #opsGeminiKeysList > div {
+      background-color: #1e293b !important;
+      border-color: #334155 !important;
+      color: #f1f5f9 !important;
+    }
+    @media print {
+      #opsHudQuickPeek, #dirCloudUploadFxModal, #dirAutoDraftRestoreBar,
+      #dirLiveNetBanner, #opsLiveNetBanner, #moitSwUpdateBar, .hud-liquid-pill {
+        display: none !important;
+      }
+    }
+
+  
+
+    /* MOIT responsive workspace: screen only; preserve A4 and export templates. */
+    #moitBuildBadge { display: none !important; }
+    @media screen {
+      body > header > .max-w-7xl,
+      body > header > nav > .max-w-7xl,
+      body > main.max-w-7xl {
+        width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+        padding-inline: clamp(8px, 1.15vw, 22px);
+      }
+      body > header > .max-w-7xl > *, body > main > * { min-width: 0; max-width: 100%; }
+      body > main .overflow-x-auto { max-width: 100%; min-width: 0; }
+      #mainTabsTrack, #reportsSubtabsTrack { min-width: 0; }
+      #syncStatusBar > * { min-width: 0; max-width: 100%; }
+      #syncStatusBar > :last-child { flex-wrap: wrap; flex-shrink: 1; }
+      #dirTabsTrack input { max-width: 100%; }
+    }
+  </style>
 </head>
 <body class="min-h-screen pb-12">
-  <div class="no-print" dir="rtl" style="background:#102a4e;color:#f3d485;text-align:center;font:600 11px Arial,sans-serif;padding:5px 8px;border-bottom:1px solid #c89d3c">MOIT Aden v54.2 • Advanced OCR — RC</div>
 
 
   <!-- Toast Notification -->
