@@ -1,0 +1,6 @@
+# MOIT Aden v54.7.2 — PDF pagination RC
+Baseline main 7a0f8fb2fc9acafae5dbc999cb7d554ee5ff80e2.
+Reproduced from user-provided four-page report: bottom rows of sugar/oil and actions clipped; page footer absent on pages 1 and 3. Source fixed block grouping and fixed canvas dimensions, no validation.
+Implementation: index.html only for application behavior. Original report builder provides styled source sections; measured DOM paginator reflows across A4 pages, repeats headings, handles row and text continuations, preserves each catalog identifier, verifies cell text, evidence count and geometry, retains committed snapshot and no-resend retry behavior. All gas/log/seizure input rows retained (including blank placeholders). Existing up-to-two-photo policy retained. No backend, data store, Gemini, stable SW or deployment change.
+Tests: previous committed-PDF mock now injects measured builder; new real-browser script uses synthetic report data, source template, actual exporter, DOM geometry, A4 PDF page count and rendered footer line checks. CI will run full regression, real PDF generation, frontend and silent-update regression. Visual manual review and authenticated production verification not yet completed. RC until actual acceptance, no main merge.
+Rollback: revert this feature branch/merge without changing data; the last main checkpoint is above.
