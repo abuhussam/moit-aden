@@ -25,7 +25,7 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
-      # Retest with a CRC-verified evidence image; keep all original acceptance gates.
+      # Validate exact long Arabic text reconstruction and independently report every failed geometry or numbering gate.
       - name: Real A4 export and complete data validation
         run: |
           set -o pipefail
