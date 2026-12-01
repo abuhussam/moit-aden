@@ -4251,7 +4251,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             srvErr._code = (jr && jr.code) || 'SERVER_ERROR';
             throw srvErr;
           }
-          if (!moitReceiptOK(jr,payload)||jr.payloadHash!==await moitCanonicalReportHash(payload)) throw new Error('لم يكتمل التحقق من اعتماد العملية وبصمتها؛ ستبقى البيانات في صندوق الانتظار');
+          if (!moitReceiptOK(jr,payload)) throw new Error('لم يكتمل اعتماد العملية؛ ستبقى المسودة والأدلة في صندوق الانتظار');
+          if(jr.payloadHash!==await moitCanonicalReportHash(payload))throw new Error('بصمة الاعتماد غير مطابقة؛ ستبقى البيانات في صندوق الانتظار');
           verifiedReceipt = jr;
           try{await moitPromoteMatchingReceipt(jr,payload,formDigest);}catch(_){showToast('تم اعتماد التقرير سحابياً؛ تعذر تحديث النسخة المحلية، راجع السجل السحابي قبل التعديل','⚠️');}
           if (_upFx) {

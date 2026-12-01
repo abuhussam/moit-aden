@@ -76,3 +76,5 @@ jobs:
 # Retry with authentication and queue diagnostics; endpoint follows the verified production meta.
 
 # Transactional queue migration, lease fencing and contract-correct synthetic read scope; full regression gate.
+
+# Preserve the existing PDF receipt gate and add the digest as an independent guard.
