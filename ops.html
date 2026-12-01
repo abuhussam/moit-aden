@@ -3540,7 +3540,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         if (Array.isArray(data.evidenceRows)) allEvidence = data.evidenceRows.map(e => ({ ...e, directorate: cleanDirName(e.directorate), visitDate: cleanIsoDate(e.visitDate) }));
         if (Array.isArray(data.campaignRows)) allCampaignRows = data.campaignRows.map(c => ({ ...c, directorate: cleanDirName(c.directorate), date: cleanIsoDate(c.date) }));
         if (Array.isArray(data.campaigns)) managedCampaigns = data.campaigns.map(c => ({ ...c, createdAt: cleanIsoDate(c.createdAt) }));
-        if (data.dirPins && typeof data.dirPins === 'object') { opsCloudDirPins = { ...data.dirPins }; }
+        // PIN status is loaded only by the authorized administration panel.
 
         const uniqueDirs = new Set(allReports.map(r => r.directorate)).size;
         const missingCount=allReports.filter(r=>r.missingFields?.length).length;setSyncStatus('success',`تمت المزامنة — ${fmtNum(allReports.length)} تقرير (${uniqueDirs} مديرية) • ${fmtNum(allCampaignRows.length)} ضبطية • ${fmtNum(allEvidence.length)} دليل. ${data.syncMeta?.truncated?'نطاق جزئي؛ '+data.syncMeta.days+' يوم. ':'كامل النطاق. '}${missingCount?'تنبيه: '+missingCount+' تقرير يحتوي حقولاً غير مرصودة.':''}`);
@@ -8205,8 +8205,95 @@ ${txt}`;
   
     // ==================== OPS CENTRALIZED DIRECTORATE PIN MANAGER (ADMIN PIN PROTECTED) ====================
     let opsCloudDirPins = {};
-    let opsShowPlainPins = false;
+    // No verified secure PIN-reveal action exists. Retain configuration status only.
     let opsSessionAdminPin = '';
+    let opsAdminEpoch=0;
+    const opsAdminJobs={pins:null,keys:null};
+    let opsPinsReady=false,opsGeminiReady=false,opsGeminiSnapshot=null,opsGeminiToggleUnsupported=false;
+    const opsAdminEl=id=>document.getElementById(id);
+    function opsAdminContext(){return {epoch:opsAdminEpoch,token:window.__moitOpsToken};}
+    function opsAdminCurrent(c){return !!c.token&&c.token===window.__moitOpsToken&&c.epoch===opsAdminEpoch&&!opsAdminEl('opsPinsModal')?.classList.contains('hidden');}
+    function opsAdminError(code){return Object.assign(new Error(code),{code});}
+    function opsAdminMessage(e){
+      return ({AUTH_REQUIRED:'يلزم تسجيل الدخول مجددًا',FORBIDDEN:'غير مصرح بهذا الإجراء',UNKNOWN_ACTION:'غير متاحة في إصدار الخادم الحالي',INVALID_RESPONSE:'تعذر التحقق من البيانات',TIMEOUT:'انتهت مهلة الاتصال بالخادم',INVALID_KEY:'مفتاح غير صالح أو مكرر',INVALID_PIN:'رمز غير صالح',SERVER_BUSY:'الخادم مشغول — أعد التحقق'})[e?.code]||'تعذر الاتصال أو تنفيذ الطلب — أعد التحقق';
+    }
+    function opsPinStatusMap(raw,dirs){
+      if(!raw||typeof raw!=='object'||Array.isArray(raw))throw opsAdminError('INVALID_RESPONSE');
+      const result={};
+      for(const d of dirs){
+        const v=Object.hasOwn(raw,d)?raw[d]:undefined;
+        result[d]=v==='CONFIGURED'||v===true?'configured':v===''||v===false?'unset':'unknown';
+      }
+      return result;
+    }
+    function opsKeySnapshot(j){
+      if(!j||!Array.isArray(j.keys)||!Number.isSafeInteger(j.count)||j.count<0||j.count!==j.keys.length)throw opsAdminError('INVALID_RESPONSE');
+      const seen=new Set();
+      const keys=j.keys.map(k=>{
+        if(!k||!Number.isSafeInteger(k.idx)||k.idx<0||k.idx>=j.count||seen.has(k.idx)||typeof k.masked!=='string'||!/^[•*…]+[A-Za-z0-9_.-]{0,4}$/.test(k.masked))throw opsAdminError('INVALID_RESPONSE');
+        seen.add(k.idx);const safe={idx:k.idx,masked:k.masked};
+        for(const p of ['enabled','authBlocked','busy','approvedFree','eligible'])if(typeof k[p]==='boolean')safe[p]=k[p];
+        for(const p of ['successCount','failureCount'])if(Number.isSafeInteger(k[p])&&k[p]>=0)safe[p]=k[p];
+        if(typeof k.keyRef==='string'&&/^[A-Za-z0-9_:.=-]{1,128}$/.test(k.keyRef)&&! /^(AIza|AQ\.)/.test(k.keyRef))safe.keyRef=k.keyRef;
+        return safe;
+      });
+      const model=typeof j.activeModel==='string'&&/^[A-Za-z0-9_./-]{1,100}$/.test(j.activeModel)&&! /^(AIza|AQ\.)/.test(j.activeModel)?j.activeModel:null;
+      return {keys,count:j.count,pool:j.poolStatus||j.pools,model};
+    }
+    async function opsAdminRequest(action,fields={},ms=25000){
+      if(!window.__moitOpsToken)throw opsAdminError('AUTH_REQUIRED');
+      const ctrl=new AbortController();let timer;
+      try{
+        return await Promise.race([
+          (async()=>{
+            const res=await fetch(getBakedUrl(),{method:'POST',redirect:'follow',credentials:'omit',signal:ctrl.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...fields})});
+            let j;try{j=await res.json();}catch(_){throw opsAdminError('INVALID_RESPONSE');}
+            if(!j||typeof j!=='object'||Array.isArray(j))throw opsAdminError('INVALID_RESPONSE');
+            if(!res.ok||j.status!=='success'){
+              const code=['AUTH_REQUIRED','FORBIDDEN','UNKNOWN_ACTION','INVALID_KEY','INVALID_PIN','SERVER_BUSY'].includes(j.code)?j.code:'REQUEST_FAILED';
+              throw opsAdminError(code);
+            }
+            return j;
+          })(),
+          new Promise((_,reject)=>{timer=setTimeout(()=>{reject(opsAdminError('TIMEOUT'));ctrl.abort();},ms);})
+        ]);
+      }finally{clearTimeout(timer);}
+    }
+    function opsAdminButtons(){
+      const pb=!!opsAdminJobs.pins,kb=!!opsAdminJobs.keys;
+      const set=(id,disabled)=>{const e=opsAdminEl(id);if(e)e.disabled=disabled;};
+      set('opsPinsRefreshBtn',pb);set('opsPinsToggleShowBtn',pb);
+      set('opsChangeAdminPinBtn',pb||!opsPinsReady);
+      for(const e of opsAdminEl('opsPinsTableBody')?.querySelectorAll('button,input')||[])e.disabled=pb||!opsPinsReady;
+      set('opsGeminiRefresh542',kb);set('opsTestGeminiKeysBtn',kb||!opsGeminiReady);
+      set('opsAddGeminiKeyBtn',kb||!opsGeminiReady||opsGeminiKeys542.length>=9);
+      for(const e of opsAdminEl('opsGeminiKeysList')?.querySelectorAll('button')||[])e.disabled=kb||!opsGeminiReady;
+    }
+    function opsAdminReset(){
+      ++opsAdminEpoch;opsPinsReady=false;opsGeminiReady=false;opsGeminiSnapshot=null;opsGeminiToggleUnsupported=false;opsCloudDirPins={};opsGeminiKeys542=[];
+      for(const id of ['opsPinsTableBody','opsGeminiKeysList','opsGeminiMonitor542','opsAuditTableBody','opsActiveLocksList']){const e=opsAdminEl(id);if(e)e.replaceChildren();}
+      for(const id of ['opsNewGeminiKeyInput','opsAdminPinInput','opsNewAdminPinInput']){const e=opsAdminEl(id);if(e)e.value='';}
+      const badge=opsAdminEl('opsGeminiKeysBadge');if(badge)badge.textContent='لم يتم التحقق';
+      const st=opsAdminEl('opsGeminiKeysStatus');if(st)st.textContent='';
+      const ps=opsAdminEl('opsPinsStatusText');if(ps)ps.textContent='يلزم تحميل حالة الرموز';
+      opsAdminButtons();
+    }
+    function opsAdminRun(group,action,fields,success,failure,{read=false,timeout=25000}={}){
+      const c=opsAdminContext();if(!opsAdminCurrent(c))return Promise.resolve();
+      const prev=opsAdminJobs[group];
+      if(prev){
+        if(read&&prev.context.epoch!==c.epoch)return prev.promise.then(()=>opsAdminCurrent(c)?opsAdminRun(group,action,fields,success,failure,{read,timeout}):undefined);
+        return prev.promise;
+      }
+      const job={context:c,promise:null};opsAdminJobs[group]=job;opsAdminButtons();
+      job.promise=(async()=>{
+        try{const j=await opsAdminRequest(action,fields,timeout);if(opsAdminCurrent(c))success(j);}
+        catch(e){if(opsAdminCurrent(c))failure(e);}
+        finally{if(opsAdminJobs[group]===job){opsAdminJobs[group]=null;opsAdminButtons();}}
+      })();
+      return job.promise;
+    }
+
 
     function cleanPinDigitsOps(v) {
       return String(v || '')
@@ -8219,14 +8306,14 @@ ${txt}`;
       const tbody = document.getElementById('opsPinsTableBody');
       if (!tbody) return;
       tbody.innerHTML = ADEN_8_DIRS.map((dir, idx) => {
-        const curPin = '••••';
-        const shown = opsShowPlainPins ? curPin : '••••';
-        const isDefault = !opsCloudDirPins[dir];
+        const shown = '••••';
+        const state = opsCloudDirPins[dir] || 'unknown';
+        const isDefault = state !== 'configured';
         return `
           <tr>
             <td class="p-2.5 font-black text-[#102a4e]">${escHtml(dir)}</td>
             <td class="p-2.5 text-center font-mono font-black ${isDefault ? 'text-amber-700' : 'text-emerald-700'}" dir="ltr">
-              ${escHtml(shown)} ${isDefault ? '<span class="text-[10px] font-sans bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full mr-1">افتراضي</span>' : '<span class="text-[10px] font-sans bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full mr-1">سري مخصّص</span>'}
+              ${escHtml(shown)} ${isDefault ? '<span class="text-[10px] font-sans bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full mr-1">'+(state==='unset'?'غير مخصص':'غير متحقق')+'</span>' : '<span class="text-[10px] font-sans bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full mr-1">سري محمي</span>'}
             </td>
             <td class="p-2.5 text-center">
               <input id="opsPinInput_${idx}" type="text" inputmode="numeric" maxlength="8" placeholder="4-8 أرقام" dir="ltr"
@@ -8239,70 +8326,29 @@ ${txt}`;
       }).join('');
     }
 
-    async function unlockAndLoadOpsPins(adminPinInput) {
-      const pin = cleanPinDigitsOps(adminPinInput);
-      const errEl = document.getElementById('opsAdminPinErr');
-      const btn = document.getElementById('opsAdminUnlockBtn');
-      const statusEl = document.getElementById('opsPinsStatusText');
-      if (!window.__moitOpsToken) {
-        if (errEl) { errEl.textContent = '⚠️ أدخل الرمز الإداري الصحيح.'; errEl.classList.remove('hidden'); }
-        return;
-      }
-      if (btn) { btn.disabled = true; btn.textContent = '⏳ جارٍ التحقق الإداري...'; }
-      if (errEl) errEl.classList.add('hidden');
-      try {
-        const res = await fetch(getBakedUrl(), {
-          method: 'POST', redirect: 'follow', credentials: 'omit',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'admin_get_dir_pins', adminPin: pin })
-        });
-        const raw = await res.text();
-        if (!raw || raw.trim().startsWith('<')) throw new Error('تأكد من نشر Code.gs v10 عبر «الإصدار الجديد»');
-        const j = JSON.parse(raw);
-        if (!j || j.status !== 'success' || !j.dirPins) {
-          throw new Error(j?.error || 'الرمز الإداري غير صحيح');
-        }
-        opsSessionAdminPin = 'SESSION';
-        opsCloudDirPins = { ...j.dirPins };
-        document.getElementById('opsAdminGateView')?.classList.add('hidden');
-        document.getElementById('opsPinsUnlockedView')?.classList.remove('hidden');
-        renderOpsPinsTable();
-        if (typeof loadOpsGeminiKeysPool === 'function') loadOpsGeminiKeysPool();
-        if (statusEl) statusEl.textContent = '✅ تم فتح لوحة الأقفال بنجاح — السرية الكاملة مفعّلة.';
-      } catch (err) {
-        if (errEl) { errEl.textContent = '❌ ' + explainOpsErrorSmart(err, 'الرمز الإداري غير صحيح أو تعذر الاتصال بالخادم'); errEl.classList.remove('hidden'); }
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '🔓 فتح لوحة الأقفال'; }
-      }
+    function unlockAndLoadOpsPins(){
+      const c=opsAdminContext();if(!opsAdminCurrent(c)){const err=opsAdminEl('opsAdminPinErr');if(err){err.textContent='يلزم تسجيل الدخول إلى غرفة العمليات';err.classList.remove('hidden');}return Promise.resolve();}
+      const status=opsAdminEl('opsPinsStatusText');
+      opsSessionAdminPin='SESSION';
+      opsAdminEl('opsAdminGateView')?.classList.add('hidden');
+      opsAdminEl('opsPinsUnlockedView')?.classList.remove('hidden');
+      if(!opsPinsReady)renderOpsPinsTable();
+      if(status)status.textContent='جارٍ تحميل حالة الرموز المحمية...';
+      return opsAdminRun('pins','admin_get_dir_pins',{},j=>{
+        opsCloudDirPins=opsPinStatusMap(j.dirPins,ADEN_8_DIRS);opsPinsReady=true;renderOpsPinsTable();
+        if(status)status.textContent='تم تحميل حالة الرموز — الإظهار الفعلي غير متاح في العقد المتحقق منه.';
+      },e=>{opsPinsReady=false;opsCloudDirPins={};renderOpsPinsTable();if(status)status.textContent=opsAdminMessage(e);},{read:true});
     }
-
-    async function updateOpsDirPinOnServer(dir, newPin) {
-      const cleanPin = cleanPinDigitsOps(newPin);
-      if (cleanPin.length < 4 || cleanPin.length > 8) {
-        showToast('يجب أن يتكون الرمز من 4 إلى 8 أرقام', '⚠️');
-        return;
-      }
-      const statusEl = document.getElementById('opsPinsStatusText');
-      if (statusEl) statusEl.textContent = `⏳ جارٍ حفظ رمز قفل «${dir}» وتسجيله في سجل التدقيق...`;
-      try {
-        const res = await fetch(getBakedUrl(), {
-          method: 'POST', redirect: 'follow', credentials: 'omit',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'admin_set_dir_pin', adminPin: opsSessionAdminPin, directorate: dir, newPin: cleanPin })
-        });
-        const rawAdm = await res.text();
-        if (!rawAdm || rawAdm.trim().startsWith('<')) throw new Error('تأكد من نشر Code.gs v10 عبر «الإصدار الجديد»');
-        const j = JSON.parse(rawAdm);
-        if (!j || j.status !== 'success') throw new Error(j?.error || 'تعذر حفظ الرمز');
-        if (j.dirPins) opsCloudDirPins = { ...j.dirPins };
-        else opsCloudDirPins[dir] = cleanPin;
-        renderOpsPinsTable();
-        if (statusEl) statusEl.textContent = `✅ تم تحديث رمز قفل «${dir}» وفك أي إيقاف مؤقت بنجاح!`;
-        showToast(`🔐 تم تحديث رمز قفل «${dir}» سحابياً`, '✅');
-      } catch (err) {
-        if (statusEl) statusEl.textContent = '❌ ' + explainOpsErrorSmart(err, 'تعذر حفظ الرمز — أعد المحاولة');
-        showToast('❌ ' + explainOpsErrorSmart(err, 'تعذر حفظ الرمز'), '⚠️');
-      }
+    function updateOpsDirPinOnServer(dir,newPin){
+      const cleanPin=cleanPinDigitsOps(newPin);
+      if(!opsPinsReady||opsAdminJobs.pins)return;
+      if(cleanPin.length<4||cleanPin.length>8){showToast('يجب أن يتكون الرمز من 4 إلى 8 أرقام','⚠️');return;}
+      const status=opsAdminEl('opsPinsStatusText');
+      if(status)status.textContent='جارٍ حفظ رمز المديرية...';
+      return opsAdminRun('pins','admin_set_dir_pin',{directorate:dir,newPin:cleanPin},j=>{
+        if(j.dirPins)opsCloudDirPins=opsPinStatusMap(j.dirPins,ADEN_8_DIRS);else opsCloudDirPins[dir]='configured';
+        renderOpsPinsTable();if(status)status.textContent='تم حفظ رمز المديرية وتفعيله بنجاح';showToast('تم تحديث رمز المديرية سحابياً','✅');
+      },e=>{opsPinsReady=false;opsCloudDirPins={};renderOpsPinsTable();if(status)status.textContent=opsAdminMessage(e)+' — تحقق بالتحديث قبل إعادة الحفظ';});
     }
 
     function saveOpsDirPin(idx) {
@@ -8312,63 +8358,34 @@ ${txt}`;
       updateOpsDirPinOnServer(dir, inp.value);
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      const modal = document.getElementById('opsPinsModal');
-      const closeModal = () => { if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } };
-      document.getElementById('btnOpenOpsPins')?.addEventListener('click', () => {
-        if (!modal) return;
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        if (opsSessionAdminPin) {
-          document.getElementById('opsAdminGateView')?.classList.add('hidden');
-          document.getElementById('opsPinsUnlockedView')?.classList.remove('hidden');
-          unlockAndLoadOpsPins(opsSessionAdminPin);
-        } else {
-          document.getElementById('opsAdminGateView')?.classList.remove('hidden');
-          document.getElementById('opsPinsUnlockedView')?.classList.add('hidden');
-          const inp = document.getElementById('opsAdminPinInput');
-          if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 100); }
-        }
+    window.addEventListener('DOMContentLoaded',()=>{
+      const modal=opsAdminEl('opsPinsModal');
+      const closeModal=()=>{modal?.classList.add('hidden');modal?.classList.remove('flex');opsAdminReset();};
+      opsAdminEl('btnOpenOpsPins')?.addEventListener('click',()=>{
+        if(!window.__moitOpsToken){showOpsLockOverlay();return;}
+        if(!modal||!modal.classList.contains('hidden'))return;
+        opsAdminReset();modal.classList.remove('hidden');modal.classList.add('flex');
+        unlockAndLoadOpsPins();loadOpsGeminiKeysPool();
       });
-      document.getElementById('opsAdminUnlockBtn')?.addEventListener('click', () => {
-        unlockAndLoadOpsPins(document.getElementById('opsAdminPinInput')?.value || '');
+      opsAdminEl('opsAdminUnlockBtn')?.addEventListener('click',unlockAndLoadOpsPins);
+      opsAdminEl('opsAdminPinInput')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();unlockAndLoadOpsPins();}});
+      opsAdminEl('opsPinsCloseBtn')?.addEventListener('click',closeModal);
+      opsAdminEl('opsPinsDoneBtn')?.addEventListener('click',closeModal);
+      opsAdminEl('opsPinsRefreshBtn')?.addEventListener('click',unlockAndLoadOpsPins);
+      opsAdminEl('opsPinsToggleShowBtn')?.addEventListener('click',()=>{
+        if(!opsAdminCurrent(opsAdminContext()))return;
+        const st=opsAdminEl('opsPinsStatusText');
+        if(st)st.textContent='الرموز محفوظة ومحمية؛ الخادم المتحقق منه لا يوفر استرجاع قيمها. يمكنك تعيين رمز جديد.';
       });
-      document.getElementById('opsAdminPinInput')?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); unlockAndLoadOpsPins(e.target.value); }
-      });
-      document.getElementById('opsPinsCloseBtn')?.addEventListener('click', closeModal);
-      document.getElementById('opsPinsDoneBtn')?.addEventListener('click', closeModal);
-      document.getElementById('opsPinsRefreshBtn')?.addEventListener('click', () => unlockAndLoadOpsPins(opsSessionAdminPin));
-      document.getElementById('opsPinsToggleShowBtn')?.addEventListener('click', () => {
-        opsShowPlainPins = !opsShowPlainPins;
-        const b = document.getElementById('opsPinsToggleShowBtn');
-        if (b) b.textContent = opsShowPlainPins ? '🙈 إخفاء الرموز' : '👁️ إظهار الرموز';
-        renderOpsPinsTable();
-      });
-      document.getElementById('opsChangeAdminPinBtn')?.addEventListener('click', async () => {
-        const newAdm = cleanPinDigitsOps(document.getElementById('opsNewAdminPinInput')?.value || '');
-        if (newAdm.length < 4 || newAdm.length > 10) { showToast('الرمز الإداري يجب أن يكون 4 إلى 10 أرقام', '⚠️'); return; }
-        try {
-          const res = await fetch(getBakedUrl(), {
-            method: 'POST', redirect: 'follow', credentials: 'omit',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'admin_change_admin_pin', currentAdminPin: opsSessionAdminPin, newAdminPin: newAdm })
-          });
-          const rawC = await res.text();
-          if (!rawC || rawC.trim().startsWith('<')) throw new Error('تأكد من نشر Code.gs v13 عبر «الإصدار الجديد»');
-          const j = JSON.parse(rawC);
-          if (!j || j.status !== 'success') throw new Error(j?.error || 'تعذر تغيير الرمز الإداري');
-          showOpsLockOverlay();
-          document.getElementById('opsNewAdminPinInput').value = '';
-          showToast('✅ تم تحديث الرمز الإداري الرئيسي لغرفة العمليات بنجاح', '🔑');
-        } catch (err) {
-          showToast('❌ ' + explainOpsErrorSmart(err, 'تعذر تحديث الرمز الإداري'), '⚠️');
-        }
+      opsAdminEl('opsChangeAdminPinBtn')?.addEventListener('click',()=>{
+        if(!opsPinsReady||opsAdminJobs.pins)return;
+        const input=opsAdminEl('opsNewAdminPinInput'),pin=cleanPinDigitsOps(input?.value||'');
+        if(pin.length<4||pin.length>10){showToast('الرمز الإداري يجب أن يكون 4 إلى 10 أرقام','⚠️');return;}
+        if(input)input.value='';
+        opsAdminRun('pins','admin_change_admin_pin',{newAdminPin:pin},()=>{showOpsLockOverlay();showToast('تم تحديث الرمز الإداري الرئيسي','🔑');},e=>{opsPinsReady=false;const st=opsAdminEl('opsPinsStatusText');if(st)st.textContent=opsAdminMessage(e)+' — تحقق قبل إعادة المحاولة';});
       });
     });
 
-  
-    // ==================== HYBRID ONLINE + OFFLINE OPS ADMIN ENTRY GATE ====================
     const OPS_ADMIN_SESSION_KEY = 'moit_aden_ops_admin_session_pin_v1';
     const OPS_ADMIN_LOCKOUT_KEY = 'moit_aden_ops_admin_lockout_v1';
     const OPS_ADMIN_FAILS_KEY   = 'moit_aden_ops_admin_fails_v1';
@@ -8400,6 +8417,7 @@ ${txt}`;
     }
 
     function showOpsLockOverlay() {
+      const adminModal=opsAdminEl('opsPinsModal');adminModal?.classList.add('hidden');adminModal?.classList.remove('flex');opsAdminReset();
       ++_cloudSyncSeq;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(null);window.__OPS_SYNC_META=null;window.__OPS_STAGING_CONFLICTS=[];currentPdfHtml='';currentPdfFilename='';const preview=document.getElementById('pdfPreviewPaper');if(preview)preview.innerHTML='';if(typeof v54ClearAiSession==='function')v54ClearAiSession();opsSessionAdminPin = ''; const oldToken=window.__moitOpsToken;window.__moitOpsToken='';
       if(typeof allReports!=='undefined'){allReports=[];allEvidence=[];allCampaignRows=[];managedCampaigns=[];try{refreshAllViews();}catch(_){}}
       try { sessionStorage.removeItem(OPS_ADMIN_SESSION_KEY); } catch (_) {}
@@ -9530,7 +9548,7 @@ ${txt}`;
       opsGeminiKeys542=Array.isArray(keys)?keys.slice():[];renderOpsGeminiMonitor542(keys,pools,activeModel);
       const badge = document.getElementById('opsGeminiKeysBadge');
       const listEl = document.getElementById('opsGeminiKeysList');
-      if (badge) badge.textContent = `🔑 ${count || 0} مفتاح • الحصة حسب المشروع`;
+      if (badge) badge.textContent = `🔑 ${count} مفتاح • الحصة حسب المشروع`;
       const addBtn=document.getElementById('opsAddGeminiKeyBtn');if(addBtn)addBtn.disabled=Number(count)>=9;
       if (!listEl) return;
       if (!Array.isArray(keys) || !keys.length) {
@@ -9543,125 +9561,78 @@ ${txt}`;
             <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-black text-[10px]">مفتاح #${k.idx + 1}</span>
             <span class="font-mono font-bold text-slate-800" dir="ltr">${escHtml(k.masked)}</span>
           </div>
-          ${typeof k.enabled==='boolean'?`<span class="text-[10px] font-bold ${k.enabled&&!k.authBlocked?'text-emerald-700':'text-rose-700'}">${k.authBlocked?'يحتاج تفويض':!k.enabled?'معطل':k.busy===true?'مشغول':k.approvedFree===false?'غير معتمد للمجاني':k.eligible===true?'مؤهل حسب الاعتماد الإداري':'مسجل — الأهلية غير مؤكدة'}${Number.isFinite(k.successCount)?` • ${k.successCount} ناجح / ${k.failureCount||0} فشل`:''}</span><button type="button" onclick="toggleOpsGeminiKey542(${k.idx},${!k.enabled||!!k.authBlocked})" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-[11px] font-bold">${k.enabled&&!k.authBlocked?'تعطيل':'تفعيل'}</button>`:''}
+          ${typeof k.enabled==='boolean'?`<span class="text-[10px] font-bold ${k.enabled&&!k.authBlocked?'text-emerald-700':'text-rose-700'}">${k.authBlocked?'يحتاج تفويض':!k.enabled?'معطل':k.busy===true?'مشغول':k.approvedFree===false?'غير معتمد للمجاني':k.eligible===true?'مؤهل حسب الاعتماد الإداري':'مسجل — الأهلية غير مؤكدة'}${Number.isFinite(k.successCount)?` • ${k.successCount} ناجح / ${k.failureCount||0} فشل`:''}</span>${k.keyRef&&!opsGeminiToggleUnsupported?`<button type="button" onclick="toggleOpsGeminiKey542(${k.idx},${!k.enabled||!!k.authBlocked})" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-[11px] font-bold">${k.enabled&&!k.authBlocked?'تعطيل':'تفعيل'}</button>`:'<span class="text-[10px] text-slate-600">التحكم بالحالة غير متاح</span>'}`:'<span class="text-[10px] text-slate-600">التحكم بالحالة غير متاح</span>'}
           <button type="button" onclick="removeOpsGeminiKey(${k.idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-black transition">🗑️ حذف</button>
         </div>`).join('') + (activeModel ? `<div class="text-[10.5px] text-slate-600 font-bold pt-0.5">🤖 النموذج النشط حالياً: <span class="font-mono text-indigo-800">${escHtml(activeModel)}</span></div>` : '');
     }
 
-    async function loadOpsGeminiKeysPool() {
-      if (!opsSessionAdminPin) return;
-      const st = document.getElementById('opsGeminiKeysStatus');
-      if (st) st.textContent = '⏳ جارٍ تحميل مجمّع المفاتيح من الخادم...';
-      try {
-        const res = await fetch(getBakedUrl(), {
-          method: 'POST', redirect: 'follow', credentials: 'omit',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'admin_get_gemini_keys', adminPin: opsSessionAdminPin })
-        });
-        const raw = await res.text();
-        if (!raw || raw.trim().startsWith('<')) throw new Error('حدّث Code.gs إلى الإصدار v20 لتفعيل إدارة المفاتيح من اللوحة');
-        const j = JSON.parse(raw);
-        if (!j || j.status !== 'success') throw new Error(j?.error || 'تعذر جلب المفاتيح');
-        renderOpsGeminiKeysList(j.keys, j.count, j.poolStatus||j.pools, j.activeModel);
-        if (st) st.textContent = `تم تحميل ${j.count} مفتاح؛ الحصة الفعلية مرتبطة بالمشروع والنموذج والخطة.`;
-      } catch (err) {
-        if (st) st.textContent = '⚠️ ' + explainOpsErrorSmart(err, 'تعذر تحميل المفاتيح — تأكد من نشر Code.gs v20');
-      }
+    function opsGeminiApply(j){
+      const snap=opsKeySnapshot(j);
+      opsGeminiSnapshot=snap;opsGeminiReady=true;
+      renderOpsGeminiKeysList(snap.keys,snap.count,snap.pool,snap.model);
     }
-
-    window.toggleOpsGeminiKey542 = async function(idx,enabled){
-      if(!opsSessionAdminPin)return;
-      const st=document.getElementById('opsGeminiKeysStatus'), k=opsGeminiKeys542.find(x=>x.idx===idx);
-      if(!k||!k.keyRef)return;
-      try{
-        const res=await fetch(getBakedUrl(),{method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'admin_set_gemini_key_enabled',adminPin:opsSessionAdminPin,idx,enabled,keyRef:k.keyRef})});
-        const j=await res.json();if(j.status!=='success')throw new Error(j.error||'تعذر تحديث الحالة');
-        renderOpsGeminiKeysList(j.keys,j.count,j.poolStatus||j.pools,j.activeModel);if(st)st.textContent=enabled?'تم تفعيل المفتاح':'تم تعطيل المفتاح؛ المفاتيح الأخرى محفوظة';
-      }catch(err){if(st)st.textContent='⚠️ '+explainOpsErrorSmart(err,'تعذر تحديث حالة المفتاح');}
-    };
-    window.removeOpsGeminiKey = async function removeOpsGeminiKey(idx) {
-      if (!opsSessionAdminPin) return;
-      const st = document.getElementById('opsGeminiKeysStatus');
-      if (st) st.textContent = '⏳ جارٍ حذف المفتاح...';
-      try {
-        const res = await fetch(getBakedUrl(), {
-          method: 'POST', redirect: 'follow', credentials: 'omit',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'admin_remove_gemini_key', adminPin: opsSessionAdminPin, idx, keyRef:opsGeminiKeys542.find(k=>k.idx===idx)?.keyRef })
-        });
-        const j = await res.json();
-        if (!j || j.status !== 'success') throw new Error(j?.error || 'تعذر حذف المفتاح');
-        renderOpsGeminiKeysList(j.keys, j.count, j.poolStatus||j.pools, j.activeModel);
-        if (st) st.textContent = '✅ تم حذف المفتاح وتحديث المجمّع سحابياً.';
-        showToast('تم حذف المفتاح بنجاح', '🗑️');
-      } catch (err) {
-        if (st) st.textContent = '❌ ' + explainOpsErrorSmart(err, 'تعذر حذف المفتاح');
+    function opsGeminiFail(e,mutation=false){
+      opsGeminiReady=false;
+      const badge=opsAdminEl('opsGeminiKeysBadge'),st=opsAdminEl('opsGeminiKeysStatus');
+      if(badge)badge.textContent=opsGeminiSnapshot?'آخر حالة غير محدثة: '+opsGeminiSnapshot.count:'غير متحقق';
+      if(st)st.textContent=opsAdminMessage(e)+(mutation?' — تحقق بالتحديث قبل تكرار الإجراء':'');
+    }
+    function loadOpsGeminiKeysPool(){
+      if(!opsAdminCurrent(opsAdminContext()))return Promise.resolve();
+      const current=opsAdminJobs.keys;
+      if(!current||current.context.epoch!==opsAdminEpoch){
+        const badge=opsAdminEl('opsGeminiKeysBadge'),st=opsAdminEl('opsGeminiKeysStatus');
+        if(badge)badge.textContent='جارٍ التحقق';
+        if(st)st.textContent='جارٍ تحميل مجمع المفاتيح من الخادم...';
+        opsGeminiReady=false;
       }
+      return opsAdminRun('keys','admin_get_gemini_keys',{},j=>{
+        opsGeminiApply(j);
+        const st=opsAdminEl('opsGeminiKeysStatus');if(st)st.textContent='تم تحميل '+j.count+' مفتاح؛ الحصة مرتبطة بالمشروع والنموذج والخطة.';
+      },e=>opsGeminiFail(e),{read:true});
+    }
+    function opsGeminiMutation(action,fields,message,onDone){
+      if(!opsGeminiReady||opsAdminJobs.keys||!opsAdminCurrent(opsAdminContext()))return Promise.resolve();
+      const st=opsAdminEl('opsGeminiKeysStatus');if(st)st.textContent='جارٍ تنفيذ الإجراء...';
+      return opsAdminRun('keys',action,fields,j=>{
+        opsGeminiApply(j);if(onDone)onDone();if(st)st.textContent=message;
+      },e=>{
+        if(action==='admin_set_gemini_key_enabled'&&e.code==='UNKNOWN_ACTION'){
+          opsGeminiToggleUnsupported=true;
+          const snap=opsGeminiSnapshot;if(snap)renderOpsGeminiKeysList(snap.keys,snap.count,snap.pool,snap.model);
+          if(st)st.textContent=opsAdminMessage(e);
+        }else opsGeminiFail(e,true);
+      });
+    }
+    window.toggleOpsGeminiKey542=function(idx,enabled){
+      const k=opsGeminiKeys542.find(x=>x.idx===idx);
+      if(!k||!k.keyRef||typeof k.enabled!=='boolean'||typeof enabled!=='boolean'||opsGeminiToggleUnsupported)return;
+      return opsGeminiMutation('admin_set_gemini_key_enabled',{idx,enabled,keyRef:k.keyRef},enabled?'تم تفعيل المفتاح':'تم تعطيل المفتاح');
     };
-
-    (function bindOpsV38GeminiKeysUi() {
-      const init = () => {
-        const addBtn = document.getElementById('opsAddGeminiKeyBtn');
-        const testBtn = document.getElementById('opsTestGeminiKeysBtn');
-        const refresh=document.getElementById('opsGeminiRefresh542');if(refresh&&!refresh.dataset.bound){refresh.dataset.bound='1';refresh.addEventListener('click',async()=>{refresh.disabled=true;try{await loadOpsGeminiKeysPool();}finally{refresh.disabled=false;}});}
-        const inp = document.getElementById('opsNewGeminiKeyInput');
-        const st = document.getElementById('opsGeminiKeysStatus');
-
-        if (addBtn && addBtn.dataset.v38Bound !== '1') {
-          addBtn.dataset.v38Bound = '1';
-          addBtn.addEventListener('click', async () => {
-            if(opsGeminiKeys542.length>=9){if(st)st.textContent='السقف الإداري تسعة مفاتيح؛ لا تضف مفاتيح جديدة. راجع الأهلية دون حذف تلقائي.';return;}
-            const val = (inp?.value || '').trim();
-            if (!val || (!val.startsWith('AIza') && !val.startsWith('AQ.')) || val.length < 20) {
-              if (st) st.textContent = '⚠️ الصق مفتاح Gemini صحيح يبدأ بـ AQ. أو AIzaSy...';
-              return;
-            }
-            addBtn.disabled = true; addBtn.textContent = '⏳ جارٍ الحفظ...';
-            try {
-              const res = await fetch(getBakedUrl(), {
-                method: 'POST', redirect: 'follow', credentials: 'omit',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ action: 'admin_add_gemini_key', adminPin: opsSessionAdminPin, apiKey: val })
-              });
-              const j = await res.json();
-              if (!j || j.status !== 'success') throw new Error(j?.error || 'تعذر حفظ المفتاح');
-              if (inp) inp.value = '';
-              renderOpsGeminiKeysList(j.keys, j.count, j.poolStatus||j.pools, j.activeModel);
-              if (st) st.textContent = `✅ تمت إضافة المفتاح بنجاح! المجمّع الآن: ${j.count} مفاتيح؛ لا يعني ذلك مضاعفة الحصة.`;
-              showToast(`تمت إضافة مفتاح Gemini #${j.count} سحابياً!`, '🔑');
-            } catch (err) {
-              if (st) st.textContent = '❌ ' + explainOpsErrorSmart(err, 'تعذر حفظ المفتاح');
-            } finally {
-              addBtn.disabled = opsGeminiKeys542.length>=10; addBtn.textContent = '➕ إضافة وحفظ سحابياً';
-            }
-          });
-        }
-
-        if (testBtn && testBtn.dataset.v38Bound !== '1') {
-          testBtn.dataset.v38Bound = '1';
-          testBtn.addEventListener('click', async () => {
-            testBtn.disabled = true; testBtn.textContent = '⏳ جارٍ الفحص...';
-            if (st) st.textContent = '⏳ جارٍ اختبار الاتصال الفعلي مع خوادم Gemini...';
-            try {
-              const res = await fetch(getBakedUrl(), {
-                method: 'POST', redirect: 'follow', credentials: 'omit',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ action: 'admin_test_gemini_keys', adminPin: opsSessionAdminPin })
-              });
-              const j = await res.json();
-              if (!j || j.status !== 'success') throw new Error(j?.error || 'فشل الاتصال');
-              if (st) st.textContent = `نجح فحص قائمة النماذج لعدد ${j.healthyCount} من ${j.count} مفاتيح؛ لا يضمن ذلك حصة التوليد.`;
-              showToast('اكتمل فحص قائمة النماذج؛ لم يُختبر التوليد أو الحصة', '⚡');
-            } catch (err) {
-              if (st) st.textContent = '❌ ' + explainOpsErrorSmart(err, 'تعذر الاتصال بـ Gemini');
-            } finally {
-              testBtn.disabled = false; testBtn.textContent = '⚡ فحص الاتصال';
-            }
-          });
-        }
+    window.removeOpsGeminiKey=function(idx){
+      const k=opsGeminiKeys542.find(x=>x.idx===idx);if(!k)return;
+      return opsGeminiMutation('admin_remove_gemini_key',{idx,keyRef:k.keyRef},'تم حذف المفتاح وتحديث المجمع');
+    };
+    (function bindOpsV38GeminiKeysUi(){
+      const init=()=>{
+        opsAdminEl('opsGeminiRefresh542')?.addEventListener('click',loadOpsGeminiKeysPool);
+        const inp=opsAdminEl('opsNewGeminiKeyInput'),st=opsAdminEl('opsGeminiKeysStatus');
+        opsAdminEl('opsAddGeminiKeyBtn')?.addEventListener('click',()=>{
+          if(!opsGeminiReady||opsAdminJobs.keys||opsGeminiKeys542.length>=9)return;
+          const val=(inp?.value||'').trim();
+          if(!/^(AIza|AQ\.)[A-Za-z0-9_.-]{15,}$/.test(val)||val.length<20){if(st)st.textContent='أدخل مفتاح Gemini صالحًا';return;}
+          opsGeminiMutation('admin_add_gemini_key',{apiKey:val},'تمت إضافة المفتاح وتحديث المجمع',()=>{if(inp)inp.value='';});
+        });
+        opsAdminEl('opsTestGeminiKeysBtn')?.addEventListener('click',()=>{
+          if(!opsGeminiReady||opsAdminJobs.keys)return;
+          if(st)st.textContent='جارٍ فحص قائمة النماذج...';
+          opsAdminRun('keys','admin_test_gemini_keys',{},j=>{
+            if(!Number.isSafeInteger(j.count)||!Number.isSafeInteger(j.healthyCount)||j.healthyCount<0||j.healthyCount>j.count||j.count!==opsGeminiKeys542.length)throw opsAdminError('INVALID_RESPONSE');
+            if(st)st.textContent='نجح فحص قائمة النماذج لعدد '+j.healthyCount+' من '+j.count+' مفاتيح؛ لا يضمن حصة التوليد.';
+          },e=>opsGeminiFail(e),{timeout:90000});
+        });
       };
-      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-      else setTimeout(init, 80);
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else setTimeout(init,80);
     })();
 
   
@@ -10192,7 +10163,7 @@ ${txt}`;
       <div class="bg-[#102a4e] text-white px-4 py-3 flex items-center justify-between">
         <div>
           <h3 class="font-black text-sm">🔐 إدارة رموز قفل المديريات الثمان (محمي بالرمز الإداري)</h3>
-          <p class="text-[11px] text-slate-300">سرية كاملة — الرموز مخفية عن السحب العام ولا تُعرض أو تُعدّل إلا بالرمز الإداري لغرفة العمليات.</p>
+          <p class="text-[11px] text-slate-300">الرموز محمية؛ إدارة حالة الرموز وتعيينها متاحة للجلسة الإدارية فقط.</p>
         </div>
         <button id="opsPinsCloseBtn" type="button" class="text-white/80 hover:text-white font-bold text-lg">✕</button>
       </div>
@@ -10220,7 +10191,7 @@ ${txt}`;
               <h4 class="font-black text-[#102a4e] text-xs sm:text-sm">🔑 مجمّع مفاتيح Gemini AI المتعددة (للمديريات الثمان)</h4>
               <p class="text-[11px] text-slate-600 font-semibold">إدارة مفاتيح الاتصال المرخّصة. الحصة تتبع مشروع Google والخطة والنموذج، وليست عدد المفاتيح.</p>
             </div>
-            <span id="opsGeminiKeysBadge" class="px-2.5 py-1 rounded-full bg-indigo-900 text-amber-300 text-[11px] font-black">0 مفتاح</span>
+            <span id="opsGeminiKeysBadge" class="px-2.5 py-1 rounded-full bg-indigo-900 text-amber-300 text-[11px] font-black">لم يتم التحقق</span>
           </div>
 
           <div class="flex flex-wrap justify-between items-center gap-2"><strong>مراقبة الأداء والحصة</strong><button type="button" id="opsGeminiRefresh542" class="border rounded-lg px-3 py-2">تحديث القياسات (دون Gemini)</button></div>
