@@ -58,6 +58,7 @@ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
    const metrics=await page.evaluate(()=>({rtl:document.documentElement.dir==='rtl',overflow:document.documentElement.scrollWidth-innerWidth,ai:typeof MoitAi547.run,body:!!document.body}));
    check(metrics.rtl&&metrics.body&&metrics.overflow<=1,filename+' '+name+' '+width+'x'+height+' RTL/no horizontal overflow');
    check(errors.length===0,filename+' '+name+' '+width+'x'+height+' uncaught errors');
+   check(await page.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,filename+' '+name+' '+width+'x'+height+' no update UI');
   }
  }
  check(blocked.every(x=>x.method!=='POST'||x.host!=='generativelanguage.googleapis.com') ,'no unblocked provider access '+name);

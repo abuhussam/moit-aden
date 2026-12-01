@@ -1,0 +1,63 @@
+'use strict';
+// Actual Service Worker lifecycle in Chromium and Firefox; synthetic forms and API.
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
+const {chromium,firefox}=require('playwright');
+const root=path.resolve(__dirname,'..'), dist=path.join(root,'hosting-dist'), base='a1e8fe5f2190b70a5681799d56ded1fecc83bf9d', OLD='925a05bade555d06';
+const core=Object.keys(JSON.parse(fs.readFileSync(path.join(dist,'moit-build.json'))).files);
+const oldWorker=execFileSync('git',['show',base+':sw.js'],{cwd:root,encoding:'utf8'}),oldUpdater=execFileSync('git',['show',base+':auto-update-v54.js'],{cwd:root,encoding:'utf8'});
+const newWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8'),newUpdater=fs.readFileSync(path.join(root,'auto-update-v54.js'),'utf8');
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+function build(id,legacy=false){
+ const d=Object.fromEntries(core.map(p=>[p,fs.readFileSync(path.join(dist,p))]));
+ for(const p of ['index.html','ops.html'])d[p]=Buffer.from('<!doctype html><html><head><meta name="moit-build-id" content="'+id+'"><script src="./auto-update-v54.js?moit_build='+id+'"></script></head><body><input id="draft"><div id="value">'+id+'</div></body></html>');
+ d['analytics-v54.js']=Buffer.from('window.fixtureBuild="'+id+'";');d['auto-update-v54.js']=Buffer.from(legacy?oldUpdater:newUpdater);
+ d['sw.js']=Buffer.from(legacy?oldWorker.replaceAll('__MOIT_BUILD_ID__',id):newWorker);
+ d['moit-build.json']=Buffer.from(JSON.stringify({id,files:Object.fromEntries(core.map(p=>[p,hash(d[p])]))}));return d;
+}
+let state,checks=[],failures=[];
+const server=http.createServer((req,res)=>{
+ const p=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
+ if(req.method==='POST'&&p==='api/save'){state.posts++;req.resume();setTimeout(()=>{res.writeHead(200);res.end('OK')},2500);return}
+ if(req.method!=='GET'||!state.files[p]){res.writeHead(404);return res.end()}
+ const data=state.corrupt===p?Buffer.concat([state.files[p],Buffer.from('CORRUPT')]):state.files[p];
+ res.writeHead(200,{'Content-Type':p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'application/javascript':p.endsWith('.json')?'application/json':'image/png','Cache-Control':'no-store'});res.end(data);
+});
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function run(name,engine,origin){
+ let browser;const check=(v,label)=>{assert.ok(v,name+': '+label);checks.push(name+': '+label);console.log('PASS '+name+' '+label)};
+ const meta=p=>p.locator('meta[name="moit-build-id"]').getAttribute('content');
+ const set=(id,bad=null)=>{state.files=build(id);state.corrupt=bad};
+ const asset=(p,id)=>p.evaluate(async id=>(await fetch('/analytics-v54.js?moit_build='+id)).text(),id);
+ const open=async(c,p='/')=>{const x=await c.newPage();const response=await x.goto(origin+p,{waitUntil:'load',timeout:25000});console.log('NAV',name,p,'build',await meta(x),'viaWorker',response?.fromServiceWorker());return x};
+ const workerId=async page=>page.evaluate(()=>new Promise(resolve=>{const w=navigator.serviceWorker.controller;if(!w)return resolve(null);const ch=new MessageChannel(),timer=setTimeout(()=>{ch.port1.close();resolve(null)},500);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();resolve(e.data?.worker||null)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2])}));
+ const awaitWorker=async(page,id)=>{const until=Date.now()+20000;let actual;do{actual=await workerId(page);if(actual===id)return;await pause(100)}while(Date.now()<until);assert.equal(actual,id,name+' controller identity did not converge')};
+ try{
+ state={files:build(OLD,true),corrupt:null,posts:0};browser=await engine.launch({headless:true});const c=await browser.newContext();
+ const a=await open(c);await a.evaluate(async()=>{await navigator.serviceWorker.ready});await a.reload();await a.waitForFunction(()=>!!navigator.serviceWorker.controller);check(await meta(a)===OLD,'legacy actual worker installed and controlling');
+ await a.locator('#draft').fill('legacy dirty');
+ await a.evaluate(async()=>{localStorage.setItem('report','protected');sessionStorage.setItem('draft','session');await new Promise(r=>{const q=indexedDB.open('report-db',1);q.onupgradeneeded=()=>q.result.createObjectStore('records');q.onsuccess=()=>{const t=q.result.transaction('records','readwrite');t.objectStore('records').put('evidence','a');t.oncomplete=()=>{q.result.close();r()}}})});
+ const other=await open(c,'/ops.html');await other.locator('#draft').fill('ops dirty');
+ await a.evaluate(()=>{window.saveResult=null;void fetch('/api/save',{method:'POST',body:'report'}).then(r=>r.text()).then(v=>window.saveResult=v)});
+ for(let i=0;i<20&&!state.posts;i++)await pause(50);check(state.posts===1,'delayed synthetic save started');
+ const id='1111111111111111';set(id);await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
+ await a.waitForFunction(async id=>{const r=await navigator.serviceWorker.getRegistration();const x=await caches.match(location.origin+'/__moit_internal__/latest',{cacheName:'moit-aden-update-meta-v2'});return r.active?.state==='activated'&&!!x&&(await x.json()).id===id},id,{timeout:25000});
+ await awaitWorker(a,'silent-v3');await awaitWorker(other,'silent-v3');
+ check(await workerId(a)==='silent-v3'&&await workerId(other)==='silent-v3','verified new worker controls both old documents without reload');
+ const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v3','new page actually controlled by new worker');
+ check(await a.locator('#draft').inputValue()==='legacy dirty'&&await other.locator('#draft').inputValue()==='ops dirty','legacy dirty forms preserved');check((await asset(a,OLD)).includes(OLD),'legacy versioned resource retained');
+ await a.waitForFunction(()=>window.saveResult==='OK');check(state.posts===1,'delayed POST completed exactly once');
+ check(await n.evaluate(()=>localStorage.getItem('report'))==='protected'&&await a.evaluate(()=>sessionStorage.getItem('draft'))==='session','localStorage and sessionStorage preserved');
+ check(await n.evaluate(()=>new Promise(r=>{const q=indexedDB.open('report-db',1);q.onsuccess=()=>{const x=q.result.transaction('records').objectStore('records').get('a');x.onsuccess=()=>{q.result.close();r(x.result)}}}))==='evidence','IndexedDB preserved');
+ await n.locator('#draft').fill('new dirty');await n.evaluate(()=>{window.sessionSentinel=123;window.controllerChanges=0;navigator.serviceWorker.addEventListener('controllerchange',()=>window.controllerChanges++)});
+ const workerHash=hash(state.files['sw.js']);
+ for(let i=2;i<=6;i++){const v=String(i).repeat(16);set(v);check(hash(state.files['sw.js'])===workerHash,'unchanged worker bytes '+v);await n.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});const x=await open(c);check(await meta(x)===v,'navigation latest '+v);check((await asset(n,id)).includes(id),'older versioned asset '+v);check(await n.evaluate(()=>window.sessionSentinel)===123&&await n.locator('#draft').inputValue()==='new dirty','no forced reload '+v);await x.close()}
+ check(await n.evaluate(()=>window.controllerChanges)===0,'five rapid application releases did not replace controller');
+ const simultaneous=await Promise.all([open(c,'/'),open(c,'/ops.html')]);check((await Promise.all(simultaneous.map(meta))).every(v=>v==='6666666666666666'),'simultaneous district/ops navigation stays on verified build');await Promise.all(simultaneous.map(p=>p.close()));
+ set('7777777777777777','analytics-v54.js');let x=await open(c,'/ops.html');check(await meta(x)==='6666666666666666','corrupt build rejected, last verified fallback');await x.close();
+ await c.setOffline(true);x=await open(c,'/ops.html');check(await meta(x)==='6666666666666666','offline navigation fallback');await x.close();await c.setOffline(false);
+ set('8888888888888888');x=await open(c,'/ops.html');check(await meta(x)==='8888888888888888','reconnect latest verified build');await x.close();
+ set('3333333333333333');x=await open(c,'/ops.html');check(await meta(x)==='3333333333333333','rollback to earlier compatible generation');await x.close();
+ check(await a.locator('#draft').inputValue()==='legacy dirty','legacy session survived all deployments');check(await n.locator('#moitSwUpdateBar').count()===0,'no update banner after multiple deployments');await c.close();
+ }catch(e){failures.push({browser:name,error:String(e).slice(0,1500)});console.error(name,e)}finally{if(browser)await browser.close()}
+}
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]])await run(name,engine,origin)}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});

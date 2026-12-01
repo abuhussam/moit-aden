@@ -1,0 +1,2 @@
+# Rollback
+Production unchanged at baseline a1e8fe5f2190b70a5681799d56ded1fecc83bf9d while this branch is unmerged. Do not deploy until acceptance. If later rollback is required, prefer rebuilding the last known good application content with the new silent worker/updater and content-derived fresh build ID. Do not clear site data. Restoring the old worker itself can reintroduce voting and a waiting worker; test a rollback with both worker types in LAB before production. The fixture test verifies navigation to an earlier compatible generation only, not live Firebase rollback.

@@ -21,13 +21,14 @@ const dir='hosting-dist',names=fs.readdirSync(dir).sort();
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const fingerprint=[...names.map(n=>n+':'+sha(fs.readFileSync(path.join(dir,n)))),...['prepare-hosting.sh','firebase.json'].map(n=>n+':'+sha(fs.readFileSync(n)))];
 const id=sha(fingerprint.join('\n')).slice(0,16);
-for(const name of ['index.html','ops.html','sw.js']){
+for(const name of ['index.html','ops.html']){
  const p=path.join(dir,name);let text=fs.readFileSync(p,'utf8');
  if(!text.includes('__MOIT_BUILD_ID__'))throw Error('Missing build marker: '+name);
  text=text.replaceAll('__MOIT_BUILD_ID__',id);
- if(name.endsWith('.html'))text=text.replace(/(<script\b[^>]*\bsrc="\.\/(?:analytics-v54|closure-v54|hybrid-v54|auto-update-v54|ai-client-v54\.7)\.js)(")/g,'$1?moit_build='+id+'$2');
+ if(name.endsWith('.html'))text=text.replace(/(<script\b[^>]*\bsrc="\.\/((?:analytics-v54|closure-v54|hybrid-v54|auto-update-v54|ai-client-v54\.7)\.js))(")/g,(_,prefix,file,quote)=>prefix+'?moit_build='+id+quote+' integrity="sha256-'+crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,file))).digest('base64')+'"');
  fs.writeFileSync(p,text);
 }
+if(!fs.readFileSync(path.join(dir,'sw.js')).equals(fs.readFileSync('sw.js')))throw Error('Worker bytes must remain stable across app builds');
 const files=Object.fromEntries(names.filter(n=>n!=='sw.js').map(n=>[n,sha(fs.readFileSync(path.join(dir,n)))]));
 fs.writeFileSync(path.join(dir,'moit-build.json'),JSON.stringify({id,files})+'\n');
 console.log('MOIT verified build:',id);

@@ -6,15 +6,47 @@ on:
   push:
     branches:
       - main
+concurrency:
+  group: moit-aden-production-hosting
+  cancel-in-progress: false
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: bash prepare-hosting.sh
+      - name: Verify build is still the latest main commit
+        id: freshness
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest=$(git ls-remote origin refs/heads/main | cut -f1)
+          test -n "$latest"
+          if [ "$latest" = "$GITHUB_SHA" ]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'deploy=false' >> "$GITHUB_OUTPUT"
+            echo "Skipping superseded commit $GITHUB_SHA; main is $latest"
+          fi
       - uses: FirebaseExtended/action-hosting-deploy@v0
+        if: steps.freshness.outputs.deploy == 'true'
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MOIT_ADEN }}
           channelId: live
           projectId: moit-aden
+      - name: Verify live build identity
+        if: steps.freshness.outputs.deploy == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(node -p "require('./hosting-dist/moit-build.json').id")
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --silent --show-error --max-time 15 -H 'Cache-Control: no-cache' "https://moit-aden.web.app/moit-build.json?verify=$expected" -o /tmp/moit-live.json && cmp -s hosting-dist/moit-build.json /tmp/moit-live.json; then
+              echo "Verified live build $expected"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Live build verification failed for $expected"
+          exit 1
