@@ -31,8 +31,15 @@ function ordered(fn){const p=serial.then(fn,fn);serial=p.catch(()=>{});return p}
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  if(!GENERATED)throw Error('BUILD_REQUIRED');const m=await manifest();if(m.id!==BUILD)throw Error('BUILD_CHANGED');await stage(m);await self.skipWaiting();
 })()));
-// No client claim: existing pages continue; legacy pages already executing retain their own behavior.
-self.addEventListener('activate',e=>e.waitUntil(ordered(async()=>{if(await complete(BUILD)){try{await publish(BUILD)}catch(_){}}})));
+// Claim only after verified installation. Chromium can otherwise observe the
+// cache marker before the new worker has taken control of the navigation.
+// Claiming changes the controller, not the document; never send reload commands.
+// Existing versioned JS requests remain bound to their original cached generation.
+self.addEventListener('activate',e=>e.waitUntil(ordered(async()=>{
+ if(!await complete(BUILD))throw Error('INCOMPLETE_ACTIVATION');
+ await self.clients.claim();
+ await publish(BUILD);
+})));
 async function pin(id,build){if(id&&valid(build)){try{const c=await caches.open(META);await c.put(pinKey(id),json({id:build,at:Date.now()}))}catch(_){/* storage pressure: unknown clients veto cleanup */}}}
 async function navigate(p,id){
  let selected=null;
@@ -56,7 +63,7 @@ async function collect(){
  for(const k of await caches.keys()){const id=k.startsWith(PREFIX)?k.slice(PREFIX.length):'';if(!valid(id)||keep.has(id)||self.registration.installing||self.registration.waiting)continue;const m=await readJSON(await caches.open(k),marker);if(m?.id===id&&Number.isFinite(m.at)&&now-m.at>600000)await caches.delete(k)}
 }
 let lastGC=0;
-self.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='MOIT_BUILD_PIN'||!valid(d.build)||!e.source?.id)return;e.waitUntil(ordered(async()=>{await pin(e.source.id,d.build);if(Date.now()-lastGC>60000){lastGC=Date.now();try{await collect()}catch(_){}}}))});
+self.addEventListener('message',e=>{const d=e.data||{};if(d.type==='MOIT_WORKER_ID'){e.ports?.[0]?.postMessage({build:BUILD,protocol:2});return;}if(d.type!=='MOIT_BUILD_PIN'||!valid(d.build)||!e.source?.id)return;e.waitUntil(ordered(async()=>{await pin(e.source.id,d.build);if(Date.now()-lastGC>60000){lastGC=Date.now();try{await collect()}catch(_){}}}))});
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;
  const p=paths.get(u.pathname===ROOT?new URL('index.html',SCOPE).pathname:u.pathname);if(!p)return;
