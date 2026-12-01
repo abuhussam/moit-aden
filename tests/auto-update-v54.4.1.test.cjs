@@ -6,19 +6,19 @@ const ROOT='https://moit.test/', A='1111111111111111', B='2222222222222222', C='
 const CORE=['index.html','ops.html','analytics-v54.js','hybrid-v54.js','closure-v54.js','auto-update-v54.js','ai-client-v54.7.js','manifest.json','manifest-ops.json','icon-192.png','icon-512.png'];
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 function fixture(id){const assets=Object.fromEntries(CORE.map(p=>[p,id+':'+p]));return {id,assets,files:Object.fromEntries(CORE.map(p=>[p,sha(assets[p])]))}}
-function harness(){let state=fixture(A),offline=false,corrupt=null,skips=0,clients=[],events={},stores=new Map(),requests=[];
+function harness(){let state=fixture(A),offline=false,corrupt=null,skips=0,claims=0,clients=[],events={},stores=new Map(),requests=[];
 const norm=x=>typeof x==='string'?x:x.url;
 function cache(name){if(!stores.has(name))stores.set(name,new Map());const m=stores.get(name);return {match:async k=>m.get(norm(k))?.clone(),put:async(k,r)=>m.set(norm(k),r.clone()),keys:async()=>[...m.keys()].map(k=>new Request(k)),delete:async k=>m.delete(norm(k))}}
 const caches={open:async n=>cache(n),has:async n=>stores.has(n),keys:async()=>[...stores.keys()],delete:async n=>stores.delete(n),match:async(k,{cacheName})=>stores.get(cacheName)?.get(norm(k))?.clone()};
-const self={registration:{scope:ROOT},location:{origin:ROOT.slice(0,-1)},clients:{matchAll:async()=>clients},skipWaiting:async()=>{skips++},addEventListener:(k,f)=>events[k]=f};
+const self={registration:{scope:ROOT},location:{origin:ROOT.slice(0,-1)},clients:{matchAll:async()=>clients,claim:async()=>{claims++}},skipWaiting:async()=>{skips++},addEventListener:(k,f)=>events[k]=f};
 const fetch=async req=>{requests.push(req);if(offline)throw Error('offline');const p=new URL(req.url).pathname.slice(1);if(p==='moit-build.json')return new Response(JSON.stringify({id:state.id,files:state.files}));return new Response(state.assets[p]+(p===corrupt?'CORRUPT':''))};
 new Function('self','caches','fetch','crypto',source.replaceAll('__MOIT_BUILD_ID__',A))(self,caches,fetch,crypto.webcrypto);
 function fire(k,e={}){let p;events[k]({...e,waitUntil:v=>p=v,respondWith:v=>p=v});return p}
 const nav=(p='index.html',id='client')=>fire('fetch',{request:{url:ROOT+p,method:'GET',mode:'navigate'},resultingClientId:id});
 const asset=(id,clientId='client')=>fire('fetch',{request:{url:ROOT+'analytics-v54.js'+(id?'?moit_build='+id:''),method:'GET',mode:'cors'},clientId});
-return {fire,nav,asset,stores,requests,skips:()=>skips,set:(id,bad=null)=>{state=fixture(id);corrupt=bad},offline:v=>offline=v,clients:v=>clients=v};}
+return {fire,nav,asset,stores,requests,skips:()=>skips,claims:()=>claims,set:(id,bad=null)=>{state=fixture(id);corrupt=bad},offline:v=>offline=v,clients:v=>clients=v};}
 (async()=>{let n=0;const ok=(x,label)=>{assert.ok(x,label);n++;console.log('PASS '+label)};const h=harness();
-await h.fire('install');ok(h.skips()===1,'verified install activates without voting');await h.fire('activate');ok((await (await h.nav()).text())===A+':index.html','initial verified navigation');ok(h.requests.every(r=>r.cache==='no-store'),'manifest and asset revalidation');
+await h.fire('install');ok(h.skips()===1,'verified install activates without voting');await h.fire('activate');ok(h.claims()===1,'verified worker claims clients before readiness');let identity=null;await h.fire('message',{data:{type:'MOIT_WORKER_ID'},ports:[{postMessage:m=>identity=m}]});ok(identity?.build===A&&identity.protocol===2,'worker identity handshake');ok((await (await h.nav()).text())===A+':index.html','initial verified navigation');ok(h.requests.every(r=>r.cache==='no-store'),'manifest and asset revalidation');
 h.clients([{id:'legacy',url:ROOT}]);h.set(B);ok(await (await h.nav('ops.html','new')).text()===B+':ops.html','new navigation independent of legacy client');ok(await (await h.asset(A)).text()===A+':analytics-v54.js','old versioned JS');ok(await (await h.asset(null,'new')).text()===B+':analytics-v54.js','unversioned resource pinned by navigation');
 h.set(C,'analytics-v54.js');ok(await (await h.nav()).text()===B+':index.html','hash failure falls back');ok(!h.stores.get('moit-aden-gh-'+C)?.has(ROOT+'__moit_internal__/verified'),'bad generation not published');
 h.offline(true);ok(await (await h.nav()).text()===B+':index.html','offline fallback');h.offline(false);h.set(C);ok(await (await h.nav()).text()===C+':index.html','reconnect updates');h.set(A);ok(await (await h.nav()).text()===A+':index.html','rollback to compatible generation');
