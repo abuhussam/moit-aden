@@ -72,5 +72,60 @@ async function pages(items,work,current,capacity){
     if(!active.size)break;await Promise.race(active);
   }}finally{await Promise.allSettled(active);}
 }
-root.MoitAi547=Object.freeze({create,pages,privateText});
+
+// Page-scoped PDF preparation for the operations gas importer. All pages or a visible error.
+async function prepareGasPdf(pdf,current,ops={},makeCanvas=()=>document.createElement('canvas')){
+  const out=[];let bytes=0;
+  try{
+    if(!Number.isSafeInteger(pdf.numPages)||pdf.numPages<1||pdf.numPages>20)throw error('PDF_PAGE_LIMIT','الحد من صفحة واحدة إلى 20 صفحة دون اقتطاع');
+    const rasterOps=Object.keys(ops).filter(k=>/paint.*(?:Image|Jpeg)/.test(k)).map(k=>ops[k]);
+    for(let n=1;n<=pdf.numPages;n++){
+      if(!current())throw error('CANCELLED');
+      const page=await pdf.getPage(n);let canvas=null;
+      try{
+        let text='',hasRaster=true;
+        try{
+          const tc=await page.getTextContent(),rows=new Map();
+          for(const it of tc.items||[]){const s=String(it.str||'').trim();if(!s)continue;const y=Math.round(it.transform[5]/5)*5;if(!rows.has(y))rows.set(y,[]);rows.get(y).push({x:it.transform[4],s});}
+          text=Array.from(rows.keys()).sort((a,b)=>b-a).map(y=>rows.get(y).sort((a,b)=>b.x-a.x).map(it=>it.s).join(' | ')).join('\n');
+          const list=await page.getOperatorList();hasRaster=!rasterOps.length||!Array.isArray(list.fnArray)&&!ArrayBuffer.isView(list.fnArray)||Array.from(list.fnArray).some(x=>rasterOps.includes(x));
+        }catch(_){hasRaster=true;}
+        if(!current())throw error('CANCELLED');
+        const vp0=page.getViewport({scale:1}),scale=Math.min(2,1700/Math.max(vp0.width,vp0.height)),vp=page.getViewport({scale});
+        if(!Number.isFinite(scale)||scale<=0)throw error('PDF_PAGE_INVALID','أبعاد صفحة غير صالحة');
+        canvas=makeCanvas();canvas.width=Math.max(1,Math.round(vp.width));canvas.height=Math.max(1,Math.round(vp.height));
+        await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+        if(!current())throw error('CANCELLED');
+        const dataUrl=canvas.toDataURL('image/jpeg',.88),base64=dataUrl.split(',')[1];
+        if(!base64)throw error('PDF_PAGE_INVALID','تعذر تحويل الصفحة إلى صورة');
+        bytes+=base64.length;if(bytes>16*1024*1024)throw error('PDF_SIZE_LIMIT','قسّم الكشف إلى دفعات أصغر؛ لم تُحذف أي صفحة');
+        const route=!hasRaster&&!page.rotate&&text.length>=60&&/(?:اسم\s+(?:المسوق|الوكيل)|المعرض)/.test(text)&&/(?:الكمية|عدد\s+الأسطوانات)/.test(text)?'text':'vision';
+        out.push({id:n,text,base64,mime:'image/jpeg',route,result:null,blocked:false});
+      }finally{if(canvas){canvas.width=0;canvas.height=0;}page.cleanup?.();}
+    }
+    return out;
+  }finally{await pdf.destroy?.();}
+}
+function mergeGasPages(pages){
+  const result={directorate:'',visitDate:'',station:'',rows:[]};
+  if(!pages.length)throw error('GAS_INCOMPLETE','لا صفحات');
+  for(const p of pages){
+    const v=p.result;
+    if(!v||!Array.isArray(v.rows)||v.rows.length>500||(!v.rows.length&&v.noData!==true)||v.rows.length&&v.noData===true)throw error('GAS_INCOMPLETE','الصفحة '+p.id+' غير مكتملة');
+    for(const key of ['directorate','visitDate','station']){
+      if(v[key]!=null&&typeof v[key]!=='string')throw error('GAS_SCHEMA','حقل نطاق غير صالح');
+      const val=String(v[key]||'').normalize('NFKC').trim();
+      if(val&&result[key]&&val!==result[key])throw error('GAS_SCOPE_CONFLICT','تعارض المديرية أو التاريخ أو المحطة بين الصفحات');
+      if(val)result[key]=val;
+    }
+    for(const row of v.rows){
+      if(!row||typeof row.agent!=='string'||!row.agent.trim()||row.agent.length>200)throw error('GAS_SCHEMA','صف غير صالح في الصفحة '+p.id);
+      result.rows.push({...row,sourcePage:p.id});
+    }
+  }
+  if(result.rows.length>500)throw error('GAS_ROW_LIMIT','تجاوز 500 صف؛ قسّم الكشف دون اقتطاع');
+  return result;
+}
+
+root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages});
 })(typeof globalThis!=='undefined'?globalThis:window);
