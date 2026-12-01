@@ -5,6 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="moit-build-id" content="__MOIT_BUILD_ID__" />
   <script src="./auto-update-v54.js"></script>
+  <script src="./ai-client-v54.7.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <meta id="bakedGsUrlMeta" name="gs-webhook-url" content="https://script.google.com/macros/s/AKfycbyXCIhaQynkJJ3J9xb5sPLXOFMgiu2OcPT4GubAXmQy6gBjDrVVSOzKlDxN8CEhmgTI/exec" />
   <title>غرفة العمليات المركزية — مكتب وزارة الصناعة والتجارة / العاصمة عدن</title>
@@ -4719,9 +4720,35 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
     }
 
 
-    async function callAppsScriptGemini(payload, timeoutMs = 120000) {
+    const ai547Clients=new Map();
+    function ai547Client(url,scope,session,sameSession){
+      const key=JSON.stringify([url,scope,session]);
+      if(!ai547Clients.has(key)){
+        const post=async(payload,ms)=>{
+          if(!sameSession())throw Error('AUTH_REQUIRED');
+          const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),ms);
+          try{
+            const res=await fetch(url,{method:'POST',redirect:'follow',credentials:'omit',signal:ctrl.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...payload,...(scope==='ADMIN'?{}:{directorate:scope})})});
+            if(!res.ok)throw Error('AI_HTTP');
+            const result=await res.json();
+            if(!sameSession())throw Error('AUTH_REQUIRED');
+            return result;
+          }finally{clearTimeout(timer)}
+        };
+        ai547Clients.set(key,MoitAi547.create({post}));
+        while(ai547Clients.size>12)ai547Clients.delete(ai547Clients.keys().next().value);
+      }
+      return ai547Clients.get(key);
+    }
+    async function callAppsScriptGemini(payload, timeoutMs = 120000, context={}) {
       const url = getBakedUrl();
       if (!url) throw new Error('لم يتم ضبط رابط Google Apps Script في ⚙️ الربط');
+      if(typeof MoitAi547!=='undefined'){
+        const session=window.__moitOpsToken,sameSession=()=>!!session&&session===window.__moitOpsToken,current=()=>sameSession()&&(!context.current||context.current());
+        const client=ai547Client(url,'ADMIN',session,sameSession);
+        const result=await client.run(payload,{session,current,sameSession,scope:'ADMIN',timeoutMs,legacy:()=>null,onState:context.onState,attest:()=>context.attest?context.attest():!MoitAi547.privateText(payload.prompt)&&confirm('أؤكد أن محتوى التحليل المرسل عام ومنقح، ولا يتضمن أسماء أشخاص أو بيانات شخصية أو سرية، ومصرح بإرساله إلى Gemini المجاني.')});
+        if(result)return result.text;
+      }
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       let res,raw;
@@ -4780,7 +4807,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         if(!token||!meta)throw Error('يلزم تسجيل الدخول والمزامنة');
         const env=v54AiEnvironment(d.f,d.t,'');const bundle=MoitHybrid.execute({schemaVersion:1,intents:[{id:'q1',type:'recommend',directorates:[],from:d.f,to:d.t}],unsupportedParts:[]},env);
         if(!Array.isArray(bundle.recOptions)||!bundle.recOptions.length){if(stillCurrent()){generateLocalMergedNarrative(false);statusEl.textContent='لا توجد توصيات مؤهلة للترتيب السحابي؛ لم يُستهلك طلب Gemini.';}return;}
-        const raw=await callAppsScriptGemini({action:'gemini_brief',fastJson:true,prompt:'رتب فقط التوصيات المحلية المتاحة. أعد JSON {"recommendations":[{"code":"...","factId":"..."}]}: '+JSON.stringify(bundle.recOptions)},25000);const advice=MoitHybrid.verifyAdvice(raw,bundle);
+        const raw=await callAppsScriptGemini({action:'gemini_brief',fastJson:true,prompt:'رتب فقط التوصيات المحلية المتاحة. أعد JSON {"recommendations":[{"code":"...","factId":"..."}]}: '+JSON.stringify(bundle.recOptions)},25000,{current:stillCurrent,onState:s=>{if(stillCurrent())statusEl.textContent=s==='QUEUED'?'بانتظار العامل المتاح':s==='RUNNING'?'جارٍ المعالجة':s==='OUTCOME_UNKNOWN'?'جارٍ التحقق من حالة الطلب':'تم استلام الرد';}});const advice=MoitHybrid.verifyAdvice(raw,bundle);
         if(!stillCurrent()){statusEl.textContent='تغيرت البيانات أو المسودة؛ لم يتم تعديلها.';}else{
           if(ed.value&&ed.value!==v54MergedGeneratedText){statusEl.textContent='تم الحفاظ على المسودة المعدلة؛ أعد التوليد المحلي صراحة.';}else{generateLocalMergedNarrative(true);ed.value+='\n\nتوصيات للمراجعة:\n'+advice.join('\n');v54MergedGeneratedText=ed.value;statusEl.textContent='توصيات Gemini متحققة بالمراجع؛ الأرقام من المحرك المحلي.';}
         }
@@ -7232,7 +7259,7 @@ ${txt}`;
           if(!current())throw Error('انتهت المهمة');
           if(providerCalls>=1)throw Error('بلغت ميزانية الاستدعاءات لهذه الإجابة');
           providerCalls++;stage('بانتظار Gemini — لا تتوفر نسبة تقدّم داخلية');
-          return callAppsScriptGemini(payload,timeout);
+          return callAppsScriptGemini(payload,timeout,{current,onState:s=>{if(current())stage(s==='QUEUED'?'في طابور Gemini':s==='RUNNING'?'جارٍ المعالجة السحابية':s==='OUTCOME_UNKNOWN'?'استعلام حالة الطلب':'التحقق المحلي من الرد');}});
         },stage);
         if(request!==v54AiSeq)return;if(token!==window.__moitOpsToken){v54ClearAiSession();return;}
         if(meta!==window.__OPS_SYNC_META||key!==v541CurrentAiKey())throw Error('تغيرت البيانات أو نطاق الفلتر أثناء التحليل؛ أعد السؤال.');
@@ -7681,8 +7708,8 @@ ${txt}`;
             }
             if(!current())return;
             const vTxt = window.__OPS_GAS_OCR_DIGITAL_TEXT
-              ? await callAppsScriptGemini({ action: 'gemini_brief', fastJson: true, prompt: ocrPrompt + '\n\n=== النص الرقمي المستخرج من كشف الغاز ===\n' + window.__OPS_GAS_OCR_DIGITAL_TEXT })
-              : await callAppsScriptGemini({ action: 'gemini_vision', prompt: ocrPrompt, imageBase64: _gasOcrCompressedB64, mimeType: _gasOcrMimeType || 'image/jpeg' });
+              ? await callAppsScriptGemini({ action: 'gemini_brief', fastJson: true, prompt: ocrPrompt + '\n\n=== النص الرقمي المستخرج من كشف الغاز ===\n' + window.__OPS_GAS_OCR_DIGITAL_TEXT },120000,{current,attest:()=>true,onState:s=>{if(current())stEl.textContent=s==='QUEUED'?'بانتظار العامل المتاح':s==='RUNNING'?'جارٍ التحليل':'جارٍ التحقق';}})
+              : await callAppsScriptGemini({ action: 'gemini_vision', prompt: ocrPrompt, imageBase64: _gasOcrCompressedB64, mimeType: _gasOcrMimeType || 'image/jpeg' },120000,{current,attest:()=>true,onState:s=>{if(current())stEl.textContent=s==='QUEUED'?'بانتظار العامل المتاح':s==='RUNNING'?'جارٍ التحليل':'جارٍ التحقق';}});
             const rawJson = vTxt.replace(/```json/gi, '').replace(/```/g, '').trim();
             parsed = JSON.parse(rawJson);
           }
@@ -8116,7 +8143,7 @@ ${txt}`;
           const date=allReports.map(r=>r.visitDate).filter(MoitAnalytics.validDate).sort().pop();
           const env=v54AiEnvironment(date,date,'');const plan={schemaVersion:1,intents:[{id:'q1',type:'recommend',directorates:[],from:date,to:date}],unsupportedParts:[]};
           const bundle=MoitHybrid.execute(plan,env);let advice=bundle.recOptions.map(r=>r.text),mode='توصيات محلية موثقة';
-          if(bundle.recOptions.length){try{const raw=await callAppsScriptGemini({action:'gemini_brief',fastJson:true,prompt:'رتب التوصيات التالية فقط. أعد JSON {"recommendations":[{"code":"...","factId":"..."}]} دون نص إضافي. '+JSON.stringify(bundle.recOptions)},25000);const checked=MoitHybrid.verifyAdvice(raw,bundle);if(checked.length){advice=checked;mode='ترتيب Gemini متحقق؛ الأرقام محلية';}}catch(_){}}
+          if(bundle.recOptions.length){try{const raw=await callAppsScriptGemini({action:'gemini_brief',fastJson:true,prompt:'رتب التوصيات التالية فقط. أعد JSON {"recommendations":[{"code":"...","factId":"..."}]} دون نص إضافي. '+JSON.stringify(bundle.recOptions)},25000,{current:()=>token===window.__moitOpsToken&&meta===window.__OPS_SYNC_META&&original===_lastDecisionBriefText});const checked=MoitHybrid.verifyAdvice(raw,bundle);if(checked.length){advice=checked;mode='ترتيب Gemini متحقق؛ الأرقام محلية';}}catch(_){}}
           if(token!==window.__moitOpsToken||meta!==window.__OPS_SYNC_META||original!==_lastDecisionBriefText)return;
           _lastDecisionBriefText=original+'\nتوصيات للمراجعة (لا تعني ثبوت مخالفة):\n'+advice.join('\n');
           if(box)box.textContent=_lastDecisionBriefText;if(tag)tag.textContent=mode;
