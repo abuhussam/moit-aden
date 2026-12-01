@@ -1,0 +1,46 @@
+name: v54.7.1 isolated silent-update acceptance
+on:
+  push:
+    branches: [fix/v54.7.1-silent-auto-update]
+    paths: ['.github/workflows/v5471-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Full regression and verified hosting build
+        run: |
+          set -o pipefail
+          bash prepare-hosting.sh | tee v5471-build.log
+      - name: Install pinned browser dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174
+          npx playwright install --with-deps chromium firefox
+      - name: Actual silent-update lifecycle
+        run: |
+          set -o pipefail
+          node tests/silent-update-browser.cjs | tee v5471-browser.log
+      - name: Actual frontend layout and PDF regression
+        run: |
+          set -o pipefail
+          node tests/phase3-release-browser.cjs | tee v5471-regression.log
+      - name: Store isolated evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v5471-isolated-evidence
+          path: |
+            v5471-build.log
+            v5471-browser.log
+            v5471-regression.log
+            hosting-dist/
+          if-no-files-found: warn
+          retention-days: 5
