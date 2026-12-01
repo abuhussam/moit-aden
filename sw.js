@@ -15,11 +15,13 @@ async function load(p){const r=await fetch(new Request(at(p),{cache:'no-store',c
 async function manifest(){const m=await (await load('moit-build.json')).json();if(!valid(m.id)||!m.files||CORE.some(p=>!/^[a-f0-9]{64}$/.test(m.files[p]||'')))throw Error('MANIFEST');return m}
 async function complete(id){if(!valid(id)||!await caches.has(PREFIX+id))return false;const c=await caches.open(PREFIX+id);const m=await readJSON(c,marker);return m?.id===id&&(await Promise.all(CORE.map(p=>c.match(at(p))))).every(Boolean)}
 async function stage(m){
- const c=await caches.open(PREFIX+m.id), old=await readJSON(c,marker);
+ let c=await caches.has(PREFIX+m.id)?await caches.open(PREFIX+m.id):null, old=c?await readJSON(c,marker):null;
+ if(old?.id===m.id&&CORE.some(p=>old.files?.[p]!==m.files[p]))throw Error('BUILD_ID_REUSED');
  if(old?.id===m.id&&CORE.every(p=>old.files?.[p]===m.files[p])&&await complete(m.id)){try{await c.put(marker,json({...old,at:Date.now()}))}catch(_){}return;}
  // Download and verify before publishing any resources or the completion marker.
  const responses=await Promise.all(CORE.map(async p=>{const r=await load(p);if(hex(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer()))!==m.files[p])throw Error('HASH '+p);return r}));
  const end=await manifest();if(end.id!==m.id||CORE.some(p=>end.files[p]!==m.files[p]))throw Error('DEPLOY_CHANGED');
+ c=c||await caches.open(PREFIX+m.id);
  for(let i=0;i<CORE.length;i++)await c.put(at(CORE[i]),responses[i]);
  await c.put(marker,json({id:m.id,files:m.files,at:Date.now()}));
 }
