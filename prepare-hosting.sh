@@ -11,7 +11,7 @@ node tests/ai-admission-wait-v54.7.test.cjs
 rm -rf hosting-dist
 mkdir -p hosting-dist
 cp index.html ops.html \
-   analytics-v54.js closure-v54.js hybrid-v54.js auto-update-v54.js \
+   analytics-v54.js closure-v54.js hybrid-v54.js auto-update-v54.js ai-client-v54.7.js \
    sw.js manifest.json manifest-ops.json \
    icon-192.png icon-512.png hosting-dist/
 node <<'MOIT_BUILD'
@@ -24,7 +24,7 @@ for(const name of ['index.html','ops.html','sw.js']){
  const p=path.join(dir,name);let text=fs.readFileSync(p,'utf8');
  if(!text.includes('__MOIT_BUILD_ID__'))throw Error('Missing build marker: '+name);
  text=text.replaceAll('__MOIT_BUILD_ID__',id);
- if(name.endsWith('.html'))text=text.replace(/(<script\b[^>]*\bsrc="\.\/(?:analytics-v54|closure-v54|hybrid-v54|auto-update-v54)\.js)(")/g,'$1?moit_build='+id+'$2');
+ if(name.endsWith('.html'))text=text.replace(/(<script\b[^>]*\bsrc="\.\/(?:analytics-v54|closure-v54|hybrid-v54|auto-update-v54|ai-client-v54\.7)\.js)(")/g,'$1?moit_build='+id+'$2');
  fs.writeFileSync(p,text);
 }
 const files=Object.fromEntries(names.filter(n=>n!=='sw.js').map(n=>[n,sha(fs.readFileSync(path.join(dir,n)))]));
