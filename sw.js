@@ -1,12 +1,14 @@
 /* MOIT v54.7.1: silent verified generations; no page reload or multi-tab vote. */
 'use strict';
-const BUILD='__MOIT_BUILD_ID__', GENERATED=/^[a-f0-9]{16}$/.test(BUILD);
+// Stable across application deployments. Change only when the worker protocol changes.
+const WORKER_REV='silent-v3';
 const PREFIX='moit-aden-gh-', META='moit-aden-update-meta-v2';
 const CORE=['index.html','ops.html','analytics-v54.js','hybrid-v54.js','closure-v54.js','auto-update-v54.js','ai-client-v54.7.js','manifest.json','manifest-ops.json','icon-192.png','icon-512.png'];
 const SCOPE=self.registration.scope, ROOT=new URL(SCOPE).pathname;
 const at=p=>new URL(p,SCOPE).href, paths=new Map(CORE.map(p=>[new URL(p,SCOPE).pathname,p]));
 const valid=id=>typeof id==='string'&&/^[a-f0-9]{16}$/.test(id);
 const marker=at('__moit_internal__/verified'), latest=at('__moit_internal__/latest');
+const installKey=at('__moit_internal__/install/'+WORKER_REV);
 const pinKey=id=>at('__moit_internal__/pin/'+encodeURIComponent(id));
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
 async function readJSON(cache,key){try{const r=await cache.match(key);return r?await r.json():null}catch(_){return null}}
@@ -28,24 +30,28 @@ async function stage(m){
 async function publish(id){const c=await caches.open(META);await c.put(latest,json({id}));}
 let serial=Promise.resolve();
 function ordered(fn){const p=serial.then(fn,fn);serial=p.catch(()=>{});return p}
+// The worker lifecycle is independent of application release IDs. Normal
+// deployments change only the manifest and assets, not the controller.
 self.addEventListener('install',e=>e.waitUntil((async()=>{
- if(!GENERATED)throw Error('BUILD_REQUIRED');const m=await manifest();if(m.id!==BUILD)throw Error('BUILD_CHANGED');await stage(m);await self.skipWaiting();
+ const m=await manifest();await stage(m);
+ const c=await caches.open(META);await c.put(installKey,json({id:m.id}));
+ await self.skipWaiting();
 })()));
-// Claim only after verified installation. Chromium can otherwise observe the
-// cache marker before the new worker has taken control of the navigation.
-// Claiming changes the controller, not the document; never send reload commands.
-// Existing versioned JS requests remain bound to their original cached generation.
-self.addEventListener('activate',e=>e.waitUntil(ordered(async()=>{
- if(!await complete(BUILD))throw Error('INCOMPLETE_ACTIVATION');
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ const c=await caches.open(META),installed=await readJSON(c,installKey);
+ if(!await complete(installed?.id))throw Error('INCOMPLETE_ACTIVATION');
  await self.clients.claim();
- await publish(BUILD);
-})));
+ await publish(installed.id);
+})()));
+async function lastComplete(){
+ try{const c=await caches.open(META),last=await readJSON(c,latest);if(await complete(last?.id))return last.id;const installed=await readJSON(c,installKey);if(await complete(installed?.id))return installed.id}catch(_){}
+ return null;
+}
 async function pin(id,build){if(id&&valid(build)){try{const c=await caches.open(META);await c.put(pinKey(id),json({id:build,at:Date.now()}))}catch(_){/* storage pressure: unknown clients veto cleanup */}}}
 async function navigate(p,id){
  let selected=null;
  try{const m=await manifest();await stage(m);selected=m.id;try{await publish(selected)}catch(_){}}catch(_){/* offline / incomplete deployment */}
- if(!selected){try{const c=await caches.open(META),last=await readJSON(c,latest);if(await complete(last?.id))selected=last.id}catch(_){} }
- if(!selected&&await complete(BUILD))selected=BUILD;
+ if(!selected)selected=await lastComplete();
  if(!selected)return Response.error();
  await pin(id,selected);return (await caches.match(at(p),{cacheName:PREFIX+selected}))||Response.error();
 }
@@ -55,7 +61,7 @@ async function collect(){
  if(self.registration.installing||self.registration.waiting)return;
  const c=await caches.open(META),now=Date.now(),live=await self.clients.matchAll({type:'window',includeUncontrolled:true});
  const scoped=live.filter(x=>{try{const u=new URL(x.url);return u.origin===self.location.origin&&u.pathname.startsWith(ROOT)}catch(_){return false}});
- const keep=new Set([BUILD,(await readJSON(c,latest))?.id]);
+ const keep=new Set([(await readJSON(c,latest))?.id,(await readJSON(c,installKey))?.id]);
  for(const client of scoped){const p=await readJSON(c,pinKey(client.id));if(!valid(p?.id))return;keep.add(p.id)}
  for(const req of await c.keys()){if(!req.url.startsWith(at('__moit_internal__/pin/')))continue;const p=await readJSON(c,req);if(valid(p?.id)&&now-p.at<600000)keep.add(p.id);else if(!scoped.some(x=>pinKey(x.id)===req.url))await c.delete(req)}
  // Do not remove any cache while another client has appeared since the census.
@@ -63,11 +69,11 @@ async function collect(){
  for(const k of await caches.keys()){const id=k.startsWith(PREFIX)?k.slice(PREFIX.length):'';if(!valid(id)||keep.has(id)||self.registration.installing||self.registration.waiting)continue;const m=await readJSON(await caches.open(k),marker);if(m?.id===id&&Number.isFinite(m.at)&&now-m.at>600000)await caches.delete(k)}
 }
 let lastGC=0;
-self.addEventListener('message',e=>{const d=e.data||{};if(d.type==='MOIT_WORKER_ID'){e.ports?.[0]?.postMessage({build:BUILD,protocol:2});return;}if(d.type!=='MOIT_BUILD_PIN'||!valid(d.build)||!e.source?.id)return;e.waitUntil(ordered(async()=>{await pin(e.source.id,d.build);if(Date.now()-lastGC>60000){lastGC=Date.now();try{await collect()}catch(_){}}}))});
+self.addEventListener('message',e=>{const d=e.data||{};if(d.type==='MOIT_WORKER_ID'){e.ports?.[0]?.postMessage({worker:WORKER_REV,protocol:3});return;}if(d.type!=='MOIT_BUILD_PIN'||!valid(d.build)||!e.source?.id)return;e.waitUntil(ordered(async()=>{await pin(e.source.id,d.build);if(Date.now()-lastGC>60000){lastGC=Date.now();try{await collect()}catch(_){}}}))});
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;
  const p=paths.get(u.pathname===ROOT?new URL('index.html',SCOPE).pathname:u.pathname);if(!p)return;
  if(e.request.mode==='navigate'&&(p==='index.html'||p==='ops.html')){e.respondWith(ordered(()=>navigate(p,e.resultingClientId)));return}
  const id=u.searchParams.get('moit_build');if(u.search&&(!valid(id)||Array.from(u.searchParams).length!==1||!p.endsWith('.js')))return;
- e.respondWith((async()=>{let build=id;if(!build){try{const c=await caches.open(META);build=(await readJSON(c,pinKey(e.clientId)))?.id}catch(_){} }build=valid(build)?build:BUILD;return (await caches.match(at(p),{cacheName:PREFIX+build}))||Response.error()})());
+ e.respondWith((async()=>{let build=id;if(!build){try{const c=await caches.open(META);build=(await readJSON(c,pinKey(e.clientId)))?.id}catch(_){} }build=valid(build)?build:await lastComplete();if(!build)return Response.error();return (await caches.match(at(p),{cacheName:PREFIX+build}))||Response.error()})());
 });
