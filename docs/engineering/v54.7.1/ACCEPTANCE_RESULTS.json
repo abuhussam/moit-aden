@@ -1,0 +1,26 @@
+{
+  "release": "v54.7.1",
+  "status": "RC_NO_GO",
+  "baseline": "a1e8fe5f2190b70a5681799d56ded1fecc83bf9d",
+  "localMockAssertions": {
+    "passed": 30,
+    "failed": 0,
+    "scope": "Node VM using identical worker/updater blobs; synthetic cache and network"
+  },
+  "localBrowser": {
+    "status": "BLOCKED",
+    "reason": "Chromium local URL blocked by managed policy (ERR_BLOCKED_BY_ADMINISTRATOR); Firefox not installed"
+  },
+  "remoteBrowser": {
+    "status": "NOT_TESTED",
+    "workflow": ".github/workflows/v5471-isolated.yml"
+  },
+  "realGeminiCalls": 0,
+  "productionWrites": 0,
+  "productionMerge": false,
+  "remaining": [
+    "actual browser tests and full build CI",
+    "real application authenticated workflows, PWA installed state, storage quota/GC stress, actual Firebase deployment and rollback",
+    "legacy running-document UI persists until navigation"
+  ]
+}
