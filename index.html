@@ -200,7 +200,7 @@
         padding: 0 !important;
         margin: 0 !important;
       }
-      .a4-single-page {
+      .a4-single-page:not(.moit-pdf-page) {
         width: 210mm !important;
         max-width: 210mm !important;
         height: 296mm !important;
@@ -212,11 +212,11 @@
         page-break-inside: avoid !important;
         break-inside: avoid !important;
       }
-      .a4-single-page table {
+      .a4-single-page:not(.moit-pdf-page) table {
         width: 100% !important;
         table-layout: fixed !important;
       }
-      .a4-single-page th, .a4-single-page td {
+      .a4-single-page:not(.moit-pdf-page) th, .a4-single-page:not(.moit-pdf-page) td {
         padding-top: 3.5px !important;
         padding-bottom: 4.5px !important;
         font-size: 9pt !important;
@@ -4883,6 +4883,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const violTotal = snapshot ? snapshot.totals.violTotal : (document.getElementById('kpiViolationsTotal').textContent || '0');
         const actTotal = snapshot ? snapshot.totals.actTotal : (document.getElementById('kpiActionsTotal').textContent || '0');
 
+        const pdfPrice=v=>v==null||v===''?'':Number(v)===0?'0':moitEsc(fmtNum(v));
         // Notice extra bottom padding on all cells (padding: 5px 8px 10px 8px) to compensate for html2canvas baseline shift
         const pageHeader = () => `
           <div dir="rtl" style="border-bottom:3px solid #c59b27;padding-bottom:8px;margin-bottom:8px;">
@@ -4916,7 +4917,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           </div>`;
 
         const sectionBanner = (num, icon, title, sub, accentBg) => `
-          <table dir="rtl" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1.5px solid #0f2942;border-radius:6px;overflow:hidden;font-family:'Cairo','Tahoma','Arial',sans-serif;">
+          <table class="pdf-section-banner pdf-section-${num}" dir="rtl" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1.5px solid #0f2942;border-radius:6px;overflow:hidden;font-family:'Cairo','Tahoma','Arial',sans-serif;">
             <tr>
               <td style="width:9%;background:${accentBg || '#0d6e6e'};color:#ffffff;font-weight:800;text-align:center;padding:5px 4px 10px 4px;font-size:12.5px;border-left:2px solid #c59b27;">« ${num} »</td>
               <td style="width:91%;background:#0f2942;color:#ffffff;font-weight:700;text-align:right;padding:5px 12px 10px 12px;font-size:12.5px;">
@@ -4938,13 +4939,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             const bg = i % 2 === 1 ? '#f4f8fb' : '#ffffff';
             rowsHtml += `<tr style="background:${bg};">
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;font-weight:800;background:#eaf2f8;color:#0f2942;font-family:Arial,sans-serif;">${r ? (i + 1) : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:${pt}px 8px ${pb}px 8px;text-align:right;font-weight:700;color:#0f2942;">${r ? r.name : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:${pt}px 8px ${pb}px 8px;text-align:right;font-weight:700;color:#0f2942;">${r ? `<span class="pdf-item-${r.id}">${moitEsc(r.name)}</span>` : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;color:#334155;font-weight:600;">${r ? formatUnitBadge(r.unit) : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${r && st.prices[r.id] ? fmtNum(st.prices[r.id]) : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${r ? pdfPrice(st.prices[r.id]) : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;font-weight:800;background:#eaf2f8;color:#0f2942;font-family:Arial,sans-serif;">${l ? ((leftStartNum || 1) + i) : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:${pt}px 8px ${pb}px 8px;text-align:right;font-weight:700;color:#0f2942;">${l ? l.name : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:${pt}px 8px ${pb}px 8px;text-align:right;font-weight:700;color:#0f2942;">${l ? `<span class="pdf-item-${l.id}">${moitEsc(l.name)}</span>` : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;color:#334155;font-weight:600;">${l ? formatUnitBadge(l.unit) : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${l && st.prices[l.id] ? fmtNum(st.prices[l.id]) : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${l ? pdfPrice(st.prices[l.id]) : ''}</td>
             </tr>`;
           }
           return `<table dir="rtl" style="width:100%;border-collapse:collapse;border:1.5px solid #0f2942;font-family:'Cairo','Tahoma','Arial',sans-serif;font-size:11.5px;line-height:1.35;">
@@ -4989,10 +4990,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               <td style="padding:5px 10px 9px 10px;border:1px solid #94a3b8;font-weight:700;">البيع: <b style="font-family:Arial,sans-serif;color:#0f2942;">${moitEsc(st.sarSell || '..........')}</b> &nbsp;|&nbsp; الشراء: <b style="font-family:Arial,sans-serif;color:#0f2942;">${moitEsc(st.sarBuy || '..........')}</b></td>
             </tr>
           </table>`,
-          ...((st.visitAreas || st.visitIntro) ? [`<div dir="rtl" style="border:1.5px solid #0d6e6e;border-right:5px solid #0d6e6e;border-radius:6px;background:#f0fdfa;padding:7px 10px;font-size:11px;line-height:1.55;color:#0f2942;">
+          ...((st.visitAreas || st.visitIntro || st.visitActivities) ? [`<div class="pdf-intro" dir="rtl" style="border:1.5px solid #0d6e6e;border-right:5px solid #0d6e6e;border-radius:6px;background:#f0fdfa;padding:7px 10px;font-size:11px;line-height:1.55;color:#0f2942;">
             <div style="font-weight:900;color:#0d6e6e;margin-bottom:3px;">📝 مقدمة نزول اليوم ومناطق الاستهداف الميداني</div>
             ${st.visitAreas ? `<div><b>📍 مناطق النزول:</b> ${moitEsc(st.visitAreas)}</div>` : ''}
-            ${st.visitIntro ? `<div style="margin-top:2px;">${moitEsc(st.visitIntro)}</div>` : ''}
+            ${st.visitActivities ? `<div><b>الأنشطة:</b> ${moitEsc(st.visitActivities)}</div>` : ''}
+            ${st.visitIntro ? `<div style="margin-top:2px;white-space:pre-wrap;">${moitEsc(st.visitIntro)}</div>` : ''}
           </div>`] : []),
           `<div>
             ${sectionBanner('01', '🧺', 'أسعار السلع الأساسية والاستراتيجية', 'رصد أسعار البيع للمستهلك بالريال اليمني', '#0d6e6e')}
@@ -5007,27 +5009,27 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         // PAGE 2: MILK, SECTION 02 (FISH & VEG/MEAT), AND SECTION 03 (POULTRY)
         // =====================================================================
         let fishRowsHtml = '';
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < Math.max(FISH1_ITEMS.length, FISH2_ITEMS.length+1, VEG_MEAT_ITEMS.length); i++) {
           const f1 = FISH1_ITEMS[i];
           const f2 = FISH2_ITEMS[i];
           const vm = VEG_MEAT_ITEMS[i];
           const bg = i % 2 === 1 ? '#f4f8fb' : '#ffffff';
           fishRowsHtml += `<tr style="background:${bg};">
             <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${i + 1}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${f1 ? f1.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f1 && st.prices[f1.id] ? fmtNum(st.prices[f1.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${f1 ? `<span class="pdf-item-${f1.id}">${moitEsc(f1.name)}</span>` : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f1 ? pdfPrice(st.prices[f1.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${i + 1}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${f2 ? f2.name : 'أخرى: .......'}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f2 && st.prices[f2.id] ? fmtNum(st.prices[f2.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${f2 ? `<span class="pdf-item-${f2.id}">${moitEsc(f2.name)}</span>` : 'أخرى: .......'}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f2 ? pdfPrice(st.prices[f2.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${i + 1}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${vm ? vm.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${vm && st.prices[vm.id] ? fmtNum(st.prices[vm.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${vm ? `<span class="pdf-item-${vm.id}">${moitEsc(vm.name)}</span>` : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${vm ? pdfPrice(st.prices[vm.id]) : ''}</td>
           </tr>`;
         }
 
         const page2Blocks = [
           `<div>
-            ${buildDualTableHtml('🥛 خامساً: الحليب المجفف (المجموعة أ)', MILK_ITEMS.slice(0, 6), '🥛 تابع: الحليب المجفف (المجموعة ب)', MILK_ITEMS.slice(6, 12), 9, 7)}
+            ${buildDualTableHtml('🥛 خامساً: الحليب المجفف (المجموعة أ)', MILK_ITEMS.slice(0, 6), '🥛 تابع: الحليب المجفف (المجموعة ب)', MILK_ITEMS.slice(6), 9, 7)}
           </div>`,
           `<div>
             ${sectionBanner('02', '🐟', 'رصد أسعار الأسماك والخضروات واللحوم الطازجة', 'أسعار البيع اليومية للكيلوجرام الواحد بالريال اليمني', '#0e7490')}
@@ -5067,13 +5069,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 const pf = FROZEN_POULTRY_ITEMS[idx];
                 return `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                   <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${p ? idx + 1 : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${p ? 'دجاج ' + p.name : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${p && st.prices[p.id] ? fmtNum(st.prices[p.id]) : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${p ? `<span class="pdf-item-${p.id}">دجاج ${moitEsc(p.name)}</span>` : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${p ? pdfPrice(st.prices[p.id]) : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:700;color:#0f2942;">${p ? (st.poultryStatus[p.id] || 'متوفر') : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#ecfeff;font-family:Arial,sans-serif;">${pf ? idx + 1 : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${pf ? pf.name : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${pf ? `<span class="pdf-item-${pf.id}">${moitEsc(pf.name)}</span>` : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:700;color:#0e7490;">${pf ? pf.unit : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${pf && st.prices[pf.id] ? fmtNum(st.prices[pf.id]) : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${pf ? pdfPrice(st.prices[pf.id]) : ''}</td>
                 </tr>`;
               }).join('')}
             </table>
@@ -5124,15 +5126,15 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <th style="border:1px solid #334155;padding:4px 4px 8px 4px;width:10%;">الكمية</th>
                 <th style="border:1px solid #334155;padding:4px 6px 8px 6px;width:22%;text-align:right;">الحالة / الملاحظات</th>
               </tr>
-              ${(() => { const list = st.gasRows.filter(g => g.agent || g.loc || Number(g.qty) > 0 || g.status === 'موقف'); return (list.length ? list : st.gasRows.slice(0, 7)).map((g, idx) => `<tr style="background:${g.status === 'موقف' ? '#fff1f2' : g.status === 'تغطية مربع وكيل' ? '#ecfdf5' : (idx % 2 === 1 ? '#f4f8fb' : '#ffffff')};">
+              ${(() => { return st.gasRows.map((g, idx) => `<tr style="background:${g.status === 'موقف' ? '#fff1f2' : g.status === 'تغطية مربع وكيل' ? '#ecfdf5' : (idx % 2 === 1 ? '#f4f8fb' : '#ffffff')};">
                 <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${idx + 1}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${moitEsc(g.agent || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:600;">${moitEsc(g.loc || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-family:Arial,sans-serif;">${moitEsc(g.phone || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:${g.status === 'موقف' ? '#be123c' : '#b45309'};font-family:Arial,sans-serif;">${g.qty !== '' ? fmtNum(g.qty) : ''}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;color:${g.status === 'موقف' ? '#be123c' : '#0f2942'};">${g.notes ? ((g.status && g.status !== 'صرف طبيعي' && !g.notes.includes(g.status)) ? g.status + ' - ' + g.notes : g.notes) : (g.status && g.status !== 'صرف طبيعي' ? g.status : '')}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;color:${g.status === 'موقف' ? '#be123c' : '#0f2942'};">${moitEsc(g.notes ? ((g.status && g.status !== 'صرف طبيعي' && !g.notes.includes(g.status)) ? g.status + ' - ' + g.notes : g.notes) : (g.status && g.status !== 'صرف طبيعي' ? g.status : ''))}</td>
               </tr>`).join(''); })()}
-              <tr style="background:#fef3c7;">
+              <tr class="pdf-total" style="background:#fef3c7;">
                 <td colspan="4" style="border:1px solid #0f2942;padding:5px 10px 9px 10px;text-align:center;font-weight:800;color:#0f2942;">∑ الإجمالي العام للكميات المُشرف على توزيعها</td>
                 <td colspan="2" style="border:1px solid #0f2942;padding:5px 6px 9px 6px;text-align:center;font-weight:900;color:#b45309;font-family:Arial,sans-serif;font-size:12.5px;">${gasTotal} أسطوانة</td>
               </tr>
@@ -5147,7 +5149,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <th style="border:1px solid #7f1d1d;padding:5px 8px 9px 8px;width:26%;text-align:right;">نوع المخالفة</th><th style="border:1px solid #7f1d1d;padding:5px 4px 9px 4px;width:8%;">العدد</th>
               </tr>
               ${violRowsHtml}
-              <tr style="background:#fcf8ec;font-weight:800;font-size:11.5px;">
+              <tr class="pdf-total" style="background:#fcf8ec;font-weight:800;font-size:11.5px;">
                 <td colspan="3" style="border:1px solid #0f2942;padding:6px 10px 10px 10px;text-align:center;color:#9b1c1c;">إجمالي المخالفات المرصودة: &nbsp; <b style="font-family:Arial,sans-serif;">[ ${violTotal} ]</b> &nbsp; مخالفة</td>
                 <td colspan="3" style="border:1px solid #0f2942;padding:6px 10px 10px 10px;text-align:center;color:#0f2942;">إجمالي عدد المنشآت المخالفة: &nbsp; <b style="font-family:Arial,sans-serif;">[ ${st.violatingFirms || 0} ]</b> &nbsp; منشأة</td>
               </tr>
@@ -5179,12 +5181,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <th style="border:1px solid #334155;padding:5px 8px 9px 8px;width:21%;text-align:right;">الإجراء / رقم المحضر</th>
                 <th style="border:1px solid #334155;padding:5px 6px 9px 6px;width:20%;">حالة المتابعة</th>
               </tr>
-              ${(st.logRows.length > 6 ? st.logRows.filter(x => x.firm || x.type || x.proc) : st.logRows).map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
+              ${st.logRows.map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${idx + 1}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${moitEsc(r.firm || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;color:#9b1c1c;">${moitEsc(r.type || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;">${moitEsc(r.proc || '')}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:600;color:#475569;">${r.firm || r.type ? (r.status || '') : '☐ أُنجز &nbsp; ☐ متابعة'}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:600;color:#475569;">${r.firm || r.type || r.proc || r.photos?.length || (r.status && r.status !== 'قيد المتابعة') ? moitEsc(r.status || '') : '☐ أُنجز &nbsp; ☐ متابعة'}</td>
               </tr>`).join('')}
             </table>
           </div>`,
@@ -5200,13 +5202,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <th style="border:1px solid #334155;padding:5px 4px 9px 4px;width:14%;">تاريخ الضبط</th>
                 <th style="border:1px solid #334155;padding:5px 8px 9px 8px;width:21%;text-align:right;">اسم المنشأة</th>
               </tr>
-              ${(st.seizRows.length > 6 ? st.seizRows.filter(x => x.item || x.firm || parseNum(x.qty) > 0) : st.seizRows).map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
+              ${st.seizRows.map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${idx + 1}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${moitEsc(r.item || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;">${moitEsc(r.size || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;font-family:Arial,sans-serif;">${moitEsc(r.qty || '')}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;color:#475569;">${r.item ? (r.action || '') : '☐ تحريز &nbsp; ☐ إتلاف'}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-family:Arial,sans-serif;color:#475569;">${r.item ? fmtDateDMY(r.date) : '.... / .... / 2026'}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;color:#475569;">${r.item || r.firm || r.size || r.qty || r.date ? moitEsc(r.action || '') : '☐ تحريز &nbsp; ☐ إتلاف'}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-family:Arial,sans-serif;color:#475569;">${r.date ? fmtDateDMY(r.date) : '.... / .... / 2026'}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${moitEsc(r.firm || '')}</td>
               </tr>`).join('')}
             </table>
@@ -5226,7 +5228,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               </tr>
             </table>
 
-            <table dir="rtl" style="width:100%;border-collapse:collapse;margin-bottom:8px;border:1.5px solid #0f2942;font-size:11.5px;line-height:1.5;">
+            <table class="pdf-notes" dir="rtl" style="width:100%;border-collapse:collapse;margin-bottom:8px;border:1.5px solid #0f2942;font-size:11.5px;line-height:1.5;">
               <tr>
                 <td style="background:#e6f4f1;font-weight:800;padding:6px 10px 10px 10px;border:1px solid #0f2942;color:#0f2942;">💡 أولاً: أبرز الملاحظات الميدانية والاحتياجات والتوصيات:</td>
               </tr>
@@ -5263,7 +5265,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             return `
             <div style="border:1.5px solid #0f2942;border-radius:8px;overflow:hidden;background:#ffffff;display:flex;flex-direction:column;">
               <div style="background:#0f2942;color:#ffffff;padding:5px 10px 8px 10px;font-size:11px;font-weight:800;display:flex;justify-content:space-between;">
-                <span>مخالفة #${i + 1}: ${moitEsc(r.firm || 'منشأة مخالفة')}</span>
+                <span>مخالفة #${st.logRows.indexOf(r) + 1}: ${moitEsc(r.firm || 'منشأة مخالفة')}</span>
                 <span style="color:#f3d27a;">${imgs.length === 2 ? 'صورتان موثقتان' : 'صورة واحدة'}</span>
               </div>
               <div style="padding:6px;background:#f8fafc;display:grid;grid-template-columns:${gridCols};gap:6px;align-items:center;">
@@ -5277,7 +5279,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           pagesBlocks.push([
             `<div>
               ${sectionBanner('10', '📸', 'ملحق صور المخالفات الميدانية', 'توثيق مصور اختياري للمخالفات المضبوطة خلال النزول الميداني (بحد أقصى صورتان لكل مخالفة)', '#0f2942')}
-              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px;">
+              <div class="pdf-evidence-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px;">
                 ${cardsHtml}
               </div>
             </div>`
@@ -5763,8 +5765,165 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         showToast(`تم استخراج ملف الوورد المنسق (${fname}) بحجم A4`, '📝');
       });
 
-      function getA4ReportInnerHtml() {
-        return buildFourA4PagesArray().join('<div class="my-4 border-b-2 border-dashed border-slate-300 no-print"></div>');
+
+      // BEGIN V5472_PAGINATION — measure actual DOM, not a fixed number of pages.
+      async function paginateDistrictPdf(sourcePages, mount) {
+        const d=mount.ownerDocument, W=794,H=1122, safety=14;
+        const source=d.createElement('div');source.innerHTML=MoitClosure.safeReportHtml(sourcePages.join(''),d);
+        const originals=Array.from(source.children);
+        if(!originals.length)throw Error('PDF_EMPTY');
+        const catalog=Array.from(source.querySelectorAll('[class*="pdf-item-"]')).map(n=>n.className);
+        if(catalog.length!==81||new Set(catalog).size!==81)throw Error('PDF_CATALOG_INCOMPLETE');
+        // Freeze typography and images before measuring. No modification of live form/root direction.
+        if(d.fonts){await d.fonts.ready;try{await d.fonts.load('700 12px Cairo')}catch(_){}}
+        const imageNodes=Array.from(source.querySelectorAll('img'));
+        for(const img of imageNodes){if(!img.getAttribute('src'))throw Error('PDF_IMAGE_MISSING');if(typeof img.decode==='function')await img.decode()}
+        const allRows=[], expectedRows=new Set();let serial=0;
+        for(const tr of source.querySelectorAll('tr')){
+          if(tr.closest('.pdf-section-banner')||tr.closest('.a4-single-page')?.children[0].contains(tr))continue;
+          if(tr.querySelector('td')){const k='pdf-row-'+(++serial);tr.classList.add(k);expectedRows.add(k);allRows.push(tr)}
+        }
+        const evidenceCount=source.querySelectorAll('.pdf-evidence-grid img').length;
+        const header=originals[0].children[0],footer=originals[0].children[2],pages=[];
+        let page,body;
+        const clone=n=>n.cloneNode(true);
+        function newPage(){
+          page=originals[0].cloneNode(false);page.classList.add('moit-pdf-page');
+          Object.assign(page.style,{width:W+'px',height:H+'px',maxWidth:'none',minHeight:H+'px',padding:'18px 22px',margin:'0',overflow:'visible',display:'flex',flexDirection:'column',justifyContent:'flex-start',gap:'0',flexShrink:'0'});
+          const h=clone(header),f=clone(footer);h.style.flexShrink='0';f.style.flexShrink='0';
+          body=d.createElement('div');body.className='pdf-page-body';Object.assign(body.style,{flex:'1 1 0',minHeight:'0',display:'flex',flexDirection:'column',justifyContent:'flex-start',gap:'12px',padding:'6px 0',overflow:'visible'});
+          page.append(h,body,f);mount.append(page);pages.push(page);
+        }
+        function fits(){
+          const br=body.getBoundingClientRect(), fr=page.lastElementChild.getBoundingClientRect();
+          if(body.scrollHeight>body.clientHeight+1)return false;
+          return Array.from(body.children).every(x=>{const r=x.getBoundingClientRect();return r.bottom<=Math.min(br.bottom,fr.top)-safety&&r.left>=br.left-1&&r.right<=br.right+1&&x.scrollWidth<=x.clientWidth+2});
+        }
+        function tryAdd(n){n.style.flexShrink='0';n.style.minWidth='0';n.style.overflowWrap='anywhere';body.append(n);if(fits())return true;n.remove();return false}
+        function addAtomic(n){if(tryAdd(n))return;if(body.children.length){newPage();if(tryAdd(n))return}throw Error('PDF_ATOMIC_OVERFLOW')}
+        function continuation(b){if(!b)return null;const n=clone(b);const td=n.querySelector('td:last-child');if(td){const suffix=d.createElement('span');suffix.textContent=' — تابع';td.append(suffix)}return n}
+        function wrap(banner,content){const x=d.createElement('div');if(banner)x.append(clone(banner));x.append(content);return x}
+        function makeTable(t,headers,rows){
+          const n=t.cloneNode(false);n.style.tableLayout='fixed';n.style.width='100%';n.style.overflowWrap='anywhere';
+          const cols=Array.from(t.children).filter(x=>x.tagName==='COLGROUP');cols.forEach(c=>n.append(clone(c)));
+          const tb=d.createElement('tbody');[...headers,...rows].forEach(r=>tb.append(clone(r)));n.append(tb);return n;
+        }
+        function rowKey(r){return Array.from(r.classList).find(c=>/^pdf-row-\d+$/.test(c))}
+        // Split only a row taller than a complete usable page. Preserve the exact
+        // text in each cell, keep catalog/row markers on its first fragment only.
+        function splitRow(row,make){
+          const cells=Array.from(row.cells),parts=cells.map(c=>Array.from(c.textContent)),offsets=parts.map(()=>0);
+          if(row.querySelector('img'))throw Error('PDF_OVERSIZED_IMAGE_ROW');
+          let first=true;
+          while(parts.some((a,i)=>offsets[i]<a.length)){
+            const max=Math.max(...parts.map((a,i)=>a.length-offsets[i]));let lo=1,hi=max,best=0;
+            function fragment(k){
+              const r=clone(row);
+              Array.from(r.cells).forEach((c,i)=>{
+                const remaining=parts[i].length-offsets[i],take=Math.min(k,remaining);
+                if(first&&remaining<=k)return;
+                c.textContent=parts[i].slice(offsets[i],offsets[i]+take).join('');
+              });
+              if(!first){const key=rowKey(r);if(key)r.classList.remove(key);for(const m of r.querySelectorAll('[class*="pdf-item-"]'))m.className=''}
+              return r;
+            }
+            if(!first||body.children.length)newPage();
+            while(lo<=hi){const mid=Math.floor((lo+hi)/2),n=make(fragment(mid));if(tryAdd(n)){best=mid;n.remove();lo=mid+1}else hi=mid-1}
+            if(!best)throw Error('PDF_ROW_OVERFLOW');
+            const r=fragment(best);
+            // Avoid losing item identity if an exceptionally long name is split.
+            if(first)for(const m of row.querySelectorAll('[class*="pdf-item-"]'))if(!r.querySelector('.'+m.className)){const marker=d.createElement('span');marker.className=m.className;r.cells[0].append(marker)}
+            if(!tryAdd(make(r)))throw Error('PDF_ROW_MEASURE_CHANGED');
+            parts.forEach((a,i)=>{offsets[i]+=Math.min(best,a.length-offsets[i])});first=false;
+          }
+        }
+        function addTable(t,banner){
+          const rows=Array.from(t.rows);let h=0;while(h<rows.length&&rows[h].cells.length&&Array.from(rows[h].cells).every(c=>c.tagName==='TH'))h++;
+          const headers=rows.slice(0,h),data=rows.slice(h);
+          if(t.classList.contains('pdf-notes')){
+            for(let i=0;i<data.length;i+=2){const pair=data.slice(i,i+2);if(pair.length<2){addAtomic(wrap(banner,makeTable(t,[],pair)));continue}
+              const make=r=>wrap(i?continuation(banner):banner,makeTable(t,[pair[0]],[r]));
+              const full=make(pair[1]);if(tryAdd(full))continue;if(body.children.length)newPage();if(tryAdd(full))continue;splitRow(pair[1],make);
+            }return;
+          }
+          if(!h||!data.length){addAtomic(wrap(banner,clone(t)));return}
+          let offset=0,part=0;
+          while(offset<data.length){
+            const active=part?continuation(banner):banner;
+            const make=rs=>wrap(active,makeTable(t,headers,rs));
+            // Keep a grand total with the final data row whenever possible.
+            const min=(offset+1<data.length&&data[offset+1].classList.contains('pdf-total'))?2:1;
+            let chosen=0,node=null;
+            for(let n=min;offset+n<=data.length;n++){
+              if(offset+n<data.length&&data[offset+n].classList.contains('pdf-total'))continue;
+              const candidate=make(data.slice(offset,offset+n));if(!tryAdd(candidate))break;
+              chosen=n;candidate.remove();
+            }
+            if(chosen){node=make(data.slice(offset,offset+chosen));if(!tryAdd(node))throw Error('PDF_LAYOUT_CHANGED');offset+=chosen;part++;if(offset<data.length)newPage();continue}
+            if(body.children.length){newPage();continue}
+            if(min===2){const one=make([data[offset]]);if(tryAdd(one)){offset++;part++;newPage();continue}}
+            splitRow(data[offset],r=>make([r]));offset++;part++;if(offset<data.length)newPage();
+          }
+        }
+        function addIntro(n){
+          if(tryAdd(clone(n)))return;
+          const title=n.firstElementChild,items=Array.from(n.children).slice(1);
+          for(const item of items){
+            let text=Array.from(item.textContent),pos=0;
+            while(pos<text.length){
+              const make=k=>{const x=n.cloneNode(false),h=clone(title),v=item.cloneNode(false);if(pos)h.append(' — تابع');v.textContent=text.slice(pos,pos+k).join('');v.style.whiteSpace='pre-wrap';x.append(h,v);return x};
+              let lo=1,hi=text.length-pos,best=0;
+              while(lo<=hi){const k=Math.floor((lo+hi)/2),x=make(k);if(tryAdd(x)){x.remove();best=k;lo=k+1}else hi=k-1}
+              if(!best){if(body.children.length){newPage();continue}throw Error('PDF_TEXT_OVERFLOW')}
+              if(!tryAdd(make(best)))throw Error('PDF_TEXT_MEASURE_CHANGED');pos+=best;if(pos<text.length)newPage();
+            }
+          }
+        }
+        newPage();
+        for(const original of originals){
+          for(const block of Array.from(original.children[1].children)){
+            if(block.classList.contains('pdf-intro')){addIntro(block);continue}
+            const kids=Array.from(block.children),banner=kids[0]?.classList.contains('pdf-section-banner')?kids.shift():null;
+            if(block.tagName==='TABLE'){addAtomic(clone(block));continue}
+            if(kids.length&&kids.every(x=>x.tagName==='TABLE'||x.classList.contains('pdf-evidence-grid'))){
+              let first=true;
+              for(const k of kids){
+                const heading=first?banner:continuation(banner);
+                if(k.classList.contains('pdf-evidence-grid')){
+                  let idx=0;for(const card of k.children){const c=clone(card);c.style.width='100%';addAtomic(wrap(idx++?continuation(heading):heading,c))}
+                }else addTable(k,heading);
+                first=false;
+              }
+            }else addAtomic(clone(block));
+          }
+        }
+        if(pages.some(p=>!p.querySelector('.pdf-page-body').children.length))throw Error('PDF_EMPTY_PAGE');
+        const outRows=new Map(),outCatalog=new Map();
+        for(let i=0;i<pages.length;i++){
+          const p=pages[i];page=p;body=p.children[1];
+          const f=p.lastElementChild.lastElementChild;f.textContent='صفحة '+(i+1)+' من '+pages.length;
+          p.style.pageBreakAfter=i===pages.length-1?'auto':'always';
+          if(!fits())throw Error('PDF_FINAL_OVERFLOW');
+          for(const r of p.querySelectorAll('tr')){const k=rowKey(r);if(k)outRows.set(k,(outRows.get(k)||0)+1)}
+          for(const m of p.querySelectorAll('[class*="pdf-item-"]'))outCatalog.set(m.className,(outCatalog.get(m.className)||0)+1);
+        }
+        // Notes headings are repeated on split rows by design; all other source
+        // rows must be represented, and all catalog IDs must appear exactly once.
+        for(const k of expectedRows)if(!outRows.has(k))throw Error('PDF_ROW_MISSING '+k);
+        if(outCatalog.size!==catalog.length||catalog.some(k=>outCatalog.get(k)!==1))throw Error('PDF_CATALOG_MISMATCH');
+        if(mount.querySelectorAll('.pdf-page-body img').length!==evidenceCount)throw Error('PDF_EVIDENCE_MISMATCH');
+        for(let i=1;i<=9;i++)if(!mount.querySelector('.pdf-section-'+String(i).padStart(2,'0')))throw Error('PDF_SECTION_MISSING '+i);
+        return pages.map(p=>p.outerHTML);
+      }
+      async function buildMeasuredDistrictPages(snapshot=null,mount=null){
+        const own=!mount, host=mount||document.createElement('div');
+        if(own){Object.assign(host.style,{position:'fixed',left:'0',top:'0',width:'794px',zIndex:'-9999',background:'#fff',overflow:'visible'});host.setAttribute('dir','ltr');document.body.append(host)}
+        try{return await paginateDistrictPdf(buildFourA4PagesArray(snapshot),host)}
+        finally{if(own)host.remove()}
+      }
+      // END V5472_PAGINATION
+      async function getA4ReportInnerHtml() {
+        return (await buildMeasuredDistrictPages()).join('<div class="my-4 border-b-2 border-dashed border-slate-300 no-print"></div>');
       }
 
       // BEGIN V55_COMMITTED_PDF — only the immutable payload covered by a COMMITTED receipt.
@@ -5840,9 +5999,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         mountBox.style.background = '#ffffff';
         mountBox.style.overflow = 'visible';
         document.body.appendChild(mountBox);
-          document.documentElement.setAttribute('dir', 'ltr');
+          // The measurement host is LTR; the report itself stays RTL.
 
-          const pagesHtml = buildFourA4PagesArray(snapshot);
+          const pagesHtml = await buildMeasuredDistrictPages(snapshot,mountBox);
           const jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
 
           if (typeof html2canvas !== 'undefined' && jsPDFCtor) {
@@ -5850,6 +6009,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             for (let i = 0; i < pagesHtml.length; i++) {
               mountBox.innerHTML = MoitClosure.safeReportHtml(pagesHtml[i],document);
               const pageEl = mountBox.firstElementChild;
+              if(document.fonts)await document.fonts.ready;
+              for(const img of (pageEl.querySelectorAll?.('img')||[]))if(img.decode)await img.decode();
               const canvas = await html2canvas(pageEl, {
                 scale: 2,
                 useCORS: true,
@@ -5913,8 +6074,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         } catch (err) {}
       }
 
-      document.getElementById('printFormBtn').addEventListener('click', () => {
-        printPreviewSheet.innerHTML = MoitClosure.safeReportHtml(getA4ReportInnerHtml(),document);
+      document.getElementById('printFormBtn').addEventListener('click', async () => {
+        try{printPreviewSheet.innerHTML = MoitClosure.safeReportHtml(await getA4ReportInnerHtml(),document)}catch(err){showToast('تعذر تجهيز صفحات التقرير كاملة؛ أعد المحاولة', '⚠️');return}
         printPreviewModal.classList.remove('hidden');
         printPreviewModal.classList.add('flex');
         document.body.classList.add('print-modal-open');
@@ -5932,15 +6093,15 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         exportA4PdfFile(document.getElementById('downloadPdfFromPrintModalBtn'));
       });
 
-      document.getElementById('openStandalonePrintTabBtn').addEventListener('click', () => {
+      document.getElementById('openStandalonePrintTabBtn').addEventListener('click', async () => {
         const st = collectFullFormState(false);
-        const pagesHtml = buildFourA4PagesArray().join('');
+        let pagesHtml;try{pagesHtml=(await buildMeasuredDistrictPages()).join('')}catch(err){showToast('تعذر تجهيز صفحات التقرير كاملة', '⚠️');return}
         const fullHtml = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>تقرير النزول الميداني - ${st.directorate || 'العاصمة عدن'}</title>
+  <title>تقرير النزول الميداني - ${moitEsc(st.directorate || 'العاصمة عدن')}</title>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     @page { size: A4 portrait; margin: 0; }
@@ -5979,7 +6140,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       cursor: pointer;
     }
     .print-action-btn:hover { background: #38bdf8; }
-    .a4-single-page {
+    .a4-single-page:not(.moit-pdf-page) {
       width: 794px !important;
       max-width: 96% !important;
       margin: 0 auto 20px auto !important;
@@ -5991,7 +6152,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     @media print {
       body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       .no-print { display: none !important; }
-      .a4-single-page {
+      .a4-single-page:not(.moit-pdf-page) {
         width: 210mm !important;
         max-width: 210mm !important;
         height: 296mm !important;
@@ -6004,8 +6165,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         overflow: hidden !important;
         page-break-inside: avoid !important;
       }
-      .a4-single-page table { width: 100% !important; table-layout: fixed !important; }
-      .a4-single-page th, .a4-single-page td { padding-top: 3.5px !important; padding-bottom: 4.5px !important; font-size: 9pt !important; line-height: 1.25 !important; }
+      .a4-single-page:not(.moit-pdf-page) table { width: 100% !important; table-layout: fixed !important; }
+      .a4-single-page:not(.moit-pdf-page) th, .a4-single-page:not(.moit-pdf-page) td { padding-top: 3.5px !important; padding-bottom: 4.5px !important; font-size: 9pt !important; line-height: 1.25 !important; }
     }
   </style>
 </head>
