@@ -200,7 +200,7 @@
         padding: 0 !important;
         margin: 0 !important;
       }
-      .a4-single-page {
+      .a4-single-page:not(.moit-pdf-page) {
         width: 210mm !important;
         max-width: 210mm !important;
         height: 296mm !important;
@@ -212,11 +212,11 @@
         page-break-inside: avoid !important;
         break-inside: avoid !important;
       }
-      .a4-single-page table {
+      .a4-single-page:not(.moit-pdf-page) table {
         width: 100% !important;
         table-layout: fixed !important;
       }
-      .a4-single-page th, .a4-single-page td {
+      .a4-single-page:not(.moit-pdf-page) th, .a4-single-page:not(.moit-pdf-page) td {
         padding-top: 3.5px !important;
         padding-bottom: 4.5px !important;
         font-size: 9pt !important;
@@ -4883,6 +4883,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const violTotal = snapshot ? snapshot.totals.violTotal : (document.getElementById('kpiViolationsTotal').textContent || '0');
         const actTotal = snapshot ? snapshot.totals.actTotal : (document.getElementById('kpiActionsTotal').textContent || '0');
 
+        const pdfPrice=v=>v==null||String(v).trim()===''?'':moitEsc(fmtNum(v));
         // Notice extra bottom padding on all cells (padding: 5px 8px 10px 8px) to compensate for html2canvas baseline shift
         const pageHeader = () => `
           <div dir="rtl" style="border-bottom:3px solid #c59b27;padding-bottom:8px;margin-bottom:8px;">
@@ -4916,7 +4917,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           </div>`;
 
         const sectionBanner = (num, icon, title, sub, accentBg) => `
-          <table dir="rtl" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1.5px solid #0f2942;border-radius:6px;overflow:hidden;font-family:'Cairo','Tahoma','Arial',sans-serif;">
+          <table class="pdf-section-banner pdf-section-${num}" dir="rtl" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1.5px solid #0f2942;border-radius:6px;overflow:hidden;font-family:'Cairo','Tahoma','Arial',sans-serif;">
             <tr>
               <td style="width:9%;background:${accentBg || '#0d6e6e'};color:#ffffff;font-weight:800;text-align:center;padding:5px 4px 10px 4px;font-size:12.5px;border-left:2px solid #c59b27;">« ${num} »</td>
               <td style="width:91%;background:#0f2942;color:#ffffff;font-weight:700;text-align:right;padding:5px 12px 10px 12px;font-size:12.5px;">
@@ -4938,13 +4939,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             const bg = i % 2 === 1 ? '#f4f8fb' : '#ffffff';
             rowsHtml += `<tr style="background:${bg};">
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;font-weight:800;background:#eaf2f8;color:#0f2942;font-family:Arial,sans-serif;">${r ? (i + 1) : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:${pt}px 8px ${pb}px 8px;text-align:right;font-weight:700;color:#0f2942;">${r ? r.name : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:${pt}px 8px ${pb}px 8px;text-align:right;font-weight:700;color:#0f2942;">${r ? `<span class="pdf-item-${r.id}">${moitEsc(r.name)}</span>` : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;color:#334155;font-weight:600;">${r ? formatUnitBadge(r.unit) : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${r && st.prices[r.id] ? fmtNum(st.prices[r.id]) : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${r ? pdfPrice(st.prices[r.id]) : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;font-weight:800;background:#eaf2f8;color:#0f2942;font-family:Arial,sans-serif;">${l ? ((leftStartNum || 1) + i) : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:${pt}px 8px ${pb}px 8px;text-align:right;font-weight:700;color:#0f2942;">${l ? l.name : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:${pt}px 8px ${pb}px 8px;text-align:right;font-weight:700;color:#0f2942;">${l ? `<span class="pdf-item-${l.id}">${moitEsc(l.name)}</span>` : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;color:#334155;font-weight:600;">${l ? formatUnitBadge(l.unit) : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${l && st.prices[l.id] ? fmtNum(st.prices[l.id]) : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${l ? pdfPrice(st.prices[l.id]) : ''}</td>
             </tr>`;
           }
           return `<table dir="rtl" style="width:100%;border-collapse:collapse;border:1.5px solid #0f2942;font-family:'Cairo','Tahoma','Arial',sans-serif;font-size:11.5px;line-height:1.35;">
@@ -4989,10 +4990,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               <td style="padding:5px 10px 9px 10px;border:1px solid #94a3b8;font-weight:700;">البيع: <b style="font-family:Arial,sans-serif;color:#0f2942;">${moitEsc(st.sarSell || '..........')}</b> &nbsp;|&nbsp; الشراء: <b style="font-family:Arial,sans-serif;color:#0f2942;">${moitEsc(st.sarBuy || '..........')}</b></td>
             </tr>
           </table>`,
-          ...((st.visitAreas || st.visitIntro) ? [`<div dir="rtl" style="border:1.5px solid #0d6e6e;border-right:5px solid #0d6e6e;border-radius:6px;background:#f0fdfa;padding:7px 10px;font-size:11px;line-height:1.55;color:#0f2942;">
+          ...((st.visitAreas || st.visitIntro || st.visitActivities) ? [`<div class="pdf-intro" dir="rtl" style="border:1.5px solid #0d6e6e;border-right:5px solid #0d6e6e;border-radius:6px;background:#f0fdfa;padding:7px 10px;font-size:11px;line-height:1.55;color:#0f2942;">
             <div style="font-weight:900;color:#0d6e6e;margin-bottom:3px;">📝 مقدمة نزول اليوم ومناطق الاستهداف الميداني</div>
             ${st.visitAreas ? `<div><b>📍 مناطق النزول:</b> ${moitEsc(st.visitAreas)}</div>` : ''}
-            ${st.visitIntro ? `<div style="margin-top:2px;">${moitEsc(st.visitIntro)}</div>` : ''}
+            ${st.visitActivities ? `<div><b>الأنشطة:</b> ${moitEsc(st.visitActivities)}</div>` : ''}
+            ${st.visitIntro ? `<div style="margin-top:2px;white-space:pre-wrap;">${moitEsc(st.visitIntro)}</div>` : ''}
           </div>`] : []),
           `<div>
             ${sectionBanner('01', '🧺', 'أسعار السلع الأساسية والاستراتيجية', 'رصد أسعار البيع للمستهلك بالريال اليمني', '#0d6e6e')}
@@ -5007,27 +5009,27 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         // PAGE 2: MILK, SECTION 02 (FISH & VEG/MEAT), AND SECTION 03 (POULTRY)
         // =====================================================================
         let fishRowsHtml = '';
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < Math.max(FISH1_ITEMS.length, FISH2_ITEMS.length+1, VEG_MEAT_ITEMS.length); i++) {
           const f1 = FISH1_ITEMS[i];
           const f2 = FISH2_ITEMS[i];
           const vm = VEG_MEAT_ITEMS[i];
           const bg = i % 2 === 1 ? '#f4f8fb' : '#ffffff';
           fishRowsHtml += `<tr style="background:${bg};">
             <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${i + 1}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${f1 ? f1.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f1 && st.prices[f1.id] ? fmtNum(st.prices[f1.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${f1 ? `<span class="pdf-item-${f1.id}">${moitEsc(f1.name)}</span>` : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f1 ? pdfPrice(st.prices[f1.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${i + 1}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${f2 ? f2.name : 'أخرى: .......'}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f2 && st.prices[f2.id] ? fmtNum(st.prices[f2.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${f2 ? `<span class="pdf-item-${f2.id}">${moitEsc(f2.name)}</span>` : 'أخرى: .......'}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f2 ? pdfPrice(st.prices[f2.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${i + 1}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${vm ? vm.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${vm && st.prices[vm.id] ? fmtNum(st.prices[vm.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${vm ? `<span class="pdf-item-${vm.id}">${moitEsc(vm.name)}</span>` : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${vm ? pdfPrice(st.prices[vm.id]) : ''}</td>
           </tr>`;
         }
 
         const page2Blocks = [
           `<div>
-            ${buildDualTableHtml('🥛 خامساً: الحليب المجفف (المجموعة أ)', MILK_ITEMS.slice(0, 6), '🥛 تابع: الحليب المجفف (المجموعة ب)', MILK_ITEMS.slice(6, 12), 9, 7)}
+            ${buildDualTableHtml('🥛 خامساً: الحليب المجفف (المجموعة أ)', MILK_ITEMS.slice(0, 6), '🥛 تابع: الحليب المجفف (المجموعة ب)', MILK_ITEMS.slice(6), 9, 7)}
           </div>`,
           `<div>
             ${sectionBanner('02', '🐟', 'رصد أسعار الأسماك والخضروات واللحوم الطازجة', 'أسعار البيع اليومية للكيلوجرام الواحد بالريال اليمني', '#0e7490')}
@@ -5067,13 +5069,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 const pf = FROZEN_POULTRY_ITEMS[idx];
                 return `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                   <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${p ? idx + 1 : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${p ? 'دجاج ' + p.name : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${p && st.prices[p.id] ? fmtNum(st.prices[p.id]) : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:700;color:#0f2942;">${p ? (st.poultryStatus[p.id] || 'متوفر') : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${p ? `<span class="pdf-item-${p.id}">دجاج ${moitEsc(p.name)}</span>${st.poultryWeights[p.id]?`<br><span class="pdf-weight-${p.id}">${moitEsc(st.poultryWeights[p.id])}</span>`:''}` : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${p ? pdfPrice(st.prices[p.id]) : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:700;color:#0f2942;">${p ? moitEsc(st.poultryStatus[p.id] || 'غير مرصود') : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#ecfeff;font-family:Arial,sans-serif;">${pf ? idx + 1 : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${pf ? pf.name : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${pf ? `<span class="pdf-item-${pf.id}">${moitEsc(pf.name)}</span>` : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:700;color:#0e7490;">${pf ? pf.unit : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${pf && st.prices[pf.id] ? fmtNum(st.prices[pf.id]) : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${pf ? pdfPrice(st.prices[pf.id]) : ''}</td>
                 </tr>`;
               }).join('')}
             </table>
@@ -5091,11 +5093,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const bg = i % 2 === 1 ? '#fff5f5' : '#ffffff';
           violRowsHtml += `<tr style="background:${bg};">
             <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;color:#1e293b;">${c1 ? '▪ ' + c1.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c1 && Number(st.violations[c1.id]) > 0 ? st.violations[c1.id] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c1 ? pdfPrice(st.violations[c1.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;color:#1e293b;">${c2 ? '▪ ' + c2.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c2 && Number(st.violations[c2.id]) > 0 ? st.violations[c2.id] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c2 ? pdfPrice(st.violations[c2.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;color:#1e293b;">${c3 ? '▪ ' + c3.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c3 && Number(st.violations[c3.id]) > 0 ? st.violations[c3.id] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;color:#9b1c1c;font-family:Arial,sans-serif;font-size:12px;background:#fef2f2;">${c3 ? pdfPrice(st.violations[c3.id]) : ''}</td>
           </tr>`;
         }
 
@@ -5106,9 +5108,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const bg = i % 2 === 1 ? '#f4f8fb' : '#ffffff';
           actRowsHtml += `<tr style="background:${bg};">
             <td style="border:1px solid #cbd5e1;padding:6px 10px 10px 10px;font-weight:700;color:#0f2942;">${a1 ? '▪ ' + a1.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;background:#eaf2f8;">${a1 && Number(st.actions[a1.id]) > 0 ? st.actions[a1.id] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;background:#eaf2f8;">${a1 ? pdfPrice(st.actions[a1.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 10px 10px 10px;font-weight:700;color:#0f2942;">${a2 ? '▪ ' + a2.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;background:#eaf2f8;">${a2 && Number(st.actions[a2.id]) > 0 ? st.actions[a2.id] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;background:#eaf2f8;">${a2 ? pdfPrice(st.actions[a2.id]) : ''}</td>
           </tr>`;
         }
 
@@ -5124,17 +5126,17 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <th style="border:1px solid #334155;padding:4px 4px 8px 4px;width:10%;">الكمية</th>
                 <th style="border:1px solid #334155;padding:4px 6px 8px 6px;width:22%;text-align:right;">الحالة / الملاحظات</th>
               </tr>
-              ${(() => { const list = st.gasRows.filter(g => g.agent || g.loc || Number(g.qty) > 0 || g.status === 'موقف'); return (list.length ? list : st.gasRows.slice(0, 7)).map((g, idx) => `<tr style="background:${g.status === 'موقف' ? '#fff1f2' : g.status === 'تغطية مربع وكيل' ? '#ecfdf5' : (idx % 2 === 1 ? '#f4f8fb' : '#ffffff')};">
+              ${(() => { return st.gasRows.map((g, idx) => `<tr class="pdf-gas-record pdf-gas-${idx}" style="background:${g.status === 'موقف' ? '#fff1f2' : g.status === 'تغطية مربع وكيل' ? '#ecfdf5' : (idx % 2 === 1 ? '#f4f8fb' : '#ffffff')};">
                 <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${idx + 1}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${moitEsc(g.agent || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:600;">${moitEsc(g.loc || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-family:Arial,sans-serif;">${moitEsc(g.phone || '')}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:${g.status === 'موقف' ? '#be123c' : '#b45309'};font-family:Arial,sans-serif;">${g.qty !== '' ? fmtNum(g.qty) : ''}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;color:${g.status === 'موقف' ? '#be123c' : '#0f2942'};">${g.notes ? ((g.status && g.status !== 'صرف طبيعي' && !g.notes.includes(g.status)) ? g.status + ' - ' + g.notes : g.notes) : (g.status && g.status !== 'صرف طبيعي' ? g.status : '')}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:${g.status === 'موقف' ? '#be123c' : '#b45309'};font-family:Arial,sans-serif;">${pdfPrice(g.qty)}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;color:${g.status === 'موقف' ? '#be123c' : '#0f2942'};">${moitEsc(districtGasCell(g))}</td>
               </tr>`).join(''); })()}
-              <tr style="background:#fef3c7;">
+              <tr class="pdf-total" style="background:#fef3c7;">
                 <td colspan="4" style="border:1px solid #0f2942;padding:5px 10px 9px 10px;text-align:center;font-weight:800;color:#0f2942;">∑ الإجمالي العام للكميات المُشرف على توزيعها</td>
-                <td colspan="2" style="border:1px solid #0f2942;padding:5px 6px 9px 6px;text-align:center;font-weight:900;color:#b45309;font-family:Arial,sans-serif;font-size:12.5px;">${gasTotal} أسطوانة</td>
+                <td colspan="2" style="border:1px solid #0f2942;padding:5px 6px 9px 6px;text-align:center;font-weight:900;color:#b45309;font-family:Arial,sans-serif;font-size:12.5px;">${moitEsc(gasTotal)} أسطوانة</td>
               </tr>
             </table>
           </div>`,
@@ -5147,9 +5149,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <th style="border:1px solid #7f1d1d;padding:5px 8px 9px 8px;width:26%;text-align:right;">نوع المخالفة</th><th style="border:1px solid #7f1d1d;padding:5px 4px 9px 4px;width:8%;">العدد</th>
               </tr>
               ${violRowsHtml}
-              <tr style="background:#fcf8ec;font-weight:800;font-size:11.5px;">
-                <td colspan="3" style="border:1px solid #0f2942;padding:6px 10px 10px 10px;text-align:center;color:#9b1c1c;">إجمالي المخالفات المرصودة: &nbsp; <b style="font-family:Arial,sans-serif;">[ ${violTotal} ]</b> &nbsp; مخالفة</td>
-                <td colspan="3" style="border:1px solid #0f2942;padding:6px 10px 10px 10px;text-align:center;color:#0f2942;">إجمالي عدد المنشآت المخالفة: &nbsp; <b style="font-family:Arial,sans-serif;">[ ${st.violatingFirms || 0} ]</b> &nbsp; منشأة</td>
+              <tr class="pdf-total" style="background:#fcf8ec;font-weight:800;font-size:11.5px;">
+                <td colspan="3" style="border:1px solid #0f2942;padding:6px 10px 10px 10px;text-align:center;color:#9b1c1c;">إجمالي المخالفات المرصودة: &nbsp; <b style="font-family:Arial,sans-serif;">[ ${moitEsc(violTotal)} ]</b> &nbsp; مخالفة</td>
+                <td colspan="3" style="border:1px solid #0f2942;padding:6px 10px 10px 10px;text-align:center;color:#0f2942;">إجمالي عدد المنشآت المخالفة: &nbsp; <b style="font-family:Arial,sans-serif;">[ ${moitEsc(st.violatingFirms==null||st.violatingFirms===''?'غير مرصود':st.violatingFirms)} ]</b> &nbsp; منشأة</td>
               </tr>
             </table>
           </div>`,
@@ -5179,12 +5181,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <th style="border:1px solid #334155;padding:5px 8px 9px 8px;width:21%;text-align:right;">الإجراء / رقم المحضر</th>
                 <th style="border:1px solid #334155;padding:5px 6px 9px 6px;width:20%;">حالة المتابعة</th>
               </tr>
-              ${(st.logRows.length > 6 ? st.logRows.filter(x => x.firm || x.type || x.proc) : st.logRows).map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
+              ${st.logRows.map((r, idx) => `<tr class="pdf-log-record pdf-log-${idx}" style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${idx + 1}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${moitEsc(r.firm || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;color:#9b1c1c;">${moitEsc(r.type || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;">${moitEsc(r.proc || '')}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:600;color:#475569;">${r.firm || r.type ? (r.status || '') : '☐ أُنجز &nbsp; ☐ متابعة'}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:600;color:#475569;">${r.firm || r.type || r.proc || r.photos?.length || (r.status && r.status !== 'قيد المتابعة') ? moitEsc(r.status || '') : '☐ أُنجز &nbsp; ☐ متابعة'}</td>
               </tr>`).join('')}
             </table>
           </div>`,
@@ -5200,13 +5202,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <th style="border:1px solid #334155;padding:5px 4px 9px 4px;width:14%;">تاريخ الضبط</th>
                 <th style="border:1px solid #334155;padding:5px 8px 9px 8px;width:21%;text-align:right;">اسم المنشأة</th>
               </tr>
-              ${(st.seizRows.length > 6 ? st.seizRows.filter(x => x.item || x.firm || parseNum(x.qty) > 0) : st.seizRows).map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
+              ${st.seizRows.map((r, idx) => `<tr class="pdf-seiz-record pdf-seiz-${idx}" style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${idx + 1}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${moitEsc(r.item || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;">${moitEsc(r.size || '')}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;font-family:Arial,sans-serif;">${moitEsc(r.qty || '')}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;color:#475569;">${r.item ? (r.action || '') : '☐ تحريز &nbsp; ☐ إتلاف'}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-family:Arial,sans-serif;color:#475569;">${r.item ? fmtDateDMY(r.date) : '.... / .... / 2026'}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;font-family:Arial,sans-serif;">${moitEsc(r.qty ?? '')}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;color:#475569;">${r.item || r.firm || r.size || (r.qty!=null&&r.qty!=='') || r.date || (r.action&&r.action!=='تحريز') ? moitEsc(r.action || '') : '☐ تحريز &nbsp; ☐ إتلاف'}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-family:Arial,sans-serif;color:#475569;">${r.date ? moitEsc(fmtDateDMY(r.date)) : '.... / .... / 2026'}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${moitEsc(r.firm || '')}</td>
               </tr>`).join('')}
             </table>
@@ -5220,13 +5222,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <td style="border:1px solid #0f2942;background:#fcf8ec;color:#0f2942;padding:6px 8px 10px 8px;width:33.3%;">⚖️ إجمالي الإجراءات القانونية المتخذة</td>
               </tr>
               <tr style="font-weight:800;text-align:center;font-size:13px;font-family:Arial,sans-serif;">
-                <td style="border:1px solid #0f2942;padding:7px 8px 11px 8px;color:#0f2942;">[ ${moitEsc(st.firmsCovered || 'غير مرصود')} ]</td>
-                <td style="border:1px solid #0f2942;padding:7px 8px 11px 8px;color:#9b1c1c;">[ ${violTotal} ]</td>
-                <td style="border:1px solid #0f2942;padding:7px 8px 11px 8px;color:#0f2942;">[ ${actTotal} ]</td>
+                <td style="border:1px solid #0f2942;padding:7px 8px 11px 8px;color:#0f2942;">[ ${moitEsc(st.firmsCovered==null||st.firmsCovered===''?'غير مرصود':st.firmsCovered)} ]</td>
+                <td style="border:1px solid #0f2942;padding:7px 8px 11px 8px;color:#9b1c1c;">[ ${moitEsc(violTotal)} ]</td>
+                <td style="border:1px solid #0f2942;padding:7px 8px 11px 8px;color:#0f2942;">[ ${moitEsc(actTotal)} ]</td>
               </tr>
             </table>
 
-            <table dir="rtl" style="width:100%;border-collapse:collapse;margin-bottom:8px;border:1.5px solid #0f2942;font-size:11.5px;line-height:1.5;">
+            <table class="pdf-notes" dir="rtl" style="width:100%;border-collapse:collapse;margin-bottom:8px;border:1.5px solid #0f2942;font-size:11.5px;line-height:1.5;">
               <tr>
                 <td style="background:#e6f4f1;font-weight:800;padding:6px 10px 10px 10px;border:1px solid #0f2942;color:#0f2942;">💡 أولاً: أبرز الملاحظات الميدانية والاحتياجات والتوصيات:</td>
               </tr>
@@ -5246,8 +5248,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 <th colspan="2" style="background:#0f2942;color:#ffffff;padding:6px 10px 10px 10px;text-align:center;">إعداد واعتماد التقرير الميداني</th>
               </tr>
               <tr style="background:#f4f8fb;font-weight:800;">
-                <td style="border:1px solid #0f2942;padding:10px 12px 14px 12px;width:50%;">👤 معد التقرير (المراقب الميداني):<br><span style="color:#0d6e6e;">الاسم: ${moitEsc(st.inspectorName || '................................................................')}</span></td>
-                <td style="border:1px solid #0f2942;padding:10px 12px 14px 12px;width:50%;">🏛️ مدير مكتب الصناعة والتجارة بالمديرية:<br><span style="color:#0d6e6e;">الاسم: ${moitEsc(st.directorName || '................................................................')}</span></td>
+                <td style="border:1px solid #0f2942;padding:10px 12px 14px 12px;width:50%;">👤 معد التقرير (المراقب الميداني):<br><span style="color:#0d6e6e;">الاسم: ${moitEsc(st.inspectorName || '................................................................')}</span>${st.inspectorTitle?`<br>${moitEsc(st.inspectorTitle)}`:''}</td>
+                <td style="border:1px solid #0f2942;padding:10px 12px 14px 12px;width:50%;">🏛️ مدير مكتب الصناعة والتجارة بالمديرية:<br><span style="color:#0d6e6e;">الاسم: ${moitEsc(st.directorName || '................................................................')}</span>${st.directorStamp?`<br>${moitEsc(st.directorStamp)}`:''}</td>
               </tr>
             </table>
           </div>`
@@ -5259,14 +5261,14 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const cardsHtml = evidencedRows.map((r, i) => {
             const imgs = r.photos.slice(0, 2);
             const gridCols = imgs.length === 2 ? 'repeat(2,minmax(0,1fr))' : '1fr';
-            const imgsHtml = imgs.map((src, pi) => `<img src="${MoitClosure.safeImageSrc(src)}" style="max-height:155px;width:100%;object-fit:contain;border-radius:4px;border:1px solid #cbd5e1;background:#ffffff;" alt="صورة ${pi + 1}" />`).join('');
+            const imgsHtml = imgs.map((src, pi) => `<img src="${MoitClosure.safeImageSrc(src)}" class="pdf-evidence-image" style="height:155px;min-height:155px;max-height:155px;width:100%;min-width:0;object-fit:contain;border-radius:4px;border:1px solid #cbd5e1;background:#ffffff;" alt="صورة ${pi + 1}" />`).join('');
             return `
-            <div style="border:1.5px solid #0f2942;border-radius:8px;overflow:hidden;background:#ffffff;display:flex;flex-direction:column;">
+            <div class="pdf-evidence-card" style="border:1.5px solid #0f2942;border-radius:8px;overflow:visible;background:#ffffff;display:flex;flex-direction:column;min-width:0;">
               <div style="background:#0f2942;color:#ffffff;padding:5px 10px 8px 10px;font-size:11px;font-weight:800;display:flex;justify-content:space-between;">
-                <span>مخالفة #${i + 1}: ${moitEsc(r.firm || 'منشأة مخالفة')}</span>
+                <span>مخالفة #${st.logRows.indexOf(r) + 1}: ${moitEsc(r.firm || 'منشأة مخالفة')}</span>
                 <span style="color:#f3d27a;">${imgs.length === 2 ? 'صورتان موثقتان' : 'صورة واحدة'}</span>
               </div>
-              <div style="padding:6px;background:#f8fafc;display:grid;grid-template-columns:${gridCols};gap:6px;align-items:center;">
+              <div class="pdf-evidence-images" style="padding:6px;background:#f8fafc;display:grid;grid-template-columns:${gridCols};grid-template-rows:155px;gap:6px;align-items:center;min-width:0;">
                 ${imgsHtml}
               </div>
               <div style="padding:6px 10px 9px 10px;font-size:10.5px;line-height:1.5;background:#f4f8fb;border-top:1px solid #cbd5e1;">
@@ -5277,7 +5279,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           pagesBlocks.push([
             `<div>
               ${sectionBanner('10', '📸', 'ملحق صور المخالفات الميدانية', 'توثيق مصور اختياري للمخالفات المضبوطة خلال النزول الميداني (بحد أقصى صورتان لكل مخالفة)', '#0f2942')}
-              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px;">
+              <div class="pdf-evidence-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px;">
                 ${cardsHtml}
               </div>
             </div>`
@@ -5763,8 +5765,399 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         showToast(`تم استخراج ملف الوورد المنسق (${fname}) بحجم A4`, '📝');
       });
 
-      function getA4ReportInnerHtml() {
-        return buildFourA4PagesArray().join('<div class="my-4 border-b-2 border-dashed border-slate-300 no-print"></div>');
+
+      // BEGIN V5472_PAGINATION — measure actual DOM, not a fixed number of pages.
+      // Single isolated stylesheet for measuring, capture, preview and print.
+      // In particular the application's @media(max-width:768px) table font
+      // override must never participate in report layout.
+      const DISTRICT_PDF_CSS = `
+        @page { size:A4 portrait; margin:0; }
+        *,*::before,*::after { box-sizing:border-box; }
+        html,body { margin:0; padding:0; width:794px; background:#fff; font:12px/1.4 Tahoma,Arial,'Noto Sans Arabic','DejaVu Sans',sans-serif; color:#1e293b; }
+        html { overflow:hidden; }
+        body { overflow:visible; }
+        .moit-pdf-host { width:794px; margin:0; padding:0; }
+        .moit-pdf-page { break-inside:avoid; page-break-inside:avoid; text-align:right; }
+        .moit-pdf-page,.moit-pdf-page [style*="Cairo"] { font-family:Tahoma,Arial,'Noto Sans Arabic','DejaVu Sans',sans-serif !important; }
+        table { border-collapse:collapse; border-spacing:0; text-indent:0; }
+        th,td { overflow-wrap:anywhere; word-break:normal; vertical-align:middle; }
+        img { display:inline-block; max-width:100%; vertical-align:middle; }
+        .pdf-print-toolbar { background:#0f2942; color:#fff; padding:10px 18px; display:flex; align-items:center; justify-content:space-between; }
+        .pdf-print-toolbar button { font:inherit; padding:8px 12px; cursor:pointer; }
+        @media print {
+          html,body { overflow:visible !important; width:100%; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+          .pdf-print-toolbar { display:none !important; }
+          /* 794 CSS px is 0.30px wider than exact A4 at 96dpi.
+             Uniform 0.9995 scale in native print only fits the physical sheet. */
+          .moit-pdf-page { zoom:0.9995; }
+        }
+      `;
+      function districtPdfDocument(pages='',toolbar=false){
+        return '<!doctype html><html lang="ar" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>تقرير النزول الميداني</title><style>'+DISTRICT_PDF_CSS+'</style></head><body>'+(toolbar?'<div class="pdf-print-toolbar" dir="rtl"><strong>مكتب وزارة الصناعة والتجارة / العاصمة عدن</strong><button type="button">طباعة التقرير الآن</button></div>':'')+'<main class="moit-pdf-host">'+pages+'</main></body></html>';
+      }
+      function createDistrictPdfFrame(parent=document.body,visible=false){
+        const frame=document.createElement('iframe');
+        frame.className='moit-pdf-frame';frame.title='معاينة تقرير النزول الميداني';frame.setAttribute('scrolling','no');
+        if(!visible)frame.setAttribute('aria-hidden','true');
+        Object.assign(frame.style,{display:'block',width:'794px',minWidth:'794px',maxWidth:'none',height:'1122px',border:'0',margin:'0',background:'#fff',...(visible?{}:{position:'fixed',left:'0',top:'0',zIndex:'-9999',pointerEvents:'none'})});
+        parent.appendChild(frame);
+        try{
+          const d=frame.contentDocument;if(!d)throw Error('PDF_FRAME_UNAVAILABLE');
+          d.open();d.write(districtPdfDocument());d.close();
+          const host=d.querySelector('.moit-pdf-host');if(!host)throw Error('PDF_FRAME_HOST_MISSING');
+          return {frame,host,dispose:()=>frame.remove()};
+        }catch(err){frame.remove();throw err}
+      }
+      async function settleDistrictPdfAssets(d,root=d){
+        if(d.fonts)await d.fonts.ready;
+        for(const img of root.querySelectorAll('img')){
+          if(!img.getAttribute('src'))throw Error('PDF_IMAGE_MISSING');
+          if(img.decode)await img.decode();
+          if(!img.naturalWidth||!img.naturalHeight)throw Error('PDF_IMAGE_INVALID');
+        }
+      }
+      function districtPdfCaptureSignature(page){
+        const base=page.getBoundingClientRect(),win=page.ownerDocument.defaultView;
+        return Array.from(page.querySelectorAll('*'),(n,i)=>{
+          const r=n.getBoundingClientRect(),c=win.getComputedStyle(n);
+          return {i,tag:n.tagName,row:n.closest('tr')?.className||'',rect:[r.left-base.left,r.top-base.top,r.width,r.height],style:[c.fontFamily,c.fontSize,c.fontWeight,c.lineHeight,c.boxSizing,c.direction,c.whiteSpace,c.borderCollapse]};
+        });
+      }
+      function compareDistrictPdfCapture(before,after){
+        if(before.length!==after.length)return {code:'node-count',before:before.length,after:after.length};
+        for(let i=0;i<before.length;i++){
+          const a=before[i],b=after[i];
+          if(a.tag!==b.tag||a.style.some((v,j)=>v!==b.style[j])||a.rect.some((v,j)=>Math.abs(v-b.rect[j])>1)){
+            return {code:'layout-drift',index:i,tag:a.tag,row:a.row,before:a,after:b};
+          }
+        }
+        return null;
+      }
+      async function captureDistrictPdfPage(page,index){
+        const d=page.ownerDocument,win=d.defaultView;
+        await settleDistrictPdfAssets(d,page);
+        const initial=districtPdfGeometry(page);
+        if(!initial.ok)throw Error('PDF_CAPTURE_OVERFLOW page='+index+' '+JSON.stringify(initial));
+        const before=districtPdfCaptureSignature(page);
+        let cloneValidated=false;
+        const canvas=await html2canvas(page,{
+          scale:2,useCORS:false,width:794,height:1122,windowWidth:win.innerWidth,windowHeight:win.innerHeight,
+          x:0,y:0,scrollX:0,scrollY:0,backgroundColor:'#fff',logging:false,
+          onclone:async (cloned,element)=>{
+            await settleDistrictPdfAssets(cloned,element);
+            const layout=districtPdfGeometry(element);
+            const drift=compareDistrictPdfCapture(before,districtPdfCaptureSignature(element));
+            if(!layout.ok||drift)throw Error('PDF_CLONE_MISMATCH page='+index+' '+JSON.stringify({layout,drift}));
+            cloneValidated=true;
+          }
+        });
+        if(!cloneValidated)throw Error('PDF_CLONE_NOT_VALIDATED page='+index);
+        if(canvas.width!==1588||canvas.height!==2244)throw Error('PDF_RASTER_DIMENSIONS page='+index);
+        return canvas;
+      }
+
+      // A4 layout has fixed, independent physical regions. Footer text and font
+      // reflow cannot reduce the already allocated body height.
+      function districtPdfGeometry(p,safety=20){
+        const head=p.children[0],body=p.children[1],foot=p.children[2],pr=p.getBoundingClientRect(),hr=head.getBoundingClientRect(),br=body.getBoundingClientRect(),fr=foot.getBoundingClientRect(),limit=Math.min(br.bottom,fr.top)-safety;
+        const bad=[];
+        const fail=(code,value)=>bad.push({code,value:Math.round(value*100)/100});
+        if(Math.abs(pr.width-794)>1||Math.abs(pr.height-1122)>1)fail('paper-size',pr.height);
+        if(Math.abs(br.height-912)>1)fail('body-size',br.height);
+        if(hr.bottom>br.top+1)fail('header-overlap',hr.bottom-br.top);
+        if(br.bottom>fr.top+1)fail('footer-overlap',br.bottom-fr.top);
+        if(fr.bottom>pr.bottom-1)fail('footer-outside',fr.bottom-pr.bottom);
+        if(body.scrollHeight>body.clientHeight+1)fail('body-scroll',body.scrollHeight-body.clientHeight);
+        for(const zone of [head,foot]){
+          if(zone.scrollHeight>zone.clientHeight+1)fail('chrome-scroll',zone.scrollHeight-zone.clientHeight);
+          const z=zone.getBoundingClientRect();
+          for(const n of zone.querySelectorAll('td,th,img,span')){const q=n.getBoundingClientRect();if(q.bottom>z.bottom+1||q.left<pr.left+20||q.right>pr.right-20)fail('chrome-descendant',q.bottom-z.bottom)}
+        }
+        for(const x of body.children){
+          const q=x.getBoundingClientRect();
+          if(q.bottom>limit||q.left<br.left-1||q.right>br.right+1||x.scrollWidth>x.clientWidth+2)fail('block-bounds',q.bottom-limit);
+          for(const n of x.querySelectorAll('tr,td,th,img')){const z=n.getBoundingClientRect();if(z.bottom>limit+1||z.left<br.left-1||z.right>br.right+1)fail('cell-bounds',z.bottom-limit)}
+        }
+        return {ok:bad.length===0,bad,bodyHeight:br.height,footerHeight:fr.height,headerHeight:hr.height};
+      }
+      function districtGasCell(g){
+        const notes=String(g.notes??''),status=String(g.status??'');
+        const meaningful=g.agent||g.loc||g.phone||(g.qty!=null&&g.qty!=='')||notes||(status&&status!=='صرف طبيعي');
+        return meaningful?[status,notes].filter(Boolean).join(' — '):'';
+      }
+      function validateDistrictPdfSource(source,state){
+        const all=[...FLOUR_ITEMS,...RICE_ITEMS,...SUGAR_ITEMS,...OIL_ITEMS,...MILK_ITEMS,...FISH1_ITEMS,...FISH2_ITEMS,...VEG_MEAT_ITEMS,...POULTRY_ITEMS,...FROZEN_POULTRY_ITEMS];
+        const shortIds=new Set([...FISH1_ITEMS,...FISH2_ITEMS,...VEG_MEAT_ITEMS,...POULTRY_ITEMS].map(x=>x.id));
+        const price=v=>v==null||String(v).trim()===''?'':fmtNum(v);
+        const norm=v=>String(v??'').replace(/\s+/g,' ').trim();
+        for(const item of all){
+          const nodes=source.querySelectorAll('.pdf-item-'+item.id);
+          if(nodes.length!==1)throw Error('PDF_SOURCE_ITEM '+item.id);
+          const td=nodes[0].closest('td'),cell=shortIds.has(item.id)?td.nextElementSibling:td.nextElementSibling?.nextElementSibling;
+          if(!cell||cell.textContent!==price(state.prices[item.id]))throw Error('PDF_SOURCE_PRICE '+item.id);
+          if(item.unit&&!shortIds.has(item.id)&&norm(td.nextElementSibling?.textContent)!==norm(item.unit))throw Error('PDF_SOURCE_UNIT '+item.id);
+        }
+        for(const [kind,rows,expected] of [
+          ['gas',state.gasRows,(r,i)=>[String(i+1),String(r.agent||''),String(r.loc||''),String(r.phone||''),price(r.qty),districtGasCell(r)]],
+          ['log',state.logRows,(r,i)=>[String(i+1),String(r.firm||''),String(r.type||''),String(r.proc||''),r.firm||r.type||r.proc||r.photos?.length||(r.status&&r.status!=='قيد المتابعة')?String(r.status||''):'☐ أُنجز   ☐ متابعة']],
+          ['seiz',state.seizRows,(r,i)=>[String(i+1),String(r.item||''),String(r.size||''),String(r.qty??''),r.item||r.firm||r.size||(r.qty!=null&&r.qty!=='')||r.date||(r.action&&r.action!=='تحريز')?String(r.action||''):'☐ تحريز   ☐ إتلاف',r.date?fmtDateDMY(r.date):'.... / .... / 2026',String(r.firm||'')]]
+        ]){
+          const actual=Array.from(source.querySelectorAll('.pdf-'+kind+'-record'));
+          if(actual.length!==rows.length)throw Error('PDF_SOURCE_RECORD_COUNT '+kind);
+          actual.forEach((row,i)=>{
+            const values=expected(rows[i],i);
+            if(!row.classList.contains('pdf-'+kind+'-'+i)||values.some((v,j)=>norm(row.cells[j]?.textContent)!==norm(v)))throw Error('PDF_SOURCE_RECORD '+kind+' '+i);
+          });
+        }
+        const evidence=state.logRows.reduce((n,r)=>n+(Array.isArray(r.photos)?Math.min(2,r.photos.length):0),0);
+        if(source.querySelectorAll('.pdf-evidence-grid img').length!==evidence)throw Error('PDF_SOURCE_EVIDENCE_COUNT');
+      }
+      async function paginateDistrictPdf(sourcePages, mount, safety=20, sourceState=null) {
+        const d=mount.ownerDocument, W=794,H=1122;
+        const source=d.createElement('div');source.innerHTML=MoitClosure.safeReportHtml(sourcePages.join(''),d);
+        if(sourceState)validateDistrictPdfSource(source,sourceState);
+        const originals=Array.from(source.children);
+        if(!originals.length)throw Error('PDF_EMPTY');
+        const catalog=Array.from(source.querySelectorAll('[class*="pdf-item-"]')).map(n=>n.className);
+        const expectedCatalog=[...FLOUR_ITEMS,...RICE_ITEMS,...SUGAR_ITEMS,...OIL_ITEMS,...MILK_ITEMS,...FISH1_ITEMS,...FISH2_ITEMS,...VEG_MEAT_ITEMS,...POULTRY_ITEMS,...FROZEN_POULTRY_ITEMS].map(x=>'pdf-item-'+x.id);
+        if(expectedCatalog.length!==81||catalog.length!==expectedCatalog.length||new Set(catalog).size!==catalog.length||expectedCatalog.some(k=>!catalog.includes(k)))throw Error('PDF_CATALOG_INCOMPLETE');
+        // Freeze typography and images before measuring. No modification of live form/root direction.
+        if(d.fonts){
+          // Resolve all used weights, including Arabic glyphs, before measuring.
+          const sample='العربية تقرير ميداني 0123456789';
+          await Promise.allSettled([400,600,700,800,900].map(w=>d.fonts.load(w+' 12px Tahoma, Arial, sans-serif',sample)));
+          await d.fonts.ready;
+        }
+        // Source decode is not clone decode: Firefox can defer decoding and
+        // intrinsic sizing of every newly inserted img. Reserve every image's
+        // physical box before measuring, independently of its load state.
+        await settleDistrictPdfAssets(d,source);
+        for(const img of source.querySelectorAll('img')){
+          if(img.classList.contains('pdf-evidence-image')){
+            Object.assign(img.style,{display:'block',height:'155px',minHeight:'155px',maxHeight:'155px',width:'100%',minWidth:'0',objectFit:'contain',flexShrink:'0'});
+          }else{
+            const height=56,width=Math.min(170,height*img.naturalWidth/img.naturalHeight);
+            Object.assign(img.style,{height:height+'px',width:width+'px',minWidth:width+'px',maxWidth:width+'px',objectFit:'contain'});
+          }
+          img.loading='eager';
+        }
+        const allRows=[],introSources=new Map();let serial=0;
+        // Give every original introduction field an identity independent of
+        // repeated headings and page boundaries.
+        let introSerial=0;
+        for(const intro of source.querySelectorAll('.pdf-intro')){
+          for(const field of Array.from(intro.children).slice(1)){
+            const id='pdf-intro-text-'+(++introSerial);
+            field.classList.add(id);introSources.set(id,field.textContent);
+          }
+        }
+        // Prefer whitespace boundaries. Only break a single oversized token
+        // when it cannot fit intact. Keep whitespace in the source ledger.
+        function breakCount(chars,pos,limit){
+          const remaining=chars.length-pos,k=Math.min(remaining,limit);
+          if(k>=remaining)return k;
+          for(let j=k;j>0;j--)if(/\s/u.test(chars[pos+j-1]))return j;
+          // If a word starts here and is longer than a page, make progress
+          // without splitting a base letter from its combining marks.
+          let j=k;while(j>1&&/\p{M}/u.test(chars[pos+j]||''))j--;
+          return j;
+        }
+        for(const tr of source.querySelectorAll('tr')){
+          if(tr.closest('.pdf-section-banner')||tr.closest('.a4-single-page')?.children[0].contains(tr))continue;
+          if(tr.querySelector('td')){const k='pdf-row-'+(++serial);tr.classList.add(k);allRows.push(tr)}
+        }
+        const evidenceCount=source.querySelectorAll('.pdf-evidence-grid img').length;
+        const header=originals[0].children[0],footer=originals[0].children[2],pages=[];
+        let page,body;
+        const clone=n=>n.cloneNode(true);
+        function newPage(){
+          page=originals[0].cloneNode(false);page.classList.add('moit-pdf-page');
+          Object.assign(page.style,{width:W+'px',height:H+'px',maxWidth:W+'px',minWidth:W+'px',maxHeight:H+'px',minHeight:H+'px',boxSizing:'border-box',padding:'18px 22px',margin:'0',overflow:'visible',display:'grid',gridTemplateRows:'110px 912px 64px',gridTemplateColumns:'minmax(0,1fr)',alignContent:'start',gap:'0',flexShrink:'0'});
+          const h=clone(header),f=clone(footer);
+          Object.assign(h.style,{boxSizing:'border-box',height:'110px',minHeight:'110px',maxHeight:'110px',margin:'0',overflow:'visible'});
+          Object.assign(f.style,{boxSizing:'border-box',height:'64px',minHeight:'64px',maxHeight:'64px',margin:'0',padding:'6px 0 4px',lineHeight:'16px',overflow:'visible'});
+          // Always reserve a distinct line for page numbers, from 1 to 1000+
+          // pages. No final label can cause footer wrapping to steal body space.
+          Object.assign(f.lastElementChild.style,{display:'block',whiteSpace:'nowrap',lineHeight:'16px'});
+          f.lastElementChild.textContent='صفحة 8888 من 8888';
+          body=d.createElement('div');body.className='pdf-page-body';Object.assign(body.style,{height:'912px',minHeight:'912px',maxHeight:'912px',boxSizing:'border-box',display:'flex',flexDirection:'column',justifyContent:'flex-start',gap:'12px',padding:'6px 0',overflow:'visible'});
+          page.append(h,body,f);mount.append(page);pages.push(page);
+        }
+        function fits(){return districtPdfGeometry(page,safety).ok}
+        function tryAdd(n){n.style.flexShrink='0';n.style.minWidth='0';n.style.overflowWrap='anywhere';body.append(n);if(fits())return true;n.remove();return false}
+        function addAtomic(n){if(tryAdd(n))return;if(body.children.length){newPage();if(tryAdd(n))return}throw Error('PDF_ATOMIC_OVERFLOW')}
+        async function addEvidenceAtomic(n){
+          // Do not measure an evidence card until its actual mounted images
+          // are decoded; no detached-node or speculative intrinsic dimensions.
+          Object.assign(n.style,{flexShrink:'0',minWidth:'0',overflowWrap:'anywhere'});
+          for(let attempt=0;attempt<2;attempt++){
+            const hadContent=body.children.length>0;
+            body.append(n);
+            await settleDistrictPdfAssets(d,page);
+            if(fits())return;
+            const layout=districtPdfGeometry(page,safety);
+            n.remove();
+            if(!hadContent)throw Error('PDF_EVIDENCE_CARD_OVERFLOW '+JSON.stringify(layout));
+            newPage();
+          }
+          throw Error('PDF_EVIDENCE_CARD_OVERFLOW');
+        }
+        function continuation(b){if(!b)return null;const n=clone(b);const td=n.querySelector('td:last-child');if(td){const suffix=d.createElement('span');suffix.textContent=' — تابع';td.append(suffix)}return n}
+        function wrap(banner,content){const x=d.createElement('div');if(banner)x.append(clone(banner));x.append(content);return x}
+        function makeTable(t,headers,rows){
+          const n=t.cloneNode(false);n.style.tableLayout='fixed';n.style.width='100%';n.style.overflowWrap='anywhere';
+          const cols=Array.from(t.children).filter(x=>x.tagName==='COLGROUP');cols.forEach(c=>n.append(clone(c)));
+          const widths=headers.at(-1)?.cells;
+          if(!cols.length&&widths&&Array.from(widths).every(c=>c.colSpan===1&&c.style.width)){
+            const cg=d.createElement('colgroup');for(const cell of widths){const c=d.createElement('col');c.style.width=cell.style.width;cg.append(c)}n.append(cg);
+          }
+          const tb=d.createElement('tbody');[...headers,...rows].forEach(r=>tb.append(clone(r)));n.append(tb);return n;
+        }
+        function rowKey(r){return Array.from(r.classList).find(c=>/^pdf-row-\d+$/.test(c))}
+        // Split only a row taller than a complete usable page. Preserve the exact
+        // text in each cell, keep catalog/row markers on its first fragment only.
+        function splitRow(row,make){
+          const cells=Array.from(row.cells),parts=cells.map(c=>Array.from(c.textContent)),offsets=parts.map(()=>0);
+          if(row.querySelector('img'))throw Error('PDF_OVERSIZED_IMAGE_ROW');
+          let first=true;
+          while(parts.some((a,i)=>offsets[i]<a.length)){
+            const max=Math.max(...parts.map((a,i)=>a.length-offsets[i]));let lo=1,hi=max,best=0;
+            function fragment(k){
+              const r=clone(row);
+              Array.from(r.cells).forEach((c,i)=>{
+                const remaining=parts[i].length-offsets[i],take=breakCount(parts[i],offsets[i],k);
+                if(first&&remaining<=k)return;
+                c.textContent=parts[i].slice(offsets[i],offsets[i]+take).join('');c.style.whiteSpace='pre-wrap';
+              });
+              if(!first){const key=rowKey(r);if(key){r.classList.remove(key);r.classList.add('pdf-cont-'+key)}for(const c of Array.from(r.classList))if(/^pdf-(gas|log|seiz)-(record|\d+)$/.test(c))r.classList.remove(c);for(const m of r.querySelectorAll('[class*="pdf-item-"]'))m.className=''}
+              return r;
+            }
+            if(!first||body.children.length)newPage();
+            while(lo<=hi){const mid=Math.floor((lo+hi)/2),n=make(fragment(mid));if(tryAdd(n)){best=mid;n.remove();lo=mid+1}else hi=mid-1}
+            if(!best)throw Error('PDF_ROW_OVERFLOW');
+            const r=fragment(best);
+            // Avoid losing item identity if an exceptionally long name is split.
+            if(first)for(const m of row.querySelectorAll('[class*="pdf-item-"]'))if(!r.querySelector('.'+m.className)){const marker=d.createElement('span');marker.className=m.className;r.cells[0].append(marker)}
+            if(!tryAdd(make(r)))throw Error('PDF_ROW_MEASURE_CHANGED');
+            parts.forEach((a,i)=>{offsets[i]+=breakCount(a,offsets[i],best)});first=false;
+          }
+        }
+        function addTable(t,banner){
+          const rows=Array.from(t.rows);let h=0;while(h<rows.length&&rows[h].cells.length&&Array.from(rows[h].cells).every(c=>c.tagName==='TH'))h++;
+          const headers=rows.slice(0,h),data=rows.slice(h);
+          if(t.classList.contains('pdf-notes')){
+            for(let i=0;i<data.length;i+=2){const pair=data.slice(i,i+2);if(pair.length<2){addAtomic(wrap(banner,makeTable(t,[],pair)));continue}
+              const make=r=>wrap(i?continuation(banner):banner,makeTable(t,[pair[0]],[r]));
+              const full=make(pair[1]);if(tryAdd(full))continue;if(body.children.length)newPage();if(tryAdd(full))continue;splitRow(pair[1],make);
+            }return;
+          }
+          if(!h||!data.length){addAtomic(wrap(banner,clone(t)));return}
+          let offset=0,part=0;
+          while(offset<data.length){
+            const active=part?continuation(banner):banner;
+            const make=rs=>wrap(active,makeTable(t,headers,rs));
+            // Keep a grand total with the final data row whenever possible.
+            const min=(offset+1<data.length&&data[offset+1].classList.contains('pdf-total'))?2:1;
+            let chosen=0,node=null;
+            for(let n=min;offset+n<=data.length;n++){
+              if(offset+n<data.length&&data[offset+n].classList.contains('pdf-total'))continue;
+              const candidate=make(data.slice(offset,offset+n));if(!tryAdd(candidate))break;
+              chosen=n;candidate.remove();
+            }
+            if(chosen){node=make(data.slice(offset,offset+chosen));if(!tryAdd(node))throw Error('PDF_LAYOUT_CHANGED');offset+=chosen;part++;if(offset<data.length)newPage();continue}
+            if(body.children.length){newPage();continue}
+            if(min===2){const one=make([data[offset]]);if(tryAdd(one)){offset++;part++;newPage();continue}}
+            splitRow(data[offset],r=>make([r]));offset++;part++;if(offset<data.length)newPage();
+          }
+        }
+        function addIntro(n){
+          if(tryAdd(clone(n)))return;
+          const title=n.firstElementChild,items=Array.from(n.children).slice(1);
+          for(const item of items){
+            let text=Array.from(item.textContent),pos=0;
+            while(pos<text.length){
+              const make=k=>{const x=n.cloneNode(false),h=clone(title),v=item.cloneNode(false);if(pos)h.append(' — تابع');v.textContent=text.slice(pos,pos+breakCount(text,pos,k)).join('');v.style.whiteSpace='pre-wrap';x.append(h,v);return x};
+              let lo=1,hi=text.length-pos,best=0;
+              while(lo<=hi){const k=Math.floor((lo+hi)/2),x=make(k);if(tryAdd(x)){x.remove();best=k;lo=k+1}else hi=k-1}
+              if(!best){if(body.children.length){newPage();continue}throw Error('PDF_TEXT_OVERFLOW')}
+              if(!tryAdd(make(best)))throw Error('PDF_TEXT_MEASURE_CHANGED');pos+=breakCount(text,pos,best);if(pos<text.length)newPage();
+            }
+          }
+        }
+        newPage();
+        for(const original of originals){
+          for(const block of Array.from(original.children[1].children)){
+            if(block.classList.contains('pdf-intro')){addIntro(block);continue}
+            const kids=Array.from(block.children),banner=kids[0]?.classList.contains('pdf-section-banner')?kids.shift():null;
+            if(block.tagName==='TABLE'){addAtomic(clone(block));continue}
+            if(kids.length&&kids.every(x=>x.tagName==='TABLE'||x.classList.contains('pdf-evidence-grid'))){
+              let first=true;
+              for(const k of kids){
+                const heading=first?banner:continuation(banner);
+                if(k.classList.contains('pdf-evidence-grid')){
+                  let idx=0;for(const card of k.children){const c=clone(card);c.style.width='100%';await addEvidenceAtomic(wrap(idx++?continuation(heading):heading,c))}
+                }else addTable(k,heading);
+                first=false;
+              }
+            }else addAtomic(clone(block));
+          }
+        }
+        if(pages.some(p=>!p.querySelector('.pdf-page-body').children.length))throw Error('PDF_EMPTY_PAGE');
+        // All mounted clones, not just the detached source, must settle.
+        await settleDistrictPdfAssets(d,mount);
+        const outRows=new Map(),outCatalog=new Map(),rowFragments=new Map(),introFragments=new Map();
+        for(let i=0;i<pages.length;i++){
+          const p=pages[i];page=p;body=p.children[1];
+          const f=p.lastElementChild.lastElementChild;f.textContent='صفحة '+(i+1)+' من '+pages.length;
+          p.style.pageBreakAfter=i===pages.length-1?'auto':'always';
+          const layout=districtPdfGeometry(p,safety);
+          if(!layout.ok){
+            const br=body.getBoundingClientRect();
+            const blocks=Array.from(body.children,n=>({sections:Array.from(n.querySelectorAll('.pdf-section-banner'),x=>Array.from(x.classList).find(c=>/^pdf-section-\d+$/.test(c))),rowCount:n.querySelectorAll('tr').length,images:Array.from(n.querySelectorAll('img'),img=>({loaded:img.complete,decoded:[img.naturalWidth,img.naturalHeight],box:[img.getBoundingClientRect().width,img.getBoundingClientRect().height]})),top:n.getBoundingClientRect().top-br.top,height:n.getBoundingClientRect().height}));
+            throw Error('PDF_FINAL_OVERFLOW page='+(i+1)+' '+JSON.stringify({layout,blocks}));
+          }
+          for(const r of p.querySelectorAll('tr')){
+            const k=rowKey(r),cont=Array.from(r.classList).find(c=>/^pdf-cont-pdf-row-\d+$/.test(c));
+            if(k)outRows.set(k,(outRows.get(k)||0)+1);
+            const id=k||cont?.slice(9);if(id){if(!rowFragments.has(id))rowFragments.set(id,[]);rowFragments.get(id).push(r)}
+          }
+          for(const m of p.querySelectorAll('[class*="pdf-item-"]'))outCatalog.set(m.className,(outCatalog.get(m.className)||0)+1);
+          for(const field of p.querySelectorAll('[class*="pdf-intro-text-"]')){
+            const id=Array.from(field.classList).find(c=>/^pdf-intro-text-\d+$/.test(c));
+            if(id)introFragments.set(id,(introFragments.get(id)||'')+field.textContent);
+          }
+        }
+        // Notes headings are repeated on split rows by design; all other source
+        // rows must be represented, and all catalog IDs must appear exactly once.
+        for(const original of allRows){
+          const k=rowKey(original),fragments=rowFragments.get(k)||[];
+          if(!outRows.has(k))throw Error('PDF_ROW_MISSING '+k);
+          const repeatedHeading=original.closest('.pdf-notes')&&original.rowIndex%2===0;
+          if(!repeatedHeading&&outRows.get(k)!==1)throw Error('PDF_ROW_DUPLICATE '+k);
+          const sourceCells=Array.from(original.cells,c=>c.textContent);
+          const rebuilt=sourceCells.map((_,j)=>(repeatedHeading?fragments.slice(0,1):fragments).map(r=>r.cells[j]?.textContent||'').join(''));
+          if(rebuilt.some((v,j)=>v!==sourceCells[j]))throw Error('PDF_ROW_CONTENT_MISMATCH '+k);
+        }
+        if(introFragments.size!==introSources.size||Array.from(introSources).some(([id,value])=>introFragments.get(id)!==value))throw Error('PDF_INTRO_CONTENT_MISMATCH');
+        if(outCatalog.size!==catalog.length||catalog.some(k=>outCatalog.get(k)!==1))throw Error('PDF_CATALOG_MISMATCH');
+        if(mount.querySelectorAll('.pdf-page-body img').length!==evidenceCount)throw Error('PDF_EVIDENCE_MISMATCH');
+        for(let i=1;i<=9;i++)if(!mount.querySelector('.pdf-section-'+String(i).padStart(2,'0')))throw Error('PDF_SECTION_MISSING '+i);
+        return pages.map(p=>p.outerHTML);
+      }
+      async function buildMeasuredDistrictPages(snapshot=null,mount=null){
+        const own=!mount,isolated=own?createDistrictPdfFrame():null,host=mount||isolated.host;
+        try{
+          if(!host.classList.contains('moit-pdf-host'))throw Error('PDF_NON_ISOLATED_HOST');
+          const input=snapshot||{state:collectFullFormState(false),totals:{gasTotal:document.getElementById('kpiGasTotal')?.textContent||'غير مرصود',violTotal:document.getElementById('kpiViolationsTotal')?.textContent||'غير مرصود',actTotal:document.getElementById('kpiActionsTotal')?.textContent||'غير مرصود'}};
+          const source=buildFourA4PagesArray(input);
+          host.replaceChildren();
+          // The fixed isolated layout replaces the previous margin escalation.
+          return await paginateDistrictPdf(source,host,20,input.state);
+        }finally{if(own)isolated.dispose()}
+      }
+      // END V5472_PAGINATION
+      async function getA4ReportInnerHtml() {
+        return (await buildMeasuredDistrictPages()).join('<div class="my-4 border-b-2 border-dashed border-slate-300 no-print"></div>');
       }
 
       // BEGIN V55_COMMITTED_PDF — only the immutable payload covered by a COMMITTED receipt.
@@ -5827,71 +6220,47 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           triggerBtn.disabled = true;
         }
 
-        const prevHtmlDir = document.documentElement.getAttribute('dir') || 'rtl';
-        let mountBox=null;
+        let isolated=null;
         try {
-        mountBox = document.createElement('div');
-        mountBox.setAttribute('dir', 'ltr');
-        mountBox.style.position = 'fixed';
-        mountBox.style.top = '0px';
-        mountBox.style.left = '0px';
-        mountBox.style.width = '794px';
-        mountBox.style.zIndex = '-9999';
-        mountBox.style.background = '#ffffff';
-        mountBox.style.overflow = 'visible';
-        document.body.appendChild(mountBox);
-          document.documentElement.setAttribute('dir', 'ltr');
-
-          const pagesHtml = buildFourA4PagesArray(snapshot);
-          const jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-
-          if (typeof html2canvas !== 'undefined' && jsPDFCtor) {
-            const pdf = new jsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-            for (let i = 0; i < pagesHtml.length; i++) {
-              mountBox.innerHTML = MoitClosure.safeReportHtml(pagesHtml[i],document);
-              const pageEl = mountBox.firstElementChild;
-              const canvas = await html2canvas(pageEl, {
-                scale: 2,
-                useCORS: true,
-                width: 794,
-                height: 1122,
-                windowWidth: 794,
-                windowHeight: 1122,
-                x: 0,
-                y: 0,
-                scrollX: 0,
-                scrollY: 0,
-                backgroundColor: '#ffffff',
-                logging: false
-              });
-              const imgData = canvas.toDataURL('image/jpeg', 0.98);
-              if (i > 0) pdf.addPage();
-              pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+          if(typeof html2canvas==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
+          const jsPDFCtor=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF;
+          if(!jsPDFCtor&&typeof html2pdf==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
+          isolated=createDistrictPdfFrame();
+          const mount=isolated.host;
+          const pagesHtml=await buildMeasuredDistrictPages(snapshot,mount);
+          // Detach and reuse the verified nodes, not a new serialization in the
+          // application's responsive document. Capture one page at a time.
+          const pages=Array.from(mount.children);
+          if(!pages.length||pages.length!==pagesHtml.length)throw Error('PDF_PAGE_PLAN_MISMATCH');
+          mount.replaceChildren();
+          let pdf=jsPDFCtor?new jsPDFCtor({orientation:'portrait',unit:'mm',format:'a4'}):null;
+          for(let i=0;i<pages.length;i++){
+            mount.replaceChildren(pages[i]);
+            const canvas=await captureDistrictPdfPage(pages[i],i+1);
+            if(!pdf){
+              // html2pdf is allowed only as a PDF constructor for an already
+              // validated raster, never as an independent HTML layout engine.
+              pdf=await html2pdf().set({margin:0,image:{type:'jpeg',quality:0.98},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(canvas,'canvas').toPdf().get('pdf');
+              if(!pdf||pdf.getNumberOfPages()!==1)throw Error('PDF_FALLBACK_PAGE_COUNT');
+            }else{
+              if(i>0)pdf.addPage();
+              pdf.addImage(canvas.toDataURL('image/jpeg',0.98),'JPEG',0,0,210,297);
             }
-            await pdf.save(fname,{returnPromise:true});
-            showToast(`تم طلب تنزيل ملف PDF (${fname})`, '📄');
-            return true;
-          } else if (typeof html2pdf !== 'undefined') {
-            mountBox.innerHTML = MoitClosure.safeReportHtml(pagesHtml.join(''),document);
-            const opt = {
-              margin: 0,
-              filename: fname,
-              image: { type: 'jpeg', quality: 0.98 },
-              html2canvas: { scale: 2, useCORS: true, width: 794, windowWidth: 794, x: 0, y: 0, scrollX: 0, scrollY: 0 },
-              jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-              pagebreak: { mode: ['css', 'legacy'] }
-            };
-            await html2pdf().set(opt).from(mountBox).save();
-            showToast(`تم طلب تنزيل ملف PDF (${fname})`, '📄');
-            return true;
           }
-          throw Error('PDF_ENGINE_UNAVAILABLE');
+          if(pdf.getNumberOfPages()!==pages.length)throw Error('PDF_OUTPUT_PAGE_COUNT');
+          const size=pdf.internal.pageSize;
+          if(Math.abs(size.getWidth()-210)>0.2||Math.abs(size.getHeight()-297)>0.2)throw Error('PDF_OUTPUT_PAGE_SIZE');
+          const bytes=pdf.output('arraybuffer');
+          if(!(bytes.byteLength>100&&new Uint8Array(bytes,0,5).join(',')==='37,80,68,70,45'))throw Error('PDF_OUTPUT_INVALID');
+          await pdf.save(fname,{returnPromise:true});
+          showToast(`تم طلب تنزيل ملف PDF (${fname})`, '📄');
+          return true;
         } catch (err) {
+          console.error('PDF_EXPORT_FAILED',String(err?.message||err));
           showToast(snapshot?'تعذر إنشاء PDF؛ التقرير المعتمد لا يحتاج إعادة إرسال':'تعذر إنشاء PDF، يمكنك استخدام الطباعة الرسمية', '⚠️');
           return false;
         } finally {
-          document.documentElement.setAttribute('dir', prevHtmlDir);
-          if (mountBox?.parentNode) mountBox.parentNode.removeChild(mountBox);
+          if(isolated)isolated.dispose();
           if (triggerBtn) {
             triggerBtn.innerHTML = origHtml;
             triggerBtn.disabled = originalDisabled;
@@ -5905,130 +6274,54 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       const printPreviewModal = document.getElementById('printPreviewModal');
       const printPreviewSheet = document.getElementById('printPreviewSheet');
 
-      function executeDirectPrint() {
-        document.body.classList.add('print-modal-open');
-        try {
-          window.focus();
-          window.print();
-        } catch (err) {}
+      let districtPreview=null,previewBuilding=false;
+      function closeDistrictPreview(){
+        if(districtPreview){districtPreview.dispose();districtPreview=null}
+        printPreviewModal.classList.add('hidden');printPreviewModal.classList.remove('flex');
+        document.body.classList.remove('print-modal-open');
       }
-
-      document.getElementById('printFormBtn').addEventListener('click', () => {
-        printPreviewSheet.innerHTML = MoitClosure.safeReportHtml(getA4ReportInnerHtml(),document);
-        printPreviewModal.classList.remove('hidden');
-        printPreviewModal.classList.add('flex');
-        document.body.classList.add('print-modal-open');
-        showToast('تم فتح معاينة الطباعة الرسمية بحجم A4 — اضغط «طباعة الآن» أو «تنزيل PDF»', '🖨️');
-        setTimeout(() => {
+      function executeDirectPrint() {
+        if(!districtPreview)return;
+        try{
+          const win=districtPreview.frame.contentWindow;
+          win.focus();win.print();
+        }catch(err){showToast('تعذرت الطباعة؛ استخدم تنزيل PDF', '⚠️')}
+      }
+      document.getElementById('printFormBtn').addEventListener('click', async () => {
+        if(previewBuilding)return;
+        previewBuilding=true;
+        try{
+          closeDistrictPreview();
+          printPreviewModal.classList.remove('hidden');printPreviewModal.classList.add('flex');
+          districtPreview=createDistrictPdfFrame(printPreviewSheet,true);
+          const pages=await buildMeasuredDistrictPages(null,districtPreview.host);
+          districtPreview.frame.style.height=(pages.length*1122)+'px';
+          await settleDistrictPdfAssets(districtPreview.host.ownerDocument,districtPreview.host);
+          if(Array.from(districtPreview.host.children).some(p=>!districtPdfGeometry(p).ok))throw Error('PDF_PREVIEW_OVERFLOW');
+          showToast('تم فتح معاينة الطباعة الرسمية بحجم A4', '🖨️');
           executeDirectPrint();
-        }, 300);
+        }catch(err){closeDistrictPreview();showToast('تعذر تجهيز صفحات التقرير كاملة؛ أعد المحاولة','⚠️')}
+        finally{previewBuilding=false}
       });
-
-      document.getElementById('triggerBrowserPrintBtn').addEventListener('click', () => {
-        executeDirectPrint();
-      });
-
+      document.getElementById('triggerBrowserPrintBtn').addEventListener('click', executeDirectPrint);
       document.getElementById('downloadPdfFromPrintModalBtn').addEventListener('click', () => {
         exportA4PdfFile(document.getElementById('downloadPdfFromPrintModalBtn'));
       });
-
-      document.getElementById('openStandalonePrintTabBtn').addEventListener('click', () => {
-        const st = collectFullFormState(false);
-        const pagesHtml = buildFourA4PagesArray().join('');
-        const fullHtml = `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>تقرير النزول الميداني - ${st.directorate || 'العاصمة عدن'}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    @page { size: A4 portrait; margin: 0; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 18px 0 36px 0;
-      background: #e2e8f0;
-      font-family: 'Cairo', 'Tahoma', 'Arial', sans-serif;
-      color: #1e293b;
-      direction: rtl;
-    }
-    .top-bar {
-      width: 794px;
-      max-width: 96%;
-      margin: 0 auto 14px auto;
-      background: #0f2942;
-      color: #ffffff;
-      padding: 10px 16px;
-      border-radius: 12px;
-      border: 1.5px solid #c59b27;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      box-shadow: 0 8px 20px rgba(15, 41, 66, 0.22);
-    }
-    .print-action-btn {
-      background: #0ea5e9;
-      color: #0f172a;
-      border: none;
-      border-radius: 10px;
-      padding: 7px 18px;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .print-action-btn:hover { background: #38bdf8; }
-    .a4-single-page {
-      width: 794px !important;
-      max-width: 96% !important;
-      margin: 0 auto 20px auto !important;
-      background: #ffffff !important;
-      box-shadow: 0 12px 30px rgba(15, 41, 66, 0.16);
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-    }
-    @media print {
-      body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-      .no-print { display: none !important; }
-      .a4-single-page {
-        width: 210mm !important;
-        max-width: 210mm !important;
-        height: 296mm !important;
-        max-height: 296mm !important;
-        padding: 9mm 10mm !important;
-        margin: 0 !important;
-        border: none !important;
-        border-radius: 0 !important;
-        box-shadow: none !important;
-        overflow: hidden !important;
-        page-break-inside: avoid !important;
-      }
-      .a4-single-page table { width: 100% !important; table-layout: fixed !important; }
-      .a4-single-page th, .a4-single-page td { padding-top: 3.5px !important; padding-bottom: 4.5px !important; font-size: 9pt !important; line-height: 1.25 !important; }
-    }
-  </style>
-</head>
-<body>
-  <div class="top-bar no-print">
-    <div style="font-size:13px;font-weight:800;">🏛️ مكتب وزارة الصناعة والتجارة / العاصمة عدن – معاينة الطباعة (A4)</div>
-    <button class="print-action-btn" onclick="window.print()">🖨️ طباعة التقرير الآن</button>
-  </div>
-  ${pagesHtml}
-  <script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script>
-</body>
-</html>`;
-        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener,noreferrer');
-        showToast('تم فتح التقرير في نافذة مستقلة بمقاس A4 منسق', '🌐');
+      document.getElementById('openStandalonePrintTabBtn').addEventListener('click', async () => {
+        const printTab=window.open('about:blank','_blank');
+        if(!printTab){showToast('يرجى السماح بفتح نافذة الطباعة','⚠️');return}
+        try{
+          const pages=(await buildMeasuredDistrictPages()).join('');
+          const d=printTab.document;
+          d.open();d.write(districtPdfDocument(pages,true));d.close();
+          try{printTab.opener=null}catch(_){}
+          await settleDistrictPdfAssets(d);
+          if(Array.from(d.querySelectorAll('.moit-pdf-page')).some(p=>!districtPdfGeometry(p).ok))throw Error('PDF_STANDALONE_OVERFLOW');
+          d.querySelector('.pdf-print-toolbar button').addEventListener('click',()=>printTab.print());
+          printTab.focus();printTab.print();
+        }catch(err){printTab.close();showToast('تعذر تجهيز صفحات التقرير كاملة','⚠️')}
       });
-
-      document.getElementById('closePrintModalBtn').addEventListener('click', () => {
-        printPreviewModal.classList.add('hidden');
-        printPreviewModal.classList.remove('flex');
-        document.body.classList.remove('print-modal-open');
-      });
+      document.getElementById('closePrintModalBtn').addEventListener('click', closeDistrictPreview);
 
       // CSV Export button
       document.getElementById('exportCsvBtn').addEventListener('click', () => {
