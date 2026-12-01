@@ -1,59 +1,64 @@
-/* MOIT v54.4.1: verified, isolated static generations. */
+/* MOIT v54.7.1: silent verified generations; no page reload or multi-tab vote. */
 'use strict';
-const BUILD='__MOIT_BUILD_ID__', GENERATED=!BUILD.startsWith('__MOIT_');
-const VERSION=GENERATED?BUILD:'v54.4.1-source', PREFIX='moit-aden-gh-', CACHE=PREFIX+VERSION;
+const BUILD='__MOIT_BUILD_ID__', GENERATED=/^[a-f0-9]{16}$/.test(BUILD);
+const PREFIX='moit-aden-gh-', META='moit-aden-update-meta-v2';
 const CORE=['index.html','ops.html','analytics-v54.js','hybrid-v54.js','closure-v54.js','auto-update-v54.js','ai-client-v54.7.js','manifest.json','manifest-ops.json','icon-192.png','icon-512.png'];
-const ROOT=new URL('./',self.registration.scope).pathname;
-const URLS=new Map(CORE.map(x=>[new URL(x,self.registration.scope).pathname,x]));
-const MANIFEST=new URL('moit-build.json',self.registration.scope);
-const load=url=>fetch(new Request(url,{cache:'no-store',credentials:'same-origin'}));
+const SCOPE=self.registration.scope, ROOT=new URL(SCOPE).pathname;
+const at=p=>new URL(p,SCOPE).href, paths=new Map(CORE.map(p=>[new URL(p,SCOPE).pathname,p]));
+const valid=id=>typeof id==='string'&&/^[a-f0-9]{16}$/.test(id);
+const marker=at('__moit_internal__/verified'), latest=at('__moit_internal__/latest');
+const pinKey=id=>at('__moit_internal__/pin/'+encodeURIComponent(id));
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
-async function installBuild(){
- let manifest=null;
- if(GENERATED){const r=await load(MANIFEST);if(!r.ok)throw Error('MANIFEST_HTTP');manifest=await r.json();if(manifest.id!==BUILD||!manifest.files||CORE.some(p=>!/^[a-f0-9]{64}$/.test(manifest.files[p]||'')))throw Error('MANIFEST_MISMATCH')}
- const cache=await caches.open(CACHE);
- try{
-  for(const path of CORE){const url=new URL(path,self.registration.scope),r=await load(url);if(!r.ok||r.type==='opaque')throw Error('CORE_HTTP '+path);
-   if(manifest&&hex(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer()))!==manifest.files[path])throw Error('CORE_HASH '+path);
-   await cache.put(url.href,r)}
-  if(GENERATED){const r=await load(MANIFEST);if(!r.ok||(await r.json()).id!==BUILD)throw Error('BUILD_CHANGED')}
- }catch(e){await caches.delete(CACHE);throw e}
+async function readJSON(cache,key){try{const r=await cache.match(key);return r?await r.json():null}catch(_){return null}}
+const json=o=>new Response(JSON.stringify(o),{headers:{'Content-Type':'application/json'}});
+async function load(p){const r=await fetch(new Request(at(p),{cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(8000)}));if(!r.ok||r.type==='opaque')throw Error('HTTP '+p);return r}
+async function manifest(){const m=await (await load('moit-build.json')).json();if(!valid(m.id)||!m.files||CORE.some(p=>!/^[a-f0-9]{64}$/.test(m.files[p]||'')))throw Error('MANIFEST');return m}
+async function complete(id){if(!valid(id)||!await caches.has(PREFIX+id))return false;const c=await caches.open(PREFIX+id);const m=await readJSON(c,marker);return m?.id===id&&(await Promise.all(CORE.map(p=>c.match(at(p))))).every(Boolean)}
+async function stage(m){
+ const c=await caches.open(PREFIX+m.id), old=await readJSON(c,marker);
+ if(old?.id===m.id&&CORE.every(p=>old.files?.[p]===m.files[p])&&await complete(m.id)){try{await c.put(marker,json({...old,at:Date.now()}))}catch(_){}return;}
+ // Download and verify before publishing any resources or the completion marker.
+ const responses=await Promise.all(CORE.map(async p=>{const r=await load(p);if(hex(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer()))!==m.files[p])throw Error('HASH '+p);return r}));
+ const end=await manifest();if(end.id!==m.id||CORE.some(p=>end.files[p]!==m.files[p]))throw Error('DEPLOY_CHANGED');
+ for(let i=0;i<CORE.length;i++)await c.put(at(CORE[i]),responses[i]);
+ await c.put(marker,json({id:m.id,files:m.files,at:Date.now()}));
 }
-self.addEventListener('install',e=>e.waitUntil(installBuild()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{
- const own=(await caches.keys()).filter(k=>k.startsWith(PREFIX)&&k!==CACHE);
- // Keep the immediately previous generation; never delete unrelated storage.
- await Promise.all(own.slice(0,-1).map(k=>caches.delete(k)));
+async function publish(id){const c=await caches.open(META);await c.put(latest,json({id}));}
+let serial=Promise.resolve();
+function ordered(fn){const p=serial.then(fn,fn);serial=p.catch(()=>{});return p}
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ if(!GENERATED)throw Error('BUILD_REQUIRED');const m=await manifest();if(m.id!==BUILD)throw Error('BUILD_CHANGED');await stage(m);await self.skipWaiting();
 })()));
-const list=async()=>(await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(c=>{try{const u=new URL(c.url);return u.origin===self.location.origin&&u.pathname.startsWith(ROOT)}catch(_){return false}});
-const same=(a,b)=>a.length===b.length&&a.every(x=>b.some(y=>y.id===x.id));
-let running=false,lastRound=-Infinity;
-function vote(client,type,round){return new Promise(resolve=>{
- const ch=new MessageChannel();let done=false;
- const finish=ok=>{if(done)return;done=true;clearTimeout(timer);ch.port1.close();resolve(ok)};
- const timer=setTimeout(()=>finish(false),4000);
- ch.port1.onmessage=e=>finish(e.data?.round===round&&e.data?.ok===true);
- try{client.postMessage({type,protocol:1,round},[ch.port2])}catch(_){finish(false)}
-})}
-async function activateIfSafe(source){
- if(running||Date.now()-lastRound<15000)return;running=true;lastRound=Date.now();let clients=[],round='';
- try{
-  clients=await list();if(!source||!clients.some(c=>c.id===source.id)||!clients.length)return;
-  round=VERSION+'-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-  const a=await Promise.all(clients.map(c=>vote(c,'MOIT_UPDATE_PREPARE',round)));
-  if(a.some(v=>!v)||!same(clients,await list()))return;
-  const b=await Promise.all(clients.map(c=>vote(c,'MOIT_UPDATE_COMMIT',round)));
-  if(b.some(v=>!v)||!same(clients,await list()))return;
-  await self.skipWaiting();round='';
- }finally{if(round)for(const c of clients)try{c.postMessage({type:'MOIT_UPDATE_ABORT',protocol:1,round})}catch(_){}running=false}
+// No client claim: existing pages continue; legacy pages already executing retain their own behavior.
+self.addEventListener('activate',e=>e.waitUntil(ordered(async()=>{if(await complete(BUILD)){try{await publish(BUILD)}catch(_){}}})));
+async function pin(id,build){if(id&&valid(build)){try{const c=await caches.open(META);await c.put(pinKey(id),json({id:build,at:Date.now()}))}catch(_){/* storage pressure: unknown clients veto cleanup */}}}
+async function navigate(p,id){
+ let selected=null;
+ try{const m=await manifest();await stage(m);selected=m.id;try{await publish(selected)}catch(_){}}catch(_){/* offline / incomplete deployment */}
+ if(!selected){try{const c=await caches.open(META),last=await readJSON(c,latest);if(await complete(last?.id))selected=last.id}catch(_){} }
+ if(!selected&&await complete(BUILD))selected=BUILD;
+ if(!selected)return Response.error();
+ await pin(id,selected);return (await caches.match(at(p),{cacheName:PREFIX+selected}))||Response.error();
 }
-self.addEventListener('message',e=>{if(e.data?.type==='MOIT_UPDATE_REQUEST'&&e.data.protocol===1)e.waitUntil(activateIfSafe(e.source))});
+// Retain every generation when any client is unknown (including legacy tabs).
+// A grace period protects just-created and just-closed navigation reservations.
+async function collect(){
+ if(self.registration.installing||self.registration.waiting)return;
+ const c=await caches.open(META),now=Date.now(),live=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+ const scoped=live.filter(x=>{try{const u=new URL(x.url);return u.origin===self.location.origin&&u.pathname.startsWith(ROOT)}catch(_){return false}});
+ const keep=new Set([BUILD,(await readJSON(c,latest))?.id]);
+ for(const client of scoped){const p=await readJSON(c,pinKey(client.id));if(!valid(p?.id))return;keep.add(p.id)}
+ for(const req of await c.keys()){if(!req.url.startsWith(at('__moit_internal__/pin/')))continue;const p=await readJSON(c,req);if(valid(p?.id)&&now-p.at<600000)keep.add(p.id);else if(!scoped.some(x=>pinKey(x.id)===req.url))await c.delete(req)}
+ // Do not remove any cache while another client has appeared since the census.
+ const again=await self.clients.matchAll({type:'window',includeUncontrolled:true});if(again.some(x=>!live.some(y=>x.id===y.id)))return;
+ for(const k of await caches.keys()){const id=k.startsWith(PREFIX)?k.slice(PREFIX.length):'';if(!valid(id)||keep.has(id)||self.registration.installing||self.registration.waiting)continue;const m=await readJSON(await caches.open(k),marker);if(m?.id===id&&Number.isFinite(m.at)&&now-m.at>600000)await caches.delete(k)}
+}
+let lastGC=0;
+self.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='MOIT_BUILD_PIN'||!valid(d.build)||!e.source?.id)return;e.waitUntil(ordered(async()=>{await pin(e.source.id,d.build);if(Date.now()-lastGC>60000){lastGC=Date.now();try{await collect()}catch(_){}}}))});
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;
- const path=u.pathname===ROOT?new URL('index.html',self.registration.scope).pathname:u.pathname;
- if(!URLS.has(path))return;
- let cacheName=CACHE;
- if(u.search){const id=u.searchParams.get('moit_build');if(Array.from(u.searchParams).length===1&&id&&/^[a-f0-9]{16}$/.test(id)&&path.endsWith('.js'))cacheName=PREFIX+id;else if(e.request.mode!=='navigate')return}
- const key=new URL(URLS.get(path),self.registration.scope).href;
- e.respondWith(caches.match(key,{cacheName}).then(r=>r||Response.error()));
+ const p=paths.get(u.pathname===ROOT?new URL('index.html',SCOPE).pathname:u.pathname);if(!p)return;
+ if(e.request.mode==='navigate'&&(p==='index.html'||p==='ops.html')){e.respondWith(ordered(()=>navigate(p,e.resultingClientId)));return}
+ const id=u.searchParams.get('moit_build');if(u.search&&(!valid(id)||Array.from(u.searchParams).length!==1||!p.endsWith('.js')))return;
+ e.respondWith((async()=>{let build=id;if(!build){try{const c=await caches.open(META);build=(await readJSON(c,pinKey(e.clientId)))?.id}catch(_){} }build=valid(build)?build:BUILD;return (await caches.match(at(p),{cacheName:PREFIX+build}))||Response.error()})());
 });
