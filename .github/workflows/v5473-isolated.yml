@@ -1,0 +1,74 @@
+name: v54.7.3 PDF experience and history acceptance
+on:
+  push:
+    branches: [fix/v54.7.3-pdf-experience-history]
+    paths: ['.github/workflows/v5473-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Full regression and hosting build
+        run: |
+          set -o pipefail
+          bash prepare-hosting.sh | tee v5473-build.log
+      - name: Install pinned real-browser and PDF dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0
+          npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      # Preserve prior PDF and UI gates; distinguish explicit history reads from unrelated startup reads with strict write rejection.
+      - name: Real A4 export and complete data validation
+        run: |
+          set -o pipefail
+          node tests/smart-pdf-browser.cjs | tee v5473-pdf.log
+      - name: Existing real frontend and PDF regression
+        run: |
+          set -o pipefail
+          node tests/phase3-release-browser.cjs | tee v5473-regression.log
+      - name: Real silent-update regression
+        run: |
+          set -o pipefail
+          node tests/silent-update-browser.cjs | tee v5473-update.log
+      - name: Package exact tested public frontend
+        run: |
+          set -euo pipefail
+          mkdir -p release-package
+          git archive HEAD | tar -x -C release-package
+          cp -a hosting-dist release-package/
+          mkdir -p release-package/acceptance
+          cp pdf-acceptance/results.json v5473-build.log v5473-pdf.log v5473-regression.log v5473-update.log release-package/acceptance/
+          printf 'commit=%s\n' "$(git rev-parse HEAD)" > release-package/acceptance/provenance.txt
+          node -e 'console.log("build="+require("./hosting-dist/moit-build.json").id)' >> release-package/acceptance/provenance.txt
+          printf '%s\n' 'Public frontend package; private Apps Script is unchanged and not included. Production approval and visual review are separate gates.' >> release-package/acceptance/provenance.txt
+          (cd release-package && zip -q -r ../MOIT_Aden_v54.7.3_Public_RC.zip .)
+          unzip -tq MOIT_Aden_v54.7.3_Public_RC.zip
+          sha256sum MOIT_Aden_v54.7.3_Public_RC.zip | tee MOIT_Aden_v54.7.3_Public_RC.sha256
+      - name: Upload tested public package
+        uses: actions/upload-artifact@v4
+        with:
+          name: v5473-tested-public-package
+          path: |
+            MOIT_Aden_v54.7.3_Public_RC.zip
+            MOIT_Aden_v54.7.3_Public_RC.sha256
+          retention-days: 7
+          if-no-files-found: error
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v5473-isolated-pdf-evidence
+          path: |
+            v5473-*.log
+            pdf-acceptance/
+            hosting-dist/
+          retention-days: 7
+          if-no-files-found: warn

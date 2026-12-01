@@ -1097,6 +1097,31 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       #dirTabsTrack input { max-width: 100%; }
     }
   </style>
+<style id="moit-pdf-experience-css">
+  .moit-pdf-render-enclosure {position:fixed!important;inset:0 auto auto 0!important;width:0!important;height:0!important;overflow:hidden!important;contain:strict!important;pointer-events:none!important;z-index:-9999!important;margin:0!important;padding:0!important;border:0!important;}
+  #moitPdfProgress {position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:hidden;overscroll-behavior:contain;touch-action:none;padding:16px;box-sizing:border-box;background:rgba(5,15,30,.93);direction:rtl;color:#eaf4ff;font-family:Cairo,Tahoma,Arial,sans-serif;isolation:isolate;}
+  #moitPdfProgress * {box-sizing:border-box}
+  #moitPdfProgress .mp-card {width:min(100%,420px);max-height:100%;overflow:auto;text-align:center;padding:clamp(16px,4vw,28px);border:1px solid #b99448;border-radius:24px;background:radial-gradient(ellipse at 50% 0%,#193853,#0b1d33 62%);box-shadow:0 20px 64px #0006;color:#f1f5f9;}
+  #moitPdfProgress .mp-kicker {font:700 10px/1.6 Arial,sans-serif;letter-spacing:3px;color:#e4c47d;direction:ltr}
+  #moitPdfProgress .mp-orbit {position:relative;width:116px;height:116px;margin:16px auto;color:#e4c47d;display:grid;place-items:center;}
+  #moitPdfProgress .mp-orbit:before,#moitPdfProgress .mp-orbit:after {content:'';position:absolute;inset:0;border:1px solid #50d7ec70;border-top:3px solid #64e3f4;border-radius:50%;animation:mp-spin 2s linear infinite;pointer-events:none;}
+  #moitPdfProgress .mp-orbit:after {inset:10px;border:1px dashed #c59b27;border-bottom:2px solid #ebca77;animation:mp-spin 3s linear infinite reverse;}
+  #moitPdfProgress svg {width:54px;height:66px;filter:drop-shadow(0 0 8px #58d9e755);}
+  #moitPdfProgress .mp-title {font-size:18px;font-weight:900;color:#fff;margin:5px 0;}
+  #moitPdfProgress .mp-stage {font-size:13px;font-weight:700;color:#b9dce8;min-height:2.8em;display:grid;place-items:center;}
+  #moitPdfProgress .mp-track {height:8px;background:#253c52;border-radius:99px;overflow:hidden;margin:10px 0;}
+  #moitPdfProgress .mp-bar {height:100%;width:0;background:linear-gradient(90deg,#c59b27,#69e6f4);border-radius:inherit;transition:width .15s linear;}
+  #moitPdfProgress .mp-track[data-pending] .mp-bar {width:35%;animation:mp-scan 1.4s ease-in-out infinite alternate;}
+  #moitPdfProgress .mp-count {font:700 12px/1.5 Cairo,Tahoma,sans-serif;color:#e6c878;min-height:1.5em;}
+  #moitPdfProgress[data-complete] .mp-orbit:before,#moitPdfProgress[data-complete] .mp-orbit:after {animation:none;border-color:#64df9e;}
+  #moitPdfProgress[data-complete] .mp-bar {background:#64df9e;}
+  #moitPdfProgress[data-complete] .mp-title {color:#8df0b6;}
+  #moitPdfProgress .mp-note {font-size:11px;color:#a7b9cc;line-height:1.7;margin-top:12px;}
+  @keyframes mp-spin {to {transform:rotate(360deg)}}
+  @keyframes mp-scan {to {transform:translateX(-185%)}}
+  @media(prefers-reduced-motion:reduce){#moitPdfProgress * ,#moitPdfProgress *:before,#moitPdfProgress *:after{animation:none!important;transition:none!important}}
+  @media print{#moitPdfProgress,.moit-pdf-render-enclosure{display:none!important}}
+</style>
 </head>
 <body class="min-h-screen pb-12">
 
@@ -3312,6 +3337,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       if (typeof updateDirHudTelemetry === 'function') updateDirHudTelemetry();
     }
 
+    // Single lexical bridge: history viewer is outside initApp; PDF state stays private.
+    let districtHistoryPdfExport=null;
     function initApp() {
       if (!window.__PRISTINE_HTML__) {
         window.__PRISTINE_HTML__ = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
@@ -4990,11 +5017,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               <td style="padding:5px 10px 9px 10px;border:1px solid #94a3b8;font-weight:700;">البيع: <b style="font-family:Arial,sans-serif;color:#0f2942;">${moitEsc(st.sarSell || '..........')}</b> &nbsp;|&nbsp; الشراء: <b style="font-family:Arial,sans-serif;color:#0f2942;">${moitEsc(st.sarBuy || '..........')}</b></td>
             </tr>
           </table>`,
-          ...((st.visitAreas || st.visitIntro || st.visitActivities) ? [`<div class="pdf-intro" dir="rtl" style="border:1.5px solid #0d6e6e;border-right:5px solid #0d6e6e;border-radius:6px;background:#f0fdfa;padding:7px 10px;font-size:11px;line-height:1.55;color:#0f2942;">
+          ...((st.visitAreas || st.visitIntro || st.visitActivities || st.archiveNotice) ? [`<div class="pdf-intro" dir="rtl" style="border:1.5px solid #0d6e6e;border-right:5px solid #0d6e6e;border-radius:6px;background:#f0fdfa;padding:7px 10px;font-size:11px;line-height:1.55;color:#0f2942;">
             <div style="font-weight:900;color:#0d6e6e;margin-bottom:3px;">📝 مقدمة نزول اليوم ومناطق الاستهداف الميداني</div>
             ${st.visitAreas ? `<div><b>📍 مناطق النزول:</b> ${moitEsc(st.visitAreas)}</div>` : ''}
             ${st.visitActivities ? `<div><b>الأنشطة:</b> ${moitEsc(st.visitActivities)}</div>` : ''}
             ${st.visitIntro ? `<div style="margin-top:2px;white-space:pre-wrap;">${moitEsc(st.visitIntro)}</div>` : ''}
+            ${st.archiveNotice ? `<div style="color:#92400e;font-weight:700;white-space:pre-wrap;">${moitEsc(st.archiveNotice)}</div>` : ''}
           </div>`] : []),
           `<div>
             ${sectionBanner('01', '🧺', 'أسعار السلع الأساسية والاستراتيجية', 'رصد أسعار البيع للمستهلك بالريال اليمني', '#0d6e6e')}
@@ -5798,15 +5826,23 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       function createDistrictPdfFrame(parent=document.body,visible=false){
         const frame=document.createElement('iframe');
         frame.className='moit-pdf-frame';frame.title='معاينة تقرير النزول الميداني';frame.setAttribute('scrolling','no');
-        if(!visible)frame.setAttribute('aria-hidden','true');
-        Object.assign(frame.style,{display:'block',width:'794px',minWidth:'794px',maxWidth:'none',height:'1122px',border:'0',margin:'0',background:'#fff',...(visible?{}:{position:'fixed',left:'0',top:'0',zIndex:'-9999',pointerEvents:'none'})});
-        parent.appendChild(frame);
+        let enclosure=null;
+        if(!visible){
+          frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
+          enclosure=document.createElement('div');enclosure.className='moit-pdf-render-enclosure';
+          enclosure.setAttribute('aria-hidden','true');
+          Object.assign(enclosure.style,{position:'fixed',left:'0',top:'0',width:'0',height:'0',overflow:'hidden',contain:'strict',pointerEvents:'none',zIndex:'-9999'});
+          parent.appendChild(enclosure);
+        }
+        Object.assign(frame.style,{display:'block',width:'794px',minWidth:'794px',maxWidth:'none',height:'1122px',border:'0',margin:'0',background:'#fff',...(visible?{}:{position:'absolute',left:'0',top:'0',pointerEvents:'none'})});
+        const dispose=()=>{if(enclosure)enclosure.remove();else frame.remove()};
         try{
+          (enclosure||parent).appendChild(frame);
           const d=frame.contentDocument;if(!d)throw Error('PDF_FRAME_UNAVAILABLE');
           d.open();d.write(districtPdfDocument());d.close();
           const host=d.querySelector('.moit-pdf-host');if(!host)throw Error('PDF_FRAME_HOST_MISSING');
-          return {frame,host,dispose:()=>frame.remove()};
-        }catch(err){frame.remove();throw err}
+          return {frame,host,dispose};
+        }catch(err){dispose();throw err}
       }
       async function settleDistrictPdfAssets(d,root=d){
         if(d.fonts)await d.fonts.ready;
@@ -6155,6 +6191,96 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           return await paginateDistrictPdf(source,host,20,input.state);
         }finally{if(own)isolated.dispose()}
       }
+
+      // PDF_EXPERIENCE: no timers inventing percentages, no global style/dir changes.
+      function beginDistrictPdfProgress(snapshot){
+        const el=document.createElement('div');
+        el.id='moitPdfProgress';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.setAttribute('aria-atomic','false');el.tabIndex=-1;
+        el.innerHTML='<div class="mp-card"><div class="mp-kicker">MOIT • DIGITAL REPORT</div><div class="mp-orbit" aria-hidden="true"><svg viewBox="0 0 54 66" fill="none"><path d="M10 3H33L49 19V59Q49 63 45 63H10Q5 63 5 58V8Q5 3 10 3Z" fill="#153651" stroke="#e4c47d" stroke-width="2"/><path d="M33 3V19H49M14 29H40M14 36H40M14 43H33" stroke="#69e6f4" stroke-width="2" stroke-linecap="round"/><text x="27" y="55" font-family="Arial" font-size="9" font-weight="bold" text-anchor="middle" fill="#e4c47d">PDF</text></svg></div><div class="mp-title">جارٍ تجهيز التقرير الرسمي</div><div class="mp-stage"></div><div class="mp-track" role="progressbar" aria-label="الصفحات المجهزة" aria-valuemin="0" aria-valuemax="100" data-pending><div class="mp-bar"></div></div><div class="mp-count"></div><div class="mp-note">يرجى عدم إغلاق الصفحة حتى انتهاء تجهيز الملف.</div></div>';
+        const stage=el.querySelector('.mp-stage'),track=el.querySelector('.mp-track'),bar=el.querySelector('.mp-bar'),count=el.querySelector('.mp-count'),note=el.querySelector('.mp-note');
+        const prevFocus=document.activeElement;
+        const stopKey=e=>{if(e.key==='Tab'||e.key==='Enter'||e.key===' '||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation()}};
+        const stopScroll=e=>e.preventDefault();
+        let closed=false;
+        if(snapshot?.archive)note.textContent='نسخة من سجل الرفع السابق — دون إعادة إرسال أو تعديل النموذج.';
+        else if(snapshot)note.textContent='تم اعتماد التقرير سحابيًا؛ يجري الآن تجهيز نسخة PDF.';
+        function update(message,done=null,total=null){
+          if(closed)return;
+          stage.textContent=message;
+          if(Number.isInteger(done)&&Number.isInteger(total)&&total>0&&done>=0&&done<=total){
+            const percent=Math.floor(done*100/total);
+            track.removeAttribute('data-pending');track.setAttribute('aria-valuenow',String(percent));
+            bar.style.width=percent+'%';count.textContent='الصفحات المجهزة: '+done+' من '+total+' — '+percent+'%';
+          }else{
+            track.setAttribute('data-pending','');track.removeAttribute('aria-valuenow');bar.style.width='';count.textContent='جارٍ المعالجة';
+          }
+        }
+        function close(){
+          if(closed)return;closed=true;
+          document.removeEventListener('keydown',stopKey,true);
+          el.removeEventListener('wheel',stopScroll);el.removeEventListener('touchmove',stopScroll);
+          const focused=document.activeElement===el||el.contains(document.activeElement);
+          el.remove();
+          if(focused&&prevFocus?.isConnected){try{prevFocus.focus({preventScroll:true})}catch(_){}}
+        }
+        try{
+          document.body.appendChild(el);
+          document.addEventListener('keydown',stopKey,true);
+          el.addEventListener('wheel',stopScroll,{passive:false});
+          el.addEventListener('touchmove',stopScroll,{passive:false});
+          update('جارٍ تنظيم محتويات التقرير والتحقق من البيانات');
+          try{el.focus({preventScroll:true})}catch(_){}
+          return {update,close,success(done,total){el.setAttribute('data-complete','');el.querySelector('.mp-title').textContent='تم تجهيز التقرير';update('تم طلب تنزيل التقرير بنجاح',done,total)}};
+        }catch(err){close();throw err}
+      }
+      function districtPdfPaint(){
+        // Yield to the browser compositor before synchronous layout work.
+        // Bounded fallback for a background tab; never used as progress.
+        return new Promise(resolve=>{
+          let finished=false,timer=0,raf=0;
+          const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);if(raf)cancelAnimationFrame(raf);resolve()};
+          timer=setTimeout(finish,100);
+          if(typeof requestAnimationFrame==='function')raf=requestAnimationFrame(()=>{raf=requestAnimationFrame(finish)});
+        });
+      }
+      // Archive data must never be routed through a fabricated COMMITTED receipt.
+      function archivedDistrictPdfSnapshot(rec,evidence){
+        if(!rec||!rec.directorate||!/^\d{4}-\d{2}-\d{2}$/.test(rec.visitDate||''))throw Error('PDF_ARCHIVE_SCOPE');
+        const asText=v=>v==null?'':String(v);
+        function structured(v,fallback,kind){
+          if(v==null||v==='')return fallback;
+          const value=typeof v==='string'?JSON.parse(v):v;
+          if(kind==='array'?!Array.isArray(value):(!value||typeof value!=='object'||Array.isArray(value)))throw Error('PDF_ARCHIVE_DATA');
+          return JSON.parse(JSON.stringify(value));
+        }
+        const extra=structured(rec.extraDataJson??rec.extraData,{},'object'),state={};
+        const map=v=>Object.fromEntries(Object.entries(structured(v,{},'object')).map(([k,x])=>[k,asText(x)]));
+        for(const k of ['directorate','visitDate','usdSell','usdBuy','sarSell','sarBuy','violatingFirms','firmsCovered','supplyStatus','notes','visitIntro','visitAreas','visitActivities','inspectorName','directorName','gasStation'])state[k]=asText(rec[k]);
+        for(const k of ['supplyDetails','inspectorTitle','directorStamp'])state[k]=asText(extra[k]);
+        state.prices=map(rec.archiveRawPrices??rec.prices);state.violations=map(extra.violations??rec.violations);state.actions=map(extra.actions??rec.actions);
+        state.poultryWeights=map(extra.poultryWeights);state.poultryStatus=map(extra.poultryStatus);
+        state.gasRows=structured(rec.gasRows,[],'array');state.seizRows=structured(extra.seizRows,[],'array');
+        const matched=structured(evidence,[],'array').filter(e=>e.directorate===rec.directorate&&e.visitDate===rec.visitDate&&(!rec.reportId||!e.reportId||String(e.reportId)===String(rec.reportId))&&(!rec.revision||!e.reportRevision||Number(e.reportRevision)===Number(rec.revision)));
+        const saved=rec.logRows??extra.logRows;
+        state.logRows=saved==null?matched:structured(saved,[],'array');
+        let external=0;
+        state.logRows=state.logRows.map(row=>{
+          const refs=(Array.isArray(row.photos)&&row.photos.length?row.photos:[row.photo1,row.photo2]).filter(Boolean);
+          const photos=refs.filter(x=>MoitClosure.safeImageSrc(x)).slice(0,2);
+          external+=refs.filter(x=>!MoitClosure.safeImageSrc(x)).length;
+          return {...row,photos};
+        });
+        // Archive backend exposes Drive links rather than image bytes. Do not
+        // fetch protected media or misrepresent it as embedded evidence.
+        const notices=[];
+        if(!extra.violations&&!rec.violations||!extra.actions&&!rec.actions)notices.push('بعض تفاصيل العدادات غير متاحة في السجل التاريخي؛ الإجماليات كما حُفظت.');
+        if(rec.gasRows==null||rec.gasRows==='')notices.push('تفاصيل توزيع الغاز غير متاحة في السجل.');
+        if(saved==null&&!matched.length)notices.push('لا توجد تفاصيل مخالفات مسترجعة من سجل الأدلة.');
+        if(external||matched.some(e=>e.photo1||e.photo2))notices.push('صور الأدلة المحفوظة كرابط في Google Drive غير مضمنة في هذه النسخة؛ تُراجع من سجل الأدلة.');
+        state.archiveNotice='نسخة مستخرجة من سجل الرفع السابق.'+(notices.length?' '+notices.join(' '):'');
+        const total=v=>v==null||String(v).trim()===''?'غير مرصود':String(v);
+        return {archive:true,state,totals:{gasTotal:total(rec.gasTotal),violTotal:total(rec.violTotal??rec.violationsTotal),actTotal:total(rec.actTotal??rec.actionsTotal)},revision:rec.revision};
+      }
       // END V5472_PAGINATION
       async function getA4ReportInnerHtml() {
         return (await buildMeasuredDistrictPages()).join('<div class="my-4 border-b-2 border-dashed border-slate-300 no-print"></div>');
@@ -6215,13 +6341,14 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         pdfExportInFlight=true;
         const origHtml = triggerBtn ? triggerBtn.innerHTML : '';
         const originalDisabled=triggerBtn?.disabled===true;
-        if (triggerBtn) {
-          triggerBtn.innerHTML = '<span>⏳</span><span>جارٍ تجهيز التقرير PDF...</span>';
-          triggerBtn.disabled = true;
-        }
+        if (triggerBtn) triggerBtn.disabled = true; // Preserve the button's geometry; overlay owns progress.
 
-        let isolated=null;
+        let isolated=null,progress=null;
         try {
+          // Visual enhancement is non-essential: failure to mount it must not
+          // turn a valid report into a failed download.
+          try{progress=beginDistrictPdfProgress(snapshot)}catch(_){}
+          if(progress)await districtPdfPaint();
           if(typeof html2canvas==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
           const jsPDFCtor=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF;
           if(!jsPDFCtor&&typeof html2pdf==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
@@ -6233,8 +6360,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const pages=Array.from(mount.children);
           if(!pages.length||pages.length!==pagesHtml.length)throw Error('PDF_PAGE_PLAN_MISMATCH');
           mount.replaceChildren();
+          progress?.update('جارٍ معالجة صفحات التقرير',0,pages.length);
+          if(progress)await districtPdfPaint();
           let pdf=jsPDFCtor?new jsPDFCtor({orientation:'portrait',unit:'mm',format:'a4'}):null;
           for(let i=0;i<pages.length;i++){
+            progress?.update('معالجة الصفحة '+(i+1)+' من '+pages.length,i,pages.length);
             mount.replaceChildren(pages[i]);
             const canvas=await captureDistrictPdfPage(pages[i],i+1);
             if(!pdf){
@@ -6246,21 +6376,27 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               if(i>0)pdf.addPage();
               pdf.addImage(canvas.toDataURL('image/jpeg',0.98),'JPEG',0,0,210,297);
             }
+            progress?.update('تم تجهيز الصفحة '+(i+1),i+1,pages.length);
           }
+          progress?.update('جارٍ التحقق من الملف وتجميعه',pages.length,pages.length);
+          if(progress)await districtPdfPaint();
           if(pdf.getNumberOfPages()!==pages.length)throw Error('PDF_OUTPUT_PAGE_COUNT');
           const size=pdf.internal.pageSize;
           if(Math.abs(size.getWidth()-210)>0.2||Math.abs(size.getHeight()-297)>0.2)throw Error('PDF_OUTPUT_PAGE_SIZE');
           const bytes=pdf.output('arraybuffer');
           if(!(bytes.byteLength>100&&new Uint8Array(bytes,0,5).join(',')==='37,80,68,70,45'))throw Error('PDF_OUTPUT_INVALID');
           await pdf.save(fname,{returnPromise:true});
+          progress?.success(pages.length,pages.length);
+          if(progress)await districtPdfPaint();
           showToast(`تم طلب تنزيل ملف PDF (${fname})`, '📄');
           return true;
         } catch (err) {
           console.error('PDF_EXPORT_FAILED',String(err?.message||err));
-          showToast(snapshot?'تعذر إنشاء PDF؛ التقرير المعتمد لا يحتاج إعادة إرسال':'تعذر إنشاء PDF، يمكنك استخدام الطباعة الرسمية', '⚠️');
+          showToast(snapshot?.archive?'تعذر تنزيل سجل الرفع؛ أعد المحاولة دون تغيير السجل':snapshot?'تعذر إنشاء PDF؛ التقرير المعتمد لا يحتاج إعادة إرسال':'تعذر إنشاء PDF، يمكنك استخدام الطباعة الرسمية', '⚠️');
           return false;
         } finally {
-          if(isolated)isolated.dispose();
+          try{if(isolated)isolated.dispose()}catch(_){}
+          try{progress?.close()}catch(_){}
           if (triggerBtn) {
             triggerBtn.innerHTML = origHtml;
             triggerBtn.disabled = originalDisabled;
@@ -6271,6 +6407,16 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
 
       // Print button & Official A4 Print Preview Modal
+      // BEGIN V5473_HISTORY_BRIDGE
+      districtHistoryPdfExport=async function(btn,rec,evidence,scope){
+        if(!btn||btn.disabled||pdfExportInFlight)return false;
+        if(!rec||!scope||rec.directorate!==scope.directorate||scope.directorate!==document.getElementById('directorateSelect')?.value||!scope.token||scope.token!==moitDirSession(scope.directorate)){
+          showToast('أعد فتح سجل المديرية للتحقق من صلاحية الجلسة','🔒');return false;
+        }
+        try{return await exportA4PdfFile(btn,archivedDistrictPdfSnapshot(rec,evidence))}
+        catch(_){showToast('تعذر قراءة بيانات السجل المحفوظ؛ أعد تحميل السجلات','⚠️');return false}
+      };
+      // END V5473_HISTORY_BRIDGE
       const printPreviewModal = document.getElementById('printPreviewModal');
       const printPreviewSheet = document.getElementById('printPreviewSheet');
 
@@ -7426,7 +7572,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     // FEATURE D: Directorate Previous Cloud Submissions Viewer & 1-Click Loader
     // =========================================================================
     (function initDirCloudHistory() {
-      let cachedCloudReports = [];
+      let cachedCloudReports = [],cachedHistoryScope=null,cachedHistoryEvidence=[];
 
       function cleanIsoDate(v) {
         if (!v) return '-';
@@ -7622,6 +7768,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" data-preview-cloud-idx="${idx}" class="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-3 py-2 text-xs font-extrabold transition">👁️ معاينة البيانات</button>
+                <button type="button" data-pdf-cloud-idx="${origIdx}" class="rounded-xl bg-[#0f2942] hover:bg-slate-700 text-amber-200 border border-amber-400/50 px-3 py-2 text-xs font-extrabold transition">📄 حفظ PDF</button>
                 <button type="button" data-fill-cloud-idx="${origIdx}" class="rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white px-3.5 py-2 text-xs font-black shadow transition">📥 تعبئة في النموذج</button>
               </div>
             </div>
@@ -7639,6 +7786,14 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           });
         });
 
+        wrap.querySelectorAll('[data-pdf-cloud-idx]').forEach(btn=>{
+          btn.addEventListener('click',async()=>{
+            if(btn.disabled)return;
+            if(typeof districtHistoryPdfExport!=='function'){showToast('لم يكتمل تجهيز محرك التقارير؛ أعد المحاولة','⚠️');return;}
+            const rec=cachedCloudReports[Number(btn.getAttribute('data-pdf-cloud-idx'))];
+            await districtHistoryPdfExport(btn,rec,cachedHistoryEvidence,cachedHistoryScope);
+          });
+        });
         wrap.querySelectorAll('[data-fill-cloud-idx]').forEach(btn => {
           btn.addEventListener('click', () => {
             const rec = cachedCloudReports[Number(btn.getAttribute('data-fill-cloud-idx'))];
@@ -7674,10 +7829,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         if(requestDir!==document.getElementById('directorateSelect')?.value||!requestToken||requestToken!==moitDirSession(requestDir))return;
         if (data && data.status === 'success' && Array.isArray(data.reports) && data.reports.every(r=>r.directorate===requestDir)) {
           window.__CACHED_CLOUD_EVIDENCE = Array.isArray(data.evidenceRows) ? data.evidenceRows : [];
+          cachedHistoryScope={directorate:requestDir,token:requestToken};
+          cachedHistoryEvidence=window.__CACHED_CLOUD_EVIDENCE.filter(e=>e.directorate===requestDir).map(e=>({...e,visitDate:cleanIsoDate(e.visitDate)}));
           cachedCloudReports = data.reports.map(r => {
             let pObj = r.prices;
             if (typeof pObj === 'string') { try { pObj = JSON.parse(pObj); } catch (_e) { pObj = {}; } }
-            return { ...r, visitDate: cleanIsoDate(r.visitDate), prices: (pObj && typeof pObj === 'object') ? pObj : {} };
+            return { ...r, visitDate: cleanIsoDate(r.visitDate), archiveRawPrices:r.prices, prices: (pObj && typeof pObj === 'object') ? pObj : {} };
           });
           if (badge) badge.textContent = `✅ تم تحميل ${cachedCloudReports.length} سجل من Google Sheets`;
           renderCloudHistoryList();
@@ -7715,6 +7872,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             filterSel.title = 'مقفل على مديريتك فقط لمنع اختلاط البيانات بين المديريات';
             filterSel.classList.add('opacity-80', 'cursor-not-allowed', 'bg-slate-100');
           }
+          cachedCloudReports=[];cachedHistoryScope=null;cachedHistoryEvidence=[];
+          const historyWrap=document.getElementById('cloudHistListWrap');if(historyWrap)historyWrap.textContent='جارٍ تحميل سجلات المديرية...';
           modal.classList.remove('hidden');
           modal.classList.add('flex');
           loadCloudHistory();

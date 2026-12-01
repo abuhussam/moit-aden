@@ -68,6 +68,30 @@ async function acceptance(html,ops){
  h=harness({noEngine:true});ok(await h.api.downloadCommittedPdf(receipt,payload)==="failed"&&!h.saved.length,"missing engine not false success");
  h=harness({fallback:true});ok(await h.api.downloadCommittedPdf(receipt,payload)==="download_requested"&&h.saved.length===1,"validated raster-only html2pdf fallback");
  h=harness();const concurrent=await Promise.all([h.api.downloadCommittedPdf(receipt,payload),h.api.downloadCommittedPdf(receipt,payload)]);ok(concurrent.includes("download_requested")&&h.saved.length===1,"concurrent PDF deduplication");
+ const archiveSrc=segment("      function archivedDistrictPdfSnapshot(","      // END V5472_PAGINATION");
+ const archive=new Function("MoitClosure",archiveSrc+"\nreturn archivedDistrictPdfSnapshot")({safeImageSrc:x=>typeof x==="string"&&x.startsWith("data:image/")?x:""});
+ const record={directorate:"المعلا",visitDate:"2026-11-29",reportId:"r1",revision:2,gasTotal:0,violTotal:null,actTotal:0,prices:'{"f1":0,"f2":null}',gasRows:'[{"agent":"A","qty":0}]',extraDataJson:'{"violations":{"v1":0},"actions":{},"seizRows":[{"qty":0}]}'};
+ const ev=[{directorate:record.directorate,visitDate:record.visitDate,reportId:"r1",reportRevision:2,firm:"valid",photo1:"https://drive.google.com/file/d/fixture/view"},{directorate:record.directorate,visitDate:record.visitDate,reportId:"r1",reportRevision:1,firm:"old"},{directorate:"different",visitDate:record.visitDate,firm:"wrong"}];
+ const old=archive(record,ev);
+ ok(old.archive&&old.state.visitDate===record.visitDate&&old.state.prices.f1==="0"&&old.state.prices.f2==="","archive preserves scope/zero/missing");
+ ok(old.state.logRows.length===1&&old.state.logRows[0].firm==="valid"&&old.state.logRows[0].photos.length===0&&old.state.archiveNotice.includes("Google Drive"),"archive matches evidence scope and discloses inaccessible image bytes");
+ ok(old.totals.gasTotal==="0"&&old.totals.violTotal==="غير مرصود"&&old.totals.actTotal==="0"&&old.state.seizRows[0].qty===0,"archive preserves saved totals and zero quantities");
+ ok(archive({...record,extraDataJson:"{}"},[]).state.archiveNotice.includes("غير متاحة"),"legacy archive disclosure");
+ for(const invalid of [{prices:"bad json"},{extraDataJson:"[]"},{gasRows:"{}"},{visitDate:"invalid"}]){let rejected=false;try{archive({...record,...invalid},ev)}catch(_){rejected=true}ok(rejected,"reject malformed historical "+Object.keys(invalid)[0])}
+ old.state.gasRows[0].qty=999;ok(JSON.parse(record.gasRows)[0].qty===0,"archive snapshot independent of source");
+ // Reproduce the production lexical boundary, not flattened functions.
+ const bridgeSrc=segment("      // BEGIN V5473_HISTORY_BRIDGE","      // END V5473_HISTORY_BRIDGE");
+ const historySrc=segment("        wrap.querySelectorAll('[data-pdf-cloud-idx]').forEach(btn=>{","        wrap.querySelectorAll('[data-fill-cloud-idx]')");
+ const bridgeHarness=new Function("document","moitDirSession","showToast","archivedDistrictPdfSnapshot", "let districtHistoryPdfExport=null;let calls=[];let busy=false; (function initApp(){let pdfExportInFlight=false;const exportA4PdfFile=async(btn,snapshot)=>{calls.push({btn,snapshot});return true}; busy=v=>{pdfExportInFlight=v};"+bridgeSrc+"})(); return {run:(...args)=>districtHistoryPdfExport(...args),calls,setBusy:v=>busy(v)};");
+ let scopeDir=record.directorate,scopeToken="token",messages=[];
+ const bridge=bridgeHarness({getElementById:()=>({value:scopeDir})},()=>scopeToken,m=>messages.push(m),archive);
+ const scope={directorate:record.directorate,token:"token"},button={disabled:false};
+ ok(await bridge.run(button,record,ev,scope)===true&&bridge.calls.length===1&&bridge.calls[0].snapshot.archive,"history bridge invokes private exporter across lexical boundary");
+ scopeToken="expired";ok(await bridge.run(button,record,ev,scope)===false&&bridge.calls.length===1&&messages.at(-1).includes("الجلسة"),"history bridge rejects stale session");
+ scopeToken="token";scopeDir="different";ok(await bridge.run(button,record,ev,scope)===false&&bridge.calls.length===1,"history bridge rejects different district");
+ scopeDir=record.directorate;bridge.setBusy(true);ok(await bridge.run(button,record,ev,scope)===false&&bridge.calls.length===1,"history bridge honors shared private PDF lock");
+ bridge.setBusy(false);ok(await bridge.run(button,{...record,prices:"bad json"},ev,scope)===false&&bridge.calls.length===1,"history bridge rejects malformed saved record");
+ ok(historySrc.includes("await districtHistoryPdfExport(")&&!["pdfExportInFlight","archivedDistrictPdfSnapshot","exportA4PdfFile"].some(x=>historySrc.includes(x)),"history event handler does not access private PDF symbols");
  const direct=segment("      document.getElementById('sendToGsBtn').addEventListener('click', async () => {","      // EXCEL (.XLSX) EXPORT");
  ok(direct.indexOf("if (!moitReceiptOK(jr,payload))")>=0&&direct.indexOf("if (!moitReceiptOK(jr,payload))")<direct.indexOf("await downloadCommittedPdf(jr,pdfPayload)"),"direct PDF behind verified receipt");
  ok(direct.includes("if(verifiedReceipt)")&&direct.indexOf("if(verifiedReceipt)")<direct.indexOf("recordOutboxFailure(payload.operationId"),"post-commit local failure not upload failure");

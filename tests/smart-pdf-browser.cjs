@@ -7,10 +7,10 @@ const out=path.join(root,'pdf-acceptance');fs.mkdirSync(out,{recursive:true});
 function segment(a,b){const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,'source '+a);return html.slice(i,j)}
 const names=['FLOUR_ITEMS','RICE_ITEMS','SUGAR_ITEMS','OIL_ITEMS','MILK_ITEMS','FISH1_ITEMS','FISH2_ITEMS','VEG_MEAT_ITEMS','POULTRY_ITEMS','FROZEN_POULTRY_ITEMS','VIOLATIONS_LIST','ACTIONS_LIST'];
 const defs=names.map(n=>{const m=html.match(new RegExp('const '+n+'\\s*=\\s*\\[[\\s\\S]*?\\];'));assert(m,n);return m[0]}).join('\n');
-const src=defs+'\n'+html.split('\n').find(x=>x.startsWith('function moitEsc('))+'\n'+html.split('\n').find(x=>x.startsWith('function moitReceiptOK('))+'\n'+segment('    function parseNumStrict(','    function parseNum(val)')+'\n'+segment('    function fmtNum(val)','    // Feature 2:')+'\n'+segment('    function fmtDateDMY(','    function enhanceDateInputToDMY(')+'\n'+segment('      function formatUnitBadge(','      function generateFormattedWordHtml(')+'\n'+segment('      // BEGIN V5472_PAGINATION','      async function getA4ReportInnerHtml(')+'\n'+segment('      // BEGIN V55_COMMITTED_PDF','      // Print button & Official A4 Print Preview Modal')+'\nwindow.pdfTest={createDistrictPdfFrame,districtPdfDocument,districtPdfGeometry,buildFourA4PagesArray,buildMeasuredDistrictPages,paginateDistrictPdf,committedPdfSnapshot,downloadCommittedPdf,exportA4PdfFile,ids:['+names.slice(0,10).map(n=>'...'+n).join(',')+'].map(x=>x.id)};';
+const src='let districtHistoryPdfExport=null;\n'+defs+'\n'+html.split('\n').find(x=>x.startsWith('function moitEsc('))+'\n'+html.split('\n').find(x=>x.startsWith('function moitReceiptOK('))+'\n'+segment('    function parseNumStrict(','    function parseNum(val)')+'\n'+segment('    function fmtNum(val)','    // Feature 2:')+'\n'+segment('    function fmtDateDMY(','    function enhanceDateInputToDMY(')+'\n'+'\n(function initApp(){\n'+segment('      function formatUnitBadge(','      function generateFormattedWordHtml(')+'\n'+segment('      // BEGIN V5472_PAGINATION','      async function getA4ReportInnerHtml(')+'\n'+segment('      // BEGIN V55_COMMITTED_PDF','      // Print button & Official A4 Print Preview Modal')+'\n'+segment('      // BEGIN V5473_HISTORY_BRIDGE','      // END V5473_HISTORY_BRIDGE')+'\nwindow.pdfTest={archivedDistrictPdfSnapshot,beginDistrictPdfProgress,createDistrictPdfFrame,districtPdfDocument,districtPdfGeometry,buildFourA4PagesArray,buildMeasuredDistrictPages,paginateDistrictPdf,committedPdfSnapshot,downloadCommittedPdf,exportA4PdfFile,ids:['+names.slice(0,10).map(n=>'...'+n).join(',')+'].map(x=>x.id)};\n})();\n'+segment('    (function initDirCloudHistory() {','    window.addEventListener(\'DOMContentLoaded\', initApp);');
 const deps={'canvas.js':require.resolve('html2canvas/dist/html2canvas.min.js'),'jspdf.js':require.resolve('jspdf/dist/jspdf.umd.min.js'),'html2pdf.js':require.resolve('html2pdf.js/dist/html2pdf.bundle.min.js')};
 const styles=Array.from(html.slice(0,html.indexOf('</head>')).matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi),m=>m[0]).join('\n');
-const fixture='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>*,::before,::after{box-sizing:border-box}body{margin:0}table{border-collapse:collapse;text-indent:0}img{display:inline-block;max-width:100%}</style>'+styles+'<script src="/closure-v54.js"></script><script src="/canvas.js"></script><script src="/jspdf.js"></script><script src="/html2pdf.js"></script></head><body><script>window.showToast=()=>{};window.getLocalTodayIso=()=>"2026-12-01";</script><script src="/pdf-test-source.js"></script></body></html>';
+const fixture='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>*,::before,::after{box-sizing:border-box}body{margin:0}table{border-collapse:collapse;text-indent:0}img{display:inline-block;max-width:100%}</style>'+styles+'<script src="/closure-v54.js"></script><script src="/canvas.js"></script><script src="/jspdf.js"></script><script src="/html2pdf.js"></script></head><body><style>.hidden{display:none!important}.flex{display:flex}</style><div id="testForm" style="width:100%;max-width:340px"><select id="directorateSelect"><option value="المعلا">المعلا</option></select><input id="visitDateInput" value="2099-01-01"><input id="unsavedField" value="UNSAVED-DRAFT"><button id="openCloudHistoryBtn">History</button><input id="gsWebhookUrlInput" value="/history.json"></div><div id="dirCloudHistoryModal" class="hidden"><button id="closeCloudHistBtn">Close</button><button id="cloudHistRefreshBtn">Refresh</button><span id="cloudHistStatusBadge"></span><div id="cloudHistListWrap"></div></div><div style="height:1300px"></div><script>window.showToast=(msg)=>{window.__lastToast=msg};window.getLocalTodayIso=()=>"2026-12-01";window.__histToken="fixture-token";window.moitDirSession=()=>window.__histToken;window.promptCloudPinBeforeSubmit=async()=>true;</script><script src="/pdf-test-source.js"></script></body></html>';
 const server=http.createServer((req,res)=>{const key=new URL(req.url,'http://localhost').pathname.slice(1);if(req.method!=='GET'){res.writeHead(403);return res.end()}let data,type;if(key==='fixture.html'){data=fixture;type='text/html; charset=utf-8'}else if(key==='pdf-test-source.js'){data=src;type='application/javascript; charset=utf-8'}else if(deps[key]||key==='closure-v54.js'){data=fs.readFileSync(deps[key]||path.join(dist,key));type='application/javascript'}else{res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});res.end(data)});
 const checks=[],failures=[];const ok=(v,label)=>{assert.ok(v,label);checks.push(label);console.log('PASS '+label)};
 // Generate a standards-compliant PNG rather than using a malformed hard-coded fixture.
@@ -32,6 +32,72 @@ async function committedDownload(page,p,receipt,label){
    return await Promise.race([event,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' download event missing')),180000)})]);
  }finally{clearTimeout(timer);page.off('download',handler)}
 }
+
+async function historyExperience(page,ctx,name,origin){
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const ids=await page.evaluate(()=>pdfTest.ids),p=payload(ids,false);
+ const rec={...p,visitDate:'2026-11-29',reportId:'history-1',revision:2,prices:JSON.stringify(p.prices),gasRows:JSON.stringify(p.gasRows),extraDataJson:JSON.stringify(p.extraData),violTotal:p.violationsTotal,actTotal:p.actionsTotal};
+ delete rec.logRows;
+ const evidence=p.logRows.map((e,i)=>({...e,photos:[],photo1:i===0?'https://drive.google.com/file/d/fixture/view':'',directorate:rec.directorate,visitDate:rec.visitDate,reportId:rec.reportId,reportRevision:2}));
+ evidence.push({...evidence[0],directorate:'صيرة',firm:'WRONG-DIR'}, {...evidence[0],reportRevision:1,firm:'WRONG-REV'}, {...evidence[0],visitDate:'2026-11-28',firm:'WRONG-DATE'});
+ let reads=0,writes=0;
+ const observe=req=>{if(req.method()!=='GET')writes++};
+ page.on('request',observe);
+ await ctx.route(origin+'/history.json*',route=>{reads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'success',reports:[rec],evidenceRows:evidence})})});
+ try{
+  await page.locator('#openCloudHistoryBtn').click();
+  const button=page.locator('[data-pdf-cloud-idx="0"]');await button.waitFor();
+  ok(await button.count()===1,name+' actual history card has PDF action');
+  const snapshot=await page.evaluate(({rec,evidence})=>{const snap=pdfTest.archivedDistrictPdfSnapshot(rec,evidence);const frame=pdfTest.createDistrictPdfFrame();return pdfTest.buildMeasuredDistrictPages(snap,frame.host).then(pages=>({pages:pages.length,source:snap,visible:frame.host.textContent})).finally(()=>frame.dispose())},{rec,evidence});
+  ok(snapshot.source.archive&&snapshot.source.state.visitDate==='2026-11-29'&&snapshot.source.state.prices[ids[0]]==='0'&&snapshot.source.state.prices[ids[1]]==='',name+' archive snapshot uses historical date/zero/missing');
+  ok(snapshot.source.state.logRows.length===3&&!/WRONG-DIR|WRONG-REV|WRONG-DATE/.test(snapshot.visible)&&snapshot.visible.includes('Google Drive'),name+' historical evidence is scoped and unavailable images disclosed');
+  ok(snapshot.source.totals.violTotal==='0'&&snapshot.source.totals.actTotal==='0',name+' archive totals use saved values');
+  const legacy=await page.evaluate(({rec,evidence})=>{const x=pdfTest.archivedDistrictPdfSnapshot({...rec,extraDataJson:'{}',gasRows:null,gasTotal:null,violTotal:null,violationsTotal:null},evidence);let rejects=false;try{pdfTest.archivedDistrictPdfSnapshot({...rec,prices:'invalid JSON'},evidence)}catch(_){rejects=true}return {missing:x.totals.gasTotal==='غير مرصود'&&x.totals.violTotal==='غير مرصود',notice:x.state.archiveNotice.includes('غير متاحة'),rejects}},{rec,evidence});
+  ok(legacy.missing&&legacy.notice&&legacy.rejects,name+' legacy missing values and malformed archives handled without invented data');
+  await page.evaluate(()=>window.__histToken='expired');
+  await button.click();
+  ok(await page.evaluate(()=>!document.querySelector('#moitPdfProgress')&&window.__lastToast.includes('الجلسة')),name+' expired history session cannot export');
+  await page.evaluate(()=>{window.__histToken='fixture-token';document.body.classList.add('dark-mode')});
+  // Actual history action, intentional capture failure, then retry.
+  await page.evaluate(()=>{window.__originalCanvas=window.html2canvas;window.html2canvas=async()=>{throw Error('INJECTED_ARCHIVE_FAILURE')}});
+  await button.click();
+  await page.waitForFunction(()=>!document.querySelector('#moitPdfProgress')&&!document.querySelector('[data-pdf-cloud-idx]').disabled);
+  ok(await page.evaluate(()=>!document.querySelector('.moit-pdf-render-enclosure')&&window.__lastToast.includes('تعذر تنزيل سجل الرفع')),name+' history failure releases UI without re-send');
+  await page.evaluate(()=>{
+    window.scrollTo(0,Math.min(150,document.documentElement.scrollHeight-innerHeight));
+    const b=document.querySelector('[data-pdf-cloud-idx]');
+    const measure=()=>{const a=document.querySelector('#testForm').getBoundingClientRect(),q=b.getBoundingClientRect();return [document.documentElement.scrollWidth,document.documentElement.clientWidth,document.documentElement.scrollHeight,scrollX,scrollY,a.x,a.y,a.width,a.height,q.x,q.y,q.width,q.height,document.documentElement.dir,document.body.getAttribute('style')]};
+    window.__layoutBefore=measure();window.__layoutDrift=[];window.__progressReads=[];
+    const inspect=()=>{const now=measure();if(JSON.stringify(now)!==JSON.stringify(window.__layoutBefore))window.__layoutDrift.push(now)};
+    window.__watchLayout=setInterval(inspect,15);
+    window.html2canvas=async function(...args){
+      const overlay=document.querySelector('#moitPdfProgress'),track=overlay?.querySelector('[role=progressbar]');
+      window.__progressReads.push({value:Number(track?.getAttribute('aria-valuenow')),label:overlay?.querySelector('.mp-count')?.textContent,visible:!!overlay&&overlay.getBoundingClientRect().width===document.documentElement.clientWidth,reduced:overlay&&getComputedStyle(overlay.querySelector('.mp-orbit'),'::before').animationName==='none',locked:b.disabled});
+      inspect();const canvas=await window.__originalCanvas(...args);inspect();return canvas;
+    };
+  });
+  let resolveDownload;const event=new Promise(r=>resolveDownload=r),handler=d=>resolveDownload(d);page.on('download',handler);
+  let timer;
+  try{
+    // DOM click avoids Playwright scrolling a second time after baseline.
+    await button.evaluate(b=>b.click());
+    await page.waitForSelector('#moitPdfProgress',{state:'visible'});
+    await page.screenshot({path:path.join(out,name+'-history-progress.png')});
+    const download=await Promise.race([event,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('history download missing')),180000)})]);
+    const file=path.join(out,name+'-archive.pdf');await download.saveAs(file);
+    await page.waitForFunction(()=>!document.querySelector('#moitPdfProgress,.moit-pdf-render-enclosure')&&!document.querySelector('[data-pdf-cloud-idx]').disabled);
+    const pdf=await PDFDocument.load(fs.readFileSync(file));ok(pdf.getPageCount()===snapshot.pages&&download.suggestedFilename().includes('2026-11-29'),name+' real archive PDF uses selected record');
+    verifyRaster(pdf,file,snapshot.pages,name+' archive');
+    const info=await page.evaluate(()=>{clearInterval(window.__watchLayout);window.html2canvas=window.__originalCanvas;return {progress:window.__progressReads,drift:window.__layoutDrift,draft:document.querySelector('#unsavedField').value,date:document.querySelector('#visitDateInput').value,dir:document.documentElement.dir,history:!document.querySelector('#dirCloudHistoryModal').classList.contains('hidden'),scroll:[scrollX,scrollY],before:window.__layoutBefore}});
+    ok(info.progress.length===snapshot.pages&&info.progress.every((v,i)=>v.visible&&v.reduced&&v.locked&&v.value===Math.floor(i*100/snapshot.pages)&&v.label.includes(i+' من '+snapshot.pages)),name+' genuine per-page progress, reduced motion and action lock');
+    ok(info.drift.length===0&&info.scroll[0]===info.before[3]&&info.scroll[1]===info.before[4],name+' zero outer layout or scroll drift during archive capture');
+    ok(info.draft==='UNSAVED-DRAFT'&&info.date==='2099-01-01'&&info.dir==='rtl'&&info.history,name+' unsaved form and history screen preserved');
+    ok(reads===1&&writes===0,name+' historical download makes no additional read/write requests');
+  }finally{clearTimeout(timer);page.off('download',handler);await page.evaluate(()=>{clearInterval(window.__watchLayout);if(window.__originalCanvas)window.html2canvas=window.__originalCanvas;document.body.classList.remove('dark-mode')});}
+ }finally{page.off('request',observe);await ctx.unroute(origin+'/history.json*')}
+}
+
 async function run(name,engine,origin){const browser=await engine.launch({headless:true});try{const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin&&r.request().method()==='GET'?r.continue():r.abort());const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(/PDF_LAYOUT_REPACK|PDF_EXPORT_FAILED/.test(m.text()))console.log(name+' '+m.text())});await page.goto(origin+'/fixture.html',{waitUntil:'load'});await page.waitForFunction(()=>!!window.pdfTest&&!!window.jspdf&&!!window.html2canvas);
 // Reproduce the exact application CSS conflict locally in both browsers, then
 // assert that the new isolated frame does not inherit the responsive rule.
@@ -75,7 +141,9 @@ if(!stress&&width===390){
  },{p,receipt});
  ok(outcome==='failed',label+' injected capture failure returns retryable failure');
  ok(await page.evaluate(()=>!document.querySelector('.moit-pdf-frame')),label+' failed capture releases frame');
+ ok(await page.evaluate(()=>!document.querySelector('#moitPdfProgress,.moit-pdf-render-enclosure')),label+' failed capture releases overlay and enclosure');
 }
-const download=await committedDownload(page,p,receipt,label);const file=path.join(out,label.replace(/ /g,'-')+'.pdf');await download.saveAs(file);const pdf=await PDFDocument.load(fs.readFileSync(file));ok(pdf.getPageCount()===result.count&&pdf.getPages().every(x=>Math.abs(x.getWidth()-595.28)<1&&Math.abs(x.getHeight()-841.89)<1),label+' actual PDF page count and A4');verifyRaster(pdf,file,result.count,label);ok(await page.evaluate(({p,receipt})=>pdfTest.downloadCommittedPdf(receipt,p),{p,receipt})==='already_requested',label+' no duplicate committed download');ok(await page.evaluate(()=>document.documentElement.dir==='rtl'&&!document.querySelector('.moit-pdf-frame')),label+' clean mount and RTL preserved');}catch(err){failures.push({browser:name,case:label,error:String(err)});console.error(label,err)}}
+const download=await committedDownload(page,p,receipt,label);const file=path.join(out,label.replace(/ /g,'-')+'.pdf');await download.saveAs(file);const pdf=await PDFDocument.load(fs.readFileSync(file));ok(pdf.getPageCount()===result.count&&pdf.getPages().every(x=>Math.abs(x.getWidth()-595.28)<1&&Math.abs(x.getHeight()-841.89)<1),label+' actual PDF page count and A4');verifyRaster(pdf,file,result.count,label);ok(await page.evaluate(({p,receipt})=>pdfTest.downloadCommittedPdf(receipt,p),{p,receipt})==='already_requested',label+' no duplicate committed download');ok(await page.evaluate(()=>document.documentElement.dir==='rtl'&&!document.querySelector('.moit-pdf-frame,#moitPdfProgress,.moit-pdf-render-enclosure')),label+' clean mount and RTL preserved');}catch(err){failures.push({browser:name,case:label,error:String(err)});console.error(label,err)}}
+try{await historyExperience(page,ctx,name,origin)}catch(err){failures.push({browser:name,case:'history experience',error:String(err)});console.error(name+' history experience',err)}
 ok(errors.length===0,name+' no uncaught page errors '+errors.join(';'));await ctx.close();}finally{await browser.close()}}
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){try{await run(name,engine,origin)}catch(e){failures.push({browser:name,error:String(e)});console.error(e)}}}finally{await new Promise(r=>server.close(r))}const report={passed:checks.length,failed:failures.length,checks,failures,scope:'actual production report builder, paginator and committed PDF renderer; synthetic data; real browser and PDF raster checks; no cloud writes'};fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
