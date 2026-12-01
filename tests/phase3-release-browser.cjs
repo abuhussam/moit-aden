@@ -7,6 +7,36 @@ const root=path.resolve(__dirname,'..'),dist=path.join(root,'hosting-dist');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const manifest=JSON.parse(fs.readFileSync(path.join(dist,'moit-build.json'),'utf8'));
 const checks=[],failures=[];const check=(condition,label)=>{assert.ok(condition,label);checks.push(label)};
+// Staff and baseline readers share this URL. Distinguish their actual
+// request contract from history rather than counting all GETs together.
+function classifyHistoryRequest(method,url,endpoint){
+ const u=new URL(url),target=new URL(endpoint);
+ if(u.origin!==target.origin||u.pathname!==target.pathname)return 'unrelated';
+ if(method!=='GET')return 'write';
+ const days=u.searchParams.getAll('days');
+ if(days.length===1&&days[0]==='60')return 'history';
+ if(days.length===0||(days.length===1&&days[0]==='30'))return 'background';
+ return 'unexpected';
+}
+function assertHistoryNetwork(events){
+ const hist=events.filter(e=>e.kind==='history');
+ const illegal=events.filter(e=>!['history','background'].includes(e.kind));
+ assert.equal(hist.length,1,'exactly one explicit history read: '+JSON.stringify(events));
+ assert.equal(illegal.length,0,'no writes or unknown requests: '+JSON.stringify(events));
+ assert.equal(hist[0].phase,'open','no history re-read during PDF: '+JSON.stringify(events));
+}
+function testHistoryNetworkContract(){
+ const endpoint='http://127.0.0.1:8080/synthetic-history.json';
+ const event=(method,query,phase)=>({kind:classifyHistoryRequest(method,endpoint+query,endpoint),phase,method,query});
+ const good=[event('GET','?days=60&t=1','open'),event('GET','?t=2','export'),event('GET','?days=30&t=3','export')];
+ assertHistoryNetwork(good);
+ assert.throws(()=>assertHistoryNetwork([...good,event('GET','?days=60&t=4','export')]));
+ assert.throws(()=>assertHistoryNetwork([...good,event('POST','?t=4','export')]));
+ assert.throws(()=>assertHistoryNetwork([...good,event('GET','?days=999&t=4','export')]));
+ assert.throws(()=>assertHistoryNetwork([...good,event('GET','?days=60&days=30','export')]));
+ assert.throws(()=>assertHistoryNetwork(good.map(e=>({...e,phase:'export'}))));
+}
+testHistoryNetworkContract();
 async function main(){
 const expected=['index.html','ops.html','analytics-v54.js','hybrid-v54.js','closure-v54.js','auto-update-v54.js','ai-client-v54.7.js','manifest.json','manifest-ops.json','icon-192.png','icon-512.png','sw.js','moit-build.json'].sort();
 check(JSON.stringify(fs.readdirSync(dist).sort())===JSON.stringify(expected),'public build allowlist');
@@ -63,10 +93,19 @@ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
     await page.waitForFunction(()=>typeof window.moitDownloadCommittedPdf==='function'&&document.querySelectorAll('.price-input').length>0,null,{timeout:20000});
     const rec={directorate:'المعلا',visitDate:'2026-11-29',reportId:'fixture-history',revision:2,prices:{},gasRows:[],extraDataJson:JSON.stringify({violations:{},actions:{},seizRows:[]}),violTotal:0,actTotal:0,gasTotal:0,notes:'تقرير سابق تجريبي'};
     const historyUrl=origin+'/synthetic-history.json';
-    let reads=0,writes=0;
-    const watch=req=>{if(req.method()!=='GET'&&new URL(req.url()).origin===origin)writes++};
+    let phase='open';const historyEvents=[];
+    const watch=req=>{
+      const kind=classifyHistoryRequest(req.method(),req.url(),historyUrl);
+      if(kind!=='unrelated')historyEvents.push({kind,phase,method:req.method(),query:new URL(req.url()).search});
+      else if(req.method()!=='GET'&&req.method()!=='OPTIONS')historyEvents.push({kind:'write',phase,method:req.method(),host:new URL(req.url()).hostname});
+    };
     page.on('request',watch);
-    await context.route(historyUrl+'*',route=>{reads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'success',reports:[rec],evidenceRows:[]})})});
+    await context.route(historyUrl+'*',route=>{
+      const req=route.request(),kind=classifyHistoryRequest(req.method(),req.url(),historyUrl);
+      if(kind==='write'||kind==='unexpected')return route.fulfill({status:403,contentType:'application/json',body:'{"status":"error"}'});
+      // Do not return historical report data to independent startup readers.
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'success',reports:kind==='history'?[rec]:[],evidenceRows:[],campaigns:[],campaignRows:[]})});
+    });
     try{
       await page.evaluate(({rec,historyUrl})=>{
         const sel=document.getElementById('directorateSelect');sel.value=rec.directorate;
@@ -78,6 +117,7 @@ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
       await page.locator('#openCloudHistoryBtn').evaluate(b=>b.click());
       const button=page.locator('[data-pdf-cloud-idx="0"]');
       await button.waitFor({state:'visible',timeout:15000});
+      phase='export';
       await page.evaluate(async()=>{if(document.fonts)await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
       // Hold actual capture to inspect the live UI; reject deliberately
       // afterwards. Full raster success is independently required above.
@@ -117,7 +157,8 @@ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
           check(await page.evaluate(()=>document.getElementById('visitDateInput').value==='2026-12-01'&&JSON.stringify(window.__pdfUiBefore)===JSON.stringify(window.__pdfUiRead())),filename+' '+name+' actual successful retry preserves screen and draft');
         }finally{clearTimeout(timer);page.off('download',handler)}
       }
-      check(reads===1&&writes===0,filename+' '+name+' '+width+' history export read-only');
+      assertHistoryNetwork(historyEvents);
+      check(true,filename+' '+name+' '+width+' history export read-only: '+JSON.stringify(historyEvents));
     }finally{
       await page.evaluate(()=>{if(window.__finishPdfProbe)window.__finishPdfProbe();if(window.__originalPdfCanvas)window.html2canvas=window.__originalPdfCanvas});
       page.off('request',watch);await context.unroute(historyUrl+'*');
