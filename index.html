@@ -5776,13 +5776,38 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const expectedCatalog=[...FLOUR_ITEMS,...RICE_ITEMS,...SUGAR_ITEMS,...OIL_ITEMS,...MILK_ITEMS,...FISH1_ITEMS,...FISH2_ITEMS,...VEG_MEAT_ITEMS,...POULTRY_ITEMS,...FROZEN_POULTRY_ITEMS].map(x=>'pdf-item-'+x.id);
         if(expectedCatalog.length!==81||catalog.length!==expectedCatalog.length||new Set(catalog).size!==catalog.length||expectedCatalog.some(k=>!catalog.includes(k)))throw Error('PDF_CATALOG_INCOMPLETE');
         // Freeze typography and images before measuring. No modification of live form/root direction.
-        if(d.fonts){await d.fonts.ready;try{await d.fonts.load('700 12px Cairo')}catch(_){}}
+        if(d.fonts){
+          // Resolve all used weights, including Arabic glyphs, before measuring.
+          const sample='العربية تقرير ميداني 0123456789';
+          await Promise.allSettled([400,600,700,800,900].map(w=>d.fonts.load(w+' 12px Cairo',sample)));
+          await d.fonts.ready;
+        }
         const imageNodes=Array.from(source.querySelectorAll('img'));
         for(const img of imageNodes){if(!img.getAttribute('src'))throw Error('PDF_IMAGE_MISSING');if(typeof img.decode==='function')await img.decode()}
-        const allRows=[], expectedRows=new Set();let serial=0;
+        const allRows=[],introSources=new Map();let serial=0;
+        // Give every original introduction field an identity independent of
+        // repeated headings and page boundaries.
+        let introSerial=0;
+        for(const intro of source.querySelectorAll('.pdf-intro')){
+          for(const field of Array.from(intro.children).slice(1)){
+            const id='pdf-intro-text-'+(++introSerial);
+            field.classList.add(id);introSources.set(id,field.textContent);
+          }
+        }
+        // Prefer whitespace boundaries. Only break a single oversized token
+        // when it cannot fit intact. Keep whitespace in the source ledger.
+        function breakCount(chars,pos,limit){
+          const remaining=chars.length-pos,k=Math.min(remaining,limit);
+          if(k>=remaining)return k;
+          for(let j=k;j>0;j--)if(/\s/u.test(chars[pos+j-1]))return j;
+          // If a word starts here and is longer than a page, make progress
+          // without splitting a base letter from its combining marks.
+          let j=k;while(j>1&&/\p{M}/u.test(chars[pos+j]||''))j--;
+          return j;
+        }
         for(const tr of source.querySelectorAll('tr')){
           if(tr.closest('.pdf-section-banner')||tr.closest('.a4-single-page')?.children[0].contains(tr))continue;
-          if(tr.querySelector('td')){const k='pdf-row-'+(++serial);tr.classList.add(k);expectedRows.add(k);allRows.push(tr)}
+          if(tr.querySelector('td')){const k='pdf-row-'+(++serial);tr.classList.add(k);allRows.push(tr)}
         }
         const evidenceCount=source.querySelectorAll('.pdf-evidence-grid img').length;
         const header=originals[0].children[0],footer=originals[0].children[2],pages=[];
@@ -5796,9 +5821,17 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           page.append(h,body,f);mount.append(page);pages.push(page);
         }
         function fits(){
-          const br=body.getBoundingClientRect(), fr=page.lastElementChild.getBoundingClientRect();
-          if(body.scrollHeight>body.clientHeight+1)return false;
-          return Array.from(body.children).every(x=>{const r=x.getBoundingClientRect();return r.bottom<=Math.min(br.bottom,fr.top)-safety&&r.left>=br.left-1&&r.right<=br.right+1&&x.scrollWidth<=x.clientWidth+2});
+          const br=body.getBoundingClientRect(), fr=page.lastElementChild.getBoundingClientRect(), pr=page.getBoundingClientRect();
+          if(body.scrollHeight>body.clientHeight+1||fr.bottom>pr.bottom-1)return false;
+          const limit=Math.min(br.bottom,fr.top)-safety;
+          return Array.from(body.children).every(x=>{
+            const r=x.getBoundingClientRect();
+            if(r.bottom>limit||r.left<br.left-1||r.right>br.right+1||x.scrollWidth>x.clientWidth+2)return false;
+            // Check the actual descendant geometry as well as its wrapper.
+            return Array.from(x.querySelectorAll('tr,td,th,img')).every(n=>{
+              const q=n.getBoundingClientRect();return q.bottom<=limit+1&&q.left>=br.left-1&&q.right<=br.right+1;
+            });
+          });
         }
         function tryAdd(n){n.style.flexShrink='0';n.style.minWidth='0';n.style.overflowWrap='anywhere';body.append(n);if(fits())return true;n.remove();return false}
         function addAtomic(n){if(tryAdd(n))return;if(body.children.length){newPage();if(tryAdd(n))return}throw Error('PDF_ATOMIC_OVERFLOW')}
@@ -5825,9 +5858,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             function fragment(k){
               const r=clone(row);
               Array.from(r.cells).forEach((c,i)=>{
-                const remaining=parts[i].length-offsets[i],take=Math.min(k,remaining);
+                const remaining=parts[i].length-offsets[i],take=breakCount(parts[i],offsets[i],k);
                 if(first&&remaining<=k)return;
-                c.textContent=parts[i].slice(offsets[i],offsets[i]+take).join('');
+                c.textContent=parts[i].slice(offsets[i],offsets[i]+take).join('');c.style.whiteSpace='pre-wrap';
               });
               if(!first){const key=rowKey(r);if(key){r.classList.remove(key);r.classList.add('pdf-cont-'+key)}for(const m of r.querySelectorAll('[class*="pdf-item-"]'))m.className=''}
               return r;
@@ -5839,7 +5872,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             // Avoid losing item identity if an exceptionally long name is split.
             if(first)for(const m of row.querySelectorAll('[class*="pdf-item-"]'))if(!r.querySelector('.'+m.className)){const marker=d.createElement('span');marker.className=m.className;r.cells[0].append(marker)}
             if(!tryAdd(make(r)))throw Error('PDF_ROW_MEASURE_CHANGED');
-            parts.forEach((a,i)=>{offsets[i]+=Math.min(best,a.length-offsets[i])});first=false;
+            parts.forEach((a,i)=>{offsets[i]+=breakCount(a,offsets[i],best)});first=false;
           }
         }
         function addTable(t,banner){
@@ -5876,11 +5909,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           for(const item of items){
             let text=Array.from(item.textContent),pos=0;
             while(pos<text.length){
-              const make=k=>{const x=n.cloneNode(false),h=clone(title),v=item.cloneNode(false);if(pos)h.append(' — تابع');v.textContent=text.slice(pos,pos+k).join('');v.style.whiteSpace='pre-wrap';x.append(h,v);return x};
+              const make=k=>{const x=n.cloneNode(false),h=clone(title),v=item.cloneNode(false);if(pos)h.append(' — تابع');v.textContent=text.slice(pos,pos+breakCount(text,pos,k)).join('');v.style.whiteSpace='pre-wrap';x.append(h,v);return x};
               let lo=1,hi=text.length-pos,best=0;
               while(lo<=hi){const k=Math.floor((lo+hi)/2),x=make(k);if(tryAdd(x)){x.remove();best=k;lo=k+1}else hi=k-1}
               if(!best){if(body.children.length){newPage();continue}throw Error('PDF_TEXT_OVERFLOW')}
-              if(!tryAdd(make(best)))throw Error('PDF_TEXT_MEASURE_CHANGED');pos+=best;if(pos<text.length)newPage();
+              if(!tryAdd(make(best)))throw Error('PDF_TEXT_MEASURE_CHANGED');pos+=breakCount(text,pos,best);if(pos<text.length)newPage();
             }
           }
         }
@@ -5903,7 +5936,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           }
         }
         if(pages.some(p=>!p.querySelector('.pdf-page-body').children.length))throw Error('PDF_EMPTY_PAGE');
-        const outRows=new Map(),outCatalog=new Map(),rowFragments=new Map();
+        // Await the actual mounted document before final acceptance.
+        if(d.fonts)await d.fonts.ready;
+        const outRows=new Map(),outCatalog=new Map(),rowFragments=new Map(),introFragments=new Map();
         for(let i=0;i<pages.length;i++){
           const p=pages[i];page=p;body=p.children[1];
           const f=p.lastElementChild.lastElementChild;f.textContent='صفحة '+(i+1)+' من '+pages.length;
@@ -5915,6 +5950,10 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             const id=k||cont?.slice(9);if(id){if(!rowFragments.has(id))rowFragments.set(id,[]);rowFragments.get(id).push(r)}
           }
           for(const m of p.querySelectorAll('[class*="pdf-item-"]'))outCatalog.set(m.className,(outCatalog.get(m.className)||0)+1);
+          for(const field of p.querySelectorAll('[class*="pdf-intro-text-"]')){
+            const id=Array.from(field.classList).find(c=>/^pdf-intro-text-\d+$/.test(c));
+            if(id)introFragments.set(id,(introFragments.get(id)||'')+field.textContent);
+          }
         }
         // Notes headings are repeated on split rows by design; all other source
         // rows must be represented, and all catalog IDs must appear exactly once.
@@ -5927,6 +5966,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const rebuilt=sourceCells.map((_,j)=>(repeatedHeading?fragments.slice(0,1):fragments).map(r=>r.cells[j]?.textContent||'').join(''));
           if(rebuilt.some((v,j)=>v!==sourceCells[j]))throw Error('PDF_ROW_CONTENT_MISMATCH '+k);
         }
+        if(introFragments.size!==introSources.size||Array.from(introSources).some(([id,value])=>introFragments.get(id)!==value))throw Error('PDF_INTRO_CONTENT_MISMATCH');
         if(outCatalog.size!==catalog.length||catalog.some(k=>outCatalog.get(k)!==1))throw Error('PDF_CATALOG_MISMATCH');
         if(mount.querySelectorAll('.pdf-page-body img').length!==evidenceCount)throw Error('PDF_EVIDENCE_MISMATCH');
         for(let i=1;i<=9;i++)if(!mount.querySelector('.pdf-section-'+String(i).padStart(2,'0')))throw Error('PDF_SECTION_MISSING '+i);
