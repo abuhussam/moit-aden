@@ -78,6 +78,7 @@ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
       await page.locator('#openCloudHistoryBtn').evaluate(b=>b.click());
       const button=page.locator('[data-pdf-cloud-idx="0"]');
       await button.waitFor({state:'visible',timeout:15000});
+      await page.evaluate(async()=>{if(document.fonts)await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
       // Hold actual capture to inspect the live UI; reject deliberately
       // afterwards. Full raster success is independently required above.
       await page.evaluate(()=>{
@@ -101,6 +102,21 @@ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
       await page.evaluate(()=>window.__finishPdfProbe());
       await page.waitForFunction(()=>!document.querySelector('#moitPdfProgress,.moit-pdf-render-enclosure')&&!document.querySelector('[data-pdf-cloud-idx]').disabled);
       check(await page.evaluate(()=>document.getElementById('visitDateInput').value==='2026-12-01'&&!document.getElementById('dirCloudHistoryModal').classList.contains('hidden')&&JSON.stringify(window.__pdfUiBefore)===JSON.stringify(window.__pdfUiRead())),filename+' '+name+' '+width+' actual UI cleanup, historical scope and draft preserved');
+      if(width===390){
+        // Positive full-app export after the deliberately failed capture.
+        await page.evaluate(()=>{window.html2canvas=window.__originalPdfCanvas});
+        let resolveDownload,timer;
+        const event=new Promise(r=>{resolveDownload=r}),handler=d=>resolveDownload(d);
+        page.on('download',handler);
+        try{
+          await button.evaluate(b=>b.click());
+          const download=await Promise.race([event,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('actual history download missing')),90000)})]);
+          const file=await download.path(),actual=await PDFDocument.load(fs.readFileSync(file));
+          check(download.suggestedFilename().includes('2026-11-29')&&actual.getPageCount()>0&&actual.getPages().every(p=>Math.abs(p.getWidth()-595.28)<1&&Math.abs(p.getHeight()-841.89)<1),filename+' '+name+' actual full-app historical A4 PDF after retry');
+          await page.waitForFunction(()=>!document.querySelector('#moitPdfProgress,.moit-pdf-render-enclosure')&&!document.querySelector('[data-pdf-cloud-idx]').disabled);
+          check(await page.evaluate(()=>document.getElementById('visitDateInput').value==='2026-12-01'&&JSON.stringify(window.__pdfUiBefore)===JSON.stringify(window.__pdfUiRead())),filename+' '+name+' actual successful retry preserves screen and draft');
+        }finally{clearTimeout(timer);page.off('download',handler)}
+      }
       check(reads===1&&writes===0,filename+' '+name+' '+width+' history export read-only');
     }finally{
       await page.evaluate(()=>{if(window.__finishPdfProbe)window.__finishPdfProbe();if(window.__originalPdfCanvas)window.html2canvas=window.__originalPdfCanvas});
