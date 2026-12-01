@@ -13,3 +13,6 @@ Next: full browser and regression acceptance on exact branch head; deployed back
 v54.7.4 contract PASS; parsed scripts: 2
 v54.7.4 lifecycle PASS: deduplication, stale response, timeout, failure, auth and write no-retry
 38 cumulative V8 assertion checks on this candidate, including simulated deferred requests/timers and auth refusal; not a real-browser result. Added protection for late audit response and modal existence; explicit AUTH_REQUIRED/FORBIDDEN locks panel. CI and live validation still pending.
+
+## CI acceptance setup
+Added full-page Chromium/Firefox admin suite at 360, 390, 768 and 1440 widths using only synthetic Apps Script responses and intercepted requests; includes real login UI, status/count, legacy/modern capabilities, invalid/empty/network results, repeated reads, stale close, synthetic add/remove/toggle/PIN save and expiry. New isolated branch-only workflow retains full prior PDF/real frontend/silent-update gates, checks protected SHA256 against base, and produces one exact tested ZIP if successful. Browser script parsed in V8; actual browser and full CI results pending. No PR or live deployment performed at this checkpoint.
