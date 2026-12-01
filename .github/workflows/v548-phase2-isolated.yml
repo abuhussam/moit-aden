@@ -80,3 +80,5 @@ jobs:
 # Preserve the existing PDF receipt gate and add the digest as an independent guard.
 
 # Second-tab startup readiness and no unauthenticated background lock contention.
+
+# Deadline-preserving wake scheduler and deterministic regression for early wake / busy lease.

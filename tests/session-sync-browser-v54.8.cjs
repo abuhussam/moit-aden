@@ -94,7 +94,11 @@ async function main(){
    await page.evaluate(async x=>{await moitWithOutboxLock(()=>saveOfflineOutbox([x]));void processOfflineOutbox(false);},next);
    await page.waitForFunction(()=>getOfflineOutbox()[0]?.attempted===true&&!_outboxSyncRunning);
    check(committed.has(next.operationId),'reply lost after synthetic commit');
-   await page.waitForFunction(()=>getOfflineOutbox().length===0,null,{timeout:30000});
+   const retryDue=await page.evaluate(()=>getOfflineOutbox()[0]?.nextRetryAt);
+   check(Number.isFinite(retryDue)&&retryDue>0,'retry deadline persisted');
+   await page.evaluate(()=>{scheduleMoitSync(0);window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('pageshow'));});
+   try{await page.waitForFunction(()=>getOfflineOutbox().length===0,null,{timeout:30000});}
+   catch(e){console.error('LOST_RECEIPT_DIAGNOSTIC',JSON.stringify({browser:name,actions:actions.filter(x=>x.op===next.operationId).map(x=>x.action),view:await page.evaluate(dir=>({now:Date.now(),deadline:moitSyncWakeup.deadline(),session:!!moitDirSession(dir),syncBusy:_outboxSyncRunning,lockPending:moitQueueLockPending,hasLease:!!moitQueueLease,queue:getOfflineOutbox().map(x=>({attempted:x.attempted,review:x.needsReview,error:x.lastErrorCode,retry:x.nextRetryAt}))}),dir)}));throw e;}
    await page.waitForFunction(()=>window.__pdfCalls.length===2);
    check(actions.filter(x=>x.action==='report_upsert'&&x.op===next.operationId).length===1,'journal reconciles without reupload');
    check(actions.some(x=>x.action==='operation_status'&&x.op===next.operationId),'status queried after loss');
@@ -127,8 +131,9 @@ async function main(){
      check(await other.evaluate(async()=>{let ran=false;await moitWithOutboxLock(()=>{ran=true;},{manual:false});return !ran;}),'fallback excludes concurrent tab');
      check(await other.evaluate(async()=>{const r=await moitReadQueueRecord();try{await moitWriteQueueRecord({...r,revision:r.revision+1},r.revision,'wrong-owner');return false;}catch(_){return true;}}),'fenced transaction rejects foreign owner');
    }finally{await page.evaluate(owner=>moitRenewQueueLease(owner,true),owner);}
-   await other.waitForFunction(()=>!moitQueueLease&&!_outboxSyncRunning);
+   await other.waitForFunction(()=>!moitQueueLease&&!moitQueueLockPending&&!_outboxSyncRunning);
    check(await other.evaluate(async()=>{let ran=false;await moitWithOutboxLock(()=>{ran=true;},{manual:true});return ran;}),'fallback acquires after release');
+   check(await other.evaluate(async()=>{let secondRan=false,ownerPreserved=false;await Promise.all([moitWithOutboxLock(async()=>{const owner=moitQueueLease;await new Promise(r=>setTimeout(r,80));ownerPreserved=!!owner&&owner===moitQueueLease;},{manual:false}),moitWithOutboxLock(()=>{secondRan=true;},{manual:false})]);return ownerPreserved&&!secondRan;}),'same-tab fallback preserves lease ownership');
    await other.close();
    check(errors.length===0,name+' no page errors: '+errors.join('; '));
    console.log('Phase2 real browser PASS',name,checks);

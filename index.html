@@ -820,7 +820,8 @@ function moitEsc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt
 const MoitSyncPolicy=Object.freeze({
   authCode:c=>['AUTH_REQUIRED','FORBIDDEN','LOCKED_OUT'].includes(c),
   state:(entry,online,session,now=Date.now())=>entry.needsReview?'NEEDS_REVIEW':!online?'WAITING_NETWORK':!session?'WAITING_AUTH':entry.nextRetryAt>now?'RETRY_WAIT':entry.attempted!==false?'VERIFYING_RECEIPT':'READY',
-  retry:(count,now=Date.now(),random=Math.random())=>now+Math.min(300000,2000*2**Math.min(8,Math.max(0,count-1)))*(0.8+0.2*random),
+  retry:(count,now=Date.now(),random=Math.random())=>Math.ceil(now+Math.min(300000,2000*2**Math.min(8,Math.max(0,count-1)))*(0.8+0.2*random)),
+  nextWake:(rows,online,session,now=Date.now())=>{if(!online)return null;let next=Infinity;for(const r of rows){if(r.needsReview||!session(r.directorate))continue;const due=Number.isFinite(r.nextRetryAt)?Math.ceil(r.nextRetryAt):0;next=Math.min(next,Math.max(now,due));}return Number.isFinite(next)?next:null;},
   journal:(j,p)=>{
     if(!j||j.status!=='success'||typeof j.found!=='boolean')throw Error('UNVERIFIED_JOURNAL');
     if(!j.found&&j.state==='NOT_FOUND')return {kind:'send'};
@@ -833,6 +834,21 @@ const MoitSyncPolicy=Object.freeze({
     return {kind:'review'};
   }
 });
+// Coalesce events without losing a durable retry deadline.
+function moitCreateWakeup(clock,arm,disarm,onWake){
+  let timer=null,due=Infinity,generation=0;
+  return Object.freeze({
+    schedule(delay=0){
+      const target=clock()+Math.max(0,Math.ceil(delay));
+      if(timer!==null&&target>=due)return;
+      if(timer!==null)disarm(timer);
+      due=target;const ticket=++generation;
+      timer=arm(()=>{if(ticket!==generation)return;timer=null;due=Infinity;onWake();},Math.max(0,Math.ceil(target-clock())));
+    },
+    cancel(){++generation;if(timer!==null)disarm(timer);timer=null;due=Infinity;},
+    deadline:()=>due
+  });
+}
 const moitSessionExpiry=Object.create(null);
 function moitDirSession(d){
   const tok=window.__moitDirSessions[d]||'',exp=moitSessionExpiry[d];
@@ -8732,7 +8748,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     // One authoritative queue. IndexedDB transaction completion precedes any
     // network write. Legacy localStorage becomes a fail-closed migration marker.
     const MOIT_QUEUE_MARKER='{"format":"MOIT_V548_IDB","version":1}',MOIT_QUEUE_MIGRATED='moit_v548_outbox_migrated';
-    let moitQueueDb=null,moitQueueCache=[],moitQueueLoaded=false,moitQueueLease=null,moitQueueRevision=0,moitQueueLocal=false,moitQueueInit=null;
+    let moitQueueDb=null,moitQueueCache=[],moitQueueLoaded=false,moitQueueLease=null,moitQueueRevision=0,moitQueueLocal=false,moitQueueInit=null,moitQueueLockPending=false;
     const moitQueueChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('moit-v548-queue'):null;
     const moitQueueClone=v=>JSON.parse(JSON.stringify(v));
     function validateMoitQueue(raw){
@@ -8802,10 +8818,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       try{
         if(moitQueueLocal){getOfflineOutbox();renderOfflineOutboxBanner();return;}
         const rec=await moitReadQueueRecord();
+        if(moitQueueLockPending||moitQueueLease||rec&&rec.revision<moitQueueRevision)return;
         if(rec&&localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER){moitQueueCache=validateMoitQueue(rec.raw);moitQueueRevision=rec.revision;moitQueueLoaded=true;window.__moitOutboxCorrupt=false;}
         else if(rec){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;}
         renderOfflineOutboxBanner();
-      }catch(_){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;renderOfflineOutboxBanner();}
+      }catch(_){if(!moitQueueLockPending&&!moitQueueLease){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;renderOfflineOutboxBanner();}}
     }
     function getOfflineOutbox(){
       if(moitQueueLocal){try{moitQueueCache=validateMoitQueue(localStorage.getItem(OFFLINE_OUTBOX_KEY)||'[]');window.__moitOutboxCorrupt=false;}catch(_){window.__moitOutboxCorrupt=true;}}
@@ -9014,7 +9031,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
     async function moitWithOutboxLock(fn,{manual=true,destructive=false}={}){
       const run=async()=>{
-        if(moitQueueLease)return;
+        if(moitQueueLease||moitQueueLockPending){if(manual)showToast('توجد عملية محلية قيد التنفيذ؛ أعد المحاولة','⚠️');return;}
+        moitQueueLockPending=true;
         let owner=null,timer=null;
         try{
           try{await moitOpenQueueDb();}catch(e){
@@ -9034,7 +9052,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           if(manual)showToast('تعذر تأمين أو حفظ عملية صندوق الانتظار؛ لم يتم تأكيد الإجراء','⚠️');
         }finally{
           if(timer!==null)clearInterval(timer);if(owner)try{await moitRenewQueueLease(owner,true);}catch(_){}
-          moitQueueLease=null;renderOfflineOutboxBanner();
+          moitQueueLease=null;moitQueueLockPending=false;renderOfflineOutboxBanner();
         }
       };
       if(typeof navigator.locks?.request!=='function')return run();
@@ -9059,6 +9077,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         return;
       }
 
+      const nextWake=MoitSyncPolicy.nextWake(list,true,moitDirSession,Date.now());
+      if(!isManual&&(nextWake===null||nextWake>Date.now()))return;
       _outboxSyncRunning = true;
       const syncBtn = document.getElementById('syncOutboxNowBtn');
       const origTxt = syncBtn ? syncBtn.innerHTML : '';
@@ -9170,7 +9190,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       } finally {
         _outboxSyncRunning = false;
         if (syncBtn) { syncBtn.disabled = false; syncBtn.innerHTML = origTxt || '🚀 مزامنة المعلّق الآن'; }
-        const retry=getOfflineOutbox().filter(x=>!x.needsReview&&moitDirSession(x.directorate)&&x.nextRetryAt>Date.now()).map(x=>x.nextRetryAt);if(retry.length&&navigator.onLine)scheduleMoitSync(Math.max(500,Math.min(...retry)-Date.now()));
+        moitArmNextRetry();
       }
     }
 
@@ -9189,17 +9209,37 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           showToast('اختر إلغاء هذا التقرير بجوار الطلب المطلوب؛ لا يتم حذف الطلبات جماعياً','⚠️');
         }catch(_){showToast('تعذر قراءة صندوق الانتظار؛ لم يتم المسح','⚠️');}
       });
-      window.addEventListener('storage',e=>{if(e.key===OFFLINE_OUTBOX_KEY)void moitRefreshQueue();});
-      if(moitQueueChannel)moitQueueChannel.onmessage=()=>void moitRefreshQueue();
+      const refreshAndWake=async()=>{await moitRefreshQueue();moitArmNextRetry();};
+      window.addEventListener('storage',e=>{if(e.key===OFFLINE_OUTBOX_KEY)void refreshAndWake();});
+      if(moitQueueChannel)moitQueueChannel.onmessage=()=>void refreshAndWake();
       if (getOfflineOutbox().length > 0 && navigator.onLine) scheduleMoitSync(2500);
     });
-    let moitSyncTimer=null;
-    function scheduleMoitSync(delay=500){
-      if(moitSyncTimer!==null)clearTimeout(moitSyncTimer);
-      moitSyncTimer=setTimeout(()=>{moitSyncTimer=null;renderOfflineOutboxBanner();if(navigator.onLine&&getOfflineOutbox().some(x=>!x.needsReview&&moitDirSession(x.directorate)&&!(x.nextRetryAt>Date.now())))void processOfflineOutbox(false);},delay);
+    // BEGIN V548_WAKE_LOOP
+    let moitSyncDispatching=false;
+    const moitSyncWakeup=moitCreateWakeup(()=>Date.now(),(f,ms)=>setTimeout(f,ms),id=>clearTimeout(id),()=>void moitSyncTick());
+    function scheduleMoitSync(delay=500){moitSyncWakeup.schedule(delay);}
+    function moitNextRetry(){
+      if(!moitQueueLoaded||window.__moitOutboxCorrupt)return null;
+      return MoitSyncPolicy.nextWake(getOfflineOutbox(),navigator.onLine,moitDirSession,Date.now());
     }
+    function moitArmNextRetry(minDelay=500){
+      const next=moitNextRetry();
+      if(next!==null)scheduleMoitSync(Math.max(minDelay,next-Date.now()));
+    }
+    async function moitSyncTick(){
+      renderOfflineOutboxBanner();
+      const next=moitNextRetry();
+      if(next===null)return;
+      if(next>Date.now()){scheduleMoitSync(Math.max(1,next-Date.now()));return;}
+      if(moitSyncDispatching||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling){scheduleMoitSync(500);return;}
+      moitSyncDispatching=true;
+      try{await processOfflineOutbox(false);}
+      catch(_){/* durable state and journal remain authoritative */}
+      finally{moitSyncDispatching=false;moitArmNextRetry(1000);}
+    }
+    // END V548_WAKE_LOOP
     window.addEventListener('online',()=>scheduleMoitSync(800));
-    window.addEventListener('offline',()=>renderOfflineOutboxBanner());
+    window.addEventListener('offline',()=>{moitSyncWakeup.cancel();renderOfflineOutboxBanner();});
     window.addEventListener('moit-session-ready',()=>scheduleMoitSync(800));
     window.addEventListener('pageshow',()=>scheduleMoitSync(800));
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleMoitSync(800);});
@@ -10646,7 +10686,7 @@ ${catalogText}`;
       setInterval(() => {
         try {
           if (navigator.onLine && typeof getOfflineOutbox === 'function' && getOfflineOutbox().length > 0) {
-            if (typeof processOfflineOutbox === 'function') processOfflineOutbox(false);
+            if (typeof moitArmNextRetry === 'function') moitArmNextRetry();
           }
         } catch (_e) { /* silent retry */ }
       }, 45000);
