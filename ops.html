@@ -4770,6 +4770,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       if (!d.reps.length) { showToast('لا توجد تقارير في الفترة المحددة', '⚠️'); return; }
       const btn = document.getElementById('btnGenerateGeminiMerged');
       const statusEl = document.getElementById('mergedAiStatusPill');
+      if(!btn||!statusEl||!document.getElementById('mergedNarrativeEditor'))return;
       btn.disabled = true; btn.innerHTML = '<span>⏳</span><span>جارٍ الصياغة عبر Gemini AI...</span>';
       statusEl.textContent = '⏳ جارٍ إرسال ملخص المقدمات والمناطق إلى Gemini عبر Apps Script...';
 
@@ -7557,12 +7558,19 @@ ${txt}`;
 
       // Gas Photo AI OCR Modal wiring
       const ocrModal = document.getElementById('gasOcrModal');
-      const closeOcr = () => { ocrModal?.classList.add('hidden'); ocrModal?.classList.remove('flex'); };
-      document.getElementById('opsOpenGasOcrBtn')?.addEventListener('click', () => {
-        _gasOcrCompressedB64 = '';
-        _gasOcrExtractedRows = [];
+      let gasOcrGeneration=0;
+      const resetGasOcrSource=()=>{
+        ++gasOcrGeneration; _gasOcrCompressedB64=''; window.__OPS_GAS_OCR_DIGITAL_TEXT=''; _gasOcrExtractedRows=[];
         document.getElementById('gasOcrResultWrap')?.classList.add('hidden');
-        document.getElementById('commitGasOcrBtn').disabled = true;
+        document.getElementById('gasOcrPreviewImg')?.classList.add('hidden');
+        document.getElementById('gasOcrPreviewPlaceholder')?.classList.remove('hidden');
+        const commit=document.getElementById('commitGasOcrBtn'),run=document.getElementById('runGasOcrBtn');
+        if(commit)commit.disabled=true;
+        if(run){run.disabled=true;run.textContent='✨ قراءة وتحليل الكشف';}
+      };
+      const closeOcr = () => { resetGasOcrSource(); const input=document.getElementById('gasOcrFileInput');if(input)input.value='';ocrModal?.classList.add('hidden'); ocrModal?.classList.remove('flex'); };
+      document.getElementById('opsOpenGasOcrBtn')?.addEventListener('click', () => {
+        resetGasOcrSource(); const input=document.getElementById('gasOcrFileInput');if(input)input.value='';
         document.getElementById('gasOcrStatusText').textContent = 'اختر صورة كشف الغاز ثم اضغط «قراءة وتحليل الصورة».';
         ocrModal?.classList.remove('hidden'); ocrModal?.classList.add('flex');
       });
@@ -7574,7 +7582,7 @@ ${txt}`;
       document.getElementById('gasOcrFileInput')?.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        window.__OPS_GAS_OCR_DIGITAL_TEXT = '';
+        resetGasOcrSource();const generation=gasOcrGeneration;
         const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
         try {
           if (isPdf && window.pdfjsLib) {
@@ -7611,7 +7619,8 @@ ${txt}`;
                 firstDataUrl = cv.toDataURL('image/jpeg', 0.82);
               }
             }
-            if(totalPgs>1&&chunks.length!==totalPgs)throw new Error('ملف متعدد الصفحات غير رقمي بالكامل؛ استخدم تطبيق المديرية لمعالجة جميع الصور أو قسّمه إلى صفحات مستقلة');
+            if(generation!==gasOcrGeneration)return;
+            if(totalPgs>1&&(chunks.length!==totalPgs||chunks.join('\n').length<80))throw new Error('ملف متعدد الصفحات غير رقمي بالكامل؛ استخدم تطبيق المديرية لمعالجة جميع الصور أو قسّمه إلى صفحات مستقلة');
             if (chunks.join('\n').length >= 80) window.__OPS_GAS_OCR_DIGITAL_TEXT = chunks.join('\n\n');
             _gasOcrCompressedB64 = firstDataUrl ? firstDataUrl.split(',')[1] : '';
             _gasOcrMimeType = 'image/jpeg';
@@ -7622,7 +7631,9 @@ ${txt}`;
               ? `⚡ ملف PDF رقمي (${totalPgs} صفحات) — استخراج نصي فائق السرعة جاهز!`
               : `✅ تم تحويل ملف PDF (${totalPgs} صفحة) — اضغط التحليل.`;
           } else {
+            if(isPdf)throw Error('محرك قراءة PDF غير متاح؛ لم تتم قراءة الملف.');
             const res = await compressImageForOcr(file);
+            if(generation!==gasOcrGeneration)return;
             _gasOcrCompressedB64 = res.base64;
             _gasOcrMimeType = res.mimeType || 'image/jpeg';
             const img = document.getElementById('gasOcrPreviewImg');
@@ -7630,7 +7641,11 @@ ${txt}`;
             document.getElementById('gasOcrPreviewPlaceholder')?.classList.add('hidden');
             document.getElementById('gasOcrStatusText').textContent = '✅ الصورة جاهزة — اضغط «✨ قراءة وتحليل الصورة عبر Gemini AI».';
           }
+          if(generation===gasOcrGeneration)document.getElementById('runGasOcrBtn').disabled=!_gasOcrCompressedB64;
         } catch (err) {
+          if(generation!==gasOcrGeneration)return;
+          resetGasOcrSource();
+          document.getElementById('gasOcrStatusText').textContent='تعذر تجهيز الملف؛ اختر ملفًا صالحًا من جديد.';
           showToast('تعذر قراءة الملف: ' + explainOpsErrorSmart(err, 'تأكد أنه صورة أو PDF سليم'), '⚠️');
         }
       });
@@ -7639,11 +7654,14 @@ ${txt}`;
         if (!_gasOcrCompressedB64) { showToast('اختر صورة كشف الغاز أولاً', '⚠️'); return; }
         const btn = document.getElementById('runGasOcrBtn');
         const stEl = document.getElementById('gasOcrStatusText');
-        btn.disabled = true; btn.textContent = '⏳ جارٍ قراءة الكشف عبر Gemini AI...';
+        if(btn.disabled)return;
+        const generation=gasOcrGeneration,session=window.__moitOpsToken;
+        const current=()=>generation===gasOcrGeneration&&session===window.__moitOpsToken;
+        btn.disabled = true; btn.textContent = '⏳ جارٍ قراءة الكشف...';
         stEl.textContent = '⏳ جارٍ تحليل الجدول واستخراج الأسماء والأرقام والموقفين...';
 
         const ocrPrompt = `أنت نظام استخراج بيانات دقيق لكشوفات الشركة اليمنية للغاز - عدن. اقرأ الصورة المرفقة وأعد JSON صالحاً فقط (بدون أي نص خارج JSON أو علامات markdown) بهذا الهيكل بالضبط:
-{"directorate":"اسم المديرية من القائمة (صيرة (كريتر) أو خور مكسر أو المعلا أو التواهي أو الشيخ عثمان أو المنصورة أو دار سعد أو البريقة)","visitDate":"YYYY-MM-DD","station":"اسم المحطة مثل منشأة البريقة أو جعولة أو العريش أو بئر أحمد","rows":[{"agent":"اسم المسوق أو المعرض","loc":"العنوان","phone":"رقم الجوال بأرقام إنجليزية فقط","qty":100,"status":"صرف طبيعي أو موقف أو تغطية مربع وكيل أو معرض الشركة","notes":"الملاحظات إن وجدت"}]}`;
+{"directorate":"اسم المديرية من القائمة (صيرة (كريتر) أو خور مكسر أو المعلا أو التواهي أو الشيخ عثمان أو المنصورة أو دار سعد أو البريقة)","visitDate":"YYYY-MM-DD","station":"اسم المحطة مثل منشأة البريقة أو جعولة أو العريش أو بئر أحمد","rows":[{"agent":"رمز أو اسم منشأة غير شخصي ظاهر في الكشف المنقح","loc":"الموقع العام غير الشخصي فقط","phone":null,"qty":100,"status":"صرف طبيعي أو موقف أو تغطية مربع وكيل أو معرض الشركة","notes":"الملاحظات إن وجدت"}]}`;
 
         try {
           let parsed = null;
@@ -7655,12 +7673,20 @@ ${txt}`;
             }
           }
           if (!parsed) {
+            const rawText=window.__OPS_GAS_OCR_DIGITAL_TEXT||'';
+            if(!opsGasCloudTextAllowed(rawText))throw Error('رُصدت بيانات شخصية أو حساسة؛ استخدم المعالجة المحلية أو نسخة منقحة.');
+            if(!confirm('Gemini المجاني: أؤكد أن الكشف منقح، وخالٍ من أسماء الأشخاص وأرقام الهواتف والهويات والعناوين الشخصية والبيانات السرية، ومصرح بإرساله. إلغاء = عدم الإرسال.')){
+              if(current())stEl.textContent='لم يُرسل أي طلب Gemini؛ يلزم كشف منقح أو معالجة محلية.';
+              return;
+            }
+            if(!current())return;
             const vTxt = window.__OPS_GAS_OCR_DIGITAL_TEXT
               ? await callAppsScriptGemini({ action: 'gemini_brief', fastJson: true, prompt: ocrPrompt + '\n\n=== النص الرقمي المستخرج من كشف الغاز ===\n' + window.__OPS_GAS_OCR_DIGITAL_TEXT })
               : await callAppsScriptGemini({ action: 'gemini_vision', prompt: ocrPrompt, imageBase64: _gasOcrCompressedB64, mimeType: _gasOcrMimeType || 'image/jpeg' });
             const rawJson = vTxt.replace(/```json/gi, '').replace(/```/g, '').trim();
             parsed = JSON.parse(rawJson);
           }
+          if(!current())return;
           const dir = cleanDirName(parsed.directorate||'');
           const dirSel = document.getElementById('gasOcrDirSelect');
           if(dirSel)dirSel.value=ADEN_8_DIRS.includes(dir)?dir:'';
@@ -7675,7 +7701,7 @@ ${txt}`;
             const nm = String(r.agent || '').trim();
             const match = knownAgents.find(k => normalizeFirmKey(k.name) === normalizeFirmKey(nm));
             const q=toNumStrict(r.qty,{nonNegative:true,integer:true});const qty=q.ok?q.value:null;
-            let status = String(r.status || 'صرف طبيعي').trim();
+            let status = String(r.status || 'غير محدد').trim();
             if (qty === 0 && (String(r.notes || '').includes('موقف') || status === 'موقف')) status = 'موقف';
             return {
               agent: match ? match.name : nm,
@@ -7693,10 +7719,11 @@ ${txt}`;
           stEl.textContent = `✅ تم استخراج (${_gasOcrExtractedRows.length}) صف بنجاح ومطابقتها مع قاعدة البيانات! راجعها ثم اضغط اعتماد.`;
           showToast(`تم استخراج ${_gasOcrExtractedRows.length} صفاً من صورة كشف الغاز!`, '📷');
         } catch (err) {
-          stEl.textContent = `⚠️ ${explainOpsErrorSmart(err, 'تعذر قراءة الصورة — جرّب صورة أوضح وتأكد من اتصال الإنترنت')}`;
-          showToast('تعذر قراءة الصورة عبر Gemini Vision', '⚠️');
+          if(current()){stEl.textContent = `⚠️ ${explainOpsErrorSmart(err, 'تعذر قراءة الكشف؛ تحقق من المصدر والاتصال')}`;
+          showToast('لم تكتمل قراءة كشف الغاز', '⚠️');}
         } finally {
-          btn.disabled = false; btn.textContent = '✨ قراءة وتحليل الصورة عبر Gemini AI';
+          if(current()){btn.disabled = false; btn.textContent = '✨ قراءة وتحليل الكشف';}
+        
         }
       });
 
@@ -9615,6 +9642,10 @@ ${txt}`;
   
 
     /* ===== v39: ZERO-AI DETERMINISTIC LOCAL DIGITAL GAS PDF PARSER (0.1s, 0 GEMINI QUOTA, WORKS OFFLINE) ===== */
+    function opsGasCloudTextAllowed(rawText){
+      const text=String(rawText||'').normalize('NFKC').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا');
+      return !/(?:\+?967[\s-]*)?7[01378](?:[\s-]*\d){7}(?!\d)|رقم الهوية|الرقم الوطني|سري للغاية|بيانات شخصية/.test(text);
+    }
     function parseDigitalGasPdfLocally(rawText) {
       const arDigits = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
       const toEn = (s) => String(s || '').replace(/[٠-٩]/g, d => arDigits[d]).replace(/[٫،]/g, '.');
@@ -9689,7 +9720,7 @@ ${txt}`;
         // Extract Yemeni mobile phone (77/78/73/71/70 + 7 digits)
         let phone = '';
         const phoneRe = /(?:\+?967)?\s*(7[01378]\d{7})\b/;
-        let qty = 0;
+        let qty = null, numericCells=0;
         let status = '';
         const textParts = [];
 
@@ -9718,8 +9749,8 @@ ${txt}`;
           const cleanNum = cell.replace(/[,\s]/g, '').replace(/اسطوان[ةه]/g, '');
           if (/^\d{1,4}$/.test(cleanNum)) {
             const v = Number(cleanNum);
-            if (v >= 0 && v <= 5000 && qty === 0) {
-              qty = v;
+            if (v >= 0 && v <= 5000) {
+              numericCells++; qty=numericCells===1?v:null;
               return;
             }
           }
@@ -9731,7 +9762,7 @@ ${txt}`;
         const agent = (textParts[0] || '').trim();
         if (!agent || agent.length < 3) continue;
         // Must have either a quantity, phone, or explicit gas status to be a real agent row
-        if (qty === 0 && !phone && !status) continue;
+        if (qty === null && numericCells===0 && !phone && !status) continue;
 
         const key = normAr(agent);
         if (seenAgents.has(key)) continue;
@@ -9739,12 +9770,12 @@ ${txt}`;
 
         const loc = (textParts[1] || '').trim();
         const notes = textParts.slice(2).join(' — ').trim();
-        const finalStatus = status || (qty === 0 ? 'صفر / لم يُصرف' : 'صرف طبيعي');
+        const finalStatus = status || 'غير محدد';
 
         rows.push({ agent, loc, phone, qty, status: finalStatus, notes });
       }
 
-      return { station: station || 'منشأة البريقة', directorate, visitDate, rows };
+      return { station, directorate, visitDate, rows };
     }
 
   
