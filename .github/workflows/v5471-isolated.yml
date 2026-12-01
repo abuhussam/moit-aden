@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      # Re-test verified activation and controller handover; preserve all acceptance gates.
+      # Stable worker lifecycle: test five rapid manifest-only releases and unchanged controller.
       - name: Full regression and verified hosting build
         run: |
           set -o pipefail
