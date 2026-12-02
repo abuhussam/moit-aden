@@ -8205,7 +8205,8 @@ ${txt}`;
   
     // ==================== OPS CENTRALIZED DIRECTORATE PIN MANAGER (ADMIN PIN PROTECTED) ====================
     let opsCloudDirPins = {};
-    // No verified secure PIN-reveal action exists. Retain configuration status only.
+    // List responses always remain masked. Only the explicit, freshly verified one-directory action may disclose a PIN.
+    let opsPinRevealSupported=false,opsRevealGeneration=0,opsRevealTimer=null;
     let opsSessionAdminPin = '';
     let opsAdminEpoch=0;
     const opsAdminJobs={pins:null,keys:null};
@@ -8215,7 +8216,7 @@ ${txt}`;
     function opsAdminCurrent(c){const modal=opsAdminEl('opsPinsModal');return !!modal&&!!c.token&&c.token===window.__moitOpsToken&&c.epoch===opsAdminEpoch&&!modal.classList.contains('hidden');}
     function opsAdminError(code){return Object.assign(new Error(code),{code});}
     function opsAdminMessage(e){
-      return ({AUTH_REQUIRED:'يلزم تسجيل الدخول مجددًا',FORBIDDEN:'غير مصرح بهذا الإجراء',UNKNOWN_ACTION:'غير متاحة في إصدار الخادم الحالي',INVALID_RESPONSE:'تعذر التحقق من البيانات',TIMEOUT:'انتهت مهلة الاتصال بالخادم',INVALID_KEY:'مفتاح غير صالح أو مكرر',INVALID_PIN:'رمز غير صالح',SERVER_BUSY:'الخادم مشغول — أعد التحقق'})[e?.code]||'تعذر الاتصال أو تنفيذ الطلب — أعد التحقق';
+      return ({AUTH_REQUIRED:'يلزم تسجيل الدخول مجددًا',FORBIDDEN:'غير مصرح بهذا الإجراء',UNKNOWN_ACTION:'غير متاحة في إصدار الخادم الحالي',INVALID_RESPONSE:'تعذر التحقق من البيانات',TIMEOUT:'انتهت مهلة الاتصال بالخادم',INVALID_KEY:'مفتاح غير صالح أو مكرر',INVALID_PIN:'رمز غير صالح',INVALID_ADMIN_PIN:'الرمز الإداري غير صحيح',LOCKED_OUT:'تم الإيقاف مؤقتًا وفق سياسة الأمان',SETUP_REQUIRED:'رمز المديرية غير مخصص أو غير معتمد',INVALID_REQUEST:'طلب غير صالح',SERVER_BUSY:'الخادم مشغول — أعد التحقق'})[e?.code]||'تعذر الاتصال أو تنفيذ الطلب — أعد التحقق';
     }
     function opsPinStatusMap(raw,dirs){
       if(!raw||typeof raw!=='object'||Array.isArray(raw))throw opsAdminError('INVALID_RESPONSE');
@@ -8246,11 +8247,11 @@ ${txt}`;
       try{
         return await Promise.race([
           (async()=>{
-            const res=await fetch(getBakedUrl(),{method:'POST',redirect:'follow',credentials:'omit',signal:ctrl.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...fields})});
+            const res=await fetch(getBakedUrl(),{method:'POST',redirect:'follow',credentials:'omit',signal:ctrl.signal,...(action==='admin_reveal_dir_pin'?{cache:'no-store'}:{}),headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...fields})});
             let j;try{j=await res.json();}catch(_){throw opsAdminError('INVALID_RESPONSE');}
             if(!j||typeof j!=='object'||Array.isArray(j))throw opsAdminError('INVALID_RESPONSE');
             if(!res.ok||j.status!=='success'){
-              const code=['AUTH_REQUIRED','FORBIDDEN','UNKNOWN_ACTION','INVALID_KEY','INVALID_PIN','SERVER_BUSY'].includes(j.code)?j.code:'REQUEST_FAILED';
+              const code=['AUTH_REQUIRED','FORBIDDEN','UNKNOWN_ACTION','INVALID_KEY','INVALID_PIN','INVALID_ADMIN_PIN','LOCKED_OUT','SETUP_REQUIRED','INVALID_REQUEST','SERVER_BUSY'].includes(j.code)?j.code:'REQUEST_FAILED';
               throw opsAdminError(code);
             }
             return j;
@@ -8264,12 +8265,14 @@ ${txt}`;
       const set=(id,disabled)=>{const e=opsAdminEl(id);if(e)e.disabled=disabled;};
       set('opsPinsRefreshBtn',pb);set('opsPinsToggleShowBtn',pb);
       set('opsChangeAdminPinBtn',pb||!opsPinsReady);
+      for(const id of ['opsRevealDirSelect','opsRevealAdminPin','opsRevealConfirmBtn'])set(id,pb||!opsPinsReady||!opsPinRevealSupported);
       for(const e of opsAdminEl('opsPinsTableBody')?.querySelectorAll('button,input')||[])e.disabled=pb||!opsPinsReady;
       set('opsGeminiRefresh542',kb);set('opsTestGeminiKeysBtn',kb||!opsGeminiReady);
       set('opsAddGeminiKeyBtn',kb||!opsGeminiReady||opsGeminiKeys542.length>=9);
       for(const e of opsAdminEl('opsGeminiKeysList')?.querySelectorAll('button')||[])e.disabled=kb||!opsGeminiReady;
     }
     function opsAdminReset(){
+      opsRevealClear();opsPinRevealSupported=false;
       ++opsAdminEpoch;opsPinsReady=false;opsGeminiReady=false;opsGeminiSnapshot=null;opsGeminiToggleUnsupported=false;opsCloudDirPins={};opsGeminiKeys542=[];
       for(const id of ['opsPinsTableBody','opsGeminiKeysList','opsGeminiMonitor542','opsAuditTableBody','opsActiveLocksList']){const e=opsAdminEl(id);if(e)e.replaceChildren();}
       for(const id of ['opsNewGeminiKeyInput','opsAdminPinInput','opsNewAdminPinInput']){const e=opsAdminEl(id);if(e)e.value='';}
@@ -8294,6 +8297,62 @@ ${txt}`;
       return job.promise;
     }
 
+
+    // BEGIN V5481_SECURE_REVEAL
+    function opsRevealClear(){
+      ++opsRevealGeneration;
+      if(opsRevealTimer!==null){clearTimeout(opsRevealTimer);opsRevealTimer=null;}
+      const value=opsAdminEl('opsRevealValue'),input=opsAdminEl('opsRevealAdminPin'),status=opsAdminEl('opsRevealStatus'),panel=opsAdminEl('opsRevealPanel'),select=opsAdminEl('opsRevealDirSelect');
+      if(value){value.textContent='';value.classList.add('hidden');}
+      if(input)input.value='';
+      if(status)status.textContent='';
+      if(select)select.value='';
+      panel?.classList.add('hidden');
+      const toggle=opsAdminEl('opsPinsToggleShowBtn');if(toggle)toggle.textContent='👁️ إظهار الرموز';
+    }
+    function opsRevealOpen(){
+      if(!opsAdminCurrent(opsAdminContext())||opsAdminJobs.pins)return;
+      const panel=opsAdminEl('opsRevealPanel'),st=opsAdminEl('opsPinsStatusText');
+      if(!opsPinRevealSupported||!opsPinsReady){if(st)st.textContent='الرموز محفوظة ومحمية؛ الخادم المتحقق منه لا يوفر استرجاع قيمها. يمكنك تعيين رمز جديد.';return;}
+      if(!panel||!panel.classList.contains('hidden')){opsRevealClear();return;}
+      opsRevealClear();
+      const select=opsAdminEl('opsRevealDirSelect');
+      if(!select)return;
+      select.innerHTML='<option value="">اختر مديرية</option>'+ADEN_8_DIRS.map((dir,i)=>opsCloudDirPins[dir]==='configured'?'<option value="'+i+'">'+escHtml(dir)+'</option>':'').join('');
+      select.value='';
+      panel.classList.remove('hidden');
+      opsAdminEl('opsPinsToggleShowBtn').textContent='🔒 إخفاء الرموز';
+      opsAdminButtons();
+    }
+    function opsRevealSubmit(){
+      const c=opsAdminContext(),panel=opsAdminEl('opsRevealPanel'),select=opsAdminEl('opsRevealDirSelect'),input=opsAdminEl('opsRevealAdminPin'),status=opsAdminEl('opsRevealStatus'),value=opsAdminEl('opsRevealValue');
+      if(!opsAdminCurrent(c)||!opsPinsReady||!opsPinRevealSupported||opsAdminJobs.pins||!panel||panel.classList.contains('hidden')||document.visibilityState!=='visible')return;
+      const index=select?.value,dir=/^[0-7]$/.test(index||'')?ADEN_8_DIRS[Number(index)]:null;
+      if(opsRevealTimer!==null){clearTimeout(opsRevealTimer);opsRevealTimer=null;}
+      if(value){value.textContent='';value.classList.add('hidden');}
+      const pin=cleanPinDigitsOps(input?.value||'');if(input)input.value='';
+      if(!dir||opsCloudDirPins[dir]!=='configured'){if(status)status.textContent='اختر مديرية ذات رمز مخصص';return;}
+      if(!/^\d{4,10}$/.test(pin)){if(status)status.textContent='أدخل الرمز الإداري لإعادة التحقق';return;}
+      const generation=++opsRevealGeneration,requestId=moitUUID(),started=Date.now();
+      const current=()=>generation===opsRevealGeneration&&opsAdminCurrent(c)&&!panel.classList.contains('hidden')&&document.visibilityState==='visible';
+      if(status)status.textContent='جارٍ التحقق الآمن...';
+      return opsAdminRun('pins','admin_reveal_dir_pin',{directorate:dir,reauthPin:pin,requestId},j=>{
+        if(!current())return;
+        if(j.directorate!==dir||j.requestId!==requestId||typeof j.pin!=='string'||!/^\d{4,10}$/.test(j.pin)||j.ttlMs!==30000||Object.keys(j).sort().join(',')!=='directorate,pin,requestId,status,ttlMs'||Date.now()-started>=30000){
+          opsRevealClear();const st=opsAdminEl('opsPinsStatusText');if(st)st.textContent='تعذر التحقق من استجابة إظهار الرمز';return;
+        }
+        // Only one DOM text node holds the secret; never persistent storage,
+        // HTML markup, global maps, clipboard, console, audit details or exports.
+        if(value){value.textContent=j.pin;value.classList.remove('hidden');}
+        if(status)status.textContent=dir+' — يخفى تلقائيًا خلال 30 ثانية كحد أقصى';
+        opsRevealTimer=setTimeout(opsRevealClear,Math.max(0,30000-(Date.now()-started)));
+      },e=>{
+        if(!current())return;
+        if(e.code==='UNKNOWN_ACTION'){opsPinRevealSupported=false;opsRevealClear();opsAdminButtons();const st=opsAdminEl('opsPinsStatusText');if(st)st.textContent='الخادم لا يوفر استرجاع الرموز في هذا الإصدار';return;}
+        if(status)status.textContent=opsAdminMessage(e);
+      });
+    }
+    // END V5481_SECURE_REVEAL
 
     function cleanPinDigitsOps(v) {
       return String(v || '')
@@ -8328,6 +8387,7 @@ ${txt}`;
 
     function unlockAndLoadOpsPins(){
       const c=opsAdminContext();if(!opsAdminCurrent(c)){const err=opsAdminEl('opsAdminPinErr');if(err){err.textContent='يلزم تسجيل الدخول إلى غرفة العمليات';err.classList.remove('hidden');}return Promise.resolve();}
+      opsRevealClear();opsPinRevealSupported=false;
       const status=opsAdminEl('opsPinsStatusText');
       opsSessionAdminPin='SESSION';
       opsAdminEl('opsAdminGateView')?.classList.add('hidden');
@@ -8335,13 +8395,14 @@ ${txt}`;
       if(!opsPinsReady)renderOpsPinsTable();
       if(status)status.textContent='جارٍ تحميل حالة الرموز المحمية...';
       return opsAdminRun('pins','admin_get_dir_pins',{},j=>{
-        opsCloudDirPins=opsPinStatusMap(j.dirPins,ADEN_8_DIRS);opsPinsReady=true;renderOpsPinsTable();
-        if(status)status.textContent='تم تحميل حالة الرموز — الإظهار الفعلي غير متاح في العقد المتحقق منه.';
+        opsCloudDirPins=opsPinStatusMap(j.dirPins,ADEN_8_DIRS);opsPinsReady=true;opsPinRevealSupported=j.pinRevealSupported===true;renderOpsPinsTable();
+        if(status)status.textContent=opsPinRevealSupported?'تم تحميل حالة الرموز — يمكن إظهار رمز مديرية واحدة بعد إعادة التحقق.':'تم تحميل حالة الرموز — الإظهار الفعلي غير متاح في العقد المتحقق منه.';
       },e=>{opsPinsReady=false;opsCloudDirPins={};renderOpsPinsTable();if(status)status.textContent=opsAdminMessage(e);},{read:true});
     }
     function updateOpsDirPinOnServer(dir,newPin){
       const cleanPin=cleanPinDigitsOps(newPin);
       if(!opsPinsReady||opsAdminJobs.pins)return;
+      opsRevealClear();
       if(cleanPin.length<4||cleanPin.length>8){showToast('يجب أن يتكون الرمز من 4 إلى 8 أرقام','⚠️');return;}
       const status=opsAdminEl('opsPinsStatusText');
       if(status)status.textContent='جارٍ حفظ رمز المديرية...';
@@ -8372,13 +8433,22 @@ ${txt}`;
       opsAdminEl('opsPinsCloseBtn')?.addEventListener('click',closeModal);
       opsAdminEl('opsPinsDoneBtn')?.addEventListener('click',closeModal);
       opsAdminEl('opsPinsRefreshBtn')?.addEventListener('click',unlockAndLoadOpsPins);
-      opsAdminEl('opsPinsToggleShowBtn')?.addEventListener('click',()=>{
-        if(!opsAdminCurrent(opsAdminContext()))return;
-        const st=opsAdminEl('opsPinsStatusText');
-        if(st)st.textContent='الرموز محفوظة ومحمية؛ الخادم المتحقق منه لا يوفر استرجاع قيمها. يمكنك تعيين رمز جديد.';
+      opsAdminEl('opsPinsToggleShowBtn')?.addEventListener('click',opsRevealOpen);
+      opsAdminEl('opsRevealConfirmBtn')?.addEventListener('click',opsRevealSubmit);
+      opsAdminEl('opsRevealCancelBtn')?.addEventListener('click',opsRevealClear);
+      opsAdminEl('opsRevealDirSelect')?.addEventListener('change',()=>{
+        ++opsRevealGeneration;if(opsRevealTimer!==null){clearTimeout(opsRevealTimer);opsRevealTimer=null;}
+        const v=opsAdminEl('opsRevealValue');if(v){v.textContent='';v.classList.add('hidden');}
+        const p=opsAdminEl('opsRevealAdminPin');if(p)p.value='';
+        const st=opsAdminEl('opsRevealStatus');if(st)st.textContent='';
       });
+      opsAdminEl('opsRevealAdminPin')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();opsRevealSubmit();}if(e.key==='Escape'){e.preventDefault();opsRevealClear();}});
+      window.addEventListener('blur',opsRevealClear);
+      window.addEventListener('pagehide',opsRevealClear);
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')opsRevealClear();});
       opsAdminEl('opsChangeAdminPinBtn')?.addEventListener('click',()=>{
         if(!opsPinsReady||opsAdminJobs.pins)return;
+        opsRevealClear();
         const input=opsAdminEl('opsNewAdminPinInput'),pin=cleanPinDigitsOps(input?.value||'');
         if(pin.length<4||pin.length>10){showToast('الرمز الإداري يجب أن يكون 4 إلى 10 أرقام','⚠️');return;}
         if(input)input.value='';
@@ -8811,6 +8881,7 @@ ${txt}`;
         tabA.className = 'px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs';
       });
       tabA?.addEventListener('click', () => {
+        opsRevealClear();
         paneA?.classList.remove('hidden'); paneM?.classList.add('hidden');
         tabA.className = 'px-3 py-1.5 rounded-xl bg-[#102a4e] text-white font-black text-xs';
         tabM.className = 'px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs';
@@ -10218,6 +10289,20 @@ ${txt}`;
             <button id="opsPinsToggleShowBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-[11px]">👁️ إظهار الرموز</button>
             <button id="opsPinsRefreshBtn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px]">🔄 تحديث</button>
           </div>
+        </div>
+        <div id="opsRevealPanel" class="hidden rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-2">
+          <div class="font-black text-amber-900">🔐 إظهار رمز مديرية واحدة</div>
+          <p class="text-[11px] text-slate-600">اختر المديرية وأعد إدخال رمز غرفة العمليات. لا يُحفظ الرمز المكشوف ويختفي عند مغادرة النافذة أو خلال 30 ثانية.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="text-xs font-bold">المديرية<select id="opsRevealDirSelect" class="w-full mt-1 border border-slate-300 rounded-lg px-2 py-2 bg-white"><option value="">اختر مديرية</option></select></label>
+            <label class="text-xs font-bold">الرمز الإداري<input id="opsRevealAdminPin" type="password" inputmode="numeric" maxlength="10" autocomplete="off" dir="ltr" class="w-full mt-1 border border-slate-300 rounded-lg px-2 py-2 bg-white text-center font-mono" placeholder="••••••"></label>
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <button type="button" id="opsRevealConfirmBtn" class="px-3 py-2 rounded-lg bg-[#102a4e] text-white font-black">تحقق وأظهر</button>
+            <button type="button" id="opsRevealCancelBtn" class="px-3 py-2 rounded-lg bg-slate-200 font-black">إخفاء وإغلاق</button>
+            <span id="opsRevealValue" dir="ltr" class="hidden select-none rounded-lg bg-white border border-amber-300 px-3 py-2 font-mono font-black text-lg text-[#102a4e]"></span>
+          </div>
+          <p id="opsRevealStatus" class="font-bold text-xs text-slate-700" role="status" aria-live="polite"></p>
         </div>
         <div class="overflow-x-auto rounded-xl border border-slate-200">
           <table class="w-full text-xs text-right">
