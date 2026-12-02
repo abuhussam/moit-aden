@@ -9,6 +9,15 @@ let checks=0;const ok=(x,m)=>{assert.ok(x,m);checks++};
 const normal=x=>[x.id,x.name.replace(/^دجاج حي /,''),!x.unit||x.unit==='1 كجم'||x.unit==='حبة'?'':x.unit].join('|');
 ok(arr.length===89&&ops.length===89&&new Set(arr.map(x=>x.id)).size===89,'89 distinct active IDs');
 assert.deepEqual(arr.map(normal).sort(),ops.map(normal).sort());checks++;
+// Each brand keeps its existing position; packages are descending within that brand.
+for(const group of [arr,ops]){
+ for(const ids of [["o11","o1","o2","o12","o3","o4","o13","o5","o6","o7","o8","o14","o9","o10"],["pf6","pf5","pf4","pf3","pf2","pf1"]]){
+  assert.deepEqual(group.filter(x=>ids.includes(x.id)).map(x=>x.id),ids);checks++;
+ }
+ const brands=new Map();for(const x of group){const m=/^(\d+(?:\.\d+)?) (لتر|كجم|جرام)$/.exec(x.unit||'');if(!m)continue;const key=x.name+'|'+m[2],v=Number(m[1]);if(brands.has(key))ok(brands.get(key)>=v,'descending '+key);brands.set(key,v);}
+}
+for(const [key,count] of [['flour',15],['rice',12],['sugar',11],['oil',14]])ok(I.includes('id="'+key+'CatalogCount">'+count+' صنفاً</span>'),'initial badge '+key);
+
 const expected={r11:['الربان','40 كجم'],r12:['الربان','20 كجم'],o11:['ماليزي','20 لتر'],o12:['صلالة','20 لتر'],o13:['الجزيرة','20 لتر'],o14:['الفخامة','1.5 لتر'],f13:['دقيق مصري','50 كجم'],f14:['دقيق مصري','25 كجم'],f15:['دقيق مصري','10 كجم'],s13:['الأسرة','5 كجم'],m11:['الرعاية','2500 جرام'],m12:['الرعاية','1800 جرام'],f4:['بر السنابل مطحون','50 كجم'],f5:['بر السنابل مطحون','25 كجم'],f6:['بر السنابل مطحون','10 كجم']};
 for(const [id,[name,unit]] of Object.entries(expected)){ok(arr.some(x=>x.id===id&&x.name===name&&x.unit===unit),id+' exact identity');ok(MoitAnalytics.catalogPriceReset(id),id+' initial reset');}
 ok(!arr.some(x=>['s7','s8'].includes(x.id))&&arr.some(x=>x.id==='s9'&&x.unit==='10 كجم'),'retired sugar not reused');

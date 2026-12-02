@@ -1813,7 +1813,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               <div class="flex items-center gap-2 font-extrabold text-[#0f2942] text-sm">
                 <span class="text-lg">🌾</span><span>أولاً: القمح والدقيق</span>
               </div>
-              <span class="text-xs font-bold text-teal-700 bg-teal-100 px-2.5 py-0.5 rounded-full">12 صنفاً</span>
+              <span class="text-xs font-bold text-teal-700 bg-teal-100 px-2.5 py-0.5 rounded-full" id="flourCatalogCount">15 صنفاً</span>
             </div>
             <table class="w-full text-xs">
               <thead class="bg-[#0f2942] text-white">
@@ -1834,7 +1834,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               <div class="flex items-center gap-2 font-extrabold text-[#0f2942] text-sm">
                 <span class="text-lg">🍚</span><span>ثانياً: الأرز البسمتي والمزة</span>
               </div>
-              <span class="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">10 أصناف</span>
+              <span class="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full" id="riceCatalogCount">12 صنفاً</span>
             </div>
             <table class="w-full text-xs">
               <thead class="bg-[#1e3a5f] text-white">
@@ -1858,7 +1858,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               <div class="flex items-center gap-2 font-extrabold text-[#0f2942] text-sm">
                 <span class="text-lg">🍬</span><span>ثالثاً: السكر الأبيض</span>
               </div>
-              <span class="text-xs font-bold text-teal-700 bg-teal-100 px-2.5 py-0.5 rounded-full">12 صنفاً</span>
+              <span class="text-xs font-bold text-teal-700 bg-teal-100 px-2.5 py-0.5 rounded-full" id="sugarCatalogCount">11 صنفاً</span>
             </div>
             <table class="w-full text-xs">
               <thead class="bg-[#0f2942] text-white">
@@ -1879,7 +1879,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               <div class="flex items-center gap-2 font-extrabold text-[#0f2942] text-sm">
                 <span class="text-lg">🛢️</span><span>رابعاً: زيوت الطبخ النباتية</span>
               </div>
-              <span class="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">10 أصناف</span>
+              <span class="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full" id="oilCatalogCount">14 صنفاً</span>
             </div>
             <table class="w-full text-xs">
               <thead class="bg-[#1e3a5f] text-white">
@@ -2837,14 +2837,14 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     ];
 
     const OIL_ITEMS = [
-      { id: 'o1', name: 'ماليزي', unit: '8 لتر' },
       { id: 'o11', name: 'ماليزي', unit: '20 لتر' },
+      { id: 'o1', name: 'ماليزي', unit: '8 لتر' },
       { id: 'o2', name: 'ماليزي', unit: '4 لتر' },
-      { id: 'o3', name: 'صلالة', unit: '8 لتر' },
       { id: 'o12', name: 'صلالة', unit: '20 لتر' },
+      { id: 'o3', name: 'صلالة', unit: '8 لتر' },
       { id: 'o4', name: 'صلالة', unit: '4 لتر' },
-      { id: 'o5', name: 'الجزيرة', unit: '8 لتر' },
       { id: 'o13', name: 'الجزيرة', unit: '20 لتر' },
+      { id: 'o5', name: 'الجزيرة', unit: '8 لتر' },
       { id: 'o6', name: 'الجزيرة', unit: '4 لتر' },
       { id: 'o7', name: 'الفخامة', unit: '5 لتر' },
       { id: 'o8', name: 'الفخامة', unit: '4 لتر' },
@@ -2932,12 +2932,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     ];
 
     const FROZEN_POULTRY_ITEMS = [
-      { id: 'pf1', name: 'دجاج مجمد', unit: '700 جرام' },
-      { id: 'pf2', name: 'دجاج مجمد', unit: '800 جرام' },
-      { id: 'pf3', name: 'دجاج مجمد', unit: '900 جرام' },
-      { id: 'pf4', name: 'دجاج مجمد', unit: '1000 جرام' },
+      { id: 'pf6', name: 'دجاج مجمد', unit: '1300 جرام' },
       { id: 'pf5', name: 'دجاج مجمد', unit: '1100 جرام' },
-      { id: 'pf6', name: 'دجاج مجمد', unit: '1300 جرام' }
+      { id: 'pf4', name: 'دجاج مجمد', unit: '1000 جرام' },
+      { id: 'pf3', name: 'دجاج مجمد', unit: '900 جرام' },
+      { id: 'pf2', name: 'دجاج مجمد', unit: '800 جرام' },
+      { id: 'pf1', name: 'دجاج مجمد', unit: '700 جرام' }
     ];
 
     const VIOLATIONS_LIST = [
@@ -3558,6 +3558,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       renderCommodityTable('oilTbody', OIL_ITEMS, 1);
       renderCommodityTable('flourTbody', FLOUR_ITEMS, 1);
       renderCommodityTable('sugarTbody', SUGAR_ITEMS, 1);
+      for(const [key,items] of [['flour',FLOUR_ITEMS],['rice',RICE_ITEMS],['sugar',SUGAR_ITEMS],['oil',OIL_ITEMS]])document.getElementById(key+'CatalogCount').textContent=items.length+' صنفاً';
       renderCommodityTable('milkATbody', MILK_ITEMS.slice(0, 6), 1);
       renderCommodityTable('milkBTbody', MILK_ITEMS.slice(6, 12), 7);
       renderCommodityTable('fish1Tbody', FISH1_ITEMS, 1);
