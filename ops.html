@@ -5510,6 +5510,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         const fullAoa = [titleRow, subRow, ...sh.aoa].map(row=>row.map(v54ExportCell));
         const ws = XLSX.utils.aoa_to_sheet(fullAoa);
         styleWorksheet(ws, sh.widths, (sh.headerRowIdx ?? 0) + 2, colCount);
+        for(let r=2;r<fullAoa.length;r++)for(let c=0;c<fullAoa[r].length;c++)if(fullAoa[r][c]===null){const cell=ws[XLSX.utils.encode_cell({r,c})];if(cell){delete cell.v;cell.t='z';}}
         XLSX.utils.book_append_sheet(wb, ws, sh.name.slice(0, 31));
       });
       const cleanFn = String(filename).replace(/[\\/:*?"<>|]/g, '_');
@@ -5612,9 +5613,9 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
     function v549PdfSlices(host,maxHeight){
       const origin=host.getBoundingClientRect().top,total=host.scrollHeight;
       if(!Number.isFinite(maxHeight)||maxHeight<100||!total)throw Error('PDF_GEOMETRY');
-      const intervals=Array.from(host.querySelectorAll('tr,img,.pdf-sec-title,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.floor(r.top-origin)),end:Math.min(total,Math.ceil(r.bottom-origin))};}).filter(r=>r.end>r.start);
+      const intervals=Array.from(host.querySelectorAll('tr,img,.pdf-sec-title,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);
       // Keep each section title and table heading with its first data row, when possible.
-      for(const el of host.querySelectorAll('table.rep')){const rows=Array.from(el.rows);if(rows.length>1&&rows[0].querySelector('th')){const a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect();intervals.push({start:Math.max(0,Math.floor(a.top-origin)),end:Math.ceil(b.bottom-origin)});}}
+      for(const el of host.querySelectorAll('table.rep')){const rows=Array.from(el.rows);if(rows.length>1&&rows[0].querySelector('th')){const a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect();intervals.push({start:Math.max(0,Math.round(a.top-origin)),end:Math.min(total,Math.round(b.bottom-origin))});}}
       const out=[];for(let start=0;start<total;){
         let end=Math.min(total,start+maxHeight);
         while(end<total){const crossed=intervals.filter(r=>r.start<end&&r.end>end);if(!crossed.length)break;end=Math.min(...crossed.map(r=>r.start));}
