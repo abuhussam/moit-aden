@@ -1,7 +1,7 @@
 name: v54.9 commodity catalog and protected full regression
 on:
   push:
-    branches: [feature/v54.9-commodity-catalog-integration, fix/v54.9-package-order, feature/v54.9.1-full-catalog-output-integrity]
+    branches: [feature/v54.9-commodity-catalog-integration, fix/v54.9-package-order, feature/v54.9.1-full-catalog-output-integrity, feature/v54.9.2-gemini-quota-intelligence]
 permissions:
   contents: read
 jobs:
@@ -28,6 +28,7 @@ jobs:
           node tests/catalog-ai-v54.9.1.cjs
           node tests/catalog-ocr-v54.9.1.cjs
           node tests/report-import-v54.4.test.cjs
+          node tests/quota-intelligence-v54.9.2.cjs
           node tests/admin-contract-v54.7.4.test.cjs
           node tests/admin-lifecycle-v54.7.4.test.cjs
           node tests/report-integrity-v54.8.test.cjs
