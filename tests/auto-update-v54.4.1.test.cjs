@@ -5,8 +5,8 @@ const source=fs.readFileSync(path.join(dir,'sw.js'),'utf8'), updater=fs.readFile
 const ROOT='https://moit.test/', A='1111111111111111', B='2222222222222222', C='3333333333333333';
 const CORE=['index.html','ops.html','analytics-v54.js','hybrid-v54.js','closure-v54.js','auto-update-v54.js','ai-client-v54.7.js','manifest.json','manifest-ops.json','icon-192.png','icon-512.png'];
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
-function fixture(id){const assets=Object.fromEntries(CORE.map(p=>[p,id+':'+p]));return {id,assets,files:Object.fromEntries(CORE.map(p=>[p,sha(assets[p])]))}}
-function harness(){let state=fixture(A),offline=false,corrupt=null,skips=0,claims=0,clients=[],events={},stores=new Map(),requests=[];
+function fixture(id,shared=false){const assets=Object.fromEntries(CORE.map(p=>[p,(shared&&!p.endsWith('.html')?'shared':id)+':'+p]));return {id,assets,files:Object.fromEntries(CORE.map(p=>[p,sha(assets[p])]))}}
+function harness(shared=false){let state=fixture(A,shared),offline=false,corrupt=null,skips=0,claims=0,clients=[],events={},stores=new Map(),requests=[];
 const norm=x=>typeof x==='string'?x:x.url;
 function cache(name){if(!stores.has(name))stores.set(name,new Map());const m=stores.get(name);return {match:async k=>m.get(norm(k))?.clone(),put:async(k,r)=>m.set(norm(k),r.clone()),keys:async()=>[...m.keys()].map(k=>new Request(k)),delete:async k=>m.delete(norm(k))}}
 const caches={open:async n=>cache(n),has:async n=>stores.has(n),keys:async()=>[...stores.keys()],delete:async n=>stores.delete(n),match:async(k,{cacheName})=>stores.get(cacheName)?.get(norm(k))?.clone()};
@@ -16,7 +16,7 @@ new Function('self','caches','fetch','crypto',source)(self,caches,fetch,crypto.w
 function fire(k,e={}){let p;events[k]({...e,waitUntil:v=>p=v,respondWith:v=>p=v});return p}
 const nav=(p='index.html',id='client')=>fire('fetch',{request:{url:ROOT+p,method:'GET',mode:'navigate'},resultingClientId:id});
 const asset=(id,clientId='client')=>fire('fetch',{request:{url:ROOT+'analytics-v54.js'+(id?'?moit_build='+id:''),method:'GET',mode:'cors'},clientId});
-return {fire,nav,asset,stores,requests,skips:()=>skips,claims:()=>claims,set:(id,bad=null)=>{state=fixture(id);corrupt=bad},offline:v=>offline=v,clients:v=>clients=v};}
+return {fire,nav,asset,stores,requests,skips:()=>skips,claims:()=>claims,set:(id,bad=null)=>{state=fixture(id,shared);corrupt=bad},offline:v=>offline=v,clients:v=>clients=v};}
 (async()=>{let n=0;const ok=(x,label)=>{assert.ok(x,label);n++;console.log('PASS '+label)};const h=harness();
 await h.fire('install');ok(h.skips()===1,'verified install activates without voting');await h.fire('activate');ok(h.claims()===1,'verified worker claims clients before readiness');let identity=null;await h.fire('message',{data:{type:'MOIT_WORKER_ID'},ports:[{postMessage:m=>identity=m}]});ok(identity?.worker==='silent-v4'&&identity.protocol===4,'worker identity handshake');ok((await (await h.nav()).text())===A+':index.html','initial verified navigation');ok(h.requests.every(r=>r.cache==='no-store'),'manifest and asset revalidation');
 h.clients([{id:'legacy',url:ROOT}]);h.set(B);ok(await (await h.nav('ops.html','new')).text()===B+':ops.html','new navigation independent of legacy client');ok(await (await h.asset(A)).text()===A+':analytics-v54.js','old versioned JS');ok(await (await h.asset(null,'new')).text()===B+':analytics-v54.js','unversioned resource pinned by navigation');
@@ -30,6 +30,12 @@ const damaged=recovery.stores.get('moit-aden-gh-'+B);damaged.set(ROOT+'analytics
 await recovery.fire('message',{data:{type:'MOIT_VERIFY_BUILD'},source:{id:'client'},ports:[{postMessage:m=>status=m}]});ok(status?.state==='ready'&&await (await recovery.asset(B)).text()===B+':analytics-v54.js','manual repair of damaged same build');
 recovery.set(C,'ops.html');await recovery.fire('message',{data:{type:'MOIT_VERIFY_BUILD'},source:{id:'client'},ports:[{postMessage:m=>status=m}]});ok(status?.state==='fallback'&&status.verified===B,'manual recovery refuses corrupt deployment');
 recovery.offline(true);await recovery.fire('message',{data:{type:'MOIT_VERIFY_BUILD'},source:{id:'client'},ports:[{postMessage:m=>status=m}]});ok(status?.state==='fallback'&&status.verified===B,'manual offline recovery preserves verified fallback');
+damaged.set(ROOT+'ops.html',new Response('corrupt offline cache'));
+await recovery.fire('message',{data:{type:'MOIT_VERIFY_BUILD'},source:{id:'client'},ports:[{postMessage:m=>status=m}]});ok(status?.state==='fallback'&&status.verified===A,'corrupt offline fallback rejected in favor of older verified build');
+ok(await (await recovery.nav('ops.html')).text()===A+':ops.html','navigation honors repaired fallback selection');
+const reused=harness(true);await reused.fire('install');await reused.fire('activate');reused.set(B);const before=reused.requests.length;await reused.nav();
+const paths=reused.requests.slice(before).map(r=>new URL(r.url).pathname.slice(1));ok(paths.filter(p=>p!=='moit-build.json').sort().join(',')==='index.html,ops.html','unchanged assets rehashed and reused, only 2 of 11 downloaded');
+ok(await (await reused.asset(B)).text()==='shared:analytics-v54.js','reused asset matches manifest');
 ok(!source.includes('__MOIT_BUILD_ID__')&&source.includes("WORKER_REV='silent-v4'"),'worker source independent of generated build ID');
 ok((await h.asset('9999999999999999')).type==='error','unknown build fails closed');for(const [url,method] of [[ROOT+'api','GET'],[ROOT+'index.html','POST'],['https://script.google.com/exec','GET'],[ROOT+'analytics-v54.js?x=1','GET']])ok(h.fire('fetch',{request:{url,method,mode:'cors'}})===undefined,'does not intercept '+method+' '+url);
 const f=harness();f.set(A,'ops.html');await assert.rejects(f.fire('install'));ok(f.skips()===0,'corrupt install cannot activate');

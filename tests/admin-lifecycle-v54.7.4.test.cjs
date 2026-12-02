@@ -23,7 +23,7 @@ const a=startJob(),b=startJob();
 assert.equal(reqs.length,1);assert.equal(a,b);assert.equal(doc.getElementById('opsGeminiRefresh542').disabled,true);
 complete(0,{status:'success',id:'first'});await a;
 assert.deepEqual(calls,['first']);assert.equal(doc.getElementById('opsGeminiRefresh542').disabled,false);
-const old=startJob();doc.getElementById('opsPinsModal').classList.add('hidden');api.opsAdminReset();
+const old=startJob();doc.getElementById('opsPinsModal').classList.add('hidden');api.opsAdminReset();assert.equal(reqs[1].opts.signal.aborted,true,'closing panel cancels safe list reads');
 doc.getElementById('opsPinsModal').classList.remove('hidden');const fresh=startJob();
 assert.equal(reqs.length,2);complete(1,{status:'success',id:'stale'});await old;await drain();
 assert.equal(reqs.length,3);assert.deepEqual(calls,['first']);

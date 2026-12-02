@@ -20,7 +20,7 @@ async function load(p){
 }
 async function manifest(){const m=await (await load('moit-build.json')).json();if(!valid(m.id)||!m.files||CORE.some(p=>!/^[a-f0-9]{64}$/.test(m.files[p]||'')))throw Error('MANIFEST');return m}
 async function complete(id){if(!valid(id)||!await caches.has(PREFIX+id))return false;const c=await caches.open(PREFIX+id);const m=await readJSON(c,marker);return m?.id===id&&(await Promise.all(CORE.map(p=>c.match(at(p))))).every(Boolean)}
-async function matchesBytes(r,hash){return !!r&&hex(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer()))===hash;}
+async function matchesBytes(r,hash){try{return !!r&&hex(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer()))===hash;}catch(_){return false;}}
 async function verifiedCache(id){
  if(!await complete(id))return false;
  const c=await caches.open(PREFIX+id),m=await readJSON(c,marker);
@@ -98,7 +98,7 @@ function verifyBuild(){
   try{const m=await manifest();remote=m.id;await stage(m,true);if(!await verifiedCache(m.id))throw Error('VERIFY');await publish(m.id);return {state:'ready',remote,verified:m.id};}
   catch(_){
    // Never label a damaged or merely present cache as verified.
-   try{const candidates=[await lastComplete(),...(await caches.keys()).filter(k=>k.startsWith(PREFIX)).map(k=>k.slice(PREFIX.length))];for(const id of new Set(candidates)){if(await verifiedCache(id))return {state:'fallback',remote,verified:id};}}catch(_){}
+   try{const candidates=[await lastComplete(),...(await caches.keys()).filter(k=>k.startsWith(PREFIX)).map(k=>k.slice(PREFIX.length))];for(const id of new Set(candidates)){if(!valid(id))continue;if(await verifiedCache(id)){try{await publish(id)}catch(_){}return {state:'fallback',remote,verified:id};}const c=await caches.open(PREFIX+id);await c.delete(marker);}}catch(_){}
    return {state:'unavailable',remote,verified:null};
   }
  }).finally(()=>{verification=null;});

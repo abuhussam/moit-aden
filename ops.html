@@ -8313,10 +8313,10 @@ ${txt}`;
       if(out)out.textContent='بناء الصفحة: '+current+' • المنشور: '+remote+'\n'+(result.state==='ready'&&result.verified===result.remote&&valid(result.remote)?result.current===result.remote?'الموارد مطابقة للبناء المنشور.':'تم تجهيز البناء الصحيح؛ افتحه في تبويب جديد دون إغلاق الصفحة الحالية.':result.state==='fallback'?'تعذر التحقق من البناء المنشور؛ توجد نسخة محلية متحقق منها.':'تعذر التحقق من الموارد؛ لم تُحذف البيانات أو تُعد الصفحة تحميل نفسها.');
       if(result.state==='ready'&&result.current!==result.remote&&result.verified===result.remote&&valid(result.remote)&&link)link.classList.remove('hidden');
     }
-    async function opsAdminRequest(action,fields={},ms=25000){
+    async function opsAdminRequest(action,fields={},ms=25000,bindController=()=>{}){
       if(!window.__moitOpsToken)throw opsAdminError('AUTH_REQUIRED');
       if(typeof navigator!=='undefined'&&navigator.onLine===false)throw opsAdminError('OFFLINE');
-      const ctrl=new AbortController();let timer;
+      const ctrl=new AbortController();let timer;bindController(ctrl);
       try{
         return await Promise.race([
           (async()=>{
@@ -8346,7 +8346,7 @@ ${txt}`;
     }
     function opsAdminReset(){
       opsRevealClear();opsPinRevealSupported=false;
-      ++opsAdminEpoch;++opsBuildCheckSeq;opsAdminDiagnostics.pins=null;opsAdminDiagnostics.keys=null;opsAdminDiagRender();const buildBtn=opsAdminEl('opsVerifyBuildBtn542'),buildOut=opsAdminEl('opsBuildStatus542'),buildLink=opsAdminEl('opsOpenVerifiedBuild542');if(buildBtn)buildBtn.disabled=false;if(buildOut)buildOut.textContent='لم يتم التحقق من البناء في هذه الجلسة.';buildLink?.classList.add('hidden');opsPinsReady=false;opsGeminiReady=false;opsGeminiSnapshot=null;opsGeminiToggleUnsupported=false;opsCloudDirPins={};opsGeminiKeys542=[];
+      ++opsAdminEpoch;++opsBuildCheckSeq;for(const job of Object.values(opsAdminJobs))if(job?.read)job.controller?.abort();opsAdminDiagnostics.pins=null;opsAdminDiagnostics.keys=null;opsAdminDiagRender();const buildBtn=opsAdminEl('opsVerifyBuildBtn542'),buildOut=opsAdminEl('opsBuildStatus542'),buildLink=opsAdminEl('opsOpenVerifiedBuild542');if(buildBtn)buildBtn.disabled=false;if(buildOut)buildOut.textContent='لم يتم التحقق من البناء في هذه الجلسة.';buildLink?.classList.add('hidden');opsPinsReady=false;opsGeminiReady=false;opsGeminiSnapshot=null;opsGeminiToggleUnsupported=false;opsCloudDirPins={};opsGeminiKeys542=[];
       for(const id of ['opsPinsTableBody','opsGeminiKeysList','opsGeminiMonitor542','opsAuditTableBody','opsActiveLocksList']){const e=opsAdminEl(id);if(e)e.replaceChildren();}
       for(const id of ['opsNewGeminiKeyInput','opsAdminPinInput','opsNewAdminPinInput']){const e=opsAdminEl(id);if(e)e.value='';}
       const badge=opsAdminEl('opsGeminiKeysBadge');if(badge)badge.textContent='لم يتم التحقق';
@@ -8361,18 +8361,18 @@ ${txt}`;
         if(read&&prev.context.epoch!==c.epoch)return prev.promise.then(()=>opsAdminCurrent(c)?opsAdminRun(group,action,fields,success,failure,{read,timeout}):undefined);
         return prev.promise;
       }
-      const job={context:c,promise:null};opsAdminJobs[group]=job;opsAdminButtons();
+      const job={context:c,read,controller:null,promise:null};opsAdminJobs[group]=job;opsAdminButtons();
       job.promise=(async()=>{
         const began=performance.now();
         try{
-          let j;try{j=await opsAdminRequest(action,fields,timeout);}catch(e){
+          const bind=ctrl=>{if(read)job.controller=ctrl;};let j;try{j=await opsAdminRequest(action,fields,timeout,bind);}catch(e){
             // Only list reads may retry once after an explicit server-busy reply with a valid hint.
             const delay=opsAdminRetryDelay(e,read,timeout-(performance.now()-began));
             if(delay===null||!opsAdminCurrent(c))throw e;
             await new Promise(resolve=>setTimeout(resolve,delay));
             if(!opsAdminCurrent(c))return;
             const remaining=Math.floor(timeout-(performance.now()-began));if(remaining<1000)throw e;
-            j=await opsAdminRequest(action,fields,remaining);
+            j=await opsAdminRequest(action,fields,remaining,bind);
           }
           if(opsAdminCurrent(c)){success(j);if(opsAdminCurrent(c))opsAdminDiagRecord(group,true,'OK',performance.now()-began);}
         }
