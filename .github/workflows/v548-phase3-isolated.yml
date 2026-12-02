@@ -2,7 +2,7 @@ name: v54.8 phase 3 performance and full regression
 on:
   push:
     branches: [feature/v54.8-offline-integrity-performance]
-    paths: ['.github/workflows/v548-phase3-isolated.yml', 'tests/performance-browser-v54.8.cjs', 'tests/price-baseline-equivalence-v54.8.cjs', 'tests/optional-libraries-browser-v54.8.cjs', 'tests/optional-libraries-v54.8.test.cjs', 'tests/storage-resilience-browser-v54.8.cjs', 'tests/session-sync-browser-v54.8.cjs', 'tests/static-css-browser-v54.8.cjs', 'tests/browser-readiness-v54.8.cjs', 'tests/network-transport-v54.8.cjs', 'tests/startup-reference-v54.8.cjs', 'tests/pdf-memory-performance-v54.8.cjs', 'tests/phase3-release-browser.cjs', 'prepare-hosting.sh', 'index.html']
+    paths: ['.github/workflows/v548-phase3-isolated.yml', 'tests/performance-browser-v54.8.cjs', 'tests/price-baseline-equivalence-v54.8.cjs', 'tests/optional-libraries-browser-v54.8.cjs', 'tests/optional-libraries-v54.8.test.cjs', 'tests/storage-resilience-browser-v54.8.cjs', 'tests/session-sync-browser-v54.8.cjs', 'tests/static-css-browser-v54.8.cjs', 'tests/browser-readiness-v54.8.cjs', 'tests/hosting-css-order-v54.8.test.cjs', 'tests/network-transport-v54.8.cjs', 'tests/startup-reference-v54.8.cjs', 'tests/pdf-memory-performance-v54.8.cjs', 'tests/phase3-release-browser.cjs', 'prepare-hosting.sh', 'index.html']
 permissions:
   contents: read
 jobs:
@@ -34,6 +34,7 @@ jobs:
           node tests/admin-contract-v54.7.4.test.cjs
           node tests/admin-lifecycle-v54.7.4.test.cjs
           bash prepare-hosting.sh | tee v548-build.log
+          node tests/hosting-css-order-v54.8.test.cjs
       - name: Install pinned browser and PDF tooling
         id: tools
         run: |

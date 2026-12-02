@@ -11,3 +11,6 @@ V8 syntax: 4 scripts; 24 synthetic contract assertions passed. Real browser, rou
 
 ## Current phase3 checkpoint
 Candidate application source 3cd2af211476bdadacc7f1db55719f46cff184f9. Run 46760598526 failed two test readiness predicates, not actual measured gates. Corrected test only. Next verify exact-head CSS parity, v54.7.4 startup and full regression. No production release.
+
+## Current checkpoint
+Run 46812220676 readiness/exact production startup PASS. CSS parity FAIL fontWeight 700/800 cascade; phase2 Firefox P95 536ms vs limit 519.4ms. Actual trace downloaded. Build-only correction places generated utilities after authored styles, preconnect/preload existing Cairo, inline identical favicon. Syntax/source PASS; browser results pending. Production unchanged.

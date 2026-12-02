@@ -6,3 +6,6 @@ Run 46757943339 startup remains FAIL. New fixes and expanded tests are not yet a
 
 ## Run 46760598526
 Comparative phase2 performance PASS both engines. Overall FAIL two test readiness timeouts before CSS parity and exact production startup measurement. Test-only correction preserves all criteria; NO-GO until exact-head acceptance and external lab/actual Sira/packet loss/device gaps resolved or explicitly waived. No Final ZIP or merge.
+
+## Run 46812220676
+Exact production startup gate PASS. Remaining CI failures: CSS parity and phase2 Firefox startup. Build-only correction pending same-head evidence. NO-GO; real lab, actual Sira, physical devices, TCP loss remain unverified. No Final package or merge.

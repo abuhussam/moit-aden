@@ -16,3 +16,6 @@ Reviewed actual artifact for failed run 46757943339; only startup <30% improveme
 
 ## Corrective checkpoint
 Root cause reproduced with actual local Chromium at four widths. Shared helper checks neutral utility probe plus approved mobile 38x36 and desktop 28x28, with negative controls. App/build/worker unchanged. Three changed/new test scripts syntax checked. Full campaign pending. Phase2 startup P95 improvement 54.60% Chromium, 40.38% Firefox. Exact v54.7.4 startup and CSS parity still unresolved.
+
+## Corrective work
+Run 46812220676 identified cascade order and Firefox cold network variance. Exact v54.7.4 startup passed both engines. Hosted HTML transformation restores utility precedence and prioritizes original fonts; identical favicon bytes embedded. Added full CSS diff and build contract. No font replacement or business logic change. All acceptance gates retained.

@@ -6,3 +6,6 @@ Chromium P95 startup 1047.5 -> 903.3 FAIL; price 40.9 -> 18.2 PASS; paint 82.7 -
 
 ## Run 46760598526 actual phase2 comparison PASS
 Chromium P95 startup 696.9 -> 316.4 ms (54.60%); price 30.9 -> 13; paint 67.9 -> 33.5; session 2.3 -> 0.2; save 2.4 -> 2.1; fill 34 -> 29.7; send 58.4 -> 14.5; durable send 138.7 -> 27.2. Firefox startup 889 -> 530 (40.38%); price 43 -> 19; paint 69 -> 35; session 3 -> 1; save 3 -> 4; fill 48 -> 46; send 48 -> 14; durable send 152 -> 25. Source reads 16480 -> 480 both. All hard gates including Chromium long-task reduction PASS. v54.7.4 PDF timing P95 Chromium 1868.2 -> 1755.3 ms; Firefox 1583 -> 1421 ms, page size/count/cleanup PASS. Chromium post-GC heap blocks 6858312,6634796,6716008,6794776 bytes; finite scenario PASS. Exact v54.7.4 startup NOT MEASURED due readiness timeout; 30% and 100ms gates retained.
+
+## Run 46812220676
+Exact v54.7.4 startup PASS: Chromium P95 626.4 ->391ms (37.58%); Firefox 765 ->490ms (35.95%). Phase2 comparative Chromium 579.5 ->365.3 (36.96% PASS); Firefox 742 ->536 (27.76% FAIL); other gates PASS. Price P95 Chromium 20.6 ->9.4, Firefox 32 ->15; send 48.5 ->16.9, 60 ->11; durable 105.4 ->25.9, 149 ->16. PDF P95 v54.7.4 Chromium 1814.7 ->1594.4, Firefox 1273 ->1181 PASS. Heap diagnostic PASS. New network hints target observed font/icon delays; no threshold or sample selection change.

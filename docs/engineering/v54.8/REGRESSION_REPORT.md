@@ -6,3 +6,6 @@ PASS source/build, optional-library browser, IDB storage-resilience browser, sou
 
 ## Run 46760598526
 PASS source/build, optional libraries, IndexedDB resilience, network/auth timeout, price equivalence, comparative performance, PDF/heap, phase1 recovery 48, phase2 sync 70, admin, real PDF 273, full frontend 117, silent update 78. FAIL only static CSS and exact v54.7.4 startup due shared readiness predicate timeout. Actual CSS parity and reference startup NOT RUN. Test-only correction; no assertion removed.
+
+## Run 46812220676
+PASS source/build, optional libs, IDB, network, price equivalence, exact production startup, PDF/heap, recovery, sync, admin, PDF, frontend, silent update. FAIL CSS cascade (font weight), phase2 Firefox startup 27.76% instead of 30%. Build-only correction pending browser evidence; additional strict cascade/fav icon checks. No tests removed.
