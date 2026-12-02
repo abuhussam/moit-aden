@@ -4,10 +4,11 @@ const html=fs.readFileSync('hosting-dist/index.html','utf8'),source=fs.readFileS
 const css=head.match(/<style id="moit-compiled-tailwind"[^>]*>([\s\S]*?)<\/style>/);
 assert(css&&/\.font-extrabold\s*\{\s*font-weight:\s*800/.test(css[1]));
 assert(head.indexOf('id="moit-compiled-tailwind"')>head.indexOf('id="moit-pdf-experience-css"'));
+assert(/\.font-mono\s*\{[^}]*font-family:[^;]*"Liberation Mono"[^;]*"Courier New"/.test(css[1]),'quoted multi-word font names preserved, not rewritten by minifier');
 assert(head.indexOf('family=Cairo:wght@400;600;700;800')<head.indexOf('src="./auto-update-v54.js'));
 assert.equal((head.match(/rel="preload" as="font"/g)||[]).length,2);
 const icon=head.match(/rel="icon" type="image\/png" href="data:image\/png;base64,([^"]+)"/);
 assert(icon&&Buffer.from(icon[1],'base64').equals(fs.readFileSync('icon-192.png')));
 assert(source.includes('https://cdn.tailwindcss.com/3.4.17')&&!html.includes('<script src="https://cdn.tailwindcss.com/3.4.17"></script>'));
 assert.equal(crypto.createHash('sha256').update(html).digest('hex'),JSON.parse(fs.readFileSync('hosting-dist/moit-build.json','utf8')).files['index.html']);
-console.log('HOSTING_CSS_ORDER_ASSERTIONS=7');
+console.log('HOSTING_CSS_ORDER_ASSERTIONS=8');

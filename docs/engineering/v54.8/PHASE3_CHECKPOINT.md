@@ -19,3 +19,6 @@ Root cause reproduced with actual local Chromium at four widths. Shared helper c
 
 ## Corrective work
 Run 46812220676 identified cascade order and Firefox cold network variance. Exact v54.7.4 startup passed both engines. Hosted HTML transformation restores utility precedence and prioritizes original fonts; identical favicon bytes embedded. Added full CSS diff and build contract. No font replacement or business logic change. All acceptance gates retained.
+
+## Latest fix
+Preserve original quoted font-family declaration by disabling minification instead of weakening CSS equality. Stagger background optional library requests after initial quiet window and recent input; all demand-driven joins retain original semantics. Actual extracted loader test passes with deterministic simulated clock and negative control for recent interaction; new browser evidence pending. All former numerical gates retained.

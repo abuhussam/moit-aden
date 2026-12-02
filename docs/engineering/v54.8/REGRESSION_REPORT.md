@@ -9,3 +9,6 @@ PASS source/build, optional libraries, IndexedDB resilience, network/auth timeou
 
 ## Run 46812220676
 PASS source/build, optional libs, IDB, network, price equivalence, exact production startup, PDF/heap, recovery, sync, admin, PDF, frontend, silent update. FAIL CSS cascade (font weight), phase2 Firefox startup 27.76% instead of 30%. Build-only correction pending browser evidence; additional strict cascade/fav icon checks. No tests removed.
+
+## Run 46813768405
+PASS all source/build, recovery, sync, network, comparative performance, PDF, admin, frontend and silent update gates. FAIL CSS exact parity Firefox solely quote serialization, and exact startup first-edit paint Chromium 140.7ms. Actual startup speed threshold passed both. Fix preserves CSS comparison and first-edit threshold. Local V8 exact loader unit and script parse passed; new full campaign pending.

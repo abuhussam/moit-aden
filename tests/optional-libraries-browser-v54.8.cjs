@@ -30,6 +30,10 @@ async function main(){
    await p.goto(origin+'/index.html',{waitUntil:'load',timeout:30000});
    await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===81&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
    assert.equal(await p.evaluate(()=>typeof window.XLSX),'undefined','editor ready with Excel still blocked');
+   // Cold startup must leave the editor responsive before initiating background work.
+   // A real download demanded by the user still starts immediately, without waiting.
+   const start=await p.evaluate(()=>({load:performance.getEntriesByType('navigation')[0].loadEventEnd,now:performance.now()}));
+   if(start.now-start.load<1500)assert.equal(requested.length,0,'no background library requests during startup quiet window');
    await p.evaluate(()=>{const sel=document.getElementById('directorateSelect');sel.value='صيرة (كريتر)';sel.dispatchEvent(new Event('change'));const field=document.querySelector('.price-input');field.value='1250';field.dispatchEvent(new Event('input',{bubbles:true}));});
    assert.equal(await p.locator('#kpiPricedCount').textContent(),'1','actual input and KPI before optional libraries');
    // Register a rejection handler immediately and keep in-page async work in

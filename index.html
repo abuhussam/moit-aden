@@ -52,9 +52,22 @@
       let timer;
       return Promise.race([load(key),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),20000);})]).finally(()=>clearTimeout(timer));
     };
-    function warm(){for(const key of Object.keys(specs))void load(key);}
-    // Retain automatic cache warming at the same URLs, but do not block core load.
-    window.addEventListener('load',()=>setTimeout(warm,0),{once:true});
+    // Background downloads must not compete with the initial usable editor
+    // or the next user interaction. On-demand consumers still load immediately.
+    const warmKeys=Object.keys(specs),warmDelay=1500,warmSpacing=250,quietPeriod=500;
+    let lastInteraction=0;
+    const markInteraction=()=>{lastInteraction=Date.now();};
+    for(const event of ['pointerdown','keydown','input','change'])window.addEventListener(event,markInteraction,{capture:true,passive:true});
+    function warmNext(index){
+      if(index>=warmKeys.length)return;
+      const quietRemaining=quietPeriod-(Date.now()-lastInteraction);
+      if(quietRemaining>0){setTimeout(()=>warmNext(index),quietRemaining);return;}
+      // Stagger initiation, not completion: an unavailable CDN cannot
+      // prevent the remaining libraries from warming.
+      void load(warmKeys[index]);
+      if(index+1<warmKeys.length)setTimeout(()=>warmNext(index+1),warmSpacing);
+    }
+    window.addEventListener('load',()=>setTimeout(()=>warmNext(0),warmDelay),{once:true});
   })();
   // END V548_OPTIONAL_LIBRARIES
   </script>

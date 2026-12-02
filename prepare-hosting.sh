@@ -22,7 +22,7 @@ cp index.html ops.html \
 tw_tmp=$(mktemp -d)
 trap 'rm -rf "$tw_tmp"' EXIT
 printf '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' > "$tw_tmp/input.css"
-npm exec --yes --package=tailwindcss@3.4.17 -- tailwindcss -i "$tw_tmp/input.css" -o "$tw_tmp/output.css" --content "$PWD/index.html" --minify
+npm exec --yes --package=tailwindcss@3.4.17 -- tailwindcss -i "$tw_tmp/input.css" -o "$tw_tmp/output.css" --content "$PWD/index.html"
 node - "$tw_tmp/output.css" <<'MOIT_CSS'
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const p='hosting-dist/index.html',tag='<script src="https://cdn.tailwindcss.com/3.4.17"></script>';
