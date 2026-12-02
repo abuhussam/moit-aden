@@ -4709,19 +4709,19 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               r ? (i + 1) : '',
               r ? r.name : '',
               r ? (r.unit || '') : '',
-              r && st.prices[r.id] ? fmtNum(st.prices[r.id]) : '',
+              r ? MoitAnalytics.number(st.prices[r.id],{positive:true}).value : null,
               '',
               l ? ((leftStart || 1) + i) : '',
               l ? l.name : '',
               l ? (l.unit || '') : '',
-              l && st.prices[l.id] ? fmtNum(st.prices[l.id]) : ''
+              l ? MoitAnalytics.number(st.prices[l.id],{positive:true}).value : null
             ]);
           }
           rows.push([]);
         }
 
         // Section 01: Basic Commodities (Exact order: 1.Wheat/Flour, 2.Rice, 3.Sugar, 4.Oil, 5.Milk)
-        pushMergedBanner('« 01 » أسعار السلع الأساسية والاستراتيجية (بالريال اليمني)');
+        pushMergedBanner('« 01 » أسعار السلع الأساسية والاستراتيجية (بالريال اليمني) — خانة السعر الفارغة: غير مرصود');
         appendDualBlock('أولاً: القمح والدقيق', FLOUR_ITEMS, 'ثانياً: الأرز البسمتي والمزة', RICE_ITEMS, 1);
         appendDualBlock('ثالثاً: السكر الأبيض', SUGAR_ITEMS, 'رابعاً: زيوت الطبخ النباتية', OIL_ITEMS, 1);
         appendDualBlock('خامساً: الحليب المجفف (المجموعة أ)', MILK_ITEMS.slice(0, 6), 'تابع: الحليب المجفف (المجموعة ب)', MILK_ITEMS.slice(6, 12), 7);
@@ -4739,9 +4739,9 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const f2 = FISH2_ITEMS[i];
           const vm = VEG_MEAT_ITEMS[i];
           rows.push([
-            i + 1, f1 ? f1.name : '', f1 && st.prices[f1.id] ? fmtNum(st.prices[f1.id]) : '',
-            i + 1, f2 ? f2.name : 'أخرى', f2 && st.prices[f2.id] ? fmtNum(st.prices[f2.id]) : '',
-            i + 1, vm ? vm.name : '', vm && st.prices[vm.id] ? fmtNum(st.prices[vm.id]) : ''
+            i + 1, f1 ? f1.name : '', f1 ? MoitAnalytics.number(st.prices[f1.id],{positive:true}).value : null,
+            i + 1, f2 ? f2.name : 'أخرى', f2 ? MoitAnalytics.number(st.prices[f2.id],{positive:true}).value : null,
+            i + 1, vm ? vm.name : '', vm ? MoitAnalytics.number(st.prices[vm.id],{positive:true}).value : null
           ]);
         }
         rows.push([]);
@@ -4756,7 +4756,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         merges.push({ s: { r: rPHdr, c: 7 }, e: { r: rPHdr, c: 8 } });
         POULTRY_ITEMS.forEach((p, idx) => {
           const r = rows.length;
-          rows.push([idx + 1, 'دجاج حي — ' + p.name, '', 'حبة (حجم قياسي)', '', st.prices[p.id] ? fmtNum(st.prices[p.id]) : '', '', st.poultryStatus[p.id] || 'متوفر', '']);
+          rows.push([idx + 1, 'دجاج حي — ' + p.name, '', 'حبة (حجم قياسي)', '', MoitAnalytics.number(st.prices[p.id],{positive:true}).value, '', st.poultryStatus[p.id] || 'متوفر', '']);
           merges.push({ s: { r, c: 1 }, e: { r, c: 2 } });
           merges.push({ s: { r, c: 3 }, e: { r, c: 4 } });
           merges.push({ s: { r, c: 5 }, e: { r, c: 6 } });
@@ -4773,7 +4773,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         merges.push({ s: { r: rPFHdr, c: 7 }, e: { r: rPFHdr, c: 8 } });
         FROZEN_POULTRY_ITEMS.forEach((pf, idx) => {
           const r = rows.length;
-          rows.push([idx + 1, pf.name, '', pf.unit, '', st.prices[pf.id] ? fmtNum(st.prices[pf.id]) : '', '', 'مجمد', '']);
+          rows.push([idx + 1, pf.name, '', pf.unit, '', MoitAnalytics.number(st.prices[pf.id],{positive:true}).value, '', 'مجمد', '']);
           merges.push({ s: { r, c: 1 }, e: { r, c: 2 } });
           merges.push({ s: { r, c: 3 }, e: { r, c: 4 } });
           merges.push({ s: { r, c: 5 }, e: { r, c: 6 } });
@@ -5231,6 +5231,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const actTotal = snapshot ? snapshot.totals.actTotal : (document.getElementById('kpiActionsTotal').textContent || '0');
 
         const pdfPrice=v=>v==null||String(v).trim()===''?'':moitEsc(fmtNum(v));
+        const pdfCommodityPrice=v=>MoitAnalytics.number(v,{positive:true}).value===null?'غير مرصود':pdfPrice(v);
         // Notice extra bottom padding on all cells (padding: 5px 8px 10px 8px) to compensate for html2canvas baseline shift
         const pageHeader = () => `
           <div dir="rtl" style="border-bottom:3px solid #c59b27;padding-bottom:8px;margin-bottom:8px;">
@@ -5288,11 +5289,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;font-weight:800;background:#eaf2f8;color:#0f2942;font-family:Arial,sans-serif;">${r ? (i + 1) : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 8px ${pb}px 8px;text-align:right;font-weight:700;color:#0f2942;">${r ? `<span class="pdf-item-${r.id}">${moitEsc(r.name)}</span>` : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;color:#334155;font-weight:600;">${r ? formatUnitBadge(r.unit) : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${r ? pdfPrice(st.prices[r.id]) : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${r ? pdfCommodityPrice(st.prices[r.id]) : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;font-weight:800;background:#eaf2f8;color:#0f2942;font-family:Arial,sans-serif;">${l ? ((leftStartNum || 1) + i) : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 8px ${pb}px 8px;text-align:right;font-weight:700;color:#0f2942;">${l ? `<span class="pdf-item-${l.id}">${moitEsc(l.name)}</span>` : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:${pt}px 4px ${pb}px 4px;text-align:center;color:#334155;font-weight:600;">${l ? formatUnitBadge(l.unit) : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${l ? pdfPrice(st.prices[l.id]) : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:${pt}px 6px ${pb}px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${l ? pdfCommodityPrice(st.prices[l.id]) : ''}</td>
             </tr>`;
           }
           return `<table dir="rtl" style="width:100%;border-collapse:collapse;border:1.5px solid #0f2942;font-family:'Cairo','Tahoma','Arial',sans-serif;font-size:11.5px;line-height:1.35;">
@@ -5365,13 +5366,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           fishRowsHtml += `<tr style="background:${bg};">
             <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${i + 1}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${f1 ? `<span class="pdf-item-${f1.id}">${moitEsc(f1.name)}</span>` : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f1 ? pdfPrice(st.prices[f1.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f1 ? pdfCommodityPrice(st.prices[f1.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${i + 1}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${f2 ? `<span class="pdf-item-${f2.id}">${moitEsc(f2.name)}</span>` : 'أخرى: .......'}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f2 ? pdfPrice(st.prices[f2.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${f2 ? pdfCommodityPrice(st.prices[f2.id]) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${i + 1}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${vm ? `<span class="pdf-item-${vm.id}">${moitEsc(vm.name)}</span>` : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${vm ? pdfPrice(st.prices[vm.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;font-size:12px;">${vm ? pdfCommodityPrice(st.prices[vm.id]) : ''}</td>
           </tr>`;
         }
 
@@ -5418,12 +5419,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                 return `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                   <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${p ? idx + 1 : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${p ? `<span class="pdf-item-${p.id}">دجاج ${moitEsc(p.name)}</span>${st.poultryWeights[p.id]?`<br><span class="pdf-weight-${p.id}">${moitEsc(st.poultryWeights[p.id])}</span>`:''}` : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${p ? pdfPrice(st.prices[p.id]) : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${p ? pdfCommodityPrice(st.prices[p.id]) : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:700;color:#0f2942;">${p ? moitEsc(st.poultryStatus[p.id] || 'غير مرصود') : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#ecfeff;font-family:Arial,sans-serif;">${pf ? idx + 1 : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${pf ? `<span class="pdf-item-${pf.id}">${moitEsc(pf.name)}</span>` : ''}</td>
                   <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:700;color:#0e7490;">${pf ? pf.unit : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${pf ? pdfPrice(st.prices[pf.id]) : ''}</td>
+                  <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:#0d6e6e;font-family:Arial,sans-serif;">${pf ? pdfCommodityPrice(st.prices[pf.id]) : ''}</td>
                 </tr>`;
               }).join('')}
             </table>
@@ -5680,11 +5681,11 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               <td style="border:1px solid #cbd5e1;padding:2px 3px;text-align:center;font-weight:bold;font-size:9pt;background:#ffffff;color:#0f2942;white-space:nowrap;">${r ? (i + 1) : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:2px 5px;text-align:right;font-weight:bold;font-size:9pt;color:#0f2942;">${r ? r.name : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:2px 4px;text-align:center;font-size:8.5pt;color:#334155;white-space:nowrap;">${r ? (r.unit || '') : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:2px 4px;text-align:center;font-weight:bold;font-size:9pt;color:#0d6e6e;white-space:nowrap;">${r && st.prices[r.id] ? fmtNum(st.prices[r.id]) : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:2px 4px;text-align:center;font-weight:bold;font-size:9pt;color:#0d6e6e;white-space:nowrap;">${r ? (MoitAnalytics.number(st.prices[r.id],{positive:true}).value===null?'غير مرصود':fmtNum(st.prices[r.id])) : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:2px 3px;text-align:center;font-weight:bold;font-size:9pt;background:#ffffff;color:#0f2942;white-space:nowrap;">${l ? ((leftStartNum || 1) + i) : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:2px 5px;text-align:right;font-weight:bold;font-size:9pt;color:#0f2942;">${l ? l.name : ''}</td>
               <td style="border:1px solid #cbd5e1;padding:2px 4px;text-align:center;font-size:8.5pt;color:#334155;white-space:nowrap;">${l ? (l.unit || '') : ''}</td>
-              <td style="border:1px solid #cbd5e1;padding:2px 4px;text-align:center;font-weight:bold;font-size:9pt;color:#0d6e6e;white-space:nowrap;">${l && st.prices[l.id] ? fmtNum(st.prices[l.id]) : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:2px 4px;text-align:center;font-weight:bold;font-size:9pt;color:#0d6e6e;white-space:nowrap;">${l ? (MoitAnalytics.number(st.prices[l.id],{positive:true}).value===null?'غير مرصود':fmtNum(st.prices[l.id])) : ''}</td>
             </tr>`;
           }
           return `<table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;font-family:'Tahoma','Arial',sans-serif;">
@@ -5717,13 +5718,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           fishRows += `<tr style="background:${bg};">
             <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;background:#ffffff;">${i + 1}</td>
             <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;">${f1 ? f1.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;color:#0d6e6e;white-space:nowrap;">${f1 && st.prices[f1.id] ? fmtNum(st.prices[f1.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;color:#0d6e6e;white-space:nowrap;">${f1 ? (MoitAnalytics.number(st.prices[f1.id],{positive:true}).value===null?'غير مرصود':fmtNum(st.prices[f1.id])) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;background:#ffffff;">${i + 1}</td>
             <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;">${f2 ? f2.name : 'أخرى: .......'}</td>
-            <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;color:#0d6e6e;white-space:nowrap;">${f2 && st.prices[f2.id] ? fmtNum(st.prices[f2.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;color:#0d6e6e;white-space:nowrap;">${f2 ? (MoitAnalytics.number(st.prices[f2.id],{positive:true}).value===null?'غير مرصود':fmtNum(st.prices[f2.id])) : ''}</td>
             <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;background:#ffffff;">${i + 1}</td>
             <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;">${vm ? vm.name : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;color:#0d6e6e;white-space:nowrap;">${vm && st.prices[vm.id] ? fmtNum(st.prices[vm.id]) : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;color:#0d6e6e;white-space:nowrap;">${vm ? (MoitAnalytics.number(st.prices[vm.id],{positive:true}).value===null?'غير مرصود':fmtNum(st.prices[vm.id])) : ''}</td>
           </tr>`;
         }
 
@@ -5878,12 +5879,12 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                   return `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                     <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;background:#ffffff;">${p ? idx + 1 : ''}</td>
                     <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:8.5pt;">${p ? 'دجاج ' + p.name : ''}</td>
-                    <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;color:#0d6e6e;">${p && st.prices[p.id] ? fmtNum(st.prices[p.id]) : ''}</td>
+                    <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;color:#0d6e6e;">${p ? (MoitAnalytics.number(st.prices[p.id],{positive:true}).value===null?'غير مرصود':fmtNum(st.prices[p.id])) : ''}</td>
                     <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;">${p ? (st.poultryStatus[p.id] || 'متوفر') : ''}</td>
                     <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;background:#ffffff;">${pf ? idx + 1 : ''}</td>
                     <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:8.5pt;">${pf ? pf.name : ''}</td>
                     <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;color:#0e7490;">${pf ? pf.unit : ''}</td>
-                    <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;color:#0d6e6e;">${pf && st.prices[pf.id] ? fmtNum(st.prices[pf.id]) : ''}</td>
+                    <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;color:#0d6e6e;">${pf ? (MoitAnalytics.number(st.prices[pf.id],{positive:true}).value===null?'غير مرصود':fmtNum(st.prices[pf.id])) : ''}</td>
                   </tr>`;
                 }).join('')}
               </tbody>
@@ -6250,7 +6251,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           const nodes=source.querySelectorAll('.pdf-item-'+item.id);
           if(nodes.length!==1)throw Error('PDF_SOURCE_ITEM '+item.id);
           const td=nodes[0].closest('td'),cell=shortIds.has(item.id)?td.nextElementSibling:td.nextElementSibling?.nextElementSibling;
-          if(!cell||cell.textContent!==price(state.prices[item.id]))throw Error('PDF_SOURCE_PRICE '+item.id);
+          if(!cell||cell.textContent!==(MoitAnalytics.number(state.prices[item.id],{positive:true}).value===null?'غير مرصود':price(state.prices[item.id])))throw Error('PDF_SOURCE_PRICE '+item.id);
           if(item.unit&&!shortIds.has(item.id)&&norm(td.nextElementSibling?.textContent)!==norm(item.unit))throw Error('PDF_SOURCE_UNIT '+item.id);
         }
         for(const [kind,rows,expected] of [

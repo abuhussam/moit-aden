@@ -35,7 +35,7 @@ jobs:
       - name: Pinned browser and export dependencies
         id: tools
         run: |
-          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0 chart.js@4.4.4
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Actual catalog, resets, calculations, exports and local performance
@@ -55,6 +55,9 @@ jobs:
       - name: Actual browser A4 pagination and PDF export
         if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: node tests/smart-pdf-browser.cjs
+      - name: v54.9.1 actual cross-format outputs and operations PDF
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
+        run: node tests/catalog-output-browser-v54.9.1.cjs
       - name: Existing frontend, CSS and optional library gates
         if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
         run: |
@@ -75,5 +78,6 @@ jobs:
             v549-browser-results.json
             v548-network.json
             pdf-acceptance/
+            phase2-acceptance/
           if-no-files-found: warn
           retention-days: 7
