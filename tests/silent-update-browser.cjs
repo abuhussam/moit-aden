@@ -41,15 +41,22 @@ async function run(name,engine,origin){
  for(let i=0;i<20&&!state.posts;i++)await pause(50);check(state.posts===1,'delayed synthetic save started');
  const id='1111111111111111';set(id);await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
  await a.waitForFunction(async id=>{const r=await navigator.serviceWorker.getRegistration();const x=await caches.match(location.origin+'/__moit_internal__/latest',{cacheName:'moit-aden-update-meta-v2'});return r.active?.state==='activated'&&!!x&&(await x.json()).id===id},id,{timeout:25000});
- await awaitWorker(a,'silent-v3');await awaitWorker(other,'silent-v3');
- check(await workerId(a)==='silent-v3'&&await workerId(other)==='silent-v3','verified new worker controls both old documents without reload');
- const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v3','new page actually controlled by new worker');
+ await awaitWorker(a,'silent-v4');await awaitWorker(other,'silent-v4');
+ check(await workerId(a)==='silent-v4'&&await workerId(other)==='silent-v4','verified new worker controls both old documents without reload');
+ const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v4','new page actually controlled by new worker');
  check(await a.locator('#draft').inputValue()==='legacy dirty'&&await other.locator('#draft').inputValue()==='ops dirty','legacy dirty forms preserved');check((await asset(a,OLD)).includes(OLD),'legacy versioned resource retained');
  await a.waitForFunction(()=>window.saveResult==='OK');check(state.posts===1,'delayed POST completed exactly once');
  check(await n.evaluate(()=>localStorage.getItem('report'))==='protected'&&await a.evaluate(()=>sessionStorage.getItem('draft'))==='session','localStorage and sessionStorage preserved');
  check(await n.evaluate(()=>new Promise(r=>{const q=indexedDB.open('report-db',1);q.onsuccess=()=>{const x=q.result.transaction('records').objectStore('records').get('a');x.onsuccess=()=>{q.result.close();r(x.result)}}}))==='evidence','IndexedDB preserved');
  await n.locator('#draft').fill('new dirty');await n.evaluate(()=>{window.sessionSentinel=123;window.controllerChanges=0;navigator.serviceWorker.addEventListener('controllerchange',()=>window.controllerChanges++)});
  const workerHash=hash(state.files['sw.js']);
+ set('aaaaaaaaaaaaaaaa');
+ const verification=await n.evaluate(()=>window.MoitUpdate54.verify());check(verification.state==='ready'&&verification.remote==='aaaaaaaaaaaaaaaa'&&verification.current===id,'explicit verification stages new build without reloading dirty tab');
+ check(await n.locator('#draft').inputValue()==='new dirty','manual recovery preserves open draft');
+ await n.evaluate(async()=>{const c=await caches.open('moit-aden-gh-aaaaaaaaaaaaaaaa');await c.put(location.origin+'/analytics-v54.js',new Response('corrupt-cache'));});
+ const repaired=await n.evaluate(()=>window.MoitUpdate54.verify());check(repaired.state==='ready'&&(await asset(n,'aaaaaaaaaaaaaaaa')).includes('aaaaaaaaaaaaaaaa'),'manual recovery rehashes and repairs cached resource');
+ set('bbbbbbbbbbbbbbbb','analytics-v54.js');const rejected=await n.evaluate(()=>window.MoitUpdate54.verify());check(rejected.state==='fallback'&&rejected.verified==='aaaaaaaaaaaaaaaa','manual recovery rejects invalid remote build');
+
  for(let i=2;i<=6;i++){const v=String(i).repeat(16);set(v);check(hash(state.files['sw.js'])===workerHash,'unchanged worker bytes '+v);await n.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});const x=await open(c);check(await meta(x)===v,'navigation latest '+v);check((await asset(n,id)).includes(id),'older versioned asset '+v);check(await n.evaluate(()=>window.sessionSentinel)===123&&await n.locator('#draft').inputValue()==='new dirty','no forced reload '+v);await x.close()}
  check(await n.evaluate(()=>window.controllerChanges)===0,'five rapid application releases did not replace controller');
  const simultaneous=await Promise.all([open(c,'/'),open(c,'/ops.html')]);check((await Promise.all(simultaneous.map(meta))).every(v=>v==='6666666666666666'),'simultaneous district/ops navigation stays on verified build');await Promise.all(simultaneous.map(p=>p.close()));
