@@ -5036,7 +5036,27 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
                   if(byCode&&!MoitAnalytics.catalogPriceReset(byCode.id)&&r[4]!==undefined&&r[4]!==''){
                     const q=parseNumStrict(r[4],{nonNegative:true});if(q.ok&&q.value!==null)partialState.prices[byCode.id]=q.value;
                   }
+                  if(r[0]==='أسعار السلع'){
+                    const label=String(r[1]??'').trim().replace(/^[▪•]\s*/,'');
+                    const matches=getAllCommoditiesCatalog().filter(x=>norm(label)===norm(x.name+(x.unit?' — '+x.unit:'')));
+                    const q=parseNumStrict(r[2],{nonNegative:true});
+                    if(matches.length===1&&q.ok&&q.value!==null)partialState.prices[matches[0].id]=q.value;
+                    return;
+                  }
                   for(const offset of [0,5])if(r.length>=offset+4)apply(r[offset+1],r[offset+2],r[offset+3]);
+                  // Official compact fish/vegetable rows and individual poultry rows.
+                  for(const offset of [0,3,6]){
+                    const item=[...FISH1_ITEMS,...FISH2_ITEMS,...VEG_MEAT_ITEMS].find(x=>norm(x.name)===norm(r[offset+1]));
+                    if(item&&/^\d+$/.test(String(r[offset]??'')))apply(item.name,item.unit||'',r[offset+2]);
+                  }
+                  if(norm(r[3])===norm('حبة (حجم قياسي)')){
+                    const item=POULTRY_ITEMS.find(x=>norm('دجاج حي — '+x.name)===norm(r[1]));
+                    if(item)apply(item.name,item.unit||'',r[5]);
+                  }
+                  if(String(r[7]??'').trim()==='مجمد'){
+                    const item=FROZEN_POULTRY_ITEMS.find(x=>norm(x.name)===norm(r[1])&&norm(x.unit)===norm(r[3]));
+                    if(item)apply(item.name,item.unit,r[5]);
+                  }
                 });
               });
               applyFullFormState(partialState);
@@ -5097,6 +5117,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           `  • حليب فائق 2.5 كجم: ${st.prices.m1 || '-'} | نيدو 2.5 كجم: ${st.prices.m5 || '-'}`,
           `  • ثمد كبير/كجم: ${st.prices.fa1 || '-'} | ديرك/كجم: ${st.prices.fa3 || '-'}`,
           `  • لحم غنمي/كجم: ${st.prices.vm4 || '-'} | دجاج حي جامبو: ${st.prices.p1 || '-'} | مجمد 1000جم: ${st.prices.pf4 || '-'}`,
+          ...getAllCommoditiesCatalog().filter(it=>MoitAnalytics.catalogPriceReset(it.id)&&MoitAnalytics.number(st.prices[it.id],{positive:true}).value!==null).map(it=>`  • ${it.group} — ${it.name} ${it.unit||''}: ${fmtNum(st.prices[it.id])}`),
           `━━━━━━━━━━━━━━━━━━━━`,
           `🔥 *توزيع الغاز المنزلي (الإجمالي: ${gasTotal} أسطوانة):*`
         ];
@@ -6783,7 +6804,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           if (inp.value) {
             const tr = inp.closest('tr');
             const name = tr ? tr.children[1].textContent.trim() : inp.getAttribute('data-price-id');
-            const item=getAllCommoditiesCatalog().find(x=>x.id===inp.dataset.priceId);rows.push(['أسعار السلع', name+(item?.unit?' — '+item.unit:''), inp.value]);
+            const item=getAllCommoditiesCatalog().find(x=>x.id===inp.dataset.priceId);rows.push(['أسعار السلع', (item?.name||name)+(item?.unit?' — '+item.unit:''), inp.value]);
           }
         });
         document.querySelectorAll('.viol-input').forEach(inp => {
@@ -6987,7 +7008,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           sarSell: getValNum(st.sarSell),
           supplyStatus: st.supplyStatus || 'مستقر',
           inspectorName: st.inspectorName || '-',
-          prices: st.prices || {}
+          prices: MoitAnalytics.catalogPriceMap(st.prices,st.reportExtra??st.extraDataJson??st.extraData)
         };
       }
 

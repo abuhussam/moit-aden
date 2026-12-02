@@ -30,7 +30,7 @@ jobs:
           node tests/optional-libraries-v54.8.test.cjs
           bash prepare-hosting.sh
           node tests/hosting-css-order-v54.8.test.cjs
-          git show "$base:index.html" > /tmp/v549-reference-index.html
+          git show "0a91c2d256056cba687b7df2bb7e4381b0959908:index.html" > /tmp/v549-reference-index.html
           node tests/price-baseline-equivalence-v54.8.cjs /tmp/v549-reference-index.html index.html
       - name: Pinned browser and export dependencies
         id: tools

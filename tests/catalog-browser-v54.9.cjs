@@ -57,8 +57,17 @@ async function main(){
      ok(json&&Object.keys(JSON.parse(json[1]).prices).length===89&&JSON.parse(json[1]).prices.o14===snapshot.prices.o14,'actual Excel state contains all 89');
      const csv=(await download('exportCsvBtn')).toString('utf8');
      ok(csv.includes('الفخامة')&&csv.includes('1.5 لتر')&&csv.includes('الرعاية')&&csv.includes('دقيق مصري'),'actual CSV includes names and sizes');
+     await page.locator('#shareWhatsappBtn').evaluate(e=>e.click());
+     const wa=await page.locator('#waReportPreviewBox').inputValue();
+     ok(wa.includes('الفخامة 1.5 لتر')&&wa.includes('دقيق مصري')&&wa.includes('الرعاية'),'WhatsApp observed new items');
      const word=(await download('exportWordBtn')).toString('utf8');
      ok(word.includes('الفخامة')&&word.includes('1.5 لتر')&&word.includes('الرعاية')&&word.includes('دقيق مصري'),'actual Word includes new fields');
+     const compact=XLSX.utils.book_new();
+     XLSX.utils.book_append_sheet(compact,XLSX.utils.aoa_to_sheet([[1,'الفخامة','1.5 لتر',7200,'',2,'الربان','40 كجم',38000]]),'Prices');
+     await page.locator('#importExcelInput').setInputFiles({name:'catalog-fallback.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:XLSX.write(compact,{bookType:'xlsx',type:'buffer'})});
+     await page.waitForFunction(()=>Number(document.querySelector('[data-price-id="o14"]').value.replaceAll(',',''))===7200&&Number(document.querySelector('[data-price-id="r11"]').value.replaceAll(',',''))===38000);
+     const imported=await page.evaluate(()=>collectFullFormState());
+     ok(imported.prices.o7===snapshot.prices.o7&&imported.prices.r12===snapshot.prices.r12,'fallback import cannot fan out package prices');
     }
     ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'district no viewport overflow');
     await page.goto(origin+'/ops.html',{waitUntil:'load',timeout:60000});

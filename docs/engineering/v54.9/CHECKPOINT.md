@@ -7,3 +7,6 @@ Baseline: 2e8d46bc94889b8f1815f13ede7435dcffccbda9 (v54.8.1).
 CI: full real browser and regression campaign added. Do not merge until successful and approved. Real GAS authenticated production smoke and physical devices NOT RUN; no production mutation.
 ## Rollback
 Prior main remains unchanged. Do not clear browser data or outbox. Export drafts/pending operations before any rollback. A rollback to v54.8.1 cannot render new IDs and could treat reused IDs under their former labels; avoid submitting from older UI.
+
+## Follow-up integration
+Embedded Excel aggregator also filters unmarked changed IDs. Compact workbook and CSV imports match exact names/units; observed affected items appear in WhatsApp reports. Operations normalization preserves local provenance. Retained the original phase-2 performance reference for the pre-existing baseline efficiency contract; do not compare two already optimized readers as if one were the unoptimized control.

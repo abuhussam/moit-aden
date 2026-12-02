@@ -3460,7 +3460,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         timestamp: String(r.timestamp || r.sentAt || ''),
         sentAt: String(r.sentAt || r.timestamp || ''),
         revision: Number(r.revision) || 1,
-        reportId: String(r.reportId || ''), payloadHash:String(r.payloadHash||''), extraDataJson:r.extraDataJson||'{}', missingFields:Array.isArray(r.missingFields)?r.missingFields.slice():['usdSell','usdBuy','sarSell','sarBuy','gasTotal','violationsTotal','violatingFirms','actionsTotal','firmsCovered'].filter(k=>{const v=r[k]??r[({violationsTotal:'violTotal',actionsTotal:'actTotal'})[k]];return v===null||v===undefined||v==='';}),
+        reportId: String(r.reportId || ''), payloadHash:String(r.payloadHash||''), extraDataJson:typeof (r.extraDataJson??r.extraData??r.reportExtra)==='string'?(r.extraDataJson??r.extraData??r.reportExtra):JSON.stringify(r.extraDataJson??r.extraData??r.reportExtra??{}), missingFields:Array.isArray(r.missingFields)?r.missingFields.slice():['usdSell','usdBuy','sarSell','sarBuy','gasTotal','violationsTotal','violatingFirms','actionsTotal','firmsCovered'].filter(k=>{const v=r[k]??r[({violationsTotal:'violTotal',actionsTotal:'actTotal'})[k]];return v===null||v===undefined||v==='';}),
         _numericStates: r._numericStates||Object.fromEntries(['usdSell','usdBuy','sarSell','sarBuy','gasTotal','violTotal','actTotal','violatingFirms','firmsCovered'].map(k=>[k,MoitAnalytics.number(r[k]??r[({violTotal:'violationsTotal',actTotal:'actionsTotal'})[k]],{integer:!(/^(usd|sar)/.test(k))})])),
         directorate: cleanDirName(r.directorate), _source: r._source || 'cloud',
         visitDate: cleanIsoDate(r.visitDate),
