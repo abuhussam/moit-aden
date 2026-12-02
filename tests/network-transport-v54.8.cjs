@@ -30,7 +30,7 @@ async function main(){
   await ctx.route('**/*',route=>{const req=route.request(),u=new URL(req.url());if(u.origin===origin)return route.continue();if(req.method()==='GET'&&['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))return route.continue();blocked.push({host:u.hostname,method:req.method()});return route.abort();});
   const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.accept());
   await p.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
-  await p.waitForFunction(()=>moitQueueLoaded&&!window.__moitOutboxCorrupt&&document.querySelectorAll('.price-input').length===81);
+  await p.waitForFunction(()=>moitQueueLoaded&&!window.__moitOutboxCorrupt&&document.querySelectorAll('.price-input').length===89);
   await p.evaluate(dir=>{const sel=document.getElementById('directorateSelect');sel.value=dir;sel.dispatchEvent(new Event('change'));},dir);
   await p.waitForFunction(()=>!!window.XLSX&&!!window.pdfjsLib&&typeof window.html2canvas==='function');
   const cdp=await ctx.newCDPSession(p);await cdp.send('Network.enable');

@@ -28,7 +28,7 @@ async function main(){
     return route.abort();
    });
    await p.goto(origin+'/index.html',{waitUntil:'load',timeout:30000});
-   await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===81&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
+   await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===89&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
    assert.equal(await p.evaluate(()=>typeof window.XLSX),'undefined','editor ready with Excel still blocked');
    // Cold startup must leave the editor responsive before initiating background work.
    // A real download demanded by the user still starts immediately, without waiting.
