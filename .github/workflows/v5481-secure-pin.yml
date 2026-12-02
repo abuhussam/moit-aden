@@ -1,0 +1,59 @@
+name: v54.8.1 secure PIN reveal and protected regression
+on:
+  push:
+    branches: [feature/v54.8.1-secure-dir-pin-reveal]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Protected files and existing contracts
+        run: |
+          set -euo pipefail
+          base=aad49120abbeea2e7780fe7634d8c7fe3fbc3a2a
+          if git diff --name-only "$base" HEAD | grep -vE '^(ops\.html|tests/secure-pin-reveal-browser-v54\.8\.1\.cjs|docs/engineering/v54\.8\.1/ACCEPTANCE\.md|\.github/workflows/v5481-secure-pin\.yml)$'; then exit 1; fi
+          for f in index.html analytics-v54.js closure-v54.js hybrid-v54.js ai-client-v54.7.js auto-update-v54.js sw.js manifest.json manifest-ops.json firebase.json prepare-hosting.sh; do
+            test "$(git show "$base:$f" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$f" | cut -d' ' -f1)"
+          done
+          node tests/admin-contract-v54.7.4.test.cjs
+          node tests/admin-lifecycle-v54.7.4.test.cjs
+          node tests/report-integrity-v54.8.test.cjs
+          node tests/session-sync-v54.8.test.cjs
+          node tests/optional-libraries-v54.8.test.cjs
+          bash prepare-hosting.sh
+          node tests/hosting-css-order-v54.8.test.cjs
+      - name: Install pinned browser and PDF dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0
+          npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Real secure PIN reveal and session isolation (synthetic backend)
+        run: node tests/secure-pin-reveal-browser-v54.8.1.cjs
+      - name: Existing administration and Gemini compatibility
+        run: node tests/admin-browser-v54.7.4.cjs
+      - name: Report recovery and offline synchronization
+        run: |
+          node tests/report-integrity-browser-v54.8.cjs
+          node tests/session-sync-browser-v54.8.cjs
+          node tests/storage-resilience-browser-v54.8.cjs
+      - name: Real PDF, complete frontend and silent update regression
+        run: |
+          node tests/smart-pdf-browser.cjs
+          node tests/phase3-release-browser.cjs
+          node tests/silent-update-browser.cjs
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v5481-front-evidence
+          path: pdf-acceptance/
+          if-no-files-found: warn
+          retention-days: 7
