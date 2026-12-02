@@ -7723,7 +7723,7 @@ ${txt}`;
             }
             if(!current())return;
             const client=ai547Client(getBakedUrl(),'ADMIN',session,()=>session===window.__moitOpsToken);
-            const strict=await client.capabilities(session,current,'ADMIN');let capacity=strict?2:1,stopped=false,firstError=null;
+            const strict=await client.capabilities(session,current,'ADMIN');let capacity=1,stopped=false,firstError=null;
             const work=async p=>{
               if(!current()||stopped||p.result)return;
               const context={current,attest:()=>true,onCapacity:n=>{if(strict&&current()&&!stopped)capacity=Math.min(9,n)},onState:state=>{if(current())stEl.textContent='الصفحة '+p.id+' — '+(state==='QUEUED'?'في الطابور':state==='RUNNING'?'قيد التحليل':'جارٍ التحقق')}};
@@ -9681,6 +9681,13 @@ ${txt}`;
       const pct=used*100/limit;
       return {known:true,used,limit,remaining:Math.max(0,limit-used),over:Math.max(0,used-limit),pct,fill:Math.min(100,pct),tone:pct>=85?'red':pct>=60?'amber':'green'};
     }
+    function opsGeminiTelemetry542(t){
+      const count=x=>Number.isSafeInteger(x)&&x>=0?x:null,ms=x=>Number.isFinite(x)&&x>=0?x:null;
+      const completed=count(t?.completed),success=count(t?.success),failed=count(t?.failed),samples=count(t?.sampleCount);
+      const consistent=completed!==null&&success!==null&&failed!==null&&success+failed===completed;
+      const ratio=(a,b)=>a!==null&&b!==null&&b>0&&a<=b?100*a/b:null;
+      return {completed,success,failed,samples,consistent,successPct:consistent?ratio(success,completed):null,failurePct:consistent?ratio(failed,completed):null,quotaPct:ratio(count(t?.quotaErrors),completed),timeoutPct:ratio(count(t?.timeoutErrors),completed),authPct:ratio(count(t?.authErrors),completed),cacheHits:count(t?.cacheHits),meanMs:samples!==null&&samples>0?ms(t?.meanMs):null,p50Ms:samples!==null&&samples>=20?ms(t?.p50Ms):null,p95Ms:samples!==null&&samples>=100?ms(t?.p95Ms):null};
+    }
     function opsGeminiMonitorState542(state,receivedAt){
       const el=document.getElementById('opsGeminiQuotaFreshness542');if(!el)return;
       const stamp=Number.isFinite(receivedAt)?' • استلام آخر قياس: '+new Date(receivedAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'}):'';
@@ -9718,7 +9725,7 @@ ${txt}`;
       add('المفاتيح غير المعطلة / الإجمالي',Array.isArray(keys)&&keys.every(k=>typeof k.enabled==='boolean')?keys.filter(k=>k.enabled&&!k.authBlocked).length+' / '+keys.length+' (ليست ضمانًا للحصة)':null);
       add('النموذج المضبوط',activeModel||null);
       if(!pool||typeof pool!=='object'){add('مراقبة الحصة','الخادم السابق لا يوفر القياسات');return;}
-      const lim=pool.configuredLimits||{},t=pool.telemetry||{};
+      const lim=pool.configuredLimits||{},t=pool.telemetry||{},quality=opsGeminiTelemetry542(t);
       add('الحصة المشتركة',pool.quotaVerified===true?'حدود محلية مؤكدة إداريًا':'حدود محلية محافظة غير مؤكدة');
       add('طلبات الدقيقة المرصودة / الحد المحلي',n(pool.observedGenerationRequestsLastMinute)!==null&&n(lim.rpm)!==null?pool.observedGenerationRequestsLastMinute+' / '+lim.rpm:null);
       add('طلبات اليوم المرصودة / الحد المحلي',n(pool.observedGenerationRequestsToday)!==null&&n(lim.rpd)!==null?pool.observedGenerationRequestsToday+' / '+lim.rpd:null);
@@ -9732,10 +9739,14 @@ ${txt}`;
       add('الحصة الفعلية المتبقية لدى Google','غير متاحة من هذه اللوحة');
       add('طلبات مكتملة مقبولة اليوم (كل وظائف AI)',n(t.completed));add('ناجحة / فاشلة',n(t.success)!==null&&n(t.failed)!==null?t.success+' / '+t.failed:null);
       add('نتائج حصة/انتظار ضمن الطلبات المقبولة',n(t.quotaErrors));add('إصابات Cache السحابي',n(t.cacheHits));add('استدعاءات التوليد للطلبات المكتملة',n(t.generationCalls));
-      add('عينات زمن Gemini الناجحة (آخر 200)',n(t.sampleCount));add('P50 — ms (20 عينة فأكثر)',n(t.p50Ms));add('P95 — ms (100 عينة فأكثر)',n(t.p95Ms));add('متوسط Gemini — ms',n(t.meanMs));
-      const ratio=(a,b)=>n(a)!==null&&n(b)!==null&&b>0&&a<=b?(100*a/b).toFixed(1)+'%':'غير مقاس';
-      add('نسبة النجاح من الطلبات المكتملة',ratio(t.success,t.completed));
-      add('نسبة نتائج الحصة/الانتظار من المكتملة',ratio(t.quotaErrors,t.completed));
+      add('عينات زمن Gemini الناجحة (آخر 200)',quality.samples);add('P50 — ms (20 عينة فأكثر)',quality.p50Ms);add('P95 — ms (100 عينة فأكثر)',quality.p95Ms);add('متوسط Gemini — ms',quality.meanMs);
+      const pct=v=>v===null?'غير مقاس':v.toFixed(1)+'%';
+      add('نسبة النجاح من الطلبات المكتملة',pct(quality.successPct));
+      add('نسبة الفشل من الطلبات المكتملة',pct(quality.failurePct));
+      add('اتساق عدادات الطلبات',quality.consistent?'الناجحة + الفاشلة = المكتملة':'غير مؤكد — النسب لا تُستنتج من عدادات ناقصة');
+      add('نسبة نتائج الحصة/الانتظار من المكتملة',pct(quality.quotaPct));
+      add('نسبة انتهاء المهلة من المكتملة',pct(quality.timeoutPct));
+      add('نسبة أخطاء المصادقة من المكتملة',pct(quality.authPct));
       // RPM/RPD are shown in the dedicated gauges, including over-limit observations.
       add('سياسة الاستئناف في المديريات','محاولة إضافية واحدة للأخطاء المؤقتة المؤكدة؛ لا إعادة تلقائية للحد اليومي أو الرد غير المؤكد');
       add('زمن الصفحة/المستند والاستخراج المحلي','متاح في نافذة المديرية فقط؛ لا تجميع مركزي');

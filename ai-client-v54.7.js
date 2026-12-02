@@ -7,8 +7,8 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
   const caps=new Map();
   async function capabilities(session,current,scope=''){
     if(!session||!current())throw error('AUTH_REQUIRED','يلزم توثيق الجلسة');
-    const key=session+'|'+scope,old=caps.get(key);
-    if(old&&old.until>clock())return old.promise;
+    const key=JSON.stringify([session,scope]),old=caps.get(key);
+    if(old&&(old.pending||old.until>clock())){const value=await old.promise;if(!current())throw error('CANCELLED','تغيرت الجلسة');return value;}
     const promise=(async()=>{
       const r=await post({action:'ai_capabilities_v547'},8000);
       if(!current())throw error('CANCELLED','تغيرت الجلسة');
@@ -17,12 +17,26 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
       if(r?.status==='success'&&r.contract==='v54.7'&&typeof r.enabled==='boolean')return r.enabled;
       throw error(r?.code||'AI_CAPABILITY_UNKNOWN','تعذر التحقق من عقد الجدولة؛ لم يرسل طلب توليد');
     })();
-    caps.set(key,{until:clock()+10000,promise});while(caps.size>12)caps.delete(caps.keys().next().value);
-    try{return await promise;}catch(e){if(caps.get(key)?.promise===promise)caps.delete(key);throw e;}
+    const entry={pending:true,until:0,promise};caps.set(key,entry);for(const [k,v] of caps){if(caps.size<=12)break;if(!v.pending)caps.delete(k);}
+    try{const value=await promise;entry.pending=false;entry.until=clock()+10000;return value;}catch(e){if(caps.get(key)===entry)caps.delete(key);throw e;}
   }
   async function run(payload,opt){
+    const began=clock(),m={route:'capability',capabilityMs:null,roundTripMs:0,waitMs:0,networkCalls:0,code:'UNKNOWN',serverMetrics:null,serverWallMs:null,providerCalls:null,generationCalls:null,ocrCacheHit:null,model:null};
+    const elapsed=t=>Math.max(0,clock()-t);
+    const transport=async(d,ms)=>{const t=clock();m.networkCalls++;try{return await post(d,ms);}finally{m.roundTripMs+=elapsed(t);}};
+    const pause=async(ms)=>{const t=clock();try{await sleep(ms);}finally{m.waitMs+=elapsed(t);}};
+    const safeNum=x=>Number.isFinite(x)&&x>=0?x:null;
+    const capture=r=>{m.serverMetrics=Object.fromEntries(['authMs','inputParseMs','lockMs','discoveryMs','geminiMs','parseMs','backoffMs','estimatedTokens','generationCalls','discoveryCalls'].map(k=>[k,safeNum(r.metrics?.[k])]));m.serverWallMs=safeNum(r.serverWallMs);m.providerCalls=safeNum(r.providerCalls);m.generationCalls=safeNum(r.metrics?.generationCalls);m.ocrCacheHit=typeof r.ocrCacheHit==='boolean'?r.ocrCacheHit:null;m.model=typeof r.model==='string'&&/^gemini-[A-Za-z0-9._-]{1,80}$/.test(r.model)?r.model:null;};
+    try{
+      const result=await runCore(payload,opt,m,transport,pause,capture);
+      m.code=m.route==='legacy'?'LEGACY_HANDOFF':'SUCCESS';return result;
+    }catch(e){m.code=typeof e?.code==='string'&&/^[A-Z_]{3,60}$/.test(e.code)?e.code:'NETWORK_OR_RESPONSE_ERROR';throw e;}
+    finally{m.elapsedMs=elapsed(began);if((opt.sameSession||opt.current)()&&opt.current()){try{opt.onMetrics?.(Object.freeze(m));}catch(_){/* telemetry never changes request result */}}}
+  }
+  async function runCore(payload,opt,m,transport,pause,capture){
     const {session,current,sameSession=current,scope='',legacy,attest=()=>false,onState=()=>{},onCapacity=()=>{}}=opt;
-    const strict=await capabilities(session,sameSession,scope);
+    const capStart=clock();let strict;try{strict=await capabilities(session,sameSession,scope);}finally{m.capabilityMs=Math.max(0,clock()-capStart);}
+    m.route=strict?'strict':'legacy';
     if(!current())throw error('CANCELLED','ألغيت المهمة');
     if(!strict)return legacy();
     if(!await attest()||!current())throw error('PRIVACY_REQUIRED','يلزم مصدر عام منقح ومصرح به');
@@ -31,20 +45,20 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     const matches=r=>r&&r.aiRequestId===id&&(r.aiJobId==null||r.aiJobId===envelope.aiJobId)&&(r.aiPageId==null||r.aiPageId===envelope.aiPageId);
     const matchesResult=r=>matches(r)&&(r.aiJobId??null)===(envelope.aiJobId??null)&&(r.aiPageId??null)===(envelope.aiPageId??null);
     let sent=false,statusOnly=false;
-    const cancel=async()=>{if(sent&&sameSession())try{await post({action:'ai_cancel_v547',aiRequestId:id},4000);}catch(_){}};
+    const cancel=async()=>{if(sent&&sameSession())try{await transport({action:'ai_cancel_v547',aiRequestId:id},4000);}catch(_){}};
     const guard=async()=>{if(!current()){await cancel();throw error('CANCELLED','ألغيت المهمة؛ قد يستمر الطلب المقبول',sent);}};
     try{
       while(clock()<end-500){
         await guard();let r;
         const action=statusOnly?{action:'ai_status_v547',aiRequestId:id}:envelope;
         if(!statusOnly)sent=true;
-        try{r=await post(action,Math.min(statusOnly?8000:30000,end-clock()));}
+        try{r=await transport(action,Math.min(statusOnly?8000:30000,end-clock()));}
         catch(_){if(statusOnly)throw error('AI_RESULT_UNKNOWN','تعذر استعلام حالة الطلب؛ لا تعِد التوليد',true);statusOnly=true;onState('OUTCOME_UNKNOWN');continue;}
         await guard();
         if(statusOnly){
           if(r?.status!=='success'||!matches(r))throw error('AI_RESULT_UNKNOWN','تعذر التحقق من حالة الطلب',true);
           if(r.state==='COMPLETED'&&matchesResult(r.result))r=r.result;
-          else if(r.state==='RUNNING'){onState('RUNNING');await sleep(Math.min(1500,Math.max(0,end-clock())));continue;}
+          else if(r.state==='RUNNING'){onState('RUNNING');await pause(Math.min(1500,Math.max(0,end-clock())));continue;}
           else throw error('AI_RESULT_UNKNOWN','نتيجة الطلب غير مؤكدة أو غير متاحة؛ لا تعِد الإرسال',true);
         }
         if(!matches(r)){
@@ -52,12 +66,12 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
           throw error('AI_RESULT_UNKNOWN','هوية الرد غير مطابقة؛ لا تعِد التوليد',true);
         }
         if(r.ocrQuotaVerified===true&&Number.isSafeInteger(r.ocrWorkerLimit)&&r.ocrWorkerLimit>=1&&r.ocrWorkerLimit<=9)onCapacity(r.ocrWorkerLimit);
-        if(r.status==='success'&&typeof r.text==='string'&&r.text){if(!matchesResult(r))throw error('AI_RESULT_UNKNOWN','هوية الصفحة أو المهمة غير مطابقة',true);onState('COMPLETED');return r;}
+        if(r.status==='success'&&typeof r.text==='string'&&r.text){if(!matchesResult(r))throw error('AI_RESULT_UNKNOWN','هوية الصفحة أو المهمة غير مطابقة',true);capture(r);onState('COMPLETED');return r;}
         if(r.code==='AI_IN_PROGRESS'){statusOnly=true;onState('RUNNING');continue;}
         if(!statusOnly&&r.code==='AI_QUEUE_BUSY'&&r.retrySafe===true){
           const hint=r.retryAfterMs;
           if(typeof hint!=='number'||!Number.isFinite(hint)||hint<0||clock()+Math.max(1000,hint)>=end-500)break;
-          onState('QUEUED');await sleep(Math.max(1000,hint));continue;
+          onState('QUEUED');await pause(Math.max(1000,hint));continue;
         }
         throw error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',/UNKNOWN|NETWORK|HTTP_ERROR/.test(r.code||''));
       }
