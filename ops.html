@@ -5591,12 +5591,12 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
 
 </body>
 </html>`;
-      if(confirm('تنزيل DOCX أصلي قابل للتحرير (نص وجداول وصور PNG/JPEG المضمنة)؟ إلغاء لاختيار Word القديم كامل التنسيق.')){try{MoitClosure.downloadDocx(fullHtml,filename,document);showToast('تم استخراج DOCX أصلي','📝');}catch(e){showToast('تعذر استخراج DOCX؛ اختر Word القديم','⚠️');}return;}
+      if(confirm('تنزيل DOCX أصلي قابل للتحرير (نص وجداول وصور PNG/JPEG المضمنة)؟ إلغاء لاختيار Word القديم كامل التنسيق.')){try{MoitClosure.downloadDocx(fullHtml,filename,document);showToast('تم تجهيز DOCX وإرسال طلب التنزيل؛ تحقق من تنزيلات المتصفح','📝');}catch(e){showToast('تعذر استخراج DOCX؛ اختر Word القديم','⚠️');}return;}
       const blob = new Blob(['\ufeff', fullHtml], { type: 'application/msword;charset=utf-8' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = String(filename).replace(/[\\/:*?"<>|]/g, '_');
       document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-      showToast(`تم تنزيل ملف وورد (عربي RTL): ${filename}`, '📝');
+      showToast(`تم تجهيز ملف وورد (عربي RTL) وإرسال طلب التنزيل: ${filename} — تحقق من تنزيلات المتصفح`, '📝');
     }
 
     function openPdfPreview(title, subtitle, bodyHtml, filename) {
