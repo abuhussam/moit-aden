@@ -24,7 +24,7 @@ async function main(){
    let dirs=[],mode='legacy',keys=[{idx:0,masked:'••••ABCD'}],hold=null,pinSaved=false,added=false,removed=false,toggled=false,unsupported=false;
    const actions=[],errors=[];
    const token='fixture-session',syntheticKey='AQ.'+'S'.repeat(24);
-   const pool=()=>({status:'success',count:keys.length,keys:keys.map((k,i)=>mode==='modern'?{idx:i,masked:k.masked,enabled:k.enabled!==false,keyRef:'fixture-ref-'+i}:{idx:i,masked:k.masked}),activeModel:'auto'});
+   const pool=()=>({status:'success',count:keys.length,keys:keys.map((k,i)=>mode==='modern'?{idx:i,masked:k.masked,enabled:k.enabled!==false,keyRef:'fixture-ref-'+i}:{idx:i,masked:k.masked}),activeModel:'auto',...(mode==='modern'?{poolStatus:{configuredLimits:{rpm:5,rpd:20},observedGenerationRequestsLastMinute:4,observedGenerationRequestsToday:34,quotaVerified:false,telemetry:{completed:2,success:2,failed:0}}}:{})});
    const bounded=p=>{let t;return Promise.race([p,new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('synthetic request did not start')),15000);})]).finally(()=>clearTimeout(t));};
    const arm=()=>{let enter,release;const h={entered:new Promise(r=>enter=r),gate:new Promise(r=>release=r)};h.enter=enter;h.release=release;hold=h;return h;};
    await context.route('**/*',async route=>{
@@ -77,6 +77,8 @@ async function main(){
     await click('opsPinsToggleShowBtn');await waitText('opsPinsStatusText','لا يوفر استرجاع');
     check(!(await page.locator('#opsPinsToggleShowBtn').innerText()).includes('إخفاء'),'no false reveal state');
     check(await page.locator('#opsGeminiKeysList').innerText().then(x=>x.includes('غير متاح')),'legacy toggle unavailable');
+    check(await page.locator('[data-quota-gauge] [role=progressbar]').count()===0,'legacy unknown has no numeric bar');
+    check(await page.locator('[data-quota-gauge="rpd"]').innerText().then(s=>s.includes('غير مقاس')),'legacy unknown RPD');
     const geom=await page.locator('#opsPinsModal > div').evaluate(e=>{const r=e.getBoundingClientRect();return {w:r.width,h:r.height,x:r.left,y:r.top,iw:innerWidth,ih:innerHeight,scroll:document.documentElement.scrollWidth-innerWidth};});
     check(geom.w>0&&geom.x>=-1&&geom.x+geom.w<=geom.iw+1&&geom.y>=-1&&geom.y+geom.h<=geom.ih+1&&geom.scroll<=1,'modal viewport '+name+' '+width+'x'+height);
     if(width===390){
@@ -85,6 +87,7 @@ async function main(){
      check(await page.locator('#opsAddGeminiKeyBtn').isDisabled(),'invalid response disables mutation');
      mode='network';await click('opsGeminiRefresh542');await waitText('opsGeminiKeysStatus','تعذر الاتصال');await waitIdle();
      check(!(await page.locator('#opsGeminiRefresh542').isDisabled()),'refresh recovers on failure');
+     check(await page.locator('#opsGeminiQuotaFreshness542').innerText().then(x=>x.includes('غير محدثة')),'failed refresh explicitly stale');
      mode='legacy';await click('opsGeminiRefresh542');await waitText('opsGeminiKeysBadge','1 مفتاح');await waitIdle();
      const stale=arm();await click('opsGeminiRefresh542');await bounded(stale.entered);await click('opsPinsCloseBtn');stale.release();await waitIdle();
      check(await page.locator('#opsGeminiKeysList').evaluate(e=>e.childElementCount===0),'closed panel rejects late data');
@@ -94,7 +97,14 @@ async function main(){
      await page.locator('#opsNewGeminiKeyInput').fill(syntheticKey);await click('opsAddGeminiKeyBtn');await waitText('opsGeminiKeysBadge','2 مفتاح');await waitIdle();check(added,'synthetic add');check(await page.locator('#opsNewGeminiKeyInput').inputValue()==='','key input cleared');
      await page.locator('#opsGeminiKeysList button').last().click();await waitText('opsGeminiKeysBadge','1 مفتاح');await waitIdle();check(removed,'synthetic remove');
      await click('opsTestGeminiKeysBtn');await waitText('opsGeminiKeysStatus','نجح فحص قائمة النماذج');await waitIdle();
-     mode='modern';await click('opsGeminiRefresh542');await waitIdle();await page.locator('#opsGeminiKeysList button[onclick^="toggleOpsGeminiKey542"]').click();await waitText('opsGeminiKeysStatus','تم تعطيل المفتاح');await waitIdle();check(toggled,'supported toggle');
+     mode='modern';await click('opsGeminiRefresh542');await waitIdle();
+     check(await page.locator('[data-quota-gauge="rpm"] [role=progressbar]').getAttribute('aria-valuenow')==='80','actual RPM bar 80%');
+     check(await page.locator('[data-quota-gauge="rpd"] [role=progressbar]').getAttribute('aria-valuenow')==='100','RPD bar clamps to 100%');
+     check(await page.locator('[data-quota-gauge="rpd"]').innerText().then(s=>s.includes('170.0%')&&s.includes('14 طلب')),'actual overage displayed');
+     check(await page.locator('[data-quota-gauge="rpm"]').innerText().then(s=>s.includes('الهامش المحلي 1 طلب')),'actual local headroom');
+     check(await page.locator('#opsGeminiMonitor542').innerText().then(s=>s.includes('ليست حصة Google الفعلية')&&s.includes('غير مقاس من الخادم الحالي')),'provider and TPM limitations displayed');
+     check(await page.locator('#opsGeminiMonitor542 a').getAttribute('href')==='https://aistudio.google.com/rate-limit','official quota link');
+     await page.locator('#opsGeminiKeysList button[onclick^="toggleOpsGeminiKey542"]').click();await waitText('opsGeminiKeysStatus','تم تعطيل المفتاح');await waitIdle();check(toggled,'supported toggle');
      unsupported=true;await page.locator('#opsGeminiKeysList button[onclick^="toggleOpsGeminiKey542"]').click();await waitText('opsGeminiKeysStatus','غير متاحة');await waitIdle();
      check(await page.locator('#opsGeminiKeysList button[onclick^="toggleOpsGeminiKey542"]').count()===0,'unsupported toggle removed after explicit response');
      const writes=n('admin_set_gemini_key_enabled');await page.evaluate(()=>{void window.toggleOpsGeminiKey542(0,true);});check(n('admin_set_gemini_key_enabled')===writes,'no repeated unsupported write');

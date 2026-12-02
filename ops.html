@@ -9623,11 +9623,47 @@ ${txt}`;
 
     /* ===== v38: OPS ADMIN GEMINI MULTI-KEY POOL MANAGER ===== */
     let opsGeminiKeys542=[];
+    // Quota Intelligence: arithmetic headroom on the configured LOCAL limit only.
+    // Google quota is project/model scoped and not inferable from key counts or these observations.
+    function opsGeminiQuotaGauge542(used,limit){
+      if(!Number.isSafeInteger(used)||used<0||!Number.isSafeInteger(limit)||limit<=0)return {known:false};
+      const pct=used*100/limit;
+      return {known:true,used,limit,remaining:Math.max(0,limit-used),over:Math.max(0,used-limit),pct,fill:Math.min(100,pct),tone:pct>=85?'red':pct>=60?'amber':'green'};
+    }
+    function opsGeminiMonitorState542(state,receivedAt){
+      const el=document.getElementById('opsGeminiQuotaFreshness542');if(!el)return;
+      const stamp=Number.isFinite(receivedAt)?' • استلام آخر قياس: '+new Date(receivedAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'}):'';
+      el.textContent=(state==='fresh'?'آخر قراءة من خادم النظام (ليست قراءة Google)':state==='loading'?'جارٍ التحديث — القراءة المعروضة سابقة':'قياسات سابقة غير محدثة — لا تعتمد عليها لاتخاذ قرار')+stamp;
+      el.className='sm:col-span-2 text-[11px] font-bold '+(state==='fresh'?'text-slate-600':'text-amber-800');
+    }
     // P3 admin read-only metrics. Never infer remaining provider quota from local counts.
-    function renderOpsGeminiMonitor542(keys,pool,activeModel){
+    function renderOpsGeminiMonitor542(keys,pool,activeModel,receivedAt){
       const root=document.getElementById('opsGeminiMonitor542');if(!root)return;root.replaceChildren();
       const add=(label,value)=>{const card=document.createElement('div');card.className='rounded-lg border border-indigo-100 bg-white text-slate-800 p-2';const h=document.createElement('div');h.className='text-[11px]';h.textContent=label;const v=document.createElement('strong');v.textContent=String(value??'غير متاح');card.append(h,v);root.append(card);};
       const n=x=>Number.isFinite(x)&&x>=0?x:null;
+      const status=document.createElement('div');status.id='opsGeminiQuotaFreshness542';status.setAttribute('role','status');root.append(status);opsGeminiMonitorState542('fresh',receivedAt);
+      const notice=document.createElement('div');notice.className='sm:col-span-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-indigo-950 text-xs';
+      const title=document.createElement('strong');title.textContent='مراقبة الاستهلاك المحلي — ليست حصة Google الفعلية';
+      const info=document.createElement('p');info.className='mt-1';info.textContent='الهامش الحسابي من حدود النظام فقط؛ لا يضمن توفر طلبات لدى Google. لا تُجمع الحصص حسب عدد المفاتيح.';
+      const link=document.createElement('a');link.href='https://aistudio.google.com/rate-limit';link.target='_blank';link.rel='noopener noreferrer';link.className='inline-block mt-2 font-bold underline text-indigo-800';link.textContent='فتح حدود الحصة الفعلية في Google AI Studio';
+      notice.append(title,info,link);root.append(notice);
+      const gauge=(code,label,used,limit)=>{
+        const g=opsGeminiQuotaGauge542(used,limit),card=document.createElement('div');card.className='rounded-xl border border-indigo-100 bg-white p-3 min-w-0';card.dataset.quotaGauge=code;
+        const h=document.createElement('div');h.className='text-xs font-bold text-slate-800';h.textContent=label;
+        const value=document.createElement('strong');value.className='block text-sm mt-1 text-slate-900';value.textContent=g.known?g.used.toLocaleString('en-US')+' / '+g.limit.toLocaleString('en-US')+' طلب':'غير مقاس — لا توجد قراءة كافية';
+        const track=document.createElement('div');track.className='h-3 rounded-full bg-slate-200 overflow-hidden mt-2';
+        const desc=document.createElement('div');desc.className='text-[11px] font-semibold mt-2 text-slate-700';
+        if(g.known){
+          const fill=document.createElement('div');fill.className='h-full rounded-full '+({green:'bg-emerald-600',amber:'bg-amber-500',red:'bg-rose-600'}[g.tone]);fill.style.width=g.fill+'%';track.append(fill);
+          track.setAttribute('role','progressbar');track.setAttribute('aria-label',label);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(g.fill));track.setAttribute('aria-valuetext',g.pct.toFixed(1)+'% من الحد المحلي');
+          desc.textContent='الاستهلاك '+g.pct.toFixed(1)+'% • الهامش المحلي '+g.remaining.toLocaleString('en-US')+' طلب'+(g.over?' • تجاوز الحد بـ '+g.over.toLocaleString('en-US')+' طلب':'');
+        }else{track.setAttribute('aria-hidden','true');desc.textContent='الهامش المحلي غير معلوم؛ لا يُفترض أنه صفر أو متاح بالكامل.';}
+        card.append(h,value,track,desc);root.append(card);
+      };
+      const local=pool&&typeof pool==='object'&&!Array.isArray(pool)?pool:{},limits=local.configuredLimits||{};
+      gauge('rpm','الدقيقة — RPM (حد محلي)',local.observedGenerationRequestsLastMinute,limits.rpm);
+      gauge('rpd','اليوم — RPD (حد محلي)',local.observedGenerationRequestsToday,limits.rpd);
+      add('TPM — استهلاك الرموز في الدقيقة','غير مقاس من الخادم الحالي');
       add('المفاتيح غير المعطلة / الإجمالي',Array.isArray(keys)&&keys.every(k=>typeof k.enabled==='boolean')?keys.filter(k=>k.enabled&&!k.authBlocked).length+' / '+keys.length+' (ليست ضمانًا للحصة)':null);
       add('النموذج المضبوط',activeModel||null);
       if(!pool||typeof pool!=='object'){add('مراقبة الحصة','الخادم السابق لا يوفر القياسات');return;}
@@ -9649,13 +9685,12 @@ ${txt}`;
       const ratio=(a,b)=>n(a)!==null&&n(b)!==null&&b>0&&a<=b?(100*a/b).toFixed(1)+'%':'غير مقاس';
       add('نسبة النجاح من الطلبات المكتملة',ratio(t.success,t.completed));
       add('نسبة نتائج الحصة/الانتظار من المكتملة',ratio(t.quotaErrors,t.completed));
-      add('ضغط الدقيقة على الحد المحلي فقط',ratio(pool.observedGenerationRequestsLastMinute,lim.rpm));
-      add('ضغط اليوم على الحد المحلي فقط',ratio(pool.observedGenerationRequestsToday,lim.rpd));
+      // RPM/RPD are shown in the dedicated gauges, including over-limit observations.
       add('سياسة الاستئناف في المديريات','محاولة إضافية واحدة للأخطاء المؤقتة المؤكدة؛ لا إعادة تلقائية للحد اليومي أو الرد غير المؤكد');
       add('زمن الصفحة/المستند والاستخراج المحلي','متاح في نافذة المديرية فقط؛ لا تجميع مركزي');
     }
-    function renderOpsGeminiKeysList(keys, count, pools, activeModel) {
-      opsGeminiKeys542=Array.isArray(keys)?keys.slice():[];renderOpsGeminiMonitor542(keys,pools,activeModel);
+    function renderOpsGeminiKeysList(keys, count, pools, activeModel,receivedAt) {
+      opsGeminiKeys542=Array.isArray(keys)?keys.slice():[];renderOpsGeminiMonitor542(keys,pools,activeModel,receivedAt);
       const badge = document.getElementById('opsGeminiKeysBadge');
       const listEl = document.getElementById('opsGeminiKeysList');
       if (badge) badge.textContent = `🔑 ${count} مفتاح • الحصة حسب المشروع`;
@@ -9678,11 +9713,11 @@ ${txt}`;
 
     function opsGeminiApply(j){
       const snap=opsKeySnapshot(j);
-      opsGeminiSnapshot=snap;opsGeminiReady=true;
-      renderOpsGeminiKeysList(snap.keys,snap.count,snap.pool,snap.model);
+      snap.receivedAt=Date.now();opsGeminiSnapshot=snap;opsGeminiReady=true;
+      renderOpsGeminiKeysList(snap.keys,snap.count,snap.pool,snap.model,snap.receivedAt);
     }
     function opsGeminiFail(e,mutation=false){
-      opsGeminiReady=false;
+      opsGeminiReady=false;opsGeminiMonitorState542('stale',opsGeminiSnapshot?.receivedAt);
       const badge=opsAdminEl('opsGeminiKeysBadge'),st=opsAdminEl('opsGeminiKeysStatus');
       if(badge)badge.textContent=opsGeminiSnapshot?'آخر حالة غير محدثة: '+opsGeminiSnapshot.count:'غير متحقق';
       if(st)st.textContent=opsAdminMessage(e)+(mutation?' — تحقق بالتحديث قبل تكرار الإجراء':'');
@@ -9694,7 +9729,7 @@ ${txt}`;
         const badge=opsAdminEl('opsGeminiKeysBadge'),st=opsAdminEl('opsGeminiKeysStatus');
         if(badge)badge.textContent='جارٍ التحقق';
         if(st)st.textContent='جارٍ تحميل مجمع المفاتيح من الخادم...';
-        opsGeminiReady=false;
+        opsGeminiMonitorState542('loading',opsGeminiSnapshot?.receivedAt);opsGeminiReady=false;
       }
       return opsAdminRun('keys','admin_get_gemini_keys',{},j=>{
         opsGeminiApply(j);
@@ -9709,7 +9744,7 @@ ${txt}`;
       },e=>{
         if(action==='admin_set_gemini_key_enabled'&&e.code==='UNKNOWN_ACTION'){
           opsGeminiToggleUnsupported=true;
-          const snap=opsGeminiSnapshot;if(snap)renderOpsGeminiKeysList(snap.keys,snap.count,snap.pool,snap.model);
+          const snap=opsGeminiSnapshot;if(snap){renderOpsGeminiKeysList(snap.keys,snap.count,snap.pool,snap.model,snap.receivedAt);opsGeminiMonitorState542('stale',snap.receivedAt);}
           if(st)st.textContent=opsAdminMessage(e);
         }else opsGeminiFail(e,true);
       });
