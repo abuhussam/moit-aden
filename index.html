@@ -10441,7 +10441,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         _priceOcrRows=[];priceReviewCurrent=null;priceP2CanApply=false;if(applyBtn)applyBtn.disabled=true; if(filesInp)filesInp.disabled=true;
         document.getElementById('dirPriceOcrResultsWrap')?.classList.add('hidden');
         const catalog = getFull81PriceCatalog();
-        const catalogText = catalog.map(c => `${c.id}|${c.cat}|${c.name}|${c.unit}`).join('\n');
+        const catalogText = catalog.map(c => `${c.id}|${c.cat}|${c.name}|${OcrP2.catalogUnit(c)}`).join('\n');
 
         const prompt = `أنت خبير فائق الدقة في قراءة جداول أسعار السلع المكتوبة بخط اليد (عربي أو إنجليزي) لمكتب وزارة الصناعة والتجارة — عدن.
 القواعد الصارمة التي لا يجوز مخالفتها أبداً:
@@ -12054,7 +12054,7 @@ ${catalogText}`;
 <script>
 function makeReportCore(catalog,violations,actions){
   const fields=new Map(),add=(key,label,kind,target)=>fields.set(key,{key,label,kind,target});
-  for(const x of catalog)add("price:"+x.id,x.name+" ("+x.unit+")","price",'[data-price-id="'+x.id+'"]');
+  for(const x of catalog)add("price:"+x.id,x.name+" ("+(x.unit||(/^p\d+$/.test(x.id)?"حبة":"1 كجم"))+")","price",'[data-price-id="'+x.id+'"]');
   for(const [k,l] of Object.entries({usdSell:"دولار بيع",usdBuy:"دولار شراء",sarSell:"سعودي بيع",sarBuy:"سعودي شراء"}))add("fx:"+k,l,"fx","#"+k);
   for(const x of violations)add("viol:"+x.id,x.name,"count",'[data-viol-id="'+x.id+'"]');
   for(const x of actions)add("act:"+x.id,x.name,"count",'[data-act-id="'+x.id+'"]');
@@ -12073,7 +12073,7 @@ function makeReportCore(catalog,violations,actions){
   function validate(r,requirePriceSource=false){
     if(!obj(r)||!["data","noData"].includes(r.kind)||!obj(r.meta)||!Array.isArray(r.fields)||!Array.isArray(r.logs)||!Array.isArray(r.seizures)||r.fields.length>200||r.logs.length>100||r.seizures.length>100)fail("ROOT");
     const meta={directorate:str(r.meta.directorate,120),date:iso(r.meta.date)};
-    const vals=r.fields.map(x=>{if(!obj(x)||!fields.has(x.key))fail("KEY");if(requirePriceSource&&x.key.startsWith("price:")){try{OcrP2.assertIdentity(catalog.find(c=>c.id===x.key.slice(6)),x.sourceName,x.sourceUnit)}catch(_){fail("PRICE_IDENTITY")}}return {key:x.key,value:num(x.value,fields.get(x.key).kind),source:str(x.source,300,true)}});
+    const vals=r.fields.map(x=>{if(!obj(x)||!fields.has(x.key))fail("KEY");if(requirePriceSource&&x.key.startsWith("price:")){try{OcrP2.assertIdentity(catalog.find(c=>c.id===x.key.slice(6)),x.sourceName,x.sourceUnit)}catch(_){fail("PRICE_IDENTITY")}}return {key:x.key,value:num(x.value,fields.get(x.key).kind),source:str(x.source,300,true),...(requirePriceSource&&x.key.startsWith("price:")?{sourceName:x.sourceName,sourceUnit:x.sourceUnit}:{})}});
     const logs=r.logs.map(x=>{if(!obj(x))fail("LOG");const status=str(x.status,50);if(status&&!["قيد المتابعة","أُنجز","أُحيل للنيابة"].includes(status))fail("STATUS");return {firm:str(x.firm,240,true),type:str(x.type,240,true),proc:str(x.proc,240),status,source:str(x.source,300,true)}});
     const seizures=r.seizures.map(x=>{if(!obj(x))fail("SEIZ");const action=str(x.action,20);if(!["تحريز","إتلاف"].includes(action))fail("ACTION");return {item:str(x.item,240,true),size:str(x.size,120),qty:num(x.qty,"qty"),action,date:iso(x.date),firm:str(x.firm,240),source:str(x.source,300,true)}});
     if((r.kind==="noData")!==!(vals.length+logs.length+seizures.length))fail("EMPTY");

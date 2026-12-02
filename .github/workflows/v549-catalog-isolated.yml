@@ -24,6 +24,10 @@ jobs:
             test "$(git show "$base:$f" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$f" | cut -d' ' -f1)"
           done
           node tests/catalog-output-contract-v54.9.1.cjs
+          node tests/catalog-v54.9.test.cjs
+          node tests/catalog-ai-v54.9.1.cjs
+          node tests/catalog-ocr-v54.9.1.cjs
+          node tests/report-import-v54.4.test.cjs
           node tests/admin-contract-v54.7.4.test.cjs
           node tests/admin-lifecycle-v54.7.4.test.cjs
           node tests/report-integrity-v54.8.test.cjs
