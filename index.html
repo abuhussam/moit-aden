@@ -9846,7 +9846,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       const minute=new Set(['AI_RPM_LIMIT','AI_TPM_LIMIT']);
       const rate=new Set(['RATE_LIMIT','AI_RATE_LIMIT','GEMINI_BACKOFF','GEMINI_SERVICE_BACKOFF','AI_QUEUE_BUSY','DISCOVERY_BUSY']);
       const incomplete=new Set(['INCOMPLETE_RESPONSE','EMPTY_RESPONSE','MALFORMED_JSON']);
-      const never=new Set(['QUOTA_DAILY','AI_RPD_LIMIT','QUOTA_EXCEEDED','NO_HEALTHY_KEY','NO_API_KEY','AUTH_ERROR','PERMISSION_DENIED','MODEL_NOT_FOUND','OCR_TIMEOUT','NETWORK_OR_RESPONSE_ERROR','INVALID_RESPONSE','HTTP_ERROR','REQUEST_MISMATCH','CANCELLED','AI_IN_PROGRESS','GEMINI_HTTP_ERROR']);
+      const never=new Set(['AI_RESULT_UNKNOWN','AI_TIMEOUT_UNKNOWN','AI_RESPONSE_UNKNOWN','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AI_CAPABILITY_UNKNOWN','AUTH_REQUIRED','FORBIDDEN','QUOTA_DAILY','AI_RPD_LIMIT','QUOTA_EXCEEDED','NO_HEALTHY_KEY','NO_API_KEY','AUTH_ERROR','PERMISSION_DENIED','MODEL_NOT_FOUND','OCR_TIMEOUT','NETWORK_OR_RESPONSE_ERROR','INVALID_RESPONSE','HTTP_ERROR','REQUEST_MISMATCH','CANCELLED','AI_IN_PROGRESS','GEMINI_HTTP_ERROR']);
       const matched=(j,r,job,page)=>j?.schedulerVersion==='v54.2-p1'&&j.aiRequestId===r&&(j.aiJobId==null||j.aiJobId===job)&&(j.aiPageId==null||j.aiPageId===page);
       function responseDelay(j,code,r,job,page){
         if(!matched(j,r,job,page)||!['error','failed'].includes(j.status)||j.retrySafe===false||never.has(code))return null;
@@ -9897,7 +9897,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const session=moitDirSession(context.directorate),sameSession=()=>!!session&&moitDirSession(context.directorate)===session;
         const client=ai547Client(url,context.directorate,session,sameSession);
         const current=()=>sameSession()&&context.current();
-        const result=await client.run({...payload,aiJobId:context.jobId,aiPageId:context.pageId},{session,current,sameSession,scope:context.directorate,timeoutMs,legacy:()=>null,attest:()=>payload.ocrPrivacyConfirmed===true,onState:context.onState,onCapacity:context.onCapacity});
+        const result=await client.run({...payload,aiJobId:context.jobId,aiPageId:context.pageId},{session,current,sameSession,scope:context.directorate,timeoutMs,legacy:()=>null,attest:()=>payload.ocrPrivacyConfirmed===true,onState:context.onState,onCapacity:context.onCapacity,onMetrics:m=>{if(m.route!=='legacy')moitOcrMetric542({kind:'request',jobId:context.jobId,pageId:context.pageId,...m});}});
         if(result){if(typeof context.onResult==='function')context.onResult({model:result.model||null,cacheHit:result.ocrCacheHit===true});return extractJsonFromGeminiText(result.text);}
       }
       const requestId = 'AI-' + moitUUID(), started = performance.now();
@@ -9957,7 +9957,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         throw moitOcrError542(lastCode,lastCode==='OCR_TIMEOUT'?'انتهت مهلة الاتصال؛ حالة التنفيذ السحابي غير مؤكدة. لا تعِد الإرسال تلقائياً.':'تعذر تأكيد نتيجة الاتصال؛ لا تعِد الإرسال تلقائياً.');
       }
       finally {
-        moitOcrMetric542({kind:'request',jobId:context.jobId,pageId:context.pageId,requestId,code:lastCode,bodyBytes,networkCalls,waitMs:Math.round(waitMs),roundTripMs:Math.round(receivedMs),parseMs:Math.round(parseMs),elapsedMs:Math.round(performance.now()-started),providerCalls:lastMetrics?providerCalls:null,generationCalls:lastMetrics?generationCalls:null,serverWallMs:serverWall,serverMetrics:lastMetrics,networkOnlyMs:null,ocrCacheHit,model:responseModel});
+        if(context.current())moitOcrMetric542({kind:'request',jobId:context.jobId,pageId:context.pageId,requestId,code:lastCode,bodyBytes,networkCalls,waitMs:Math.round(waitMs),roundTripMs:Math.round(receivedMs),parseMs:Math.round(parseMs),elapsedMs:Math.round(performance.now()-started),providerCalls:lastMetrics?providerCalls:null,generationCalls:lastMetrics?generationCalls:null,serverWallMs:serverWall,serverMetrics:lastMetrics,networkOnlyMs:null,ocrCacheHit,model:responseModel});
       }
     }
     async function moitOcrBatches542(batches, fn, current) {
@@ -10035,7 +10035,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       function cachePut(k,result){if(!k)return;cache.set(k,{until:Date.now()+30*60000,result:clone(result)});while(cache.size>64)cache.delete(cache.keys().next().value);}
       function setCapacity(job,n){if(Number.isSafeInteger(n)&&n>=1&&n<=10)job.workerLimit=job.adaptiveSerial?1:n;}
       function resetPage(job,id){const p=job.pages.find(p=>p.id===id);if(!p||p.state!=='done'&&!retryable(p.code))return false;p.result=null;p.state='queued';p.code=null;p.force=true;return true;}
-      function create(pages,scope,mode){return {scope,mode,workerLimit:2,jobId:'OCR-'+moitUUID(),pages:pages.map((page,i)=>({page,id:'page-'+(i+1),state:'queued',result:null,code:null,attempts:0}))};}
+      function create(pages,scope,mode){return {scope,mode,workerLimit:1,jobId:'OCR-'+moitUUID(),pages:pages.map((page,i)=>({page,id:'page-'+(i+1),state:'queued',result:null,code:null,attempts:0}))};}
       const retryable=c=>['AI_QUEUE_BUSY','DISCOVERY_BUSY','QUOTA_EXCEEDED','QUOTA_DAILY','GEMINI_BACKOFF','GEMINI_SERVICE_BACKOFF','RATE_LIMIT','AI_RATE_LIMIT','AI_TPM_LIMIT','AI_RPD_LIMIT','AI_RPM_LIMIT','OFFLINE','PRIVACY_REQUIRED','AI_SESSION_REQUIRED','NO_HEALTHY_KEY','AUTH_ERROR','NO_API_KEY','MODEL_NOT_FOUND','MALFORMED_JSON','INCOMPLETE_RESPONSE','EMPTY_RESPONSE','INVALID_OCR_SCHEMA','INVALID_OCR_ITEM','INVALID_OCR_NUMBER','INVALID_OCR_FX','INVALID_GAS_SCHEMA','INVALID_GAS_FIELD','INVALID_GAS_AGENT','INVALID_GAS_QTY','INVALID_GAS_STATUS','INVALID_GAS_STATION','INVALID_OCR_EMPTY','INVALID_GAS_EMPTY'].includes(c);
       const quota=c=>/QUOTA|RATE_LIMIT|RPM|RPD|TPM|BACKOFF/.test(c||'');
       const privateText=page=>typeof MoitAi547!=='undefined'?MoitAi547.privateText(page.extractedText):/(?:\+?967[\s-]*)?7[01378](?:[\s-]*\d){7}\b|رقم الهوية|الرقم الوطني|سري للغاية|بيانات شخصية/.test(norm(page.extractedText));
@@ -10050,8 +10050,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         }
         let next=0;const pending=job.pages.filter(p=>p.state==='queued'&&(!autoIds||autoIds.has(p.id))),inflight=new Set();
         async function work(p){const permit=privateText(p.page)?'PRIVACY_REQUIRED':cloud(p);if(permit!==true){p.state='waiting';p.code=typeof permit==='string'?permit:'PRIVACY_REQUIRED';notify();return;}
-          p.state='active';p.cloudCacheHit=false;p.attempts++;notify();try{const raw=await send(p);if(!current())return;p.result=validate(raw,job.mode,catalog,job.mode==='prices');p.state='done';p.route=p.cloudCacheHit?'cloudCache':route(p.page,job.mode);p.force=false;}catch(e){if(!current())return;const c=e.code||e.message;p.code=typeof c==='string'&&/^[A-Z_]{3,60}$/.test(c)?c:'NETWORK_OR_RESPONSE_ERROR';p.state=retryable(p.code)?'waiting':'failed';p.autoRetryMs=MoitAdaptive55.errorDelay(e);if(/^(INVALID_OCR|INVALID_GAS|MALFORMED_JSON|INCOMPLETE_RESPONSE|EMPTY_RESPONSE)/.test(p.code))p.force=true;if(quota(p.code)||['NO_HEALTHY_KEY','NO_API_KEY','AUTH_ERROR','PERMISSION_DENIED','MODEL_NOT_FOUND','GEMINI_HTTP_ERROR'].includes(p.code)){if(!paused||pauseDelay!==null&&p.autoRetryMs===null){pauseCode=p.code;pauseDelay=p.autoRetryMs;}else if(pauseDelay!==null&&p.autoRetryMs!==null)pauseDelay=Math.max(pauseDelay,p.autoRetryMs);paused=true;job.adaptiveSerial=true;job.workerLimit=1;}}notify();}
-        // The browser starts conservatively at two. The authenticated Phase 1 scheduler may advertise a verified limit.
+          p.state='active';p.cloudCacheHit=false;p.attempts++;notify();try{const raw=await send(p);if(!current())return;p.result=validate(raw,job.mode,catalog,job.mode==='prices');p.state='done';p.route=p.cloudCacheHit?'cloudCache':route(p.page,job.mode);p.force=false;}catch(e){if(!current())return;const c=e.code||e.message;p.code=typeof c==='string'&&/^[A-Z_]{3,60}$/.test(c)?c:'NETWORK_OR_RESPONSE_ERROR';p.state=retryable(p.code)?'waiting':'failed';p.autoRetryMs=MoitAdaptive55.errorDelay(e);if(/^(INVALID_OCR|INVALID_GAS|MALFORMED_JSON|INCOMPLETE_RESPONSE|EMPTY_RESPONSE)/.test(p.code))p.force=true;if(quota(p.code)||['NO_HEALTHY_KEY','NO_API_KEY','AUTH_ERROR','PERMISSION_DENIED','MODEL_NOT_FOUND','GEMINI_HTTP_ERROR','AI_RESULT_UNKNOWN','AI_TIMEOUT_UNKNOWN','AI_RESPONSE_UNKNOWN','OCR_TIMEOUT','NETWORK_OR_RESPONSE_ERROR','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AI_CAPABILITY_UNKNOWN','AUTH_REQUIRED','FORBIDDEN'].includes(p.code)){if(!paused||pauseDelay!==null&&p.autoRetryMs===null){pauseCode=p.code;pauseDelay=p.autoRetryMs;}else if(pauseDelay!==null&&p.autoRetryMs!==null)pauseDelay=Math.max(pauseDelay,p.autoRetryMs);paused=true;job.adaptiveSerial=true;job.workerLimit=1;}}notify();}
+        // Start with one worker; only the authenticated quota-verified scheduler may advertise a higher limit.
         // A lower limit never cancels calls already running; new dispatch stops until below the limit.
         while(current()&&(!paused&&next<pending.length||inflight.size)){
           while(current()&&!paused&&next<pending.length&&inflight.size<job.workerLimit){const p=pending[next++];let task;task=work(p).finally(()=>inflight.delete(task));inflight.add(task);}
@@ -10081,6 +10081,15 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     // END V542_P2_ENGINE
 
     // BEGIN V542_P3_MONITOR — truthful progress, session-memory only.
+    function moitOcrJobTelemetry5493(metrics,jobId){
+      const rows=jobId?metrics.filter(m=>m?.kind==='request'&&m.jobId===jobId):[];
+      const strict=rows.filter(m=>m.route==='strict');
+      const valid=n=>Number.isFinite(n)&&n>=0;
+      const count=n=>Number.isSafeInteger(n)&&n>=0;
+      const sum=(items,k,test=valid)=>items.length&&items.every(m=>test(m[k]))?items.reduce((a,m)=>a+m[k],0):null;
+      const successful=rows.filter(m=>m.code==='SUCCESS').length;
+      return {rows,strict,successful,other:rows.length-successful,generationCalls:sum(rows,'generationCalls',count),capabilityMs:sum(strict,'capabilityMs'),roundTripMs:sum(strict,'roundTripMs'),waitMs:sum(strict,'waitMs')};
+    }
     const OcrP3Monitor=(()=>{
       const states={queued:'بانتظار المعالجة',active:'قيد التحليل',done:'مكتملة — راجع القراءة',waiting:'معلقة',failed:'فشلت'};
       const routes={local:'استخراج محلي',cache:'ذاكرة محلية',text:'Gemini نصي',vision:'Gemini صور',cloudCache:'ذاكرة سحابية'};
@@ -10092,12 +10101,15 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const root=document.getElementById(id);if(!root)return;root.replaceChildren();if(!pages?.length){root.hidden=true;return;}root.hidden=false;
         const list=job?.pages||pages.map((page,i)=>({page,id:'page-'+(i+1),state:'queued'}));const done=list.filter(p=>p.state==='done'),active=list.filter(p=>p.state==='active').length,local=done.filter(p=>p.route==='local'||p.route==='cache').length,cloudCache=done.filter(p=>p.route==='cloudCache').length;
         const failed=list.filter(p=>p.state==='failed').length,waiting=list.filter(p=>p.state==='waiting').length;
-        const metrics=moitOcrMetrics542.filter(m=>m.jobId===job?.jobId&&m.kind==='request');const prep=moitOcrMetrics542.slice().reverse().find(m=>m.kind==='prepareJob'&&m.prepId===prepId);
+        const measured=moitOcrJobTelemetry5493(moitOcrMetrics542,job?.jobId),metrics=measured.rows;const prep=moitOcrMetrics542.slice().reverse().find(m=>m.kind==='prepareJob'&&m.prepId===prepId);
         root.append(el('h4','متابعة معالجة المستند','font-black text-sm'),el('p',`${done.length} / ${list.length} صفحة مكتملة • ${active} نشطة • ${waiting} معلقة • ${failed} فاشلة`,'font-bold'));
         const bar=el('progress',null,'w-full');bar.max=list.length;bar.value=done.length;bar.setAttribute('aria-label','الصفحات المكتملة');root.append(bar);
         root.append(el('p',`محلي/ذاكرة محلية: ${local} • Gemini: ${done.length-local-cloudCache} • ذاكرة سحابية: ${cloudCache} • سقف العمال: ${job?.workerLimit??'—'}`));
         root.append(el('p',`حجم الأصل: ${fmt(prep?prep.sourceBytes/1024:null)} KB • المعاينة/الصور المجهزة: ${fmt(pages.reduce((a,p)=>a+(p.kb||0),0))} KB • تجهيز: ${fmt(prep?.elapsedMs)} ms • التحليل: ${fmt(elapsedMs)} ms`));
-        const modelNames=[...new Set(metrics.map(m=>m.model).filter(Boolean))];const gen=metrics.length&&metrics.every(m=>Number.isFinite(m.generationCalls))?metrics.reduce((a,m)=>a+m.generationCalls,0):null;
+        const modelNames=[...new Set(metrics.map(m=>m.model).filter(Boolean))];
+        root.append(el('p',metrics.length?`آخر رحلات الطلب المقاسة لهذه المهمة: ${metrics.length} • رد ناجح: ${measured.successful} • نتائج أخرى: ${measured.other} — لا تمثل عدد الصفحات ولا إجمالي حصة Google`:'لا توجد رحلات طلب مقاسة لهذه المهمة؛ قد تكون المعالجة محلية.'));
+        if(measured.strict.length)root.append(el('p',`قياسات المسار المركزي (${measured.strict.length}): تحقق العقد ${fmt(measured.capabilityMs)} ms • رحلة طلبات الخادم ${fmt(measured.roundTripMs)} ms • انتظار محلي ${fmt(measured.waitMs)} ms — مجموع القياسات وليس زمن المستند الكلي`));
+        const gen=measured.generationCalls;
         root.append(el('p',`النموذج المستجيب: ${modelNames.join('، ')||'لم يُرصد'} • استدعاءات توليد مرصودة: ${fmt(gen)} • زمن الشبكة الصافي: غير مقاس`));
         const rows=el('div',null,'grid gap-2 sm:grid-cols-2');for(const [i,p] of list.entries()){
           const card=el('div',null,'rounded-lg border border-slate-300 bg-white text-slate-800 p-2 break-words');const title=el('strong',`صفحة ${i+1} — ${states[p.state]||'غير محددة'}`);card.append(title,el('div',p.page.name||'صفحة '+(i+1),'text-xs break-all'),el('div',`${routes[p.route]||'لم يُحدد المسار بعد'}${p.code?' • '+(MoitAdaptive55.reason(p.code)||reasons[p.code]||p.code):''}`,'text-xs'));
@@ -12180,7 +12192,7 @@ function makeReportCore(catalog,violations,actions){
       const adaptive=typeof MoitAdaptive55!=='undefined'?MoitAdaptive55:null;
       let autoIds=null,strict=false,capacity=1;
       if(consent&&url&&session&&navigator.onLine&&typeof MoitAi547!=='undefined'&&pages.some(p=>pending(p)&&!OcrP2.privateText(p.page))){
-        strict=await ai547Client(url,dir,session,()=>moitDirSession(dir)===session).capabilities(session,valid,dir);capacity=strict?2:1;
+        strict=await ai547Client(url,dir,session,()=>moitDirSession(dir)===session).capabilities(session,valid,dir);capacity=1;
       }
       do{
       let stopped=false,pauseCode=null,pauseDelay=null;
@@ -12191,12 +12203,12 @@ function makeReportCore(catalog,violations,actions){
           const imageBase64=p.page.base64||(await ensureOcrReviewImage542(p.page)).split(",")[1];if(!valid())return;
           const raw=await moitOcrPost542(url,{action:"gemini_vision",prompt:prompt(),imageBase64,mimeType:p.page.mime,ocrDocumentVersion:"v54.2-p2",ocrPrivacyConfirmed:true},{directorate:dir,jobId,pageId:"report-page-"+p.id,current:valid,onCapacity:n=>{if(strict&&valid()&&!stopped)capacity=Math.min(9,n)},onState:s=>{if(valid()&&s==="QUEUED")msg("الصفحة "+p.id+" في طابور الانتظار")}},65000);
           if(!valid())return;p.result=core.validate(raw,true);p.state="done";
-        }catch(e){if(!valid())return;p.code=e.code||(e.name==="AbortError"?"OCR_TIMEOUT":/^REPORT_SCHEMA_/.test(e.message)?e.message:"NETWORK_OR_RESPONSE_ERROR");p.state=retry(p.code)||p.code==='INCOMPLETE_RESPONSE'||p.code==='EMPTY_RESPONSE'||p.code==='MALFORMED_JSON'?"waiting":"failed";p.autoRetryMs=strict?null:(adaptive?.errorDelay(e)??null);if(rate(p.code)){stopped=true;pauseCode=p.code;pauseDelay=p.autoRetryMs;capacity=1;}}
+        }catch(e){if(!valid())return;p.code=e.code||(e.name==="AbortError"?"OCR_TIMEOUT":/^REPORT_SCHEMA_/.test(e.message)?e.message:"NETWORK_OR_RESPONSE_ERROR");p.state=retry(p.code)||p.code==='INCOMPLETE_RESPONSE'||p.code==='EMPTY_RESPONSE'||p.code==='MALFORMED_JSON'?"waiting":"failed";p.autoRetryMs=strict?null:(adaptive?.errorDelay(e)??null);if(rate(p.code)||["AI_RESULT_UNKNOWN","AI_TIMEOUT_UNKNOWN","AI_RESPONSE_UNKNOWN","OCR_TIMEOUT","NETWORK_OR_RESPONSE_ERROR","AI_POLICY_UNVERIFIED","AI_FEATURE_OFF","AI_CAPABILITY_UNKNOWN","AUTH_REQUIRED","FORBIDDEN"].includes(p.code)){stopped=true;pauseCode=p.code;pauseDelay=p.autoRetryMs;capacity=1;}}
         finally{if(valid())renderPages()}
       };
       if(strict)await MoitAi547.pages(pages.filter(p=>pending(p)&&(!autoIds||autoIds.has(p.id))),work,()=>valid()&&!stopped,()=>capacity);
       else for(const p of pages){if(!valid()||stopped)break;await work(p)}
-      if(stopped)for(const q of pages)if(q.state==="queued"){q.state="waiting";q.code=pauseCode;q.autoRetryMs=pauseDelay}
+      if(stopped)for(const q of pages)if(q.state==="queued"){q.state="waiting";q.code=retry(pauseCode)?pauseCode:"AI_QUEUE_BUSY";q.autoRetryMs=retry(pauseCode)?pauseDelay:null}
       const plan=!autoRetryUsed&&adaptive?.plan(pages);
       if(plan&&valid()){autoRetryUsed=true;autoIds=plan.ids;if(!await adaptive.wait(plan,valid,(sec,count)=>msg('انتظار آمن '+sec+' ثانية لاستئناف '+count+' صفحة (محاولة واحدة).')))break;}
       else break;

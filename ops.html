@@ -4735,7 +4735,15 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
     }
 
 
-    const ai547Clients=new Map();
+    const ai547Clients=new Map(),opsAiLocalMetrics542=[];
+    function opsAiLocalSummary542(rows){
+      const valid=rows.filter(m=>m?.route==='strict'&&Number.isFinite(m.elapsedMs)&&m.elapsedMs>=0);
+      const successful=valid.filter(m=>m.code==='SUCCESS'),times=successful.map(m=>m.elapsedMs).sort((a,b)=>a-b);
+      const avg=k=>valid.length&&valid.every(m=>Number.isFinite(m[k])&&m[k]>=0)?Math.round(valid.reduce((sum,m)=>sum+m[k],0)/valid.length):null;
+      const percentile=(p,min)=>times.length>=min?times[Math.ceil(times.length*p)-1]:null;
+      return {count:valid.length,successful:successful.length,capabilityMs:avg('capabilityMs'),roundTripMs:avg('roundTripMs'),waitMs:avg('waitMs'),p50Ms:percentile(.5,20),p95Ms:percentile(.95,100)};
+    }
+    function opsAiLocalRecord542(m){if(m.route!=='strict')return;opsAiLocalMetrics542.push({route:m.route,code:m.code,elapsedMs:m.elapsedMs,capabilityMs:m.capabilityMs,roundTripMs:m.roundTripMs,waitMs:m.waitMs});if(opsAiLocalMetrics542.length>100)opsAiLocalMetrics542.shift();}
     function ai547Client(url,scope,session,sameSession){
       const key=JSON.stringify([url,scope,session]);
       if(!ai547Clients.has(key)){
@@ -4761,7 +4769,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       if(typeof MoitAi547!=='undefined'){
         const session=window.__moitOpsToken,sameSession=()=>!!session&&session===window.__moitOpsToken,current=()=>sameSession()&&(!context.current||context.current());
         const client=ai547Client(url,'ADMIN',session,sameSession);
-        const result=await client.run(payload,{session,current,sameSession,scope:'ADMIN',timeoutMs,legacy:()=>null,onState:context.onState,onCapacity:context.onCapacity,attest:()=>context.attest?context.attest():!MoitAi547.privateText(payload.prompt)&&confirm('أؤكد أن محتوى التحليل المرسل عام ومنقح، ولا يتضمن أسماء أشخاص أو بيانات شخصية أو سرية، ومصرح بإرساله إلى Gemini المجاني.')});
+        const result=await client.run(payload,{session,current,sameSession,scope:'ADMIN',timeoutMs,legacy:()=>null,onState:context.onState,onCapacity:context.onCapacity,onMetrics:opsAiLocalRecord542,attest:()=>context.attest?context.attest():!MoitAi547.privateText(payload.prompt)&&confirm('أؤكد أن محتوى التحليل المرسل عام ومنقح، ولا يتضمن أسماء أشخاص أو بيانات شخصية أو سرية، ومصرح بإرساله إلى Gemini المجاني.')});
         if(result)return result.text;
       }
       const ctrl = new AbortController();
@@ -7723,7 +7731,7 @@ ${txt}`;
             }
             if(!current())return;
             const client=ai547Client(getBakedUrl(),'ADMIN',session,()=>session===window.__moitOpsToken);
-            const strict=await client.capabilities(session,current,'ADMIN');let capacity=strict?2:1,stopped=false,firstError=null;
+            const strict=await client.capabilities(session,current,'ADMIN');let capacity=1,stopped=false,firstError=null;
             const work=async p=>{
               if(!current()||stopped||p.result)return;
               const context={current,attest:()=>true,onCapacity:n=>{if(strict&&current()&&!stopped)capacity=Math.min(9,n)},onState:state=>{if(current())stEl.textContent='الصفحة '+p.id+' — '+(state==='QUEUED'?'في الطابور':state==='RUNNING'?'قيد التحليل':'جارٍ التحقق')}};
@@ -8248,13 +8256,14 @@ ${txt}`;
     let opsSessionAdminPin = '';
     let opsAdminEpoch=0;
     const opsAdminJobs={pins:null,keys:null};
+    const opsAdminDiagnostics={pins:null,keys:null};let opsBuildCheckSeq=0;
     let opsPinsReady=false,opsGeminiReady=false,opsGeminiSnapshot=null,opsGeminiToggleUnsupported=false;
     const opsAdminEl=id=>document.getElementById(id);
     function opsAdminContext(){return {epoch:opsAdminEpoch,token:window.__moitOpsToken};}
     function opsAdminCurrent(c){const modal=opsAdminEl('opsPinsModal');return !!modal&&!!c.token&&c.token===window.__moitOpsToken&&c.epoch===opsAdminEpoch&&!modal.classList.contains('hidden');}
     function opsAdminError(code){return Object.assign(new Error(code),{code});}
     function opsAdminMessage(e){
-      return ({AUTH_REQUIRED:'يلزم تسجيل الدخول مجددًا',FORBIDDEN:'غير مصرح بهذا الإجراء',UNKNOWN_ACTION:'غير متاحة في إصدار الخادم الحالي',INVALID_RESPONSE:'تعذر التحقق من البيانات',TIMEOUT:'انتهت مهلة الاتصال بالخادم',INVALID_KEY:'مفتاح غير صالح أو مكرر',INVALID_PIN:'رمز غير صالح',INVALID_ADMIN_PIN:'الرمز الإداري غير صحيح',LOCKED_OUT:'تم الإيقاف مؤقتًا وفق سياسة الأمان',SETUP_REQUIRED:'رمز المديرية غير مخصص أو غير معتمد',INVALID_REQUEST:'طلب غير صالح',SERVER_BUSY:'الخادم مشغول — أعد التحقق'})[e?.code]||'تعذر الاتصال أو تنفيذ الطلب — أعد التحقق';
+      return ({AUTH_REQUIRED:'يلزم تسجيل الدخول مجددًا',FORBIDDEN:'غير مصرح بهذا الإجراء',UNKNOWN_ACTION:'غير متاحة في إصدار الخادم الحالي',INVALID_RESPONSE:'تعذر التحقق من البيانات',TIMEOUT:'انتهت مهلة الاتصال بالخادم',INVALID_KEY:'مفتاح غير صالح أو مكرر',INVALID_PIN:'رمز غير صالح',INVALID_ADMIN_PIN:'الرمز الإداري غير صحيح',LOCKED_OUT:'تم الإيقاف مؤقتًا وفق سياسة الأمان',SETUP_REQUIRED:'رمز المديرية غير مخصص أو غير معتمد',INVALID_REQUEST:'طلب غير صالح',SERVER_BUSY:'الخادم مشغول — أعد التحقق',OFFLINE:'الاتصال بالإنترنت غير متاح',NETWORK_ERROR:'تعذر الاتصال بالخادم أو استلام الرد',UNKNOWN_OUTCOME:'نتيجة الإجراء غير مؤكدة — تحقق من حالة الخادم قبل تكراره',SESSION_EXPIRED:'انتهت الجلسة — يلزم تسجيل الدخول مجددًا',SERVER_TIMEOUT:'انتهت مهلة التنفيذ التي أبلغ عنها الخادم',RATE_LIMIT:'أبلغ الخادم عن حد الطلبات',QUOTA_EXCEEDED:'أبلغ الخادم عن حد الحصة',MODEL_UNAVAILABLE:'النموذج غير متاح وفق رد الخادم'})[e?.code]||'تعذر الاتصال أو تنفيذ الطلب — أعد التحقق';
     }
     function opsPinStatusMap(raw,dirs){
       if(!raw||typeof raw!=='object'||Array.isArray(raw))throw opsAdminError('INVALID_RESPONSE');
@@ -8279,18 +8288,52 @@ ${txt}`;
       const model=typeof j.activeModel==='string'&&/^[A-Za-z0-9_./-]{1,100}$/.test(j.activeModel)&&! /^(AIza|AQ\.)/.test(j.activeModel)?j.activeModel:null;
       return {keys,count:j.count,pool:j.poolStatus||j.pools,model};
     }
-    async function opsAdminRequest(action,fields={},ms=25000){
+    function opsAdminRetryDelay(e,read,remaining,jitter=()=>Math.random()){
+      if(!read||e?.code!=='SERVER_BUSY'||!Number.isFinite(e.retryAfterMs)||e.retryAfterMs<0)return null;
+      const delay=Math.ceil(Math.max(250,e.retryAfterMs)+Math.min(250,Math.max(0,jitter()*250)));
+      return delay+1000<=remaining?delay:null;
+    }
+    function opsAdminDiagRender(){
+      const el=opsAdminEl('opsConnectionDiagnostics542');if(!el)return;
+      const network=typeof navigator!=='undefined'&&navigator.onLine===false?'المتصفح غير متصل':'لا يوجد انقطاع محلي معلن';
+      const details=['الشبكة: '+network];
+      for(const [group,label] of [['pins','رموز المديريات'],['keys','إدارة Gemini']]){
+        const d=opsAdminDiagnostics[group];if(!d){details.push(label+': لا توجد قراءة في الجلسة');continue;}
+        details.push(label+': '+(d.ok?'استجابة موثقة':'لم تكتمل القراءة/العملية ('+d.code+')')+' • آخر زمن '+Math.round(d.ms)+' ms • متوسط '+Math.round(d.total/d.count)+' ms'+(d.lastSuccess?' • آخر نجاح '+new Date(d.lastSuccess).toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'}):''));
+      }
+      el.textContent=details.join('\n');
+    }
+    function opsAdminDiagRecord(group,ok,code,ms){
+      const old=opsAdminDiagnostics[group],safe=Number.isFinite(ms)?Math.max(0,ms):0;
+      opsAdminDiagnostics[group]={ok,code,ms:safe,count:(old?.count||0)+1,total:(old?.total||0)+safe,lastSuccess:ok?Date.now():old?.lastSuccess||null};opsAdminDiagRender();
+    }
+    async function opsVerifyBuild542(){
+      const c=opsAdminContext();if(!opsAdminCurrent(c))return;
+      const seq=++opsBuildCheckSeq,btn=opsAdminEl('opsVerifyBuildBtn542'),out=opsAdminEl('opsBuildStatus542'),link=opsAdminEl('opsOpenVerifiedBuild542');
+      if(btn)btn.disabled=true;if(link)link.classList.add('hidden');if(out)out.textContent='جارٍ التحقق من سلامة موارد التطبيق، دون المساس بالبيانات...';
+      let result;
+      try{result=await window.MoitUpdate54?.verify();}catch(_){}
+      if(seq!==opsBuildCheckSeq||!opsAdminCurrent(c))return;
+      if(btn)btn.disabled=false;
+      const valid=id=>typeof id==='string'&&/^[a-f0-9]{16}$/.test(id);
+      if(!result){if(out)out.textContent='التحقق غير متاح في هذه الصفحة؛ افتح تبويبًا جديدًا. لم تُحذف بيانات.';return;}
+      const current=valid(result.current)?result.current:'غير معروف',remote=valid(result.remote)?result.remote:'غير معروف';
+      if(out)out.textContent='بناء الصفحة: '+current+' • المنشور: '+remote+'\n'+(result.state==='ready'&&result.verified===result.remote&&valid(result.remote)?result.current===result.remote?'الموارد مطابقة للبناء المنشور.':'تم تجهيز البناء الصحيح؛ افتحه في تبويب جديد دون إغلاق الصفحة الحالية.':result.state==='fallback'?'تعذر التحقق من البناء المنشور؛ توجد نسخة محلية متحقق منها.':'تعذر التحقق من الموارد؛ لم تُحذف البيانات أو تُعد الصفحة تحميل نفسها.');
+      if(result.state==='ready'&&result.current!==result.remote&&result.verified===result.remote&&valid(result.remote)&&link)link.classList.remove('hidden');
+    }
+    async function opsAdminRequest(action,fields={},ms=25000,bindController=()=>{}){
       if(!window.__moitOpsToken)throw opsAdminError('AUTH_REQUIRED');
-      const ctrl=new AbortController();let timer;
+      if(typeof navigator!=='undefined'&&navigator.onLine===false)throw opsAdminError('OFFLINE');
+      const ctrl=new AbortController();let timer;bindController(ctrl);
       try{
         return await Promise.race([
           (async()=>{
-            const res=await fetch(getBakedUrl(),{method:'POST',redirect:'follow',credentials:'omit',signal:ctrl.signal,...(action==='admin_reveal_dir_pin'?{cache:'no-store'}:{}),headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...fields})});
+            let res;try{res=await fetch(getBakedUrl(),{method:'POST',redirect:'follow',credentials:'omit',signal:ctrl.signal,...(action==='admin_reveal_dir_pin'?{cache:'no-store'}:{}),headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...fields})});}catch(_){throw opsAdminError(typeof navigator!=='undefined'&&navigator.onLine===false?'OFFLINE':'NETWORK_ERROR');}
             let j;try{j=await res.json();}catch(_){throw opsAdminError('INVALID_RESPONSE');}
             if(!j||typeof j!=='object'||Array.isArray(j))throw opsAdminError('INVALID_RESPONSE');
             if(!res.ok||j.status!=='success'){
-              const code=['AUTH_REQUIRED','FORBIDDEN','UNKNOWN_ACTION','INVALID_KEY','INVALID_PIN','INVALID_ADMIN_PIN','LOCKED_OUT','SETUP_REQUIRED','INVALID_REQUEST','SERVER_BUSY'].includes(j.code)?j.code:'REQUEST_FAILED';
-              throw opsAdminError(code);
+              const code=['AUTH_REQUIRED','FORBIDDEN','UNKNOWN_ACTION','INVALID_KEY','INVALID_PIN','INVALID_ADMIN_PIN','LOCKED_OUT','SETUP_REQUIRED','INVALID_REQUEST','SERVER_BUSY','SESSION_EXPIRED','SERVER_TIMEOUT','RATE_LIMIT','QUOTA_EXCEEDED','MODEL_UNAVAILABLE'].includes(j.code)?j.code:'REQUEST_FAILED';
+              const error=opsAdminError(code);if(code==='SERVER_BUSY'&&Number.isSafeInteger(j.retryAfterMs)&&j.retryAfterMs>=0)error.retryAfterMs=j.retryAfterMs;throw error;
             }
             return j;
           })(),
@@ -8311,7 +8354,7 @@ ${txt}`;
     }
     function opsAdminReset(){
       opsRevealClear();opsPinRevealSupported=false;
-      ++opsAdminEpoch;opsPinsReady=false;opsGeminiReady=false;opsGeminiSnapshot=null;opsGeminiToggleUnsupported=false;opsCloudDirPins={};opsGeminiKeys542=[];
+      ++opsAdminEpoch;++opsBuildCheckSeq;for(const job of Object.values(opsAdminJobs))if(job?.read)job.controller?.abort();opsAdminDiagnostics.pins=null;opsAdminDiagnostics.keys=null;opsAdminDiagRender();const buildBtn=opsAdminEl('opsVerifyBuildBtn542'),buildOut=opsAdminEl('opsBuildStatus542'),buildLink=opsAdminEl('opsOpenVerifiedBuild542');if(buildBtn)buildBtn.disabled=false;if(buildOut)buildOut.textContent='لم يتم التحقق من البناء في هذه الجلسة.';buildLink?.classList.add('hidden');opsPinsReady=false;opsGeminiReady=false;opsGeminiSnapshot=null;opsGeminiToggleUnsupported=false;opsCloudDirPins={};opsGeminiKeys542=[];
       for(const id of ['opsPinsTableBody','opsGeminiKeysList','opsGeminiMonitor542','opsAuditTableBody','opsActiveLocksList']){const e=opsAdminEl(id);if(e)e.replaceChildren();}
       for(const id of ['opsNewGeminiKeyInput','opsAdminPinInput','opsNewAdminPinInput']){const e=opsAdminEl(id);if(e)e.value='';}
       const badge=opsAdminEl('opsGeminiKeysBadge');if(badge)badge.textContent='لم يتم التحقق';
@@ -8326,10 +8369,25 @@ ${txt}`;
         if(read&&prev.context.epoch!==c.epoch)return prev.promise.then(()=>opsAdminCurrent(c)?opsAdminRun(group,action,fields,success,failure,{read,timeout}):undefined);
         return prev.promise;
       }
-      const job={context:c,promise:null};opsAdminJobs[group]=job;opsAdminButtons();
+      const job={context:c,read,controller:null,promise:null};opsAdminJobs[group]=job;opsAdminButtons();
       job.promise=(async()=>{
-        try{const j=await opsAdminRequest(action,fields,timeout);if(opsAdminCurrent(c))success(j);}
-        catch(e){if(opsAdminCurrent(c)){if(e.code==='AUTH_REQUIRED'||e.code==='FORBIDDEN'){showOpsLockOverlay();}else failure(e);}}
+        const began=performance.now();
+        try{
+          const bind=ctrl=>{if(read)job.controller=ctrl;};let j;try{j=await opsAdminRequest(action,fields,timeout,bind);}catch(e){
+            // Only list reads may retry once after an explicit server-busy reply with a valid hint.
+            const delay=opsAdminRetryDelay(e,read,timeout-(performance.now()-began));
+            if(delay===null||!opsAdminCurrent(c))throw e;
+            await new Promise(resolve=>setTimeout(resolve,delay));
+            if(!opsAdminCurrent(c))return;
+            const remaining=Math.floor(timeout-(performance.now()-began));if(remaining<1000)throw e;
+            j=await opsAdminRequest(action,fields,remaining,bind);
+          }
+          if(opsAdminCurrent(c)){success(j);if(opsAdminCurrent(c))opsAdminDiagRecord(group,true,'OK',performance.now()-began);}
+        }
+        catch(e){if(opsAdminCurrent(c)){
+          if(['AUTH_REQUIRED','FORBIDDEN','SESSION_EXPIRED'].includes(e.code)){showOpsLockOverlay();}
+          else{const uncertain=!read&&['admin_set_dir_pin','admin_change_admin_pin','admin_add_gemini_key','admin_remove_gemini_key','admin_set_gemini_key_enabled'].includes(action)&&['TIMEOUT','NETWORK_ERROR','SERVER_TIMEOUT','INVALID_RESPONSE'].includes(e.code);const err=uncertain?opsAdminError('UNKNOWN_OUTCOME'):e;opsAdminDiagRecord(group,false,err.code||'REQUEST_FAILED',performance.now()-began);failure(err);}
+        }}
         finally{if(opsAdminJobs[group]===job){opsAdminJobs[group]=null;opsAdminButtons();}}
       })();
       return job.promise;
@@ -8435,7 +8493,7 @@ ${txt}`;
       return opsAdminRun('pins','admin_get_dir_pins',{},j=>{
         opsCloudDirPins=opsPinStatusMap(j.dirPins,ADEN_8_DIRS);opsPinsReady=true;opsPinRevealSupported=j.pinRevealSupported===true;renderOpsPinsTable();
         if(status)status.textContent=opsPinRevealSupported?'تم تحميل حالة الرموز — يمكن إظهار رمز مديرية واحدة بعد إعادة التحقق.':'تم تحميل حالة الرموز — الإظهار الفعلي غير متاح في العقد المتحقق منه.';
-      },e=>{opsPinsReady=false;opsCloudDirPins={};renderOpsPinsTable();if(status)status.textContent=opsAdminMessage(e);},{read:true});
+      },e=>{opsPinsReady=false;opsPinRevealSupported=false;renderOpsPinsTable();if(status)status.textContent=opsAdminMessage(e)+' — حالة الرموز السابقة إن وجدت غير محدثة؛ التعديل معطل';},{read:true});
     }
     function updateOpsDirPinOnServer(dir,newPin){
       const cleanPin=cleanPinDigitsOps(newPin);
@@ -8471,6 +8529,7 @@ ${txt}`;
       opsAdminEl('opsPinsCloseBtn')?.addEventListener('click',closeModal);
       opsAdminEl('opsPinsDoneBtn')?.addEventListener('click',closeModal);
       opsAdminEl('opsPinsRefreshBtn')?.addEventListener('click',unlockAndLoadOpsPins);
+      opsAdminEl('opsVerifyBuildBtn542')?.addEventListener('click',opsVerifyBuild542);
       opsAdminEl('opsPinsToggleShowBtn')?.addEventListener('click',opsRevealOpen);
       opsAdminEl('opsRevealConfirmBtn')?.addEventListener('click',opsRevealSubmit);
       opsAdminEl('opsRevealCancelBtn')?.addEventListener('click',opsRevealClear);
@@ -8525,6 +8584,7 @@ ${txt}`;
     }
 
     function showOpsLockOverlay() {
+      opsAiLocalMetrics542.length=0;ai547Clients.clear();
       const adminModal=opsAdminEl('opsPinsModal');adminModal?.classList.add('hidden');adminModal?.classList.remove('flex');opsAdminReset();
       ++_cloudSyncSeq;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(null);window.__OPS_SYNC_META=null;window.__OPS_STAGING_CONFLICTS=[];currentPdfHtml='';currentPdfFilename='';const preview=document.getElementById('pdfPreviewPaper');if(preview)preview.innerHTML='';if(typeof v54ClearAiSession==='function')v54ClearAiSession();opsSessionAdminPin = ''; const oldToken=window.__moitOpsToken;window.__moitOpsToken='';
       if(typeof allReports!=='undefined'){allReports=[];allEvidence=[];allCampaignRows=[];managedCampaigns=[];try{refreshAllViews();}catch(_){}}
@@ -9630,6 +9690,19 @@ ${txt}`;
       const pct=used*100/limit;
       return {known:true,used,limit,remaining:Math.max(0,limit-used),over:Math.max(0,used-limit),pct,fill:Math.min(100,pct),tone:pct>=85?'red':pct>=60?'amber':'green'};
     }
+    function opsGeminiTelemetry542(t){
+      const count=x=>Number.isSafeInteger(x)&&x>=0?x:null,ms=x=>Number.isFinite(x)&&x>=0?x:null;
+      const completed=count(t?.completed),success=count(t?.success),failed=count(t?.failed),samples=count(t?.sampleCount);
+      const consistent=completed!==null&&success!==null&&failed!==null&&success+failed===completed;
+      const ratio=(a,b)=>a!==null&&b!==null&&b>0&&a<=b?100*a/b:null;
+      return {completed,success,failed,samples,consistent,successPct:consistent?ratio(success,completed):null,failurePct:consistent?ratio(failed,completed):null,quotaPct:ratio(count(t?.quotaErrors),completed),timeoutPct:ratio(count(t?.timeoutErrors),completed),authPct:ratio(count(t?.authErrors),completed),cacheHits:count(t?.cacheHits),meanMs:samples!==null&&samples>0?ms(t?.meanMs):null,p50Ms:samples!==null&&samples>=20?ms(t?.p50Ms):null,p95Ms:samples!==null&&samples>=100?ms(t?.p95Ms):null};
+    }
+    function opsGeminiScheduleState5493(pool,now=Date.now()){
+      if(pool?.dailyBlocked===true)return 'متوقفة لحد يومي';
+      if(Number.isFinite(pool?.blockedUntil)&&pool.blockedUntil>now)return 'انتظار مؤقت حتى '+new Date(pool.blockedUntil).toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'});
+      if(pool?.dailyBlocked===false&&Number.isFinite(pool.blockedUntil)&&pool.blockedUntil>=0)return 'لا يوجد توقف معلن في آخر قراءة';
+      return 'غير متحقق — بيانات الجدولة ناقصة';
+    }
     function opsGeminiMonitorState542(state,receivedAt){
       const el=document.getElementById('opsGeminiQuotaFreshness542');if(!el)return;
       const stamp=Number.isFinite(receivedAt)?' • استلام آخر قياس: '+new Date(receivedAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'}):'';
@@ -9666,13 +9739,15 @@ ${txt}`;
       add('TPM — استهلاك الرموز في الدقيقة','غير مقاس من الخادم الحالي');
       add('المفاتيح غير المعطلة / الإجمالي',Array.isArray(keys)&&keys.every(k=>typeof k.enabled==='boolean')?keys.filter(k=>k.enabled&&!k.authBlocked).length+' / '+keys.length+' (ليست ضمانًا للحصة)':null);
       add('النموذج المضبوط',activeModel||null);
+      const browserMetrics=opsAiLocalSummary542(opsAiLocalMetrics542);add('رحلات المسار المركزي المرصودة في جلسة المتصفح',browserMetrics.count||null);
+      if(browserMetrics.count){add('متوسط تحقق العقد في هذه الجلسة — ms',browserMetrics.capabilityMs);add('متوسط رحلة طلبات الخادم — ms (يشمل وقت الخادم)',browserMetrics.roundTripMs);add('متوسط الانتظار المحلي — ms',browserMetrics.waitMs);add('P50 محلي لرحلة الرد الناجح — ms',browserMetrics.p50Ms);add('P95 محلي لرحلة الرد الناجح — ms',browserMetrics.p95Ms);}
       if(!pool||typeof pool!=='object'){add('مراقبة الحصة','الخادم السابق لا يوفر القياسات');return;}
-      const lim=pool.configuredLimits||{},t=pool.telemetry||{};
+      const lim=pool.configuredLimits||{},t=pool.telemetry||{},quality=opsGeminiTelemetry542(t);
       add('الحصة المشتركة',pool.quotaVerified===true?'حدود محلية مؤكدة إداريًا':'حدود محلية محافظة غير مؤكدة');
       add('طلبات الدقيقة المرصودة / الحد المحلي',n(pool.observedGenerationRequestsLastMinute)!==null&&n(lim.rpm)!==null?pool.observedGenerationRequestsLastMinute+' / '+lim.rpm:null);
       add('طلبات اليوم المرصودة / الحد المحلي',n(pool.observedGenerationRequestsToday)!==null&&n(lim.rpd)!==null?pool.observedGenerationRequestsToday+' / '+lim.rpd:null);
       add('العمال النشطون / السقف',n(pool.activeWorkers)!==null&&n(pool.workerLimit)!==null?pool.activeWorkers+' / '+pool.workerLimit:null);
-      add('حالة الجدولة',pool.dailyBlocked===true?'متوقفة لحد يومي':Number.isFinite(pool.blockedUntil)&&pool.blockedUntil>Date.now()?'انتظار مؤقت حتى '+new Date(pool.blockedUntil).toLocaleTimeString('ar'):'لا يوجد توقف مرصود');
+      add('حالة الجدولة',opsGeminiScheduleState5493(pool));
       add('وضع الجدولة',pool.schedulerMode==='strict-v54.7'?'مركزي v54.7':pool.schedulerMode==='legacy'?'توافق مع المحرك السابق':'عقد الخادم السابق');
       add('اعتماد الموارد المجانية',pool.freePolicyReady===true?'اعتماد إداري صالح — ليس تحقق فوترة مباشرًا':pool.freePolicyReady===false?'غير معتمد':'غير متاح');
       add('المفاتيح المؤهلة المعتمدة / السقف الإداري',n(pool.eligibleApprovedKeys)!==null?pool.eligibleApprovedKeys+' / 9':null);
@@ -9681,10 +9756,14 @@ ${txt}`;
       add('الحصة الفعلية المتبقية لدى Google','غير متاحة من هذه اللوحة');
       add('طلبات مكتملة مقبولة اليوم (كل وظائف AI)',n(t.completed));add('ناجحة / فاشلة',n(t.success)!==null&&n(t.failed)!==null?t.success+' / '+t.failed:null);
       add('نتائج حصة/انتظار ضمن الطلبات المقبولة',n(t.quotaErrors));add('إصابات Cache السحابي',n(t.cacheHits));add('استدعاءات التوليد للطلبات المكتملة',n(t.generationCalls));
-      add('عينات زمن Gemini الناجحة (آخر 200)',n(t.sampleCount));add('P50 — ms (20 عينة فأكثر)',n(t.p50Ms));add('P95 — ms (100 عينة فأكثر)',n(t.p95Ms));add('متوسط Gemini — ms',n(t.meanMs));
-      const ratio=(a,b)=>n(a)!==null&&n(b)!==null&&b>0&&a<=b?(100*a/b).toFixed(1)+'%':'غير مقاس';
-      add('نسبة النجاح من الطلبات المكتملة',ratio(t.success,t.completed));
-      add('نسبة نتائج الحصة/الانتظار من المكتملة',ratio(t.quotaErrors,t.completed));
+      add('عينات زمن Gemini الناجحة (آخر 200)',quality.samples);add('P50 — ms (20 عينة فأكثر)',quality.p50Ms);add('P95 — ms (100 عينة فأكثر)',quality.p95Ms);add('متوسط Gemini — ms',quality.meanMs);
+      const pct=v=>v===null?'غير مقاس':v.toFixed(1)+'%';
+      add('نسبة النجاح من الطلبات المكتملة',pct(quality.successPct));
+      add('نسبة الفشل من الطلبات المكتملة',pct(quality.failurePct));
+      add('اتساق عدادات الطلبات',quality.consistent?'الناجحة + الفاشلة = المكتملة':'غير مؤكد — النسب لا تُستنتج من عدادات ناقصة');
+      add('نسبة نتائج الحصة/الانتظار من المكتملة',pct(quality.quotaPct));
+      add('نسبة انتهاء المهلة من المكتملة',pct(quality.timeoutPct));
+      add('نسبة أخطاء المصادقة من المكتملة',pct(quality.authPct));
       // RPM/RPD are shown in the dedicated gauges, including over-limit observations.
       add('سياسة الاستئناف في المديريات','محاولة إضافية واحدة للأخطاء المؤقتة المؤكدة؛ لا إعادة تلقائية للحد اليومي أو الرد غير المؤكد');
       add('زمن الصفحة/المستند والاستخراج المحلي','متاح في نافذة المديرية فقط؛ لا تجميع مركزي');
@@ -9706,7 +9785,7 @@ ${txt}`;
             <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-black text-[10px]">مفتاح #${k.idx + 1}</span>
             <span class="font-mono font-bold text-slate-800" dir="ltr">${escHtml(k.masked)}</span>
           </div>
-          ${typeof k.enabled==='boolean'?`<span class="text-[10px] font-bold ${k.enabled&&!k.authBlocked?'text-emerald-700':'text-rose-700'}">${k.authBlocked?'يحتاج تفويض':!k.enabled?'معطل':k.busy===true?'مشغول':k.approvedFree===false?'غير معتمد للمجاني':k.eligible===true?'مؤهل حسب الاعتماد الإداري':'مسجل — الأهلية غير مؤكدة'}${Number.isFinite(k.successCount)?` • ${k.successCount} ناجح / ${k.failureCount||0} فشل`:''}</span>${k.keyRef&&!opsGeminiToggleUnsupported?`<button type="button" onclick="toggleOpsGeminiKey542(${k.idx},${!k.enabled||!!k.authBlocked})" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-[11px] font-bold">${k.enabled&&!k.authBlocked?'تعطيل':'تفعيل'}</button>`:'<span class="text-[10px] text-slate-600">التحكم بالحالة غير متاح</span>'}`:'<span class="text-[10px] text-slate-600">التحكم بالحالة غير متاح</span>'}
+          ${typeof k.enabled==='boolean'?`<span class="text-[10px] font-bold ${k.enabled&&!k.authBlocked?'text-emerald-700':'text-rose-700'}">${k.authBlocked?'يحتاج تفويض':!k.enabled?'معطل':k.busy===true?'مشغول':k.approvedFree===false?'غير معتمد للمجاني':k.eligible===true?'مؤهل حسب الاعتماد الإداري':'مسجل — الأهلية غير مؤكدة'}${Number.isFinite(k.successCount)?` • ${k.successCount} ناجح / ${Number.isSafeInteger(k.failureCount)&&k.failureCount>=0?k.failureCount:'غير مقاس'} فشل`:''}</span>${k.keyRef&&!opsGeminiToggleUnsupported?`<button type="button" onclick="toggleOpsGeminiKey542(${k.idx},${!k.enabled||!!k.authBlocked})" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-[11px] font-bold">${k.enabled&&!k.authBlocked?'تعطيل':'تفعيل'}</button>`:'<span class="text-[10px] text-slate-600">التحكم بالحالة غير متاح</span>'}`:'<span class="text-[10px] text-slate-600">التحكم بالحالة غير متاح</span>'}
           <button type="button" onclick="removeOpsGeminiKey(${k.idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-black transition">🗑️ حذف</button>
         </div>`).join('') + (activeModel ? `<div class="text-[10.5px] text-slate-600 font-bold pt-0.5">🤖 النموذج النشط حالياً: <span class="font-mono text-indigo-800">${escHtml(activeModel)}</span></div>` : '');
     }
@@ -9743,7 +9822,7 @@ ${txt}`;
         opsGeminiApply(j);if(onDone)onDone();if(st)st.textContent=message;
       },e=>{
         if(action==='admin_set_gemini_key_enabled'&&e.code==='UNKNOWN_ACTION'){
-          opsGeminiToggleUnsupported=true;
+          opsGeminiReady=false;opsGeminiToggleUnsupported=true;
           const snap=opsGeminiSnapshot;if(snap){renderOpsGeminiKeysList(snap.keys,snap.count,snap.pool,snap.model,snap.receivedAt);opsGeminiMonitorState542('stale',snap.receivedAt);}
           if(st)st.textContent=opsAdminMessage(e);
         }else opsGeminiFail(e,true);
@@ -10329,6 +10408,14 @@ ${txt}`;
       <!-- Unlocked PIN Manager View -->
       <div id="opsPinsUnlockedView" class="hidden p-4 overflow-y-auto space-y-3 text-xs">
 
+        <details class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <summary class="cursor-pointer font-black text-[#102a4e]">تشخيص الاتصال وسلامة النسخة</summary>
+          <p class="mt-2 text-slate-600">التحقق من موارد التطبيق فقط؛ لا يحذف المسودات ولا يعيد تحميل الصفحة ولا يستدعي Gemini.</p>
+          <button id="opsVerifyBuildBtn542" type="button" class="mt-2 rounded-lg bg-[#102a4e] px-3 py-2 text-white font-bold">التحقق من سلامة النسخة واستعادة التحديث</button>
+          <p id="opsBuildStatus542" class="mt-2 whitespace-pre-line break-all font-bold" role="status">لم يتم التحقق من البناء في هذه الجلسة.</p>
+          <a id="opsOpenVerifiedBuild542" href="./ops.html" target="_blank" rel="noopener noreferrer" class="hidden mt-2 underline font-bold text-indigo-800">فتح النسخة الجديدة في تبويب مستقل</a>
+          <p id="opsConnectionDiagnostics542" class="mt-2 whitespace-pre-line text-slate-700" aria-live="polite"></p>
+        </details>
         <!-- v38: إدارة مجمّع مفاتيح Gemini AI المتعددة -->
         <div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">

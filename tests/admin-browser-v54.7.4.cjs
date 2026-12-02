@@ -87,10 +87,12 @@ async function main(){
      check(await page.locator('#opsAddGeminiKeyBtn').isDisabled(),'invalid response disables mutation');
      mode='network';await click('opsGeminiRefresh542');await waitText('opsGeminiKeysStatus','تعذر الاتصال');await waitIdle();
      check(!(await page.locator('#opsGeminiRefresh542').isDisabled()),'refresh recovers on failure');
+     check(await page.locator('#opsConnectionDiagnostics542').textContent().then(x=>x.includes('NETWORK_ERROR')),'network failure classified without raw response');
      check(await page.locator('#opsGeminiQuotaFreshness542').innerText().then(x=>x.includes('غير محدثة')),'failed refresh explicitly stale');
      mode='legacy';await click('opsGeminiRefresh542');await waitText('opsGeminiKeysBadge','1 مفتاح');await waitIdle();
      const stale=arm();await click('opsGeminiRefresh542');await bounded(stale.entered);await click('opsPinsCloseBtn');stale.release();await waitIdle();
      check(await page.locator('#opsGeminiKeysList').evaluate(e=>e.childElementCount===0),'closed panel rejects late data');
+     check(await page.locator('#opsConnectionDiagnostics542').textContent().then(x=>!x.includes('NETWORK_ERROR')),'session diagnostics cleared on close');
      check(await page.locator('#opsGeminiKeysBadge').innerText()==='لم يتم التحقق','closed panel clears count');
      await click('btnOpenOpsPins');await waitText('opsGeminiKeysBadge','1 مفتاح');await waitIdle();
      await page.locator('#opsPinInput_0').fill('٤٥٦٧');await page.locator('#opsPinsTableBody tr').first().locator('button').click();await waitText('opsPinsStatusText','تم حفظ رمز المديرية');await waitIdle();check(pinSaved,'Arabic PIN synthetic save');

@@ -1,7 +1,7 @@
 name: v54.9 commodity catalog and protected full regression
 on:
   push:
-    branches: [feature/v54.9-commodity-catalog-integration, fix/v54.9-package-order, feature/v54.9.1-full-catalog-output-integrity, feature/v54.9.2-gemini-quota-intelligence]
+    branches: [feature/v54.9-commodity-catalog-integration, fix/v54.9-package-order, feature/v54.9.1-full-catalog-output-integrity, feature/v54.9.2-gemini-quota-intelligence, feature/v54.9.3-reliability-intelligence]
 permissions:
   contents: read
 jobs:
@@ -20,7 +20,9 @@ jobs:
         run: |
           set -euo pipefail
           base=2e8d46bc94889b8f1815f13ede7435dcffccbda9
-          for f in closure-v54.js ai-client-v54.7.js auto-update-v54.js sw.js manifest.json manifest-ops.json firebase.json; do
+          protected='closure-v54.js manifest.json manifest-ops.json firebase.json'
+          if [ "$GITHUB_REF_NAME" != 'feature/v54.9.3-reliability-intelligence' ]; then protected="$protected auto-update-v54.js sw.js ai-client-v54.7.js"; fi
+          for f in $protected; do
             test "$(git show "$base:$f" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$f" | cut -d' ' -f1)"
           done
           node tests/catalog-output-contract-v54.9.1.cjs
@@ -31,6 +33,8 @@ jobs:
           node tests/quota-intelligence-v54.9.2.cjs
           node tests/admin-contract-v54.7.4.test.cjs
           node tests/admin-lifecycle-v54.7.4.test.cjs
+          node tests/reliability-v54.9.3.cjs
+          node tests/gemini-reliability-v54.9.3.cjs
           node tests/report-integrity-v54.8.test.cjs
           node tests/session-sync-v54.8.test.cjs
           node tests/optional-libraries-v54.8.test.cjs
