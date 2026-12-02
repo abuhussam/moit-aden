@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 # Release gates: abort before any staging or Firebase deployment if a regression is detected.
 node tests/catalog-v54.9.test.cjs
 node tests/auto-update-v54.4.1.test.cjs
+node tests/reliability-v54.9.3.cjs
 node tests/report-import-v54.4.test.cjs
 node tests/adaptive-pdf-v54.5.test.cjs
 node tests/layout-v54.6.test.cjs
