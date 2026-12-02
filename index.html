@@ -9957,7 +9957,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         throw moitOcrError542(lastCode,lastCode==='OCR_TIMEOUT'?'انتهت مهلة الاتصال؛ حالة التنفيذ السحابي غير مؤكدة. لا تعِد الإرسال تلقائياً.':'تعذر تأكيد نتيجة الاتصال؛ لا تعِد الإرسال تلقائياً.');
       }
       finally {
-        moitOcrMetric542({kind:'request',jobId:context.jobId,pageId:context.pageId,requestId,code:lastCode,bodyBytes,networkCalls,waitMs:Math.round(waitMs),roundTripMs:Math.round(receivedMs),parseMs:Math.round(parseMs),elapsedMs:Math.round(performance.now()-started),providerCalls:lastMetrics?providerCalls:null,generationCalls:lastMetrics?generationCalls:null,serverWallMs:serverWall,serverMetrics:lastMetrics,networkOnlyMs:null,ocrCacheHit,model:responseModel});
+        if(context.current())moitOcrMetric542({kind:'request',jobId:context.jobId,pageId:context.pageId,requestId,code:lastCode,bodyBytes,networkCalls,waitMs:Math.round(waitMs),roundTripMs:Math.round(receivedMs),parseMs:Math.round(parseMs),elapsedMs:Math.round(performance.now()-started),providerCalls:lastMetrics?providerCalls:null,generationCalls:lastMetrics?generationCalls:null,serverWallMs:serverWall,serverMetrics:lastMetrics,networkOnlyMs:null,ocrCacheHit,model:responseModel});
       }
     }
     async function moitOcrBatches542(batches, fn, current) {
@@ -10081,6 +10081,15 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     // END V542_P2_ENGINE
 
     // BEGIN V542_P3_MONITOR — truthful progress, session-memory only.
+    function moitOcrJobTelemetry5493(metrics,jobId){
+      const rows=jobId?metrics.filter(m=>m?.kind==='request'&&m.jobId===jobId):[];
+      const strict=rows.filter(m=>m.route==='strict');
+      const valid=n=>Number.isFinite(n)&&n>=0;
+      const count=n=>Number.isSafeInteger(n)&&n>=0;
+      const sum=(items,k,test=valid)=>items.length&&items.every(m=>test(m[k]))?items.reduce((a,m)=>a+m[k],0):null;
+      const successful=rows.filter(m=>m.code==='SUCCESS').length;
+      return {rows,strict,successful,other:rows.length-successful,generationCalls:sum(rows,'generationCalls',count),capabilityMs:sum(strict,'capabilityMs'),roundTripMs:sum(strict,'roundTripMs'),waitMs:sum(strict,'waitMs')};
+    }
     const OcrP3Monitor=(()=>{
       const states={queued:'بانتظار المعالجة',active:'قيد التحليل',done:'مكتملة — راجع القراءة',waiting:'معلقة',failed:'فشلت'};
       const routes={local:'استخراج محلي',cache:'ذاكرة محلية',text:'Gemini نصي',vision:'Gemini صور',cloudCache:'ذاكرة سحابية'};
@@ -10092,12 +10101,15 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         const root=document.getElementById(id);if(!root)return;root.replaceChildren();if(!pages?.length){root.hidden=true;return;}root.hidden=false;
         const list=job?.pages||pages.map((page,i)=>({page,id:'page-'+(i+1),state:'queued'}));const done=list.filter(p=>p.state==='done'),active=list.filter(p=>p.state==='active').length,local=done.filter(p=>p.route==='local'||p.route==='cache').length,cloudCache=done.filter(p=>p.route==='cloudCache').length;
         const failed=list.filter(p=>p.state==='failed').length,waiting=list.filter(p=>p.state==='waiting').length;
-        const metrics=moitOcrMetrics542.filter(m=>m.jobId===job?.jobId&&m.kind==='request');const prep=moitOcrMetrics542.slice().reverse().find(m=>m.kind==='prepareJob'&&m.prepId===prepId);
+        const measured=moitOcrJobTelemetry5493(moitOcrMetrics542,job?.jobId),metrics=measured.rows;const prep=moitOcrMetrics542.slice().reverse().find(m=>m.kind==='prepareJob'&&m.prepId===prepId);
         root.append(el('h4','متابعة معالجة المستند','font-black text-sm'),el('p',`${done.length} / ${list.length} صفحة مكتملة • ${active} نشطة • ${waiting} معلقة • ${failed} فاشلة`,'font-bold'));
         const bar=el('progress',null,'w-full');bar.max=list.length;bar.value=done.length;bar.setAttribute('aria-label','الصفحات المكتملة');root.append(bar);
         root.append(el('p',`محلي/ذاكرة محلية: ${local} • Gemini: ${done.length-local-cloudCache} • ذاكرة سحابية: ${cloudCache} • سقف العمال: ${job?.workerLimit??'—'}`));
         root.append(el('p',`حجم الأصل: ${fmt(prep?prep.sourceBytes/1024:null)} KB • المعاينة/الصور المجهزة: ${fmt(pages.reduce((a,p)=>a+(p.kb||0),0))} KB • تجهيز: ${fmt(prep?.elapsedMs)} ms • التحليل: ${fmt(elapsedMs)} ms`));
-        const modelNames=[...new Set(metrics.map(m=>m.model).filter(Boolean))];const strictMetrics=metrics.filter(m=>m.route==='strict');if(strictMetrics.length){const sum=k=>strictMetrics.every(m=>Number.isFinite(m[k]))?strictMetrics.reduce((a,m)=>a+m[k],0):null;root.append(el('p',`قياسات المسار المركزي (${strictMetrics.length}): تحقق العقد ${fmt(sum('capabilityMs'))} ms • رحلة طلبات الخادم ${fmt(sum('roundTripMs'))} ms • انتظار محلي ${fmt(sum('waitMs'))} ms — مجموع القياسات وليس زمن المستند الكلي`));}const gen=metrics.length&&metrics.every(m=>Number.isFinite(m.generationCalls))?metrics.reduce((a,m)=>a+m.generationCalls,0):null;
+        const modelNames=[...new Set(metrics.map(m=>m.model).filter(Boolean))];
+        root.append(el('p',metrics.length?`آخر رحلات الطلب المقاسة لهذه المهمة: ${metrics.length} • رد ناجح: ${measured.successful} • نتائج أخرى: ${measured.other} — لا تمثل عدد الصفحات ولا إجمالي حصة Google`:'لا توجد رحلات طلب مقاسة لهذه المهمة؛ قد تكون المعالجة محلية.'));
+        if(measured.strict.length)root.append(el('p',`قياسات المسار المركزي (${measured.strict.length}): تحقق العقد ${fmt(measured.capabilityMs)} ms • رحلة طلبات الخادم ${fmt(measured.roundTripMs)} ms • انتظار محلي ${fmt(measured.waitMs)} ms — مجموع القياسات وليس زمن المستند الكلي`));
+        const gen=measured.generationCalls;
         root.append(el('p',`النموذج المستجيب: ${modelNames.join('، ')||'لم يُرصد'} • استدعاءات توليد مرصودة: ${fmt(gen)} • زمن الشبكة الصافي: غير مقاس`));
         const rows=el('div',null,'grid gap-2 sm:grid-cols-2');for(const [i,p] of list.entries()){
           const card=el('div',null,'rounded-lg border border-slate-300 bg-white text-slate-800 p-2 break-words');const title=el('strong',`صفحة ${i+1} — ${states[p.state]||'غير محددة'}`);card.append(title,el('div',p.page.name||'صفحة '+(i+1),'text-xs break-all'),el('div',`${routes[p.route]||'لم يُحدد المسار بعد'}${p.code?' • '+(MoitAdaptive55.reason(p.code)||reasons[p.code]||p.code):''}`,'text-xs'));

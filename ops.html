@@ -8584,7 +8584,7 @@ ${txt}`;
     }
 
     function showOpsLockOverlay() {
-      opsAiLocalMetrics542.length=0;
+      opsAiLocalMetrics542.length=0;ai547Clients.clear();
       const adminModal=opsAdminEl('opsPinsModal');adminModal?.classList.add('hidden');adminModal?.classList.remove('flex');opsAdminReset();
       ++_cloudSyncSeq;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(null);window.__OPS_SYNC_META=null;window.__OPS_STAGING_CONFLICTS=[];currentPdfHtml='';currentPdfFilename='';const preview=document.getElementById('pdfPreviewPaper');if(preview)preview.innerHTML='';if(typeof v54ClearAiSession==='function')v54ClearAiSession();opsSessionAdminPin = ''; const oldToken=window.__moitOpsToken;window.__moitOpsToken='';
       if(typeof allReports!=='undefined'){allReports=[];allEvidence=[];allCampaignRows=[];managedCampaigns=[];try{refreshAllViews();}catch(_){}}
@@ -9697,6 +9697,12 @@ ${txt}`;
       const ratio=(a,b)=>a!==null&&b!==null&&b>0&&a<=b?100*a/b:null;
       return {completed,success,failed,samples,consistent,successPct:consistent?ratio(success,completed):null,failurePct:consistent?ratio(failed,completed):null,quotaPct:ratio(count(t?.quotaErrors),completed),timeoutPct:ratio(count(t?.timeoutErrors),completed),authPct:ratio(count(t?.authErrors),completed),cacheHits:count(t?.cacheHits),meanMs:samples!==null&&samples>0?ms(t?.meanMs):null,p50Ms:samples!==null&&samples>=20?ms(t?.p50Ms):null,p95Ms:samples!==null&&samples>=100?ms(t?.p95Ms):null};
     }
+    function opsGeminiScheduleState5493(pool,now=Date.now()){
+      if(pool?.dailyBlocked===true)return 'متوقفة لحد يومي';
+      if(Number.isFinite(pool?.blockedUntil)&&pool.blockedUntil>now)return 'انتظار مؤقت حتى '+new Date(pool.blockedUntil).toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'});
+      if(pool?.dailyBlocked===false&&Number.isFinite(pool.blockedUntil)&&pool.blockedUntil>=0)return 'لا يوجد توقف معلن في آخر قراءة';
+      return 'غير متحقق — بيانات الجدولة ناقصة';
+    }
     function opsGeminiMonitorState542(state,receivedAt){
       const el=document.getElementById('opsGeminiQuotaFreshness542');if(!el)return;
       const stamp=Number.isFinite(receivedAt)?' • استلام آخر قياس: '+new Date(receivedAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'}):'';
@@ -9741,7 +9747,7 @@ ${txt}`;
       add('طلبات الدقيقة المرصودة / الحد المحلي',n(pool.observedGenerationRequestsLastMinute)!==null&&n(lim.rpm)!==null?pool.observedGenerationRequestsLastMinute+' / '+lim.rpm:null);
       add('طلبات اليوم المرصودة / الحد المحلي',n(pool.observedGenerationRequestsToday)!==null&&n(lim.rpd)!==null?pool.observedGenerationRequestsToday+' / '+lim.rpd:null);
       add('العمال النشطون / السقف',n(pool.activeWorkers)!==null&&n(pool.workerLimit)!==null?pool.activeWorkers+' / '+pool.workerLimit:null);
-      add('حالة الجدولة',pool.dailyBlocked===true?'متوقفة لحد يومي':Number.isFinite(pool.blockedUntil)&&pool.blockedUntil>Date.now()?'انتظار مؤقت حتى '+new Date(pool.blockedUntil).toLocaleTimeString('ar'):'لا يوجد توقف مرصود');
+      add('حالة الجدولة',opsGeminiScheduleState5493(pool));
       add('وضع الجدولة',pool.schedulerMode==='strict-v54.7'?'مركزي v54.7':pool.schedulerMode==='legacy'?'توافق مع المحرك السابق':'عقد الخادم السابق');
       add('اعتماد الموارد المجانية',pool.freePolicyReady===true?'اعتماد إداري صالح — ليس تحقق فوترة مباشرًا':pool.freePolicyReady===false?'غير معتمد':'غير متاح');
       add('المفاتيح المؤهلة المعتمدة / السقف الإداري',n(pool.eligibleApprovedKeys)!==null?pool.eligibleApprovedKeys+' / 9':null);
@@ -9779,7 +9785,7 @@ ${txt}`;
             <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-black text-[10px]">مفتاح #${k.idx + 1}</span>
             <span class="font-mono font-bold text-slate-800" dir="ltr">${escHtml(k.masked)}</span>
           </div>
-          ${typeof k.enabled==='boolean'?`<span class="text-[10px] font-bold ${k.enabled&&!k.authBlocked?'text-emerald-700':'text-rose-700'}">${k.authBlocked?'يحتاج تفويض':!k.enabled?'معطل':k.busy===true?'مشغول':k.approvedFree===false?'غير معتمد للمجاني':k.eligible===true?'مؤهل حسب الاعتماد الإداري':'مسجل — الأهلية غير مؤكدة'}${Number.isFinite(k.successCount)?` • ${k.successCount} ناجح / ${k.failureCount||0} فشل`:''}</span>${k.keyRef&&!opsGeminiToggleUnsupported?`<button type="button" onclick="toggleOpsGeminiKey542(${k.idx},${!k.enabled||!!k.authBlocked})" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-[11px] font-bold">${k.enabled&&!k.authBlocked?'تعطيل':'تفعيل'}</button>`:'<span class="text-[10px] text-slate-600">التحكم بالحالة غير متاح</span>'}`:'<span class="text-[10px] text-slate-600">التحكم بالحالة غير متاح</span>'}
+          ${typeof k.enabled==='boolean'?`<span class="text-[10px] font-bold ${k.enabled&&!k.authBlocked?'text-emerald-700':'text-rose-700'}">${k.authBlocked?'يحتاج تفويض':!k.enabled?'معطل':k.busy===true?'مشغول':k.approvedFree===false?'غير معتمد للمجاني':k.eligible===true?'مؤهل حسب الاعتماد الإداري':'مسجل — الأهلية غير مؤكدة'}${Number.isFinite(k.successCount)?` • ${k.successCount} ناجح / ${Number.isSafeInteger(k.failureCount)&&k.failureCount>=0?k.failureCount:'غير مقاس'} فشل`:''}</span>${k.keyRef&&!opsGeminiToggleUnsupported?`<button type="button" onclick="toggleOpsGeminiKey542(${k.idx},${!k.enabled||!!k.authBlocked})" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-[11px] font-bold">${k.enabled&&!k.authBlocked?'تعطيل':'تفعيل'}</button>`:'<span class="text-[10px] text-slate-600">التحكم بالحالة غير متاح</span>'}`:'<span class="text-[10px] text-slate-600">التحكم بالحالة غير متاح</span>'}
           <button type="button" onclick="removeOpsGeminiKey(${k.idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-black transition">🗑️ حذف</button>
         </div>`).join('') + (activeModel ? `<div class="text-[10.5px] text-slate-600 font-bold pt-0.5">🤖 النموذج النشط حالياً: <span class="font-mono text-indigo-800">${escHtml(activeModel)}</span></div>` : '');
     }
@@ -9816,7 +9822,7 @@ ${txt}`;
         opsGeminiApply(j);if(onDone)onDone();if(st)st.textContent=message;
       },e=>{
         if(action==='admin_set_gemini_key_enabled'&&e.code==='UNKNOWN_ACTION'){
-          opsGeminiToggleUnsupported=true;
+          opsGeminiReady=false;opsGeminiToggleUnsupported=true;
           const snap=opsGeminiSnapshot;if(snap){renderOpsGeminiKeysList(snap.keys,snap.count,snap.pool,snap.model,snap.receivedAt);opsGeminiMonitorState542('stale',snap.receivedAt);}
           if(st)st.textContent=opsAdminMessage(e);
         }else opsGeminiFail(e,true);
