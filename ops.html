@@ -4735,7 +4735,15 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
     }
 
 
-    const ai547Clients=new Map();
+    const ai547Clients=new Map(),opsAiLocalMetrics542=[];
+    function opsAiLocalSummary542(rows){
+      const valid=rows.filter(m=>m?.route==='strict'&&Number.isFinite(m.elapsedMs)&&m.elapsedMs>=0);
+      const successful=valid.filter(m=>m.code==='SUCCESS'),times=successful.map(m=>m.elapsedMs).sort((a,b)=>a-b);
+      const avg=k=>valid.length&&valid.every(m=>Number.isFinite(m[k])&&m[k]>=0)?Math.round(valid.reduce((sum,m)=>sum+m[k],0)/valid.length):null;
+      const percentile=(p,min)=>times.length>=min?times[Math.ceil(times.length*p)-1]:null;
+      return {count:valid.length,successful:successful.length,capabilityMs:avg('capabilityMs'),roundTripMs:avg('roundTripMs'),waitMs:avg('waitMs'),p50Ms:percentile(.5,20),p95Ms:percentile(.95,100)};
+    }
+    function opsAiLocalRecord542(m){if(m.route!=='strict')return;opsAiLocalMetrics542.push({route:m.route,code:m.code,elapsedMs:m.elapsedMs,capabilityMs:m.capabilityMs,roundTripMs:m.roundTripMs,waitMs:m.waitMs});if(opsAiLocalMetrics542.length>100)opsAiLocalMetrics542.shift();}
     function ai547Client(url,scope,session,sameSession){
       const key=JSON.stringify([url,scope,session]);
       if(!ai547Clients.has(key)){
@@ -4761,7 +4769,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       if(typeof MoitAi547!=='undefined'){
         const session=window.__moitOpsToken,sameSession=()=>!!session&&session===window.__moitOpsToken,current=()=>sameSession()&&(!context.current||context.current());
         const client=ai547Client(url,'ADMIN',session,sameSession);
-        const result=await client.run(payload,{session,current,sameSession,scope:'ADMIN',timeoutMs,legacy:()=>null,onState:context.onState,onCapacity:context.onCapacity,attest:()=>context.attest?context.attest():!MoitAi547.privateText(payload.prompt)&&confirm('أؤكد أن محتوى التحليل المرسل عام ومنقح، ولا يتضمن أسماء أشخاص أو بيانات شخصية أو سرية، ومصرح بإرساله إلى Gemini المجاني.')});
+        const result=await client.run(payload,{session,current,sameSession,scope:'ADMIN',timeoutMs,legacy:()=>null,onState:context.onState,onCapacity:context.onCapacity,onMetrics:opsAiLocalRecord542,attest:()=>context.attest?context.attest():!MoitAi547.privateText(payload.prompt)&&confirm('أؤكد أن محتوى التحليل المرسل عام ومنقح، ولا يتضمن أسماء أشخاص أو بيانات شخصية أو سرية، ومصرح بإرساله إلى Gemini المجاني.')});
         if(result)return result.text;
       }
       const ctrl = new AbortController();
@@ -8576,6 +8584,7 @@ ${txt}`;
     }
 
     function showOpsLockOverlay() {
+      opsAiLocalMetrics542.length=0;
       const adminModal=opsAdminEl('opsPinsModal');adminModal?.classList.add('hidden');adminModal?.classList.remove('flex');opsAdminReset();
       ++_cloudSyncSeq;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(null);window.__OPS_SYNC_META=null;window.__OPS_STAGING_CONFLICTS=[];currentPdfHtml='';currentPdfFilename='';const preview=document.getElementById('pdfPreviewPaper');if(preview)preview.innerHTML='';if(typeof v54ClearAiSession==='function')v54ClearAiSession();opsSessionAdminPin = ''; const oldToken=window.__moitOpsToken;window.__moitOpsToken='';
       if(typeof allReports!=='undefined'){allReports=[];allEvidence=[];allCampaignRows=[];managedCampaigns=[];try{refreshAllViews();}catch(_){}}
@@ -9724,6 +9733,8 @@ ${txt}`;
       add('TPM — استهلاك الرموز في الدقيقة','غير مقاس من الخادم الحالي');
       add('المفاتيح غير المعطلة / الإجمالي',Array.isArray(keys)&&keys.every(k=>typeof k.enabled==='boolean')?keys.filter(k=>k.enabled&&!k.authBlocked).length+' / '+keys.length+' (ليست ضمانًا للحصة)':null);
       add('النموذج المضبوط',activeModel||null);
+      const browserMetrics=opsAiLocalSummary542(opsAiLocalMetrics542);add('رحلات المسار المركزي المرصودة في جلسة المتصفح',browserMetrics.count||null);
+      if(browserMetrics.count){add('متوسط تحقق العقد في هذه الجلسة — ms',browserMetrics.capabilityMs);add('متوسط رحلة طلبات الخادم — ms (يشمل وقت الخادم)',browserMetrics.roundTripMs);add('متوسط الانتظار المحلي — ms',browserMetrics.waitMs);add('P50 محلي لرحلة الرد الناجح — ms',browserMetrics.p50Ms);add('P95 محلي لرحلة الرد الناجح — ms',browserMetrics.p95Ms);}
       if(!pool||typeof pool!=='object'){add('مراقبة الحصة','الخادم السابق لا يوفر القياسات');return;}
       const lim=pool.configuredLimits||{},t=pool.telemetry||{},quality=opsGeminiTelemetry542(t);
       add('الحصة المشتركة',pool.quotaVerified===true?'حدود محلية مؤكدة إداريًا':'حدود محلية محافظة غير مؤكدة');

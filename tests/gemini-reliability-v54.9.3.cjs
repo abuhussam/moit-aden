@@ -18,6 +18,11 @@ const E=Function('MoitAdaptive55','moitUUID','moitOcrError542',I.slice(ns,ne)+'\
 const page={fromPdf:false,base64:'fixture',mime:'image/jpeg'},job=E.create([page,page,page],'["fixture","dir","session"]','prices');let sends=0;ok(job.workerLimit===1,'single initial worker');
 await E.run(job,{catalog:[],current:()=>true,cloud:()=>true,send:async()=>{sends++;throw Object.assign(Error('uncertain'),{code:'AI_RESULT_UNKNOWN'})}});
 ok(sends===1&&job.pages[0].state==='failed'&&job.pages[1].state==='waiting'&&job.pages[2].state==='waiting','unknown result stops further dispatch');ok(!E.retryable(job.pages[0].code)&&E.retryable(job.pages[1].code),'uncertain page not replayed; unsent pages preserved');
+const local=Function(O.slice(O.indexOf('    function opsAiLocalSummary542('),O.indexOf('    function opsAiLocalRecord542('))+'\nreturn opsAiLocalSummary542')();
+const series=Array.from({length:100},(_,n)=>({route:'strict',code:'SUCCESS',elapsedMs:n+1,capabilityMs:2,roundTripMs:3,waitMs:4}));
+const stats=local([...series,{route:'legacy',code:'SUCCESS',elapsedMs:999},{route:'strict',code:'FAILED',elapsedMs:200,capabilityMs:2,roundTripMs:3,waitMs:4}]);
+ok(stats.count===101&&stats.successful===100&&stats.p50Ms===50&&stats.p95Ms===95,'session percentile from successful strict responses only');
+ok(stats.capabilityMs===2&&stats.roundTripMs===3&&stats.waitMs===4,'separate browser stages');ok(local(series.slice(0,19)).p50Ms===null&&local(series.slice(0,99)).p95Ms===null,'local sample thresholds');ok(local([]).roundTripMs===null,'no browser measurements not zero');
 for(const s of [I,O])for(const x of s.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){if(!/\bsrc\s*=/.test(x[1])&&!/\btype\s*=\s*["'](?:application\/json|module)/.test(x[1])&&x[2].trim()){new Function(x[2]);checks++;}}
 console.log('GEMINI_RELIABILITY_ASSERTIONS='+checks);
 }
