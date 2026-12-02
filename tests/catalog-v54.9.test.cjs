@@ -9,6 +9,15 @@ let checks=0;const ok=(x,m)=>{assert.ok(x,m);checks++};
 const normal=x=>[x.id,x.name.replace(/^دجاج حي /,''),!x.unit||x.unit==='1 كجم'||x.unit==='حبة'?'':x.unit].join('|');
 ok(arr.length===89&&ops.length===89&&new Set(arr.map(x=>x.id)).size===89,'89 distinct active IDs');
 assert.deepEqual(arr.map(normal).sort(),ops.map(normal).sort());checks++;
+// Each brand keeps its existing position; packages are descending within that brand.
+for(const group of [arr,ops]){
+ for(const ids of [["o11","o1","o2","o12","o3","o4","o13","o5","o6","o7","o8","o14","o9","o10"],["pf6","pf5","pf4","pf3","pf2","pf1"]]){
+  assert.deepEqual(group.filter(x=>ids.includes(x.id)).map(x=>x.id),ids);checks++;
+ }
+ const brands=new Map();for(const x of group){const m=/^(\d+(?:\.\d+)?) (لتر|كجم|جرام)$/.exec(x.unit||'');if(!m)continue;const key=x.name+'|'+m[2],v=Number(m[1]);if(brands.has(key))ok(brands.get(key)>=v,'descending '+key);brands.set(key,v);}
+}
+for(const [key,count] of [['flour',15],['rice',12],['sugar',11],['oil',14]])ok(I.includes('id="'+key+'CatalogCount">'+count+' صنفاً</span>'),'initial badge '+key);
+
 const expected={r11:['الربان','40 كجم'],r12:['الربان','20 كجم'],o11:['ماليزي','20 لتر'],o12:['صلالة','20 لتر'],o13:['الجزيرة','20 لتر'],o14:['الفخامة','1.5 لتر'],f13:['دقيق مصري','50 كجم'],f14:['دقيق مصري','25 كجم'],f15:['دقيق مصري','10 كجم'],s13:['الأسرة','5 كجم'],m11:['الرعاية','2500 جرام'],m12:['الرعاية','1800 جرام'],f4:['بر السنابل مطحون','50 كجم'],f5:['بر السنابل مطحون','25 كجم'],f6:['بر السنابل مطحون','10 كجم']};
 for(const [id,[name,unit]] of Object.entries(expected)){ok(arr.some(x=>x.id===id&&x.name===name&&x.unit===unit),id+' exact identity');ok(MoitAnalytics.catalogPriceReset(id),id+' initial reset');}
 ok(!arr.some(x=>['s7','s8'].includes(x.id))&&arr.some(x=>x.id==='s9'&&x.unit==='10 كجم'),'retired sugar not reused');
@@ -40,4 +49,28 @@ for(const [question,id] of [['كم سعر زيت ماليزي 20 لتر اليو
  const p=MoitHybrid.localPlan(question,env);const ids=[...new Set(p.intents.flatMap(x=>x.itemIds||[]))];ok(ids.length===1&&ids[0]===id,'local analyst '+id+' '+JSON.stringify(ids));
 }
 for(const s of [I,O])for(const m of s.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){if(!/\bsrc\s*=/.test(m[1])&&!/\btype\s*=\s*["'](?:application\/json|module)/.test(m[1])&&m[2].trim())new Function(m[2]);}
+
+// Phase 1: full synthetic matrix, exact ID-level prices, null states, exclusions and dates.
+const dirs=['المعلا','البريقة','صيرة (كريتر)'],dt='2026-12-02',prev='2026-12-01';
+const pa=Object.fromEntries(ops.map((x,n)=>[x.id,10000+n*100])),pb=Object.fromEntries(ops.map((x,n)=>[x.id,20000+n*100]));
+const mk=(directorate,prices,visitDate=dt)=>({directorate,visitDate,prices,reportId:directorate+visitDate});
+const full=[mk(dirs[0],pa),mk(dirs[1],pb),mk(dirs[2],{o11:0})];
+const snap=MoitAnalytics.snapshot({reports:full,catalog:ops,dirs});
+ok(snap.prices.length===89&&snap.coverage.itemPct===100,'full catalog coverage');
+for(const p of snap.prices){ok(p.count===2&&p.avg===(pa[p.id]+pb[p.id])/2&&p.min===pa[p.id]&&p.max===pb[p.id]&&p.spread===10000&&Math.abs(p.spreadPct-10000/pa[p.id]*100)<1e-9,'exact per-ID stats '+p.id);}
+for(const n of [0,1,3]){const partial=MoitAnalytics.snapshot({reports:[mk(dirs[0],Object.fromEntries(Object.entries(pa).slice(0,n)))],catalog:ops,dirs});ok(partial.prices.length===89&&partial.prices.filter(p=>p.count>0).length===n&&Math.abs(partial.coverage.itemPct-n/89*100)<1e-10,'partial coverage '+n);ok(partial.prices.slice(n).every(p=>p.avg===null&&p.spread===null),'missing not zero '+n);}
+for(const [v,state] of [[0,'legacyUnknown'],['','missing'],[-1,'invalid'],['bad','invalid']]){const r=mk(dirs[0],{o11:v});const p=MoitAnalytics.price(r,'o11');ok(p.state===state&&p.value===null,'state '+state);}
+ok(MoitAnalytics.price(full[0],'o11',()=>true).state==='excluded','excluded state');
+ok(MoitAnalytics.metric({...full[0],violTotal:0},'violTotal').value===0,'real non-price zero');
+const unaligned=MoitAnalytics.stats([full[0],mk(dirs[1],pb,prev)],ops.find(p=>p.id==='o11'));ok(unaligned.spread===null&&unaligned.spreadPct===null,'unaligned dates not compared');
+const ex=MoitAnalytics.snapshot({reports:full,catalog:ops,dirs,excluded:(d,t,id)=>d===dirs[0]&&id==='o11'}).prices.find(p=>p.id==='o11');ok(ex.avg===pb.o11&&ex.count===1&&ex.spread===null,'exclusion removes price from calculation');
+
+// PDF paginator must independently enforce the exact active release catalog without OCR helper dependencies.
+const pdfGuard=I.split('\n').find(x=>x.includes("throw Error('PDF_CATALOG_INCOMPLETE')"));
+const validatePdfCatalog=Function('expectedCatalog','catalog',pdfGuard);
+const pdfIds=arr.map(x=>'pdf-item-'+x.id);
+validatePdfCatalog(pdfIds,pdfIds);checks++;
+for(const [expected,actual] of [[pdfIds.slice(1),pdfIds.slice(1)],[pdfIds,pdfIds.slice(1)],[pdfIds,[...pdfIds.slice(1),pdfIds[1]]],[pdfIds,[...pdfIds.slice(1),'wrong']]]){
+ let rejected=false;try{validatePdfCatalog(expected,actual);}catch(e){rejected=e.message==='PDF_CATALOG_INCOMPLETE';}ok(rejected,'independent PDF catalog guard rejects invalid rows');
+}
 console.log('CATALOG_CONTRACT_ASSERTIONS='+checks);

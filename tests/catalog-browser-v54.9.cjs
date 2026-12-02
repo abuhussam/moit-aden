@@ -23,6 +23,9 @@ async function main(){
     await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89&&typeof window.collectFullFormState==='function'&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
     const ids=await page.evaluate(()=>Array.from(document.querySelectorAll('.price-input'),e=>e.dataset.priceId));
     ok(ids.length===89&&new Set(ids).size===89&&!ids.includes('s7')&&!ids.includes('s8'),'active form identities');
+    const orderGroups=[["o11","o1","o2","o12","o3","o4","o13","o5","o6","o7","o8","o14","o9","o10"],["pf6","pf5","pf4","pf3","pf2","pf1"]];
+    for(const group of orderGroups){assert.deepEqual(ids.filter(id=>group.includes(id)),group,'district descending package order');count++;}
+    for(const [key,n] of [['flour',15],['rice',12],['sugar',11],['oil',14]])ok((await page.locator('#'+key+'CatalogCount').innerText()).trim()===n+' صنفاً','actual category badge '+key);
     ok(await page.evaluate(changed=>changed.every(id=>document.querySelector('[data-price-id="'+id+'"]').value==='0'),changed),'initial affected prices exactly 0');
     ok(await page.locator('#kpiPricedCount').innerText()==='0','zero is not observation');
     const fixture=await page.evaluate(changed=>{
@@ -90,12 +93,24 @@ async function main(){
       const old=normalizeReport(raw),a=normalizeReport({...raw,reportId:'fixture-a',prices:{o11:40000,m11:20000,o14:0},extraDataJson:JSON.stringify({priceCatalogRevision:'v54.9'})}),b=normalizeReport({...raw,directorate:d2,reportId:'fixture-b',prices:{o11:50000,m11:22000,o14:3500},extraDataJson:JSON.stringify({priceCatalogRevision:'v54.9'})});
       const prices=computeConsolidatedPrices([a,b]),lookup=Object.fromEntries(prices.map(x=>[x.id,x]));
       filteredOvReports=[a,b];document.getElementById('ovPriceCatFilter').value='all';document.getElementById('ovPriceSearch').value='';renderOverviewPricesTable();
-      return {old:old.prices,rows:document.querySelectorAll('#ovPricesTableBody tr').length,ids:ALL_ITEMS.map(x=>x.id),oil:lookup.o11,small:lookup.o14,milk:lookup.m11,raw:raw.prices,coverage:MoitAnalytics.coverage([a,b],ALL_ITEMS,ADEN_8_DIRS,()=>false)};
+      const rows=document.querySelectorAll('#ovPricesTableBody tr').length,overviewMissing=[...document.querySelectorAll('#ovPricesTableBody tr')].filter(tr=>tr.cells[7]?.textContent.trim()==='غير مرصود').length;
+      const prior=allReports;let merged,archiveRows,archiveMissing;
+      try{
+       allReports=[a,b];
+       document.getElementById('mergedDateFrom').value=dt;document.getElementById('mergedDateTo').value=dt;
+       const m=computeMergedExecutiveData();merged={full:m.prices.length,observed:m.observedPrices.length,spread:m.topSpread.map(p=>p.id)};
+       openReportViewer(0);archiveRows=document.querySelectorAll('#rvContent tbody tr').length;archiveMissing=[...document.querySelectorAll('#rvContent tbody tr')].filter(tr=>tr.cells[4]?.textContent.trim()==='غير مرصود').length;
+      }finally{allReports=prior;}
+      return {old:old.prices,rows,overviewMissing,merged,archiveRows,archiveMissing,ids:ALL_ITEMS.map(x=>x.id),oil:lookup.o11,small:lookup.o14,milk:lookup.m11,raw:raw.prices,coverage:MoitAnalytics.coverage([a,b],ALL_ITEMS,ADEN_8_DIRS,()=>false)};
     });
     ok(ops.rows===89&&ops.ids.slice().sort().join(',')===ids.slice().sort().join(','),'ops real price table and district catalog parity');
+    for(const group of orderGroups){assert.deepEqual(ops.ids.filter(id=>group.includes(id)),group,'ops descending package order');count++;}
     ok(!('m11' in ops.old)&&!('f4'in ops.old)&&!('s7'in ops.old)&&ops.old.s9===12000&&ops.raw.m11===99999,'old reused values not relabeled or mutated');
     ok(ops.oil.avg===45000&&ops.oil.spreadPct===25&&ops.small.avg===3500&&ops.small.count===1&&ops.milk.avg===21000,'exact averages, spread and zero omitted');
     ok(Math.abs(ops.coverage.itemPct-3/89*100)<1e-10,'coverage uses 89');
+    ok(ops.overviewMissing===86,'overview unobserved state explicit');
+    ok(ops.merged.full===89&&ops.merged.observed===3&&ops.merged.spread.length===2&&ops.merged.spread.includes('o11')&&ops.merged.spread.includes('m11'),'executive complete rows vs observed rankings');
+    ok(ops.archiveRows===89&&ops.archiveMissing===87,'archive viewer complete rows, zero not observed');
     ok(errors.length===0,'no page errors '+name+' '+width+' '+errors.join(';'));
     console.log('CATALOG_BROWSER_PASS',name,width);
    }finally{await ctx.close();}

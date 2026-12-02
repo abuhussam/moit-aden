@@ -24,7 +24,7 @@ async function acceptance(html,ops){
  const err=(code,ms)=>Object.assign(Error(code),{code,...(ms==null?{}:{autoRetryMs:ms})});
  const E=new Function("MoitAdaptive55","moitUUID","moitOcrError542",segment("    function parseNumStrict(","    function parseNum(val)")+"\n"+segment("    const OcrP2 = (() => {","    function promptPage542")+";return OcrP2")(fastAdaptive,()=>"mock-id",err);
  const page=i=>({fromPdf:false,pageNum:i,base64:"AA",extractedText:"",mime:"image/jpeg"});
- const cat=[{id:"f1",name:"قمح",unit:"50 كجم"}],price={items:[{id:"f1",price:37000,conf:"high",note:""}],fx:{}};
+ const cat=[{id:"f1",name:"قمح",unit:"50 كجم"}],price={items:[{id:"f1",price:37000,conf:"high",note:"",sourceName:"قمح",sourceUnit:"50 كجم"}],fx:{}};
  const create=(mode="prices")=>{const j=E.create([page(1),page(2),page(3)],JSON.stringify(["url","dir","session","date"]),mode);j.workerLimit=1;return j};
  let job=create(),calls=[];
  await E.run(job,{catalog:cat,current:()=>live,cloud:()=>true,send:async p=>{calls.push(p.id);if(p.id==="page-2"&&calls.filter(x=>x===p.id).length===1)throw err("AI_RPM_LIMIT",65000);return price}});

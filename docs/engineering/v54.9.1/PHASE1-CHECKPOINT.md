@@ -1,0 +1,10 @@
+# v54.9.1 Phase 1 checkpoint
+Base: e43e64f57b07a5b899171e87d03348d62a18c7fd (package order run 46865760079: success; includes main e1c05bc29dbd4219775a185d248f2026714f3707).
+Scope: catalog/analytics data integration only; no production writes, no backend, no GAS or Sheets changes.
+Data flow: editor price IDs -> strict input/priceCatalogRevision -> local draft/outbox -> existing authenticated GAS transport -> normalized cloud reports -> MoitAnalytics snapshot (89 rows; valid observations separate) -> dashboard/aggregator/executive/archive/comparator/auditor -> reports and hybrid AI.
+Findings: aggregate and executive filtered out unobserved items before report generation; archive viewer bypassed analytics/exclusions; legacy query independently parsed prices; static count labels. Corrections: preserve full aggregate/executive data and observed-only ranking/chart inputs, use analytics for archive view and query, dynamic count labels. No changes to identifiers, basket, revision marker, auth, sync, service worker, Gemini configuration.
+Verification: CATALOG_CONTRACT_ASSERTIONS=276 executed in JS isolate using actual source with filesystem/assert adapters; script syntax PASS. Browser regression and protected hosting build to run in GitHub Actions on this commit; not yet accepted. No production Google/Gemini calls. 
+Phase 2 pending: actual operations Excel/Word/PDF files (all comprehensive routes), missing state display and numeric types, chart visual validation; Phase 3 pending: complete AI/OCR tests and final production readiness. Do not merge or deploy.
+
+## Phase 1 regression correction
+Run 46868368568: FAIL overall. Catalog contract 276, browser catalog 218, hosting, storage/sync, admin, other frontend and network steps passed. PDF: 8 failures because paginator referenced getFull81PriceCatalog outside its isolated execution boundary. Restore the previously passing standalone 89-item release invariant (not a display counter); dynamic UI labels unchanged. Added 5 checks of actual PDF guard, including missing, duplicate and wrong IDs. No PDF acceptance tests removed or weakened. Pending rerun on corrected SHA; Phase 2 blocked until success.

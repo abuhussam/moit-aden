@@ -1399,7 +1399,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-sm sm:text-base font-black text-[#102a4e]">جدول متوسطات وتفاوت أسعار السلع (89 صنفاً)</h2>
+            <h2 data-active-catalog-count class="text-sm sm:text-base font-black text-[#102a4e]">جدول متوسطات وتفاوت أسعار السلع (89 صنفاً)</h2>
             <p class="text-xs text-slate-500">يعرض أدنى وأعلى ومتوسط السعر عبر المديريات المشمولة مع تنبيه تلقائي للتفاوت السعري.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -1701,7 +1701,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">📜 التقرير الميداني الشامل المدمج للرفع للمدير العام (فترة من – إلى)</h3>
-            <p class="text-xs text-slate-500">يدمج مقدمات ومناطق النزول للمديريات الثمان مع متوسط أسعار العاصمة (89 صنفاً) والغاز والمخالفات والحملات في تقرير واحد جاهز للرفع.</p>
+            <p data-active-catalog-count class="text-xs text-slate-500">يدمج مقدمات ومناطق النزول للمديريات الثمان مع متوسط أسعار العاصمة (89 صنفاً) والغاز والمخالفات والحملات في تقرير واحد جاهز للرفع.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             <button id="mergedExportWordBtn" type="button" class="flex-1 sm:flex-none bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl shadow">📝 تصدير وورد للمدير العام (A4)</button>
@@ -1773,7 +1773,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">⚖️ محاكي «أثر الصرف على السعر التقديري» (أداة التخطيط والتسعير — ماذا لو؟)</h3>
-            <p class="text-xs text-slate-500">حرّك مؤشر سعر الصرف أو أدخل سعر الدولار المتوقع لحساب السعر العادل لكل سلعة من الـ 89 صنفاً وكلفة السلة الغذائية للأسرة العدنية فوراً.</p>
+            <p data-active-catalog-count class="text-xs text-slate-500">حرّك مؤشر سعر الصرف أو أدخل سعر الدولار المتوقع لحساب السعر العادل لكل سلعة من الـ 89 صنفاً وكلفة السلة الغذائية للأسرة العدنية فوراً.</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 w-full lg:w-auto">
             <button id="fxSimCopyWaBtn" type="button" class="flex-1 sm:flex-none bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow">📋 نسخ للواتساب</button>
@@ -1818,7 +1818,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
             <div>
               <label class="block text-[11px] font-extrabold text-slate-700 mb-1">🗂️ تصفية حسب المجموعة:</label>
               <select id="fxSimGroupFilter" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold">
-                <option value="">جميع المجموعات (89 صنفاً)</option>
+                <option data-active-catalog-count value="">جميع المجموعات (89 صنفاً)</option>
                 <option value="القمح والدقيق">القمح والدقيق</option>
                 <option value="الأرز">الأرز</option>
                 <option value="السكر">السكر</option>
@@ -2746,7 +2746,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-base font-black text-[#102a4e]">مقارن السلع المتقدم (حسب السلعة، التاريخ، والمديرية)</h2>
-            <p class="text-xs text-slate-500">قارن أي سلعة من الأصناف الـ 89 بين جميع المديريات في تاريخ محدد، أو تتبّع مسار سعرها عبر الزمن، مع إمكانية تبديل نوع الرسم البياني.</p>
+            <p data-active-catalog-count class="text-xs text-slate-500">قارن أي سلعة من الأصناف الـ 89 بين جميع المديريات في تاريخ محدد، أو تتبّع مسار سعرها عبر الزمن، مع إمكانية تبديل نوع الرسم البياني.</p>
           </div>
           <button id="btnCopyCompInquiryWa" type="button" onclick="copyComparatorInquiryWaV47()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition shrink-0">📲 استيضاح واتساب للمديرية الأغلى</button>
           <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -3220,14 +3220,14 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         { id: 's12', name: 'هندي', unit: '10 كجم' }
       ]},
       { key: 'oil', label: 'الزيوت', items: [
-        { id: 'o1', name: 'ماليزي', unit: '8 لتر' },
         { id: 'o11', name: 'ماليزي', unit: '20 لتر' },
+        { id: 'o1', name: 'ماليزي', unit: '8 لتر' },
         { id: 'o2', name: 'ماليزي', unit: '4 لتر' },
-        { id: 'o3', name: 'صلالة', unit: '8 لتر' },
         { id: 'o12', name: 'صلالة', unit: '20 لتر' },
+        { id: 'o3', name: 'صلالة', unit: '8 لتر' },
         { id: 'o4', name: 'صلالة', unit: '4 لتر' },
-        { id: 'o5', name: 'الجزيرة', unit: '8 لتر' },
         { id: 'o13', name: 'الجزيرة', unit: '20 لتر' },
+        { id: 'o5', name: 'الجزيرة', unit: '8 لتر' },
         { id: 'o6', name: 'الجزيرة', unit: '4 لتر' },
         { id: 'o7', name: 'الفخامة', unit: '5 لتر' },
         { id: 'o8', name: 'الفخامة', unit: '4 لتر' },
@@ -3275,12 +3275,12 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         { id: 'p5', name: 'دجاج حي فوق الملكي', unit: 'حبة' }
       ]},
       { key: 'frozen_poultry', label: 'الدجاج المجمد (بالجرام)', items: [
-        { id: 'pf1', name: 'دجاج مجمد', unit: '700 جرام' },
-        { id: 'pf2', name: 'دجاج مجمد', unit: '800 جرام' },
-        { id: 'pf3', name: 'دجاج مجمد', unit: '900 جرام' },
-        { id: 'pf4', name: 'دجاج مجمد', unit: '1000 جرام' },
+        { id: 'pf6', name: 'دجاج مجمد', unit: '1300 جرام' },
         { id: 'pf5', name: 'دجاج مجمد', unit: '1100 جرام' },
-        { id: 'pf6', name: 'دجاج مجمد', unit: '1300 جرام' }
+        { id: 'pf4', name: 'دجاج مجمد', unit: '1000 جرام' },
+        { id: 'pf3', name: 'دجاج مجمد', unit: '900 جرام' },
+        { id: 'pf2', name: 'دجاج مجمد', unit: '800 جرام' },
+        { id: 'pf1', name: 'دجاج مجمد', unit: '700 جرام' }
       ]}
     ];
 
@@ -3873,7 +3873,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
               ${it.max ? `<div>${fmtNum(it.max)}</div><div class="text-[10px] font-bold text-rose-800/80 whitespace-nowrap" title="${escHtml((it.maxDirs || []).join('، '))}">📍 ${escHtml(formatDirNamesShortV46(it.maxDirs))}</div>` : '-'}
             </td>
             <td class="font-black text-[#102a4e]">
-              ${it.avg ? `<div>${fmtNum(it.avg)}</div>${it.uniqueDirCount >= 3 ? `<button type="button" onclick="openItemDirsBreakdownV46('${it.id}')" class="mt-0.5 text-[10px] font-extrabold text-sky-700 hover:text-sky-900 underline decoration-dotted whitespace-nowrap">📍 متوسط ${it.uniqueDirCount} مديريات ▾</button>` : `<div class="text-[10px] font-bold text-slate-500 whitespace-nowrap">📍 ${escHtml(formatDirNamesShortV46(it.allDirs))}</div>`}` : '-'}
+              ${it.avg ? `<div>${v549PriceText(it.avg)}</div>${it.uniqueDirCount >= 3 ? `<button type="button" onclick="openItemDirsBreakdownV46('${it.id}')" class="mt-0.5 text-[10px] font-extrabold text-sky-700 hover:text-sky-900 underline decoration-dotted whitespace-nowrap">📍 متوسط ${it.uniqueDirCount} مديريات ▾</button>` : `<div class="text-[10px] font-bold text-slate-500 whitespace-nowrap">📍 ${escHtml(formatDirNamesShortV46(it.allDirs))}</div>`}` : 'غير مرصود'}
             </td>
             <td class="text-center">${badge}</td>
             <td class="text-center">
@@ -3951,11 +3951,13 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       document.getElementById('aggDateBadge').textContent = reports[0]?.visitDate ? `تاريخ النزول: ${reports[0].visitDate}` : '';
 
       // Compute price stats across selected reports
-      const priceStats=snapshot.prices.filter(p=>p.count>0).map(p=>({item:p,minE:{val:p.min,dir:p.minDir},maxE:{val:p.max,dir:p.maxDir},avgVal:p.avg,spread:p.spread,count:p.count,dirs:p.allDirs}));
+      const catalogPriceStats=snapshot.prices.map(p=>({item:p,minE:{val:p.min,dir:p.minDir},maxE:{val:p.max,dir:p.maxDir},avgVal:p.avg,spread:p.spread,count:p.count,dirs:p.allDirs}));
+      // Full rows for inventory/reporting; only observed prices for movers, stability and charts.
+      const priceStats=catalogPriceStats.filter(p=>p.count>0);
       const reportDates=[...new Set(reports.map(r=>r.visitDate))];
       const prevDay=reportDates.length===1?new Date(new Date(reportDates[0]+'T00:00:00Z').getTime()-86400000).toISOString().slice(0,10):null;
       const prevReports=prevDay?allReports.filter(r=>r.visitDate===prevDay):[];
-      aggLastState = { snapshot, reports, priceStats, sumFirms, sumGas, sumViol, sumAct, avgUsd, avgSar };
+      aggLastState = { snapshot, reports, priceStats:catalogPriceStats, observedPriceStats:priceStats, sumFirms, sumGas, sumViol, sumAct, avgUsd, avgSar };
 
       // 1. Price Movers vs Baseline
       const increased = [], decreased = [], stable = [], spreadItems = [], uncomparable=[];
@@ -4184,7 +4186,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
 
       // 9. City-Wide Min/Max/Avg Prices Table
       const q = (document.getElementById('aggPriceSearchInput')?.value || '').trim().toLowerCase();
-      const filtPrices = q ? priceStats.filter(s => `${s.item.groupLabel} ${s.item.name} ${s.item.unit}`.toLowerCase().includes(q)) : priceStats;
+      const filtPrices = q ? catalogPriceStats.filter(s => `${s.item.groupLabel} ${s.item.name} ${s.item.unit}`.toLowerCase().includes(q)) : catalogPriceStats;
       document.getElementById('aggPricesTbody').innerHTML = filtPrices.length ? filtPrices.map((s, i) => `
         <tr>
           <td class="text-center font-bold text-slate-500">${i + 1}</td>
@@ -4192,17 +4194,26 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
           <td class="text-center text-xs text-slate-600">${escHtml(s.item.unit)}</td>
           <td class="text-center font-mono font-extrabold text-emerald-800">${fmtNum(s.minE.val)} <span class="block text-[10px] font-sans font-bold text-slate-500">${escHtml(s.minE.dir)}</span></td>
           <td class="text-center font-mono font-extrabold text-rose-800">${fmtNum(s.maxE.val)} <span class="block text-[10px] font-sans font-bold text-slate-500">${escHtml(s.maxE.dir)}</span></td>
-          <td class="text-center font-mono font-black text-[#0f2942] bg-amber-50/70">${fmtNum(s.avgVal)}</td>
+          <td class="text-center font-mono font-black text-[#0f2942] bg-amber-50/70">${v549PriceText(s.avgVal)}</td>
           <td class="text-center font-mono font-bold ${s.spread > 0 ? 'text-amber-700' : 'text-slate-400'}">${s.spread===null?'—':s.spread > 0 ? '+' + fmtNum(s.spread) : '0'}</td>
         </tr>`).join('') : '<tr><td colspan="7" class="text-center py-6 text-slate-400 font-bold">لا توجد أسعار مرصودة.</td></tr>';
     }
 
+    // v54.9.1: one price projection for comprehensive report outputs.
+    function v549PriceText(value){return value===null||value===undefined?'غير مرصود':fmtNum(value,Number.isInteger(value)?0:4).replace(/(\.\d*?[1-9])0+$|\.0+$/,'$1');}
+    function v549ReadingStatus(p){return p.count>0?'مرصود':'غير مرصود';}
+    function v549CatalogSheet(snapshot,name){
+      return {name,snapshotId:snapshot.snapshotId,aoa:[['#','المجموعة','السلعة','العبوة','عدد الرصد','أدنى سعر','مديرية أدنى سعر','أعلى سعر','مديرية أعلى سعر','المتوسط','الفارق السعري','نسبة التفاوت %','حالة الرصد','معرف الصنف'],...snapshot.prices.map((p,n)=>[n+1,p.groupLabel,p.name,p.unit,p.count,p.min,p.min===null?null:p.minDir,p.max,p.max===null?null:p.maxDir,p.avg,p.spread,p.spreadPct,v549ReadingStatus(p),p.id])],widths:[6,18,22,13,10,12,16,12,16,12,14,12,14,12]};
+    }
+    function v549CatalogHtml(snapshot){
+      return '<p>لقطة '+escHtml(snapshot.snapshotId)+' | رصد '+snapshot.coverage.items+' من '+snapshot.catalog.length+' صنفاً — المتوسط متوازن بين المديريات الراصدة.</p><table class="rep v549-catalog" dir="rtl"><thead><tr><th>م</th><th>السلعة والعبوة</th><th>الرصد</th><th>أدنى</th><th>أعلى</th><th>المتوسط</th><th>الفارق</th><th>التفاوت %</th></tr></thead><tbody>'+snapshot.prices.map((p,n)=>'<tr class="v549-item-'+escHtml(p.id)+'"><td>'+(n+1)+'</td><td><strong>'+escHtml(p.name)+'</strong> ('+escHtml(p.unit)+')<br><small>'+escHtml(p.groupLabel)+'</small></td><td>'+p.count+'</td><td>'+v549PriceText(p.min)+(p.min===null?'':'<br><small>'+escHtml(p.minDir)+'</small>')+'</td><td>'+v549PriceText(p.max)+(p.max===null?'':'<br><small>'+escHtml(p.maxDir)+'</small>')+'</td><td><strong>'+v549PriceText(p.avg)+'</strong></td><td>'+(p.spread===null?'—':v549PriceText(p.spread))+'</td><td>'+(p.spreadPct===null?'—':fmtNum(p.spreadPct,2)+'%')+'</td></tr>').join('')+'</tbody></table>';
+    }
     function buildAggDocBody(withCharts = false) {
       if (!aggLastState) return '<p>لا توجد بيانات</p>';
       const d = aggLastState;
       const briefHtml = document.getElementById('aggExecBriefBody')?.innerHTML || '';
       const chartsBlock = withCharts
-        ? chartSnapshotHtml('aggChartViolations', 'المخالفات والإجراءات حسب المديرية') + chartSnapshotHtml('aggChartGas', 'توزيع أسطوانات الغاز') + chartSnapshotHtml('aggChartStability', 'مؤشر استقرار الأسعار')
+        ? chartSnapshotHtml('aggChartViolations', 'المخالفات والإجراءات حسب المديرية') + chartSnapshotHtml('aggChartGas', 'توزيع أسطوانات الغاز') + chartSnapshotHtml('aggChartStability', 'مؤشر استقرار الأسعار') + chartSnapshotHtml('aggChartTopMovers','حركة الأسعار والفوارق المرصودة') + chartSnapshotHtml('aggChartFxTrend','مسار الصرف والسلة')
         : '';
       return `
         <p>لقطة ${escHtml(d.snapshot.snapshotId)} | تغطية ${d.snapshot.coverage.directorates.length}/8 مديريات</p>
@@ -4221,10 +4232,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
           <tr class="total-row"><td colspan="3">الإجمالي العام (${d.reports.length} تقارير)</td><td>${fmtNum(d.sumFirms)}</td><td>${fmtNum(d.sumGas)}</td><td>${fmtNum(d.sumViol)}</td><td>${fmtNum(d.sumAct)}</td><td>$ ${d.avgUsd} | ر.س ${d.avgSar}</td></tr>
         </table>
         ${buildSecTitle('02', 'ملخص أسعار السلع على مستوى العاصمة عدن (أدنى / أعلى / متوسط)')}
-        <table class="rep">
-          <tr><th>م</th><th>الصنف والعبوة</th><th>أدنى سعر (المديرية)</th><th>أعلى سعر (المديرية)</th><th>متوسط العاصمة</th><th>الفارق</th></tr>
-          ${d.priceStats.map((s, i) => `<tr><td>${i+1}</td><td><strong>${escHtml(s.item.name)} (${escHtml(s.item.unit)})</strong></td><td>${fmtNum(s.minE.val)} (${escHtml(s.minE.dir)})</td><td>${fmtNum(s.maxE.val)} (${escHtml(s.maxE.dir)})</td><td><strong>${fmtNum(s.avgVal)}</strong></td><td>${s.spread===null?'—':s.spread > 0 ? '+' + fmtNum(s.spread) : '0'}</td></tr>`).join('')}
-        </table>`;
+        ${v549CatalogHtml(d.snapshot)}`;
     }
 
     function exportAggExcel() {
@@ -4233,11 +4241,9 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       const s1 = [['م', 'المديرية', 'التاريخ', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات', 'الوضع التمويني', 'معد التقرير'],
         ...d.reports.map((r, i) => [i+1, r.directorate, fmtDateDMY(r.visitDate), MoitAnalytics.metric(r,'firmsCovered').value, MoitAnalytics.metric(r,'gasTotal').value, MoitAnalytics.metric(r,'violTotal').value, MoitAnalytics.metric(r,'actTotal').value, r.supplyStatus, r.inspectorName]),
         ['', `الإجمالي العام (${d.reports.length} تقارير)`, '', d.sumFirms, d.sumGas, d.sumViol, d.sumAct, `$ ${d.avgUsd} | ر.س ${d.avgSar}`, '']];
-      const s2 = [['م', 'المجموعة', 'الصنف', 'العبوة', 'أدنى سعر', 'مديرية الأدنى', 'أعلى سعر', 'مديرية الأعلى', 'متوسط العاصمة', 'الفارق'],
-        ...d.priceStats.map((s, i) => [i+1, s.item.groupLabel, s.item.name, s.item.unit, s.minE.val, s.minE.dir, s.maxE.val, s.maxE.dir, s.avgVal, s.spread])];
       saveStyledWorkbook([
         { name: 'مقارنة_المديريات', aoa: s1, widths: [6, 18, 13, 12, 12, 12, 12, 16, 18] },
-        { name: 'متوسط_أسعار_العاصمة', aoa: s2, widths: [6, 16, 20, 12, 12, 16, 12, 16, 14, 10] }
+        v549CatalogSheet(d.snapshot,'متوسط_أسعار_العاصمة')
       ].map(sh=>({...sh,snapshotId:d.snapshot.snapshotId})), `التقرير_التجميعي_الذكي_عدن_${todayIso()}.xlsx`);
     }
 
@@ -4665,9 +4671,10 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       });
       const snap=MoitAnalytics.snapshot({reports:reps,catalog:ALL_ITEMS,dirs:ADEN_8_DIRS,scope:{from:f,to:t},evidence:allEvidence,exclusions:[...getExcludedOutliersSet()],excluded:isOutlierExcluded});
       const {firms:totFirms,gas:totGas,violations:totViols,actions:totActs,usdSell:avgUsd,sarSell:avgSar}=Object.fromEntries(Object.entries(snap.metrics).map(([k,v])=>[k,v.value]));
-      const prices = snap.prices.filter(p => p.count > 0);
-      const topSpread = [...prices].filter(p => p.uniqueDirCount >= 2 && p.spread > 0).sort((a, b) => b.spreadPct - a.spreadPct).slice(0, 5);
-      return { f, t, reps, byDir, totFirms, totGas, totViols, totActs, avgUsd, avgSar, prices, topSpread, snapshot:snap };
+      const prices = snap.prices;
+      const observedPrices = prices.filter(p=>p.count>0);
+      const topSpread = observedPrices.filter(p => p.uniqueDirCount >= 2 && p.spread > 0).sort((a, b) => b.spreadPct - a.spreadPct).slice(0, 5);
+      return { f, t, reps, byDir, totFirms, totGas, totViols, totActs, avgUsd, avgSar, prices, observedPrices, topSpread, snapshot:snap };
     }
 
     let v54MergedDraftKey=null, v54MergedGeneratedText=null;
@@ -4845,10 +4852,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
           <tr class="total-row"><td colspan="3">الإجمالي العام (${fmtNum(d.reps.length)} تقرير)</td><td>${fmtNum(d.totFirms)}</td><td>${fmtNum(d.totGas)}</td><td>${fmtNum(d.totViols)}</td><td>${fmtNum(d.totActs)}</td></tr>
         </table>
         ${buildSecTitle('03', 'متوسط أسعار السلع الأساسية بالعاصمة عدن خلال الفترة')}
-        <table class="rep">
-          <tr><th>#</th><th>المجموعة</th><th>السلعة</th><th>العبوة</th><th>أدنى سعر</th><th>أعلى سعر</th><th>متوسط العاصمة</th></tr>
-          ${d.prices.map((p, i) => `<tr><td>${i + 1}</td><td>${escHtml(p.groupLabel)}</td><td><strong>${escHtml(p.name)}</strong></td><td>${escHtml(p.unit)}</td><td>${fmtNum(p.min)}</td><td>${fmtNum(p.max)}</td><td><strong>${fmtNum(p.avg)}</strong></td></tr>`).join('') || '<tr><td colspan="7">لا توجد أسعار مرصودة</td></tr>'}
-        </table>`;
+        ${v549CatalogHtml(d.snapshot)}`;
     }
 
     function buildTwoPeriodExportBody(d) {
@@ -4972,10 +4976,9 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       document.getElementById('rvTitle').textContent = `تقرير النزول الميداني — مديرية ${r.directorate}`;
       document.getElementById('rvSub').textContent = `تاريخ النزول: ${fmtDateDMY(r.visitDate) || '-'} • رئيس الفريق: ${r.inspectorName}`;
       const priceRows = ALL_ITEMS.map((it, i) => {
-        const val = toNum(r.prices?.[it.id]);
-        if (!val) return '';
-        return `<tr><td class="text-center font-bold text-slate-500">${i + 1}</td><td class="text-xs font-bold text-slate-600">${escHtml(it.groupLabel)}</td><td class="font-extrabold text-[#102a4e]">${escHtml(it.name)}</td><td class="text-xs">${escHtml(it.unit)}</td><td class="font-black text-emerald-700">${fmtNum(val)} ر.ي</td></tr>`;
-      }).filter(Boolean).join('');
+        const val = MoitAnalytics.price(r,it.id,isOutlierExcluded).value;
+        return `<tr><td class="text-center font-bold text-slate-500">${i + 1}</td><td class="text-xs font-bold text-slate-600">${escHtml(it.groupLabel)}</td><td class="font-extrabold text-[#102a4e]">${escHtml(it.name)}</td><td class="text-xs">${escHtml(it.unit)}</td><td class="font-black text-emerald-700">${val===null?'غير مرصود':fmtNum(val)+' ر.ي'}</td></tr>`;
+      }).join('');
       document.getElementById('rvContent').innerHTML = `
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><div class="text-[11px] text-slate-500 font-bold">المنشآت</div><div class="text-lg font-black text-emerald-700">${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</div></div>
@@ -5507,6 +5510,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         const fullAoa = [titleRow, subRow, ...sh.aoa].map(row=>row.map(v54ExportCell));
         const ws = XLSX.utils.aoa_to_sheet(fullAoa);
         styleWorksheet(ws, sh.widths, (sh.headerRowIdx ?? 0) + 2, colCount);
+        for(let r=2;r<fullAoa.length;r++)for(let c=0;c<fullAoa[r].length;c++)if(fullAoa[r][c]===null){const cell=ws[XLSX.utils.encode_cell({r,c})];if(cell){delete cell.v;cell.t='z';}}
         XLSX.utils.book_append_sheet(wb, ws, sh.name.slice(0, 31));
       });
       const cleanFn = String(filename).replace(/[\\/:*?"<>|]/g, '_');
@@ -5587,12 +5591,12 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
 
 </body>
 </html>`;
-      if(confirm('تنزيل DOCX أصلي قابل للتحرير (نص وجداول وصور PNG/JPEG المضمنة)؟ إلغاء لاختيار Word القديم كامل التنسيق.')){try{MoitClosure.downloadDocx(fullHtml,filename,document);showToast('تم استخراج DOCX أصلي','📝');}catch(e){showToast('تعذر استخراج DOCX؛ اختر Word القديم','⚠️');}return;}
+      if(confirm('تنزيل DOCX أصلي قابل للتحرير (نص وجداول وصور PNG/JPEG المضمنة)؟ إلغاء لاختيار Word القديم كامل التنسيق.')){try{MoitClosure.downloadDocx(fullHtml,filename,document);showToast('تم تجهيز DOCX وإرسال طلب التنزيل؛ تحقق من تنزيلات المتصفح','📝');}catch(e){showToast('تعذر استخراج DOCX؛ اختر Word القديم','⚠️');}return;}
       const blob = new Blob(['\ufeff', fullHtml], { type: 'application/msword;charset=utf-8' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = String(filename).replace(/[\\/:*?"<>|]/g, '_');
       document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-      showToast(`تم تنزيل ملف وورد (عربي RTL): ${filename}`, '📝');
+      showToast(`تم تجهيز ملف وورد (عربي RTL) وإرسال طلب التنزيل: ${filename} — تحقق من تنزيلات المتصفح`, '📝');
     }
 
     function openPdfPreview(title, subtitle, bodyHtml, filename) {
@@ -5605,6 +5609,22 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       const m = document.getElementById('pdfPreviewModal'); m.classList.remove('hidden'); m.classList.add('flex');
     }
 
+    // Measure real rows and images. Never split a protected row, header or image across raster pages.
+    function v549PdfSlices(host,maxHeight){
+      const origin=host.getBoundingClientRect().top,total=host.scrollHeight;
+      if(!Number.isFinite(maxHeight)||maxHeight<100||!total)throw Error('PDF_GEOMETRY');
+      const intervals=Array.from(host.querySelectorAll('tr,img,.pdf-sec-title,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);
+      // Keep each section title and table heading with its first data row, when possible.
+      for(const el of host.querySelectorAll('table.rep')){const rows=Array.from(el.rows);if(rows.length>1&&rows[0].querySelector('th')){const a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect();intervals.push({start:Math.max(0,Math.round(a.top-origin)),end:Math.min(total,Math.round(b.bottom-origin))});}}
+      const out=[];for(let start=0;start<total;){
+        let end=Math.min(total,start+maxHeight);
+        while(end<total){const crossed=intervals.filter(r=>r.start<end&&r.end>end);if(!crossed.length)break;end=Math.min(...crossed.map(r=>r.start));}
+        if(end<=start)throw Error('PDF_ROW_EXCEEDS_PAGE');
+        out.push({start,end});start=end;
+      }
+      if(out.length>150)throw Error('PDF_PAGE_LIMIT');
+      return out;
+    }
     async function downloadCurrentPdf() {
       const btn = document.getElementById('pdfDownloadBtn');
       if(btn.disabled)return;
@@ -5616,14 +5636,22 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         host.innerHTML=`<div class="pdf-doc" dir="rtl" style="direction:rtl; width:100%;">${source}</div>`;
         document.body.appendChild(host);
         if(document.fonts?.ready)await document.fonts.ready;
-        // Fail visibly instead of attempting an excessively tall canvas that may silently crop on mobile.
-        if(host.scrollHeight*2>16000)throw Error('المحتوى طويل');
-        const canvas=await html2canvas(host,{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794});
-        if(!canvas.width||!canvas.height||canvas.height+2<host.scrollHeight*2)throw Error('توليد غير مكتمل');
-        if(token!==window.__moitOpsToken||source!==currentPdfHtml||filename!==currentPdfFilename)throw Error('تغيرت المعاينة أو الجلسة');
+        const images=Array.from(host.querySelectorAll('img'));
+        await Promise.all(images.map(img=>img.decode?img.decode().catch(()=>{if(!img.complete||!img.naturalWidth)throw Error('صورة غير مكتملة');}):Promise.resolve()));
         const {jsPDF}=window.jspdf,pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-        const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),step=Math.max(1,Math.floor(canvas.width*pageH/pageW));
-        for(let top=0;top<canvas.height;top+=step){const h=Math.min(step,canvas.height-top),slice=document.createElement('canvas');slice.width=canvas.width;slice.height=h;const ctx=slice.getContext('2d');if(!ctx)throw Error('تعذر تجهيز الصفحة');ctx.drawImage(canvas,0,top,canvas.width,h,0,0,canvas.width,h);if(top)pdf.addPage();pdf.addImage(slice.toDataURL('image/jpeg',0.94),'JPEG',0,0,pageW,h*pageW/canvas.width);slice.width=slice.height=0;}
+        const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight();
+        const width=host.offsetWidth, height=host.scrollHeight, margin=8, bodyW=pageW-margin*2, bodyH=pageH-margin*2;
+        const slices=v549PdfSlices(host,Math.floor(width*bodyH/bodyW));
+        for(const [n,part] of slices.entries()){
+          if(token!==window.__moitOpsToken||source!==currentPdfHtml||filename!==currentPdfFilename)throw Error('تغيرت المعاينة أو الجلسة');
+          const canvas=await html2canvas(host,{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794,width,height:part.end-part.start,y:part.start});
+          try{
+            if(canvas.width!==width*2||canvas.height!==(part.end-part.start)*2)throw Error('توليد غير مكتمل');
+            if(n)pdf.addPage();pdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',margin,margin,bodyW,(part.end-part.start)*bodyW/width);
+            pdf.setFontSize(8);pdf.setTextColor(100);pdf.text(String(n+1)+' / '+slices.length,pageW/2,pageH-3,{align:'center'});
+          }finally{canvas.width=canvas.height=0;}
+        }
+        if(token!==window.__moitOpsToken||source!==currentPdfHtml||filename!==currentPdfFilename)throw Error('تغيرت المعاينة أو الجلسة');
         pdf.save(filename);showToast(`تم تنزيل PDF: ${filename}`,'🖨️');
       }catch(_){showToast('تعذر توليد PDF كاملاً — استخدم «طباعة مباشرة» أو قسّم نطاق التقرير','⚠️');}
       finally{if(host)host.remove();btn.disabled=false;btn.textContent='⬇️ تحميل PDF';}
@@ -5635,7 +5663,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       document.body.appendChild(iframe);
       const doc = iframe.contentWindow.document;
       doc.open();
-      doc.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>@page{size:A4;margin:12mm;}body{font-family:'Cairo',Arial,sans-serif;direction:rtl;margin:0;}table.rep{width:100%;border-collapse:collapse;margin:8px 0;}table.rep th{background:#102a4e;color:#fff;padding:6px;border:1px solid #334155;font-size:11px;}table.rep{direction:rtl;border:1.5px solid #102a4e;}table.rep td{padding:6px 7px;border:1px solid #cbd5e1;font-size:11px;text-align:center;}table.rep tr:nth-child(even) td{background:#f8fafc;}h3{color:#102a4e;font-size:13px;font-weight:900;margin:12px 0 6px;border-right:4px solid #c89d3c;padding:3px 8px 3px 0;background:#f8fafc;}.pdf-sec-title{color:#102a4e;font-size:13px;font-weight:900;margin:12px 0 6px;padding:4px 8px;border-right:4px solid #c89d3c;background:#f1f5f9;}.pdf-sec-num{background:#102a4e;color:#f3d485;padding:1px 6px;border-radius:4px;margin-left:6px;}.total-row td{background:#fef3c7 !important;font-weight:900 !important;}
+      doc.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>@page{size:A4;margin:12mm;}tr,img{break-inside:avoid;page-break-inside:avoid;}thead{display:table-header-group;}h3,.pdf-sec-title{break-after:avoid;}body{font-family:'Cairo',Arial,sans-serif;direction:rtl;margin:0;}table.rep{width:100%;border-collapse:collapse;margin:8px 0;}table.rep th{background:#102a4e;color:#fff;padding:6px;border:1px solid #334155;font-size:11px;}table.rep{direction:rtl;border:1.5px solid #102a4e;}table.rep td{padding:6px 7px;border:1px solid #cbd5e1;font-size:11px;text-align:center;}table.rep tr:nth-child(even) td{background:#f8fafc;}h3{color:#102a4e;font-size:13px;font-weight:900;margin:12px 0 6px;border-right:4px solid #c89d3c;padding:3px 8px 3px 0;background:#f8fafc;}.pdf-sec-title{color:#102a4e;font-size:13px;font-weight:900;margin:12px 0 6px;padding:4px 8px;border-right:4px solid #c89d3c;background:#f1f5f9;}.pdf-sec-num{background:#102a4e;color:#f3d485;padding:1px 6px;border-radius:4px;margin-left:6px;}.total-row td{background:#fef3c7 !important;font-weight:900 !important;}
     /* ===== v28: FUTURISTIC DATA-DRIVEN TELEMETRY TABS (HUD) ===== */
     .hud-tab-track {
       position: relative;
@@ -5884,7 +5912,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       const {firms,gas,violations:viols,actions:acts}=Object.fromEntries(Object.entries(snapshot.metrics).map(([k,v])=>[k,v.value]));
       const maxFirms = Math.max(1, ...snapshot.reports.map(r => r.firmsCovered));
       const chartsBlock = includeCharts
-        ? chartSnapshotHtml('ovDirectoratesChart', 'مقارنة المنشآت والمخالفات والإجراءات حسب المديرية') + chartSnapshotHtml('ovGasDoughnutChart', 'توزيع أسطوانات الغاز بين المديريات')
+        ? chartSnapshotHtml('ovDirectoratesChart', 'مقارنة المنشآت والمخالفات والإجراءات حسب المديرية') + chartSnapshotHtml('ovGasDoughnutChart', 'توزيع أسطوانات الغاز بين المديريات') + chartSnapshotHtml('ovFxLineChart','مسار الصرف') + chartSnapshotHtml('ovViolTypesChart','أنواع المخالفات')
         : '';
       return `
         <p>لقطة ${escHtml(snapshot.snapshotId)} | تغطية ${snapshot.coverage.directorates.length}/${ADEN_8_DIRS.length} مديريات</p>
@@ -5903,7 +5931,8 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
           const stCls = (r.supplyStatus || '').includes('مستقر') ? 'ok' : 'warn';
           return `<tr><td><strong>${escHtml(r.directorate)}</strong></td><td>${escHtml(fmtDateDMY(r.visitDate))}</td><td><strong>${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</strong><div class="pdf-bar-track"><div class="pdf-bar-fill" style="width:${pct}%"></div></div></td><td style="color:#b45309;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</td><td style="color:#be123c;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'violTotal').value)}</td><td style="color:#047857;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'usdSell').value)} / ${fmtNum(MoitAnalytics.metric(r,'sarSell').value)}</td><td><span class="pdf-pill ${stCls}">${escHtml(r.supplyStatus)}</span></td></tr>`;
         }).join('')}
-        <tr class="total-row"><td colspan="2">الإجمالي العام (${fmtNum(snapshot.reports.length)} تقرير)</td><td>${fmtNum(firms)}</td><td>${fmtNum(gas)}</td><td>${fmtNum(viols)}</td><td>${fmtNum(acts)}</td><td colspan="2">غرفة العمليات المركزية</td></tr></table>`;
+        <tr class="total-row"><td colspan="2">الإجمالي العام (${fmtNum(snapshot.reports.length)} تقرير)</td><td>${fmtNum(firms)}</td><td>${fmtNum(gas)}</td><td>${fmtNum(viols)}</td><td>${fmtNum(acts)}</td><td colspan="2">غرفة العمليات المركزية</td></tr></table>
+        ${buildSecTitle('03','الكتالوج الشامل لأسعار السلع')}${v549CatalogHtml(snapshot)}`;
     }
 
     function exportOverviewExcel() {
@@ -5911,11 +5940,9 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       const sumAoa = [['المديرية', 'التاريخ', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات', 'دولار بيع', 'سعودي بيع', 'الوضع التمويني', 'رئيس الفريق'],
         ...snapshot.reports.map(r => [r.directorate, fmtDateDMY(r.visitDate), MoitAnalytics.metric(r,'firmsCovered').value, MoitAnalytics.metric(r,'gasTotal').value, MoitAnalytics.metric(r,'violTotal').value, MoitAnalytics.metric(r,'actTotal').value, MoitAnalytics.metric(r,'usdSell').value, MoitAnalytics.metric(r,'sarSell').value, r.supplyStatus, r.inspectorName]),
         ['الإجمالي العام', `${snapshot.reports.length} تقرير`, snapshot.metrics.firms.value, snapshot.metrics.gas.value, snapshot.metrics.violations.value, snapshot.metrics.actions.value, '-', '-', 'العاصمة عدن', 'غرفة العمليات']];
-      const prAoa = [['#', 'المجموعة', 'السلعة', 'العبوة', 'عدد الرصد', 'أدنى سعر', 'مديرية أدنى سعر', 'أعلى سعر', 'مديرية أعلى سعر', 'المتوسط', 'الفارق السعري', 'نسبة التفاوت %'],
-        ...snapshot.prices.map((p, i) => [i + 1, p.groupLabel, p.name, p.unit, p.count, p.min, p.min ? (p.minDir || '-') : '-', p.max, p.max ? (p.maxDir || '-') : '-', p.avg, p.spread, p.spreadPct!==null ? fmtNum(p.spreadPct,2) + '%' : '-'])];
       saveStyledWorkbook([
         { name: 'ملخص_المديريات', aoa: sumAoa, widths: [18, 13, 12, 12, 12, 12, 12, 12, 14, 18] },
-        { name: 'متوسطات_الأسعار_89', aoa: prAoa, widths: [6, 18, 22, 13, 10, 12, 16, 12, 16, 12, 14, 12] }
+        v549CatalogSheet(snapshot,'متوسطات_الأسعار_'+snapshot.catalog.length)
       ].map(sh=>({...sh,snapshotId:snapshot.snapshotId})), `التقرير_الموحد_العاصمة_عدن_${todayIso()}.xlsx`);
     }
 
@@ -5927,8 +5954,8 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       const campS = computeCampaignSummary(snapshot.recalls);
       saveStyledWorkbook([
         { name: '1_تقييم_المديريات', aoa: [['المديرية', 'التقارير', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات', 'نسبة المعالجة بين الأدلة المؤهلة المراجعة %'], ...perf.map(p => [p.dir, p.reports, p.firms, p.gas, p.viols, p.acts, p.actionRate===null?'غير قابل للاحتساب':fmtNum(p.actionRate,2)+'% ('+p.review.resolved+'/'+p.review.eligible+')'])], widths: [18, 10, 12, 12, 12, 12, 14] },
-        { name: '2_متوسطات_السلع_89', aoa: [['#', 'المجموعة', 'السلعة', 'العبوة', 'الرصد', 'أدنى', 'أعلى', 'المتوسط', 'الفارق'], ...snapshot.prices.map((p, i) => [i + 1, p.groupLabel, p.name, p.unit, p.count, p.min, p.max, p.avg, p.spread])], widths: [6, 18, 22, 12, 8, 11, 11, 11, 11] },
-        { name: '3_أعلى_التفاوتات', aoa: [['السلعة', 'العبوة', 'أدنى سعر', 'أدنى مديرية', 'أعلى سعر', 'أعلى مديرية', 'الفارق', 'النسبة %'], ...disp.map(x => [x.name, x.unit, x.min, x.minDir, x.max, x.maxDir, x.spread, fmtNum(x.spreadPct,2) + '%'])], widths: [20, 12, 12, 16, 12, 16, 12, 10] },
+        v549CatalogSheet(snapshot,'2_متوسطات_السلع_'+snapshot.catalog.length),
+        { name: '3_أعلى_التفاوتات', aoa: [['السلعة', 'العبوة', 'أدنى سعر', 'أدنى مديرية', 'أعلى سعر', 'أعلى مديرية', 'الفارق', 'النسبة %'], ...disp.map(x => [x.name, x.unit, x.min, x.minDir, x.max, x.maxDir, x.spread, x.spreadPct])], widths: [20, 12, 12, 16, 12, 16, 12, 10] },
         { name: '4_مسار_الصرف_والسلة', aoa: [['التاريخ', 'عدد التقارير', 'دولار بيع', 'سعودي بيع', 'مؤشر السلة'], ...fx.map(x => [x.date, x.count, x.usdAvg, x.sarAvg, x.basket])], widths: [14, 12, 14, 14, 16] },
         { name: '5_ملخص_الحملات', aoa: [['المديرية', 'الضبطيات', 'مجموع الوزن المتوفر (كجم)', 'مجموع الوزن المتوفر (طن)'], ...ADEN_8_DIRS.map(d => [d, snapshot.coverage.directorates.includes(d)?campS.byDir[d].count:null, campS.byDir[d]?.count?campS.byDir[d].kg:null, campS.byDir[d]?.kg!=null?Number((campS.byDir[d].kg/1000).toFixed(3)):null])], widths: [18, 12, 14, 14] },
         { name: '6_سجل_المخالفات', aoa: [['التاريخ', 'المديرية', 'المنشأة', 'نوع المخالفة', 'الإجراء', 'الحالة المصرح بها','حالة المراجعة الداخلية'], ...snapshot.evidence.map(e => [e.visitDate, e.directorate, e.firm, e.type, e.proc, e.status,e.reviewState||'UNREVIEWED'])], widths: [12, 16, 22, 20, 20, 14,22] }
@@ -5940,11 +5967,11 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       const perf = computeDirectoratesPerformance(snapshot.reports,snapshot.evidence);
       const disp = snapshot.prices.filter(x=>x.uniqueDirCount>=2&&x.spread>0).sort((a,b)=>b.spreadPct-a.spreadPct||String(a.id).localeCompare(String(b.id))).slice(0,10);
       return buildOverviewDocBody(withCharts,snapshot) + `
-        <h3>ثالثاً: تقييم أداء المديريات الثمان</h3>
+        <h3>رابعاً: تقييم أداء المديريات الثمان</h3>
         <table class="rep"><tr><th>المديرية</th><th>التقارير</th><th>المنشآت</th><th>الغاز</th><th>المخالفات</th><th>الإجراءات</th><th>معالجة الأدلة المؤهلة المراجعة</th></tr>
         ${perf.map(p => `<tr><td><strong>${escHtml(p.dir)}</strong></td><td>${fmtNum(p.reports)}</td><td>${fmtNum(p.firms)}</td><td>${fmtNum(p.gas)}</td><td>${fmtNum(p.viols)}</td><td>${fmtNum(p.acts)}</td><td><strong>${p.actionRate===null?"غير قابل للاحتساب":fmtNum(p.actionRate,2)+"% ("+p.review.resolved+"/"+p.review.eligible+")"}</strong></td></tr>`).join('')}</table>
         <!-- الرسم العام للتفاوت لا يدرج هنا لأنه قد يختلف عن نطاق لقطة لوحة القيادة -->
-        <h3>رابعاً: أبرز السلع المتفاوتة سعرياً</h3>
+        <h3>خامساً: أبرز السلع المتفاوتة سعرياً</h3>
         <table class="rep"><tr><th>السلعة</th><th>العبوة</th><th>أدنى سعر</th><th>أعلى سعر</th><th>الفارق</th><th>النسبة %</th></tr>
         ${disp.map(x => `<tr><td><strong>${escHtml(x.name)}</strong></td><td>${escHtml(x.unit)}</td><td>${fmtNum(x.min)} (${escHtml(x.minDir)})</td><td>${fmtNum(x.max)} (${escHtml(x.maxDir)})</td><td>${fmtNum(x.spread)}</td><td><strong>${fmtNum(x.spreadPct,2)}%</strong></td></tr>`).join('') || '<tr><td colspan="6">لا توجد تفاوتات مسجلة</td></tr>'}</table>`;
     }
@@ -5954,13 +5981,13 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       const snapshot=v54SelectedSnapshot([original],'archive selection');const r=snapshot.reports[0];if(!r)return;
       saveStyledWorkbook([
         { name: 'ملخص_التقرير', aoa: [['البيان', 'القيمة'], ['المديرية', r.directorate], ['التاريخ', fmtDateDMY(r.visitDate)], ['مناطق النزول', r.visitAreas || '-'], ['مقدمة النزول اليومي', r.visitIntro || '-'], ['المنشآت', MoitAnalytics.metric(r,'firmsCovered').value], ['الغاز', MoitAnalytics.metric(r,'gasTotal').value], ['المخالفات', MoitAnalytics.metric(r,'violTotal').value], ['الإجراءات', MoitAnalytics.metric(r,'actTotal').value], ['دولار بيع', MoitAnalytics.metric(r,'usdSell').value], ['سعودي بيع', MoitAnalytics.metric(r,'sarSell').value], ['الوضع التمويني', r.supplyStatus], ['رئيس الفريق', r.inspectorName], ['مدير المكتب بالمديرية', r.directorName || '-'], ['الملاحظات', r.notes]], widths: [24, 52] },
-        { name: 'أسعار_السلع_89', aoa: [['#', 'المجموعة', 'السلعة', 'العبوة', 'السعر'], ...ALL_ITEMS.map((it, i) => [i + 1, it.groupLabel, it.name, it.unit, MoitAnalytics.price(r,it.id,isOutlierExcluded).value])], widths: [6, 18, 22, 13, 14] },
+        { name: 'أسعار_السلع_'+ALL_ITEMS.length, aoa: [['#','المجموعة','السلعة','العبوة','السعر','حالة الرصد','معرف الصنف'],...snapshot.prices.map((p,n)=>[n+1,p.groupLabel,p.name,p.unit,p.avg,v549ReadingStatus(p),p.id])], widths: [6,18,22,13,14,14,12] },
         ...(Array.isArray(r.gasRows) && r.gasRows.length ? [{ name: 'كشف_الغاز_والوكلاء', aoa: [['#', 'اسم المسوق / الوكيل', 'العنوان', 'الجوال', 'الكمية', 'الحالة', 'الملاحظات'], ...r.gasRows.map((g, i) => [i + 1, g.agent || '-', g.loc || '-', g.phone || '-', MoitAnalytics.number(g.qty,{integer:true}).value, g.status || 'صرف طبيعي', g.notes || '-'])], widths: [6, 26, 28, 14, 10, 16, 26] }] : [])
       ].map(sh=>({...sh,snapshotId:snapshot.snapshotId})), `تقرير_${r.directorate}_${r.visitDate || todayIso()}.xlsx`);
     }
 
     function buildSingleReportHtml(r) {
-      const prHtml = ALL_ITEMS.map((it, i) => { const v = MoitAnalytics.price(r,it.id,isOutlierExcluded).value; return v ? `<tr><td>${i + 1}</td><td>${escHtml(it.groupLabel)}</td><td><strong>${escHtml(it.name)}</strong></td><td>${escHtml(it.unit)}</td><td style="color:#047857;font-weight:900;">${fmtNum(v)} ر.ي</td></tr>` : ''; }).filter(Boolean).join('');
+      const snapshot=v54SelectedSnapshot([r],'archive selection');
       return `
         ${buildKpiCardsRow([
           { label: 'المنشآت المستهدفة', value: fmtNum(MoitAnalytics.metric(r,'firmsCovered').value), tone: 'emerald' },
@@ -5972,8 +5999,8 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
           <strong>الوضع التمويني:</strong> <span class="pdf-pill ok">${escHtml(r.supplyStatus)}</span> &nbsp;|&nbsp; <strong>رئيس الفريق:</strong> ${escHtml(r.inspectorName)} &nbsp;|&nbsp; <strong>مدير المكتب بالمديرية:</strong> ${escHtml(r.directorName || '-')}<br/>
           ${r.visitAreas ? `<strong>مناطق النزول:</strong> ${escHtml(r.visitAreas)}<br/>` : ''}${r.visitIntro ? `<strong>مقدمة النزول اليومي:</strong> ${escHtml(r.visitIntro)}<br/>` : ''}<strong>ملاحظات وتوصيات الميدان:</strong> ${escHtml(r.notes || 'لا توجد ملاحظات مسجلة')}
         </div>
-        <div class="pdf-sec-title"><span class="pdf-sec-num">01</span><span>جدول الأسعار المرصودة في التقرير</span></div>
-        <table class="rep"><tr><th>#</th><th>المجموعة</th><th>السلعة</th><th>العبوة</th><th>السعر</th></tr>${prHtml || '<tr><td colspan="5">لا توجد أسعار مسجلة في هذا التقرير</td></tr>'}</table>
+        <div class="pdf-sec-title"><span class="pdf-sec-num">01</span><span>جدول أسعار السلع الشامل في التقرير</span></div>
+        ${v549CatalogHtml(snapshot)}
         ${Array.isArray(r.gasRows) && r.gasRows.length ? `
         <div class="pdf-sec-title" style="margin-top:12px;"><span class="pdf-sec-num">02</span><span>كشف الإشراف على توزيع الغاز المنزلي${r.gasStation ? ' — المحطة: ' + escHtml(r.gasStation) : ''}</span></div>
         <table class="rep"><tr><th>#</th><th>اسم المسوق / الوكيل</th><th>العنوان</th><th>الجوال</th><th>الكمية</th><th>الحالة والملاحظات</th></tr>
@@ -5988,9 +6015,11 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
 
     function exportArchiveBulkExcel() {
       const list = getFilteredArchiveReports(); if (!list.length) { showToast('لا توجد تقارير لتصديرها', '⚠️'); return; }
+      const snapshot=v54SelectedSnapshot(list,'archive bulk');
       saveStyledWorkbook([
         { name: 'أرشيف_التقارير', aoa: [['#', 'المديرية', 'التاريخ', 'مناطق النزول', 'مقدمة النزول اليومي', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات', 'دولار', 'سعودي', 'الوضع', 'رئيس الفريق', 'الملاحظات'], ...list.map((r, i) => [i + 1, r.directorate, fmtDateDMY(r.visitDate), r.visitAreas || '-', r.visitIntro || '-', MoitAnalytics.metric(r,'firmsCovered').value, MoitAnalytics.metric(r,'gasTotal').value, MoitAnalytics.metric(r,'violTotal').value, MoitAnalytics.metric(r,'actTotal').value, MoitAnalytics.metric(r,'usdSell').value, MoitAnalytics.metric(r,'sarSell').value, r.supplyStatus, r.inspectorName, r.notes]), ['', 'الإجمالي العام', `${list.length} تقرير`, 'العاصمة عدن', '', MoitAnalytics.aggregate(list,'firmsCovered').value, MoitAnalytics.aggregate(list,'gasTotal').value, MoitAnalytics.aggregate(list,'violTotal').value, MoitAnalytics.aggregate(list,'actTotal').value, '-', '-', 'عدن', '', '']], widths: [6, 18, 13, 24, 34, 10, 10, 10, 10, 11, 11, 13, 18, 28] },
         { name: 'مصفوفة_الأسعار', aoa: [['المديرية', 'التاريخ', ...ALL_ITEMS.map(it => `${it.name} (${it.unit})`)], ...list.map(r => [r.directorate, fmtDateDMY(r.visitDate), ...ALL_ITEMS.map(it => MoitAnalytics.price(r,it.id,isOutlierExcluded).value)])], widths: [18, 12, ...ALL_ITEMS.map(() => 14)] }
+        ,v549CatalogSheet(snapshot,'متوسطات_الأرشيف')
       ], `أرشيف_تقارير_عدن_${todayIso()}.xlsx`);
     }
 
@@ -6003,7 +6032,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         { label: 'إجمالي الغاز', value: fmtNum(sG), tone: 'amber' },
         { label: 'المخالفات / الإجراءات', value: `${fmtNum(sV)} / ${fmtNum(sA)}`, tone: 'rose' }
       ])}${buildSecTitle('01', `سجل التقارير المرسلة (${fmtNum(list.length)} تقرير)`)}<table class="rep"><tr><th>#</th><th>المديرية</th><th>التاريخ</th><th>المنشآت</th><th>الغاز</th><th>المخالفات</th><th>الإجراءات</th><th>الصرف</th><th>رئيس الفريق</th></tr>${list.map((r, i) => `<tr><td>${i + 1}</td><td><strong>${escHtml(r.directorate)}</strong></td><td>${escHtml(fmtDateDMY(r.visitDate))}</td><td>${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'violTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'usdSell').value)} / ${fmtNum(MoitAnalytics.metric(r,'sarSell').value)}</td><td>${escHtml(r.inspectorName)}</td></tr>`).join('')}<tr class="total-row"><td colspan="3">الإجمالي العام</td><td>${fmtNum(sF)}</td><td>${fmtNum(sG)}</td><td>${fmtNum(sV)}</td><td>${fmtNum(sA)}</td><td colspan="2">العاصمة عدن</td></tr></table>`;
-      downloadWordDoc('أرشيف تقارير النزول الميداني — العاصمة عدن', `عدد التقارير المشمولة: ${fmtNum(list.length)}`, body, `أرشيف_تقارير_عدن_${todayIso()}.doc`);
+      downloadWordDoc('أرشيف تقارير النزول الميداني — العاصمة عدن', `عدد التقارير المشمولة: ${fmtNum(list.length)}`, body+buildSecTitle('02','متوسطات أسعار الكتالوج في الأرشيف المحدد')+v549CatalogHtml(v54SelectedSnapshot(list,'archive bulk')), `أرشيف_تقارير_عدن_${todayIso()}.doc`);
     }
 
     function buildComparatorDocBody(d, withChart = false) {
@@ -6030,12 +6059,12 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
     function exportComparatorExcel() {
       const d = computeComparatorData();if(d.invalid||!d.validPoints.length){showToast('لا تتوفر مقارنة صالحة للتصدير','⚠️');return;}
       let aoa = [];
-      if (d.mode === 'matrix') aoa = [['المديرية', ...(d.rows[0]?.dates || []), 'المتوسط'], ...d.rows.map(r => [r.label, ...r.dates.map(dt => r.valsByDate[dt] || '-'), r.avg || '-'])];
-      else if (d.mode === 'two_dates') aoa = [['المديرية', d.ds1Label, d.ds2Label, 'الفرق', 'التغير %'], ...d.rows.map(r => [r.label, r.p1 || '-', r.p2 || '-', (r.p1 && r.p2) ? r.diff : '-', (r.p1 && r.p2) ? r.pct + '%' : '-'])];
-      else if (d.mode === 'two_dirs') aoa = [['التاريخ', d.ds1Label, d.ds2Label, 'الفارق'], ...d.rows.map(r => [r.date, r.p1 || '-', r.p2 || '-', (r.p1 && r.p2) ? r.diff : '-'])];
-      else if (d.mode === 'date_range') aoa = [['المديرية', 'القراءات', 'أدنى سعر', 'أعلى سعر', 'المتوسط', 'التفاوت'], ...d.rows.map(r => [r.label, r.count, r.min || '-', r.max || '-', r.avg || '-', r.spread ?? '-'])];
-      else aoa = [[d.mode === 'by_date' ? 'المديرية' : 'التاريخ', 'السعر (ر.ي)', 'التاريخ'], ...d.rows.map(r => [r.label, r.price || '-', r.date])];
-      saveStyledWorkbook([{ name: 'مقارنة_السلعة', aoa, widths: aoa[0].map(() => 15) }], `مقارنة_${d.item.name}_${todayIso()}.xlsx`);
+      if (d.mode === 'matrix') aoa = [['المديرية', ...(d.rows[0]?.dates || []), 'المتوسط'], ...d.rows.map(r => [r.label, ...r.dates.map(dt => r.valsByDate[dt] ?? null), r.avg ?? null])];
+      else if (d.mode === 'two_dates') aoa = [['المديرية', d.ds1Label, d.ds2Label, 'الفرق', 'التغير %'], ...d.rows.map(r => [r.label, r.p1 ?? null, r.p2 ?? null, r.diff ?? null, r.pct ?? null])];
+      else if (d.mode === 'two_dirs') aoa = [['التاريخ', d.ds1Label, d.ds2Label, 'الفارق'], ...d.rows.map(r => [r.date, r.p1 ?? null, r.p2 ?? null, r.diff ?? null])];
+      else if (d.mode === 'date_range') aoa = [['المديرية', 'القراءات', 'أدنى سعر', 'أعلى سعر', 'المتوسط', 'التفاوت'], ...d.rows.map(r => [r.label, r.count, r.min ?? null, r.max ?? null, r.avg ?? null, r.spread ?? null])];
+      else aoa = [[d.mode === 'by_date' ? 'المديرية' : 'التاريخ', 'السعر (ر.ي)', 'التاريخ'], ...d.rows.map(r => [r.label, r.price ?? null, r.date])];
+      saveStyledWorkbook([{name:'نطاق_المقارنة',aoa:[['الصنف','العبوة','المعرف','النطاق'],[d.item.name,d.item.unit,d.item.id,d.subtitle]],widths:[22,16,12,55]},{ name: 'مقارنة_السلعة', aoa, widths: aoa[0].map(() => 15) }], `مقارنة_${d.item.name}_${todayIso()}.xlsx`);
     }
 
     function buildCampaignDocBody(withChart = false) {
@@ -6122,6 +6151,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
 
     // ==================== INITIALIZATION ====================
     window.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('[data-active-catalog-count]').forEach(el=>{el.textContent=el.textContent.replace('89',String(ALL_ITEMS.length));});
       const catOptions = `<option value="all">جميع المجموعات (${ALL_ITEMS.length})</option>` + COMMODITY_GROUPS.map(g => `<option value="${g.key}">${g.label} (${g.items.length})</option>`).join('');
       document.getElementById('ovPriceCatFilter').innerHTML = catOptions;
       document.getElementById('cmpCategorySelect').innerHTML = catOptions;
@@ -6230,7 +6260,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
             ['نص التقرير الشامل المدمج', narr]
           ], widths: [26, 78] },
           { name: 'ملخص_المديريات_والمناطق', aoa: [['المديرية', 'التقارير', 'مناطق النزول', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات'], ...d.byDir.map(x => [x.dir, x.count, x.areas.join('، ') || '-', x.firms, x.gas, x.viols, x.acts]), ['الإجمالي العام', d.reps.length, 'العاصمة عدن', d.totFirms, d.totGas, d.totViols, d.totActs]], widths: [18, 10, 36, 12, 12, 12, 12] },
-          { name: 'متوسط_أسعار_الفترة', aoa: [['#', 'المجموعة', 'السلعة', 'العبوة', 'أدنى سعر', 'أعلى سعر', 'متوسط العاصمة'], ...d.prices.map((p, i) => [i + 1, p.groupLabel, p.name, p.unit, p.min, p.max, p.avg])], widths: [6, 18, 22, 12, 12, 12, 14] }
+          v549CatalogSheet(d.snapshot,'متوسط_أسعار_الفترة')
         ], `بيانات_التقرير_الشامل_عدن_${todayIso()}.xlsx`);
       });
       document.getElementById('mergedCopyWaBtn')?.addEventListener('click', () => {
@@ -7168,7 +7198,7 @@ ${txt}`;
       let input=rep;if(metric==='evidence')input=evidence.filter(r=>filtered(r));if(metric==='recalls'||metric==='recallKg')input=recalls.filter(r=>filtered(r,'date'));
       const dateKey=metric.startsWith('recall')?'date':'visitDate';const isAvg=metric==='price'||/^(usd|sar)/.test(metric);
       const missingKey=({violTotal:'violationsTotal',actTotal:'actionsTotal'})[field]||field;
-      const obs=input.map(r=>{let value;if(metric==='reports'||metric==='evidence'||metric==='recalls')value=1;else if(metric==='price'){value=toNumStrict(r.prices?.[cat.id],{nonNegative:true}).value;if(value!==null&&value<=0)value=null;if(typeof isOutlierExcluded==='function'&&isOutlierExcluded(r.directorate,r.visitDate,cat.id))value=null;}else if(metric==='recallKg'){value=MoitAnalytics.recallWeight(r);}else value=MoitAnalytics.metric(r,field).value;if(isAvg&&value===0)value=null;return {r,value};});
+      const obs=input.map(r=>{let value;if(metric==='reports'||metric==='evidence'||metric==='recalls')value=1;else if(metric==='price'){value=MoitAnalytics.price(r,cat.id,typeof isOutlierExcluded==='function'?isOutlierExcluded:undefined).value;}else if(metric==='recallKg'){value=MoitAnalytics.recallWeight(r);}else value=MoitAnalytics.metric(r,field).value;if(isAvg&&value===0)value=null;return {r,value};});
       function calc(a){const valid=a.filter(x=>x.value!==null);if(!valid.length)return {n:a.length,known:0,value:null};let value;if(isAvg){const groups=new Map();valid.forEach(x=>{let g=groups.get(x.r.directorate)||[];g.push(x.value);groups.set(x.r.directorate,g);});const means=[...groups.values()].map(g=>g.reduce((a,b)=>a+b,0)/g.length);value=means.reduce((a,b)=>a+b,0)/means.length;}else value=valid.reduce((s,x)=>s+x.value,0);return {n:a.length,known:valid.length,value};}
       const total=calc(obs),format=x=>x===null?'غير متوفر':x.toLocaleString('en-US',{maximumFractionDigits:4});const groups=new Map();obs.forEach(x=>{const k=by==='directorate'?x.r.directorate:by==='date'?x.r[dateKey]:'النطاق';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
       const tableRows=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,a])=>{const z=calc(a);return [k,format(z.value),String(z.known),String(z.n-z.known)];});
@@ -8120,7 +8150,7 @@ ${txt}`;
             <td class="p-2 text-center font-extrabold ${cls}">${r.diff > 0 ? '+' : ''}${fmtNum(r.diff)}</td>
             <td class="p-2 text-center font-extrabold ${cls}">${r.pct > 0 ? '+' : ''}${r.pct}%</td>
           </tr>`;
-      }).join('') : '<tr><td colspan="8" class="p-4 text-center text-slate-400 font-bold">لا توجد أسعار مرصودة في التقارير بعد — بمجرد رفع أول تقرير ميداني ستُحسب الأسعار العادلة للـ 89 صنفاً تلقائياً.</td></tr>';
+      }).join('') : `<tr><td colspan="8" class="p-4 text-center text-slate-400 font-bold">لا توجد أسعار مرصودة في التقارير بعد — تُحسب الأسعار العادلة للأصناف المرصودة من أصل ${ALL_ITEMS.length} صنفاً.</td></tr>`;
     }
 
     window.addEventListener('DOMContentLoaded', () => {

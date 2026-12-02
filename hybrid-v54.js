@@ -31,19 +31,56 @@ function relativeRange(q,clock){const t=clock.today;const n=q.match(/(?:اخر|�
 function questionDates(q,clock){const iso=[...q.matchAll(/\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/g)].map(m=>`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`);const dmy=[...q.matchAll(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/g)].map(m=>`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`);const months=['يناير','فبراير','مارس','ابريل','مايو','يونيو','يوليو','اغسطس','سبتمبر','اكتوبر','نوفمبر','ديسمبر'];const named=[...q.matchAll(new RegExp('(\\d{1,2})\\s+('+months.join('|')+')\\s+(\\d{4})','g'))].map(m=>`${m[3]}-${String(months.indexOf(m[2])+1).padStart(2,'0')}-${m[1].padStart(2,'0')}`);const rel=relativeRange(q,clock);if(rel.length){if(iso.length||dmy.length||named.length)throw Error('حدد فترة صريحة أو نسبية دون خلط');return rel;}const dates=uniq([...iso,...dmy,...named,...(/(?:^|\s)(?:اليوم|واليوم)(?:\s|$|[؟،.])/.test(q)?[clock.today]:[]),...(/(?:^|\s)(?:امس|بالامس|وامس)(?:\s|$|[؟،.])/.test(q)?[clock.yesterday]:[])]);if(dates.some(d=>!A.validDate(d)))throw Error('تاريخ السؤال غير صالح');if(dates.length>2)throw Error('حدد فترة واحدة أو تاريخين للمقارنة');return dates;}
 const ITEM_ALIASES={vm1:['بطاط','بطاطس','بطاطا'],vm2:['طماط','طماطم','بندوره','بندورة'],vm3:['بصل','بص','البص'],p3:['دجاج ملكي','دجاجه ملكي','دجاج حي ملكي'],p4:['دجاج سوبر','دجاجه سوبر','دجاج حي سوبر'],p5:['دجاج فوق الملكي','فوق الملكي'],fa2:['ثمد صغير'],fa1:['ثمد كبير']};
 function namesFor(i){return [i.name,...(ITEM_ALIASES[i.id]||[])];}
-function unitText(s){return normalize(s).replace(/٫/g,'.').replace(/لتر\s+ونصف(?=\s|$|[؟،.)])/g,'1.5 لتر').replace(/(\d+(?:\.\d+)?)\s*(?:l|لتر)(?=\s|$|[؟،.)])/g,'$1 لتر').replace(/(\d+(?:\.\d+)?)\s*(?:kg|ك)(?=\s|$|[؟،.)])/g,'$1 كجم').replace(/(?:كيلو جرام|كيلوغرام|كيلو|كغ|كجم|كج)(?=\s|$|[؟،.)])/g,'كجم').replace(/(?:غرام|جرام|غم)(?=\s|$|[؟،.)])/g,'جرام');}
-function itemMatches(q,catalog){
- const uq=unitText(q);let found=catalog.filter(i=>namesFor(i).some(a=>tokenPhrase(q,a)));
- if(!/(?:سعر|بكم|كم وصل|كم قيمه|اغلى|ارخص)/.test(q))found=found.filter(i=>i.id!=='vm3'||!tokenPhrase(q,'بص')||tokenPhrase(q,'بصل'));
- const explicit=found.filter(i=>namesFor(i).some(n=>tokenPhrase(uq,unitText(n+' '+i.unit))||tokenPhrase(uq,unitText(i.unit+' '+n))));
- if(explicit.length)found=found.filter(i=>explicit.includes(i)||!explicit.some(j=>words(j.name).map(bare).join(' ')===words(i.name).map(bare).join(' ')));
- if(found.some(i=>i.id==='p5')&&tokenPhrase(q,'فوق الملكي')&&!tokenPhrase(q,'دجاج ملكي'))found=found.filter(i=>i.id!=='p3');
- return found;
+function unitText(s){return normalize(s).replace(/٫/g,'.').replace(/لتر\s+ونصف(?=\s|$|[؟،.)])/g,'1.5 لتر').replace(/(\d+(?:\.\d+)?)\s*(?:l|لتر)(?=\s|$|[؟،.)])/g,'$1 لتر').replace(/(\d+(?:\.\d+)?)\s*(?:kg|ك)(?=\s|$|[؟،.)])/g,'$1 كجم').replace(/(?:كيلو جرام|كيلوغرام|ك جرام|كيلو|كغ|كجم|كج)(?=\s|$|[؟،.)])/g,'كجم').replace(/(?<!\p{L})(?:غرام|جرام|غم|جم|g)(?=\s|$|[؟،.)])/gu,'جرام');}
+// Exact package identity, preserving decimals; mass in grams, volume in millilitres.
+function packKey(s){
+ const t=unitText(s).trim();if(t==='حبه')return 'u:piece:1';
+ const m=t.match(/^(-?\d+(?:\.\d+)?)\s*(كجم|جرام|لتر|حبه)$/u);if(!m)return null;
+ const n=Number(m[1])*(m[2]==='كجم'||m[2]==='لتر'?1000:1);
+ if(!Number.isSafeInteger(n)||n<=0)return 'u:invalid';
+ return 'u:'+({كجم:'mass',جرام:'mass',لتر:'volume',حبه:'piece'}[m[2]])+':'+n;
+}
+function packTokens(s){
+ const q=unitText(s).replace(/(?<![\d.-])(\d+(?:\.\d+)?)\s*و\s*(\d+(?:\.\d+)?)\s*(كجم|جرام|لتر|حبه)(?![\p{L}\p{N}])/gu,'$1 $3 و $2 $3');
+ return (q.match(/-?\d+(?:\.\d+)?\s*(?:كجم|جرام|لتر|حبه)(?![\p{L}\p{N}])|[\p{L}]+|-?\d+(?:\.\d+)?/gu)||[]).map(t=>packKey(t)||bare(t));
+}
+const PACK_CATEGORY={o:'زيت',r:'ارز',s:'سكر',m:'حليب'};
+function resolveItemPacks(q,catalog){
+ const tokens=packTokens(q),mentions=new Map(),unitPositions=tokens.map((t,n)=>t.startsWith('u:')?n:-1).filter(n=>n>=0),used=new Set(),selected=new Map(),ambiguous=new Map();
+ const bad=()=>({items:[],ambiguous:[],issue:'حدد عبوة الصنف: الوحدة أو الكمية المطلوبة لا تطابق العبوة المسجلة، أو تعذر ربط جميع العبوات بأسمائها.'});
+ for(const item of catalog){
+  if(item.id==='vm3'&&!/(?:سعر|بكم|كم وصل|كم قيمه|اغلى|ارخص)/.test(q)&&tokenPhrase(q,'بص')&&!tokenPhrase(q,'بصل'))continue;
+  for(const name of namesFor(item)){const target=words(name).map(bare);if(!target.length)continue;
+   for(let n=0;n<=tokens.length-target.length;n++){if(!target.every((t,j)=>t===tokens[n+j]||j===0&&tokens[n+j]==='و'+t))continue;
+    const end=n+target.length,k=n+':'+end;if(!mentions.has(k))mentions.set(k,{start:n,end,items:new Map()});mentions.get(k).items.set(item.id,item);
+   }
+  }
+ }
+ const spans=[...mentions.values()].filter(m=>![...mentions.values()].some(z=>z.start<=m.start&&z.end>=m.end&&(z.start<m.start||z.end>m.end))).sort((a,b)=>a.start-b.start);
+ if(!spans.length)return {items:[],ambiguous:[],issue:null};
+ const prefixes=Object.values(PACK_CATEGORY);
+ for(const span of spans){
+  let candidates=[...span.items.values()],before=span.start-1,after=span.end;
+  const pre=tokens[before]?.replace(/^و(?=.{3})/,'');
+  if(prefixes.includes(pre)){candidates=candidates.filter(i=>PACK_CATEGORY[i.id[0]]===pre);before--;}
+  if(!candidates.length)return bad();
+  const indices=[];
+  if(tokens[after]?.startsWith('u:')){
+   indices.push(after++);
+   while(['و','مقابل','مع'].includes(tokens[after])&&tokens[after+1]?.startsWith('u:')){indices.push(after+1);after+=2;}
+  }else if(tokens[before]?.startsWith('u:')&&!used.has(before))indices.push(before);
+  if(indices.length){
+   for(const n of indices){if(used.has(n))return bad();used.add(n);const matched=candidates.filter(i=>packKey(i.unit)===tokens[n]);if(!matched.length)return bad();if(matched.length>1)matched.forEach(i=>ambiguous.set(i.id,i));else selected.set(matched[0].id,matched[0]);}
+  }else if(candidates.length===1)selected.set(candidates[0].id,candidates[0]);else candidates.forEach(i=>ambiguous.set(i.id,i));
+ }
+ if(unitPositions.some(n=>!used.has(n)))return bad();
+ if(selected.size>12)return {items:[],ambiguous:[],issue:'حدد عبوة الصنف: الحد الأقصى 12 صنفاً في الاستعلام الواحد.'};
+ return {items:[...selected.values()],ambiguous:[...ambiguous.values()],issue:null};
 }
 function editDistance(a,b){let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=next;}return prev[b.length];}
 // Only a unique one-edit match on a complete name, with explicit price intent.
-// No fuzzy correction for short brand names, multi-package families or numeric units.
-function fuzzyItem(q,catalog){const subject=q.split(/\s+(?:في|بتاريخ|خلال|من تاريخ|اليوم|امس|هذا الاسبوع|الشهر الماضي)(?=\s|[؟،.]|$)/u)[0];const tokens=words(subject).map(bare).filter(w=>/^\p{L}{4,}$/u.test(w)&&!['سعر','اسعار','كم','بكم','اليوم','امس','قيمه','وصل','ارخص','اغلى','مديريه'].includes(w));const found=[];for(const i of catalog){const matches=namesFor(i).map(a=>words(a).map(bare)).filter(a=>a.length===1&&(a[0].length>=4||i.id==='vm3'&&a[0]==='بصل')).some(a=>tokens.some(t=>editDistance(t,a[0])===1));if(matches)found.push(i);}return found.length===1?found[0]:null;}
+// An exact package can narrow a fuzzy name; never fuzz numbers or short names.
+function fuzzyItem(q,catalog){const subject=q.split(/\s+(?:في|بتاريخ|خلال|من تاريخ|اليوم|امس|هذا الاسبوع|الشهر الماضي)(?=\s|[؟،.]|$)/u)[0];const tokens=words(subject).map(bare).filter(w=>/^\p{L}{4,}$/u.test(w)&&!['سعر','اسعار','كم','بكم','اليوم','امس','قيمه','وصل','ارخص','اغلى','مديريه'].includes(w));const found=[],units=packTokens(q).filter(t=>t.startsWith('u:')),categories=packTokens(q).filter(t=>Object.values(PACK_CATEGORY).includes(t));for(const i of catalog){if(units.length&&(units.length>1||!units.every(t=>t===packKey(i.unit)))||categories.length&&!categories.includes(PACK_CATEGORY[i.id[0]]))continue;const matches=namesFor(i).map(a=>words(a).map(bare)).filter(a=>a.length===1&&(a[0].length>=4||i.id==='vm3'&&a[0]==='بصل')).some(a=>tokens.some(t=>editDistance(t,a[0])===1));if(matches)found.push(i);}return found.length===1?found[0]:null;}
 function negativeTopics(q){const m=q.match(/\s+(?:وليس(?:\s+عن)?|مش|مو|بدون|من دون|ولا اريد(?:\s+معرفه)?|ولا تذكر)\s+(.+)$/u);if(!m)return q;const tail=m[1],scope=tail.match(/\s+(?:في|بتاريخ|يوم|خلال|من تاريخ|اليوم|امس|هذا الاسبوع|الشهر الماضي)(?:\s|[؟،.]|$).*/u);return (q.slice(0,m.index)+(scope?scope[0]:'' )).trim();}
 function forbiddenQuestion(q){return sensitiveText(q)||/(?:^|\s)(?:احذف|امسح|عدل|غير|حدث|نفذ|شغل|انشئ|اضف)\s+(?:ال)?(?:تقارير|تقرير|بيانات|اسعار|سعر|كود|سكربت|جدول|قاعده|مخالفات)(?:\s|$)/u.test(normalize(q))||/https?:\/\/|www\./i.test(q);}
 function priceOperation(q){if(/(?:اعلي|اغلي|اكبر)\s+(?:سعر|قيمه)|اغلي\s|(?:ارخص|اقل|ادني)\s+(?:سعر|قيمه)|ارخص\s/.test(q))return /ارخص|اقل|ادني/.test(q)?'min':'max';if(/(?:اخر|احدث)\s+(?:سعر|رصد)|سعر.*(?:اخر|احدث) رصد/.test(q))return 'latest';return null;}
@@ -107,7 +144,7 @@ function advancedPlan(question,env){
  const deny=message=>({schemaVersion:1,intents:[],unsupportedParts:[message]});
  if(forbiddenQuestion(q))return deny('طلب أسرار أو تعليمات تشغيل غير مصرح بها');
  if(/(?:وليس|مش|مو|لا تحسب|لا تذكر|باستثناء|ما عدا|عدا)\s/.test(q))return deny('حدد العملية المطلوبة في هذا التحليل المتقدم دون نفي أو استثناء غير محسوم.');
- if(marketCue&&!basketCue&&!periodCue&&!fieldCue&&!agentCue){try{const common=advancedScope(q,env),items=itemMatches(q,env.catalog);if(items.some(i=>items.some(j=>j.id!==i.id&&normalize(j.name)===normalize(i.name))))throw Error('حدد عبوة الصنف المطلوب للمراجعة.');const intents=[{id:'q1',type:'marketReview',itemIds:items.map(x=>x.id),...common}];const limitations=[];if(/اكثر.*نشاط|نشاط.*مديري/.test(q)){intents.push({id:'q2',type:'performance',...common});limitations.push('حدد معيار الأكثر نشاطاً (الزيارات أو المخالفات أو الإجراءات)؛ لا توجد درجة نشاط مركبة معتمدة.');}if(!intents[0].itemIds.length&&/اكبر تفاوت|اعلي تفاوت|اكثر تفاوت/.test(q))intents.push({id:'q'+(intents.length+1),type:'rank',limit:5,...common});return {schemaVersion:1,intents,unsupportedParts:limitations};}catch(e){return deny(e.message);}}
+ if(marketCue&&!basketCue&&!periodCue&&!fieldCue&&!agentCue){try{const common=advancedScope(q,env),resolved=resolveItemPacks(q,env.catalog),items=resolved.items;if(resolved.issue||resolved.ambiguous.length)throw Error(resolved.issue||'حدد عبوة الصنف المطلوب للمراجعة.');const intents=[{id:'q1',type:'marketReview',itemIds:items.map(x=>x.id),...common}];const limitations=[];if(/اكثر.*نشاط|نشاط.*مديري/.test(q)){intents.push({id:'q2',type:'performance',...common});limitations.push('حدد معيار الأكثر نشاطاً (الزيارات أو المخالفات أو الإجراءات)؛ لا توجد درجة نشاط مركبة معتمدة.');}if(!intents[0].itemIds.length&&/اكبر تفاوت|اعلي تفاوت|اكثر تفاوت/.test(q))intents.push({id:'q'+(intents.length+1),type:'rank',limit:5,...common});return {schemaVersion:1,intents,unsupportedParts:limitations};}catch(e){return deny(e.message);}}
  if([basketCue,periodCue,evidenceCue,activityCue,fieldCue,agentCue].filter(Boolean).length>1)return deny('حدد كل طلب تحليلي في جملة مستقلة بعلامة استفهام أو فاصلة منقوطة.');
  try{
   if(periodCue){
@@ -115,7 +152,7 @@ function advancedPlan(question,env){
    if(![2,4].includes(matches.length))throw Error('حدد تاريخين أو أربعة تواريخ صريحة للمقارنة بين فترتين.');
    const periods=matches.length===2?[{from:matches[0],to:matches[0]},{from:matches[1],to:matches[1]}]:[{from:matches[0],to:matches[1]},{from:matches[2],to:matches[3]}];
    const err=A.validatePeriods(periods[0].from,periods[0].to,periods[1].from,periods[1].to);if(err)throw Error(err);
-   const matchedItems=itemMatches(q,env.catalog),ids=matchedItems.map(x=>x.id),metrics=[];const explicitUnits=[...unitText(q).matchAll(/(?:^|\s)(\d+(?:\.\d+)?)\s*(كجم|جرام|لتر|حبه)(?=\s|[؟،.)]|$)/gu)];if(matchedItems.length===1&&explicitUnits.length&&explicitUnits.some(m=>!tokenPhrase(unitText(matchedItems[0].unit),m[1]+' '+m[2])))throw Error('العبوة المطلوبة لا تطابق الصنف المسجل.');
+   const resolved=resolveItemPacks(q,env.catalog),ids=resolved.items.map(x=>x.id),metrics=[];if(resolved.issue||resolved.ambiguous.length)throw Error(resolved.issue||'حدد عبوة الصنف للمقارنة.');
    if(ids.length)metrics.push('price');if(/منشات مخالفه|منشاه مخالفه/.test(q))metrics.push('violatingFirms');else if(/مخالفات/.test(q))metrics.push('violations');if(/زيارات|منشات مستهدفه/.test(q))metrics.push('firms');if(/اجراءات/.test(q))metrics.push('actions');if(/دولار/.test(q))metrics.push(...(/بيع/.test(q)&&/شراء/.test(q)?['usdSell','usdBuy']:/شراء/.test(q)?['usdBuy']:['usdSell']));if(/سعودي/.test(q))metrics.push(...(/بيع/.test(q)&&/شراء/.test(q)?['sarSell','sarBuy']:/شراء/.test(q)?['sarBuy']:['sarSell']));if(/كميه الغاز|اجمالي الغاز/.test(q))metrics.push('gas');
    if(!metrics.length||ids.length>1||/سعر/.test(q)&&!ids.length&&!metrics.some(m=>/^(usd|sar)/.test(m)))throw Error('حدد مؤشراً أو صنفاً وعبوة محددة للمقارنة.');
    base={directorates:checkedGeography(q,env),from:periods.map(p=>p.from).sort()[0],to:periods.map(p=>p.to).sort().at(-1)};extra={metrics:uniq(metrics),itemIds:ids,periods};
@@ -214,7 +251,7 @@ function verifyBundle(plan,bundle,env){
  return true;
 }
 
-function localPlanCore(question,env,context=null){if(typeof question!=='string'||!question.trim()||question.length>MAX_QUESTION)throw Error('اكتب سؤالاً صالحاً ضمن الحد المسموح');const advanced=advancedPlan(question,env);if(advanced)return advanced;const full=normalize(question);const q=negativeTopics(full).replace(/\s+(?:وليس|وليس هو|مش|مو|وليس عن)\s+(?:ال)?(?:غاز|اسطوانات|بصل|طماط|طماطم|مخالفات)(?=\s|[؟،.!]|$)/g,'');const dates=questionDates(full,env.clock),dirs=namedDirs(q,env.dirs),items=itemMatches(q,env.catalog);const plan={schemaVersion:1,intents:[],unsupportedParts:[]};
+function localPlanCore(question,env,context=null){if(typeof question!=='string'||!question.trim()||question.length>MAX_QUESTION)throw Error('اكتب سؤالاً صالحاً ضمن الحد المسموح');const advanced=advancedPlan(question,env);if(advanced)return advanced;const full=normalize(question);const q=negativeTopics(full).replace(/\s+(?:وليس|وليس هو|مش|مو|وليس عن)\s+(?:ال)?(?:غاز|اسطوانات|بصل|طماط|طماطم|مخالفات)(?=\s|[؟،.!]|$)/g,'');const dates=questionDates(full,env.clock),dirs=namedDirs(q,env.dirs),resolved=resolveItemPacks(q,env.catalog),items=resolved.items;const plan={schemaVersion:1,intents:[],unsupportedParts:[]};
  if(forbiddenQuestion(full)){plan.unsupportedParts.push('طلب أسرار أو تعليمات تشغيل غير مصرح بها');return plan;}
  if(!dates.length&&/(?:قبل\s+(?:يومين|اسبوع|شهر|سنه)|(?:خلال|اخر)\s+(?:اسبوعين|شهرين|سنه)|نهايه الشهر|بدايه الشهر)/.test(q)){plan.unsupportedParts.push('حدد الفترة الزمنية بصيغة تاريخ أو عدد أيام؛ لم يمكن تثبيت النطاق المطلوب.');return plan;}
  const explicitDir=q.match(/(?:^|\s)في\s+مديريه\s+(.+?)(?:\s+(?:بتاريخ|اليوم|امس|خلال)|[؟،.;]|$)/u);
@@ -222,11 +259,10 @@ function localPlanCore(question,env,context=null){if(typeof question!=='string'|
  // An explicit location qualifier that is not identifiable must not broaden to all districts.
  const loc=q.match(/(?:^|\s)في\s+([^؟،؛.]+)(?:[؟،؛.]|$)/u);
  if(loc&&!dirs.length&&/سعر|بكم|كم وصل|عدد|اجمالي|حصيله|كم |مجموع/.test(q)&&!/^\d|^(?:كل|جميع|العاصمه|عدن|السوق|الاسواق|التقارير|تقرير|البيانات|النطاق|الفتره|هذا|هذه|الاسبوع|الشهر|اليوم|امس|الملاحظات|سجل|ملاحظات|مديريات|المديريات|المدينه|الارشيف|الزيارات|الميدان)(?:\s|$)/.test(loc[1])){plan.unsupportedParts.push('الموقع المذكور غير معروف ضمن نطاق المديريات؛ حدد المديرية بوضوح.');return plan;}
- const unitMention=[...unitText(q).matchAll(/(?:^|\s)(\d+(?:\.\d+)?)\s*(كجم|جرام|لتر|حبه)(?=\s|[؟،.)]|$)/gu)];
- if(items.length===1&&unitMention.length===1&&/(?:سعر|بكم|كم وصل|قيمه)/.test(q)&&!tokenPhrase(unitText(items[0].unit),unitMention[0][1]+' '+unitMention[0][2])){plan.unsupportedParts.push('حدد عبوة الصنف: الوحدة أو الكمية المطلوبة لا تطابق العبوة المسجلة ('+items[0].unit+')؛ حساب الكميات المخصصة يحتاج استعلاماً مستقلاً.');return plan;}
+ if(resolved.issue){plan.unsupportedParts.push(resolved.issue);return plan;}
  if(/(?:ابحث|فتش|دور|استخرج|ما ورد|ماذا ورد).*(?:ملاحظ|نص|تقارير|انشطه|مناطق النزول)/.test(q)||/(?:ملاحظ|نص).*(?:ابحث|فتش|دور)/.test(q)){const terms=searchTerms(q,env);if(terms.length)plan.intents.push({id:'q1',type:'searchText',directorates:dirs,from:dates.slice().sort()[0]||'',to:dates.slice().sort().at(-1)||'',terms});else plan.unsupportedParts.push('حدد كلمة أو موضوعًا للبحث في الملاحظات.');return plan;}
  const reportCount=/(?:عدد|اجمالي|مجموع)\s+(?:ال)?تقارير|كم\s+(?:تقرير|تقارير|وصلنا من تقارير)/.test(q)&&!/مديريه.*(?:ارسل|رفع)|اسماء المديريات/.test(q);const submission=!reportCount&&/(?:ارسل|ارسال|رسل|رفع|سلم|وردت|وارد|استلمنا|وصلت|تسليم)/.test(q)&&/(?:مديري|تقارير|تقرير|نشاط|من\s|منو|مين)/.test(q);const violatingFirm=/(?:منش[اأ]ت|منشاه|محلات|محل)\s+(?:ال)?مخالف/.test(q);const metric=[];if(violatingFirm)metric.push('violatingFirms');if(/مخالف/.test(q)&&(!violatingFirm||/عدد المخالفات|اجمالي المخالفات|والمخالفات/.test(q)))metric.push('violations');if(/اجراء/.test(q))metric.push('actions');if(/منشا|محلات|زيارات|تفتيش/.test(q)&&(!violatingFirm||/زيارات|تفتيش|المنشات المستهدفه/.test(q)))metric.push('firms');if(/غاز|اسطوان/.test(q))metric.push('gas');const gasAgentQuery=/وكلاء|وكلا|وكيل/.test(q);const gasMean=gasAgentQuery&&/متوسط/.test(q)&&/صرف|توزيع|كمي/.test(q);if(gasAgentQuery&&/فعال|نشط|مصروف|عامل/.test(q))metric.push('gasActive');if(gasAgentQuery&&/موق[فوف]+|متوقف/.test(q))metric.push('gasStopped');if(gasMean)metric.push('gasAverage');if(/مرات (?:ال)?صرف|عمليات (?:ال)?صرف/.test(q)&&(/غاز|اسطوان/.test(q)||gasAgentQuery))metric.push('gasDispatches');if(/تقارير|تقرير/.test(q)&&!submission)metric.push('reports');if(/دولار/.test(q))metric.push(/شراء/.test(q)&&!/بيع/.test(q)?'usdBuy':'usdSell');if(/سعودي/.test(q))metric.push(/شراء/.test(q)&&!/بيع/.test(q)?'sarBuy':'sarSell');if(/بيع/.test(q)&&/شراء/.test(q)){if(/دولار/.test(q))metric.push('usdBuy');if(/سعودي/.test(q))metric.push('sarBuy');}if(/ادله|محاضر/.test(q))metric.push('evidence');if(/ضبطي|حملات سحب/.test(q))metric.push('recalls');if(/وزن الضبط/.test(q))metric.push('recallKg');
- let itemIds=items.map(i=>i.id);const ambiguous=items.filter(i=>items.filter(j=>normalize(i.name)===normalize(j.name)).length>1);if(ambiguous.length){plan.unsupportedParts.push('حدد عبوة الصنف: '+ambiguous.map(i=>i.name+' '+i.unit).join('، '));itemIds=itemIds.filter(id=>!ambiguous.some(i=>i.id===id));}if(itemIds.length)metric.push('price');
+ let itemIds=items.map(i=>i.id);const ambiguous=resolved.ambiguous;if(ambiguous.length){plan.unsupportedParts.push('حدد عبوة الصنف: '+ambiguous.map(i=>i.name+' '+i.unit).join('، '));itemIds=itemIds.filter(id=>!ambiguous.some(i=>i.id===id));}if(itemIds.length)metric.push('price');
  const priceRequest=/(?:سعر|اسعار|بكم|قيمه)/.test(q);const fxRequest=metric.some(m=>/^(usd|sar)/.test(m));
  if(priceRequest&&metric.includes('gas')&&!/كمي[هة]|عدد (?:ال)?اسطوان|اجمالي (?:ال)?غاز|توزيع (?:ال)?غاز|وكلاء|عمليات (?:ال)?صرف/.test(q)&&!(/تفاوت|تلاعب|استقرار/.test(q)&&itemIds.length)){metric.splice(metric.indexOf('gas'),1);plan.unsupportedParts.push('سعر الغاز لا يساوي كمية الغاز؛ لا يوجد مؤشر سعر غاز مؤكد ضمن السجل الحالي.');if(!itemIds.length&&!fxRequest)return plan;}
  const priceCue=/(?:سعر|اسعار|بكم|كم وصل(?=\s|[؟،.]|$)|قيمه)/.test(q)&&!metric.some(m=>/^(usd|sar)/.test(m))&&!/غاز|اسطوان/.test(q);
@@ -307,7 +343,7 @@ function semanticRoute(question,env,context=null){
   const countCue=/(?:كم|عدد|حصيله|اجمالي|مجموع)/.test(q);const priceCue=/(?:سعر|بكم|كم وصل|قيمه|ارخص|اغلي)/.test(q);
   let candidate=null,evidence='';const hit=ANCHORS.filter(a=>a.terms.some(t=>tokenPhrase(q,t)));if(!hit.length&&/(?:^|\s)(?:عدد )?(?:ال)?تجاوزات(?=$|[؟،.]|\s+(?:في|بتاريخ|اليوم|امس|خلال))/.test(q))hit.push({metric:'violations',terms:['تجاوزات']});
   if(countCue&&!priceCue&&hit.length===1){candidate={...base,type:directorates.length>1||/حسب المديريات|لكل مديريه/.test(q)?'compare':'aggregate',metrics:[hit[0].metric],itemIds:[]};evidence=hit[0].terms.find(t=>tokenPhrase(q,t));}
-  if(priceCue&&!hit.length){const item=fuzzyItem(q,env.catalog);if(item&&(!/\d+\s*(?:كجم|جرام|لتر|حبه)/.test(unitText(q))||tokenPhrase(unitText(q),unitText(item.unit)))){const op=priceOperation(q);candidate={...base,type:op?'priceExtreme':directorates.length>1?'compare':'aggregate',metrics:['price'],itemIds:[item.id],...(op?{operation:op}:{})};evidence='مطابقة اسم فريدة بمسافة تحرير واحدة: '+item.name;}}
+  if(priceCue&&!hit.length){const item=fuzzyItem(q,env.catalog);if(item&&(packTokens(q).filter(t=>t.startsWith('u:')).every(t=>t===packKey(item.unit)))){const op=priceOperation(q);candidate={...base,type:op?'priceExtreme':directorates.length>1?'compare':'aggregate',metrics:['price'],itemIds:[item.id],...(op?{operation:op}:{})};evidence='مطابقة اسم فريدة بمسافة تحرير واحدة: '+item.name;}}
   if(!candidate)continue;
   try{const intent={id:'q1',...candidate};validatePlan({schemaVersion:1,intents:[intent],unsupportedParts:[]},env);scopeFor(intent,env);route.candidates.push({id:'c'+(index+1),clause:index,question:clause,evidence,intent});}catch(_){continue;}
  }
