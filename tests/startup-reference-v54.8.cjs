@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium,firefox}=require('playwright');
+const {waitForEditorCss}=require('./browser-readiness-v54.8.cjs');
 const dirs=process.argv.slice(2).map(x=>path.resolve(x));assert.equal(dirs.length,3);
 const labels=['v54.7.4','phase2','candidate'];
 const servers=dirs.map(dir=>http.createServer((req,res)=>{const n=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(req.method!=='GET'||!fs.readdirSync(dir).includes(n)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':n.endsWith('.html')?'text/html; charset=utf-8':n.endsWith('.js')?'application/javascript':n.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(dir,n)));}));
@@ -19,7 +20,8 @@ async function main(){
      await ctx.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(r.method()==='GET'&&(u.origin===origin||['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname)))return route.continue();return route.abort();});
      const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));
      await p.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
-     await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===81&&typeof window.collectFullFormState==='function'&&getComputedStyle(document.querySelector('.price-step-btn')).height==='28px');
+     await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===81&&typeof window.collectFullFormState==='function',null,{timeout:20000});
+      await waitForEditorCss(p,i===2?'compiled':'runtime',name+' '+labels[i]+' round '+round);
      const sample=await p.evaluate(async()=>{
       const n=performance.getEntriesByType('navigation')[0],start=performance.now(),el=document.querySelector('.price-input');
       el.value='1250';el.dispatchEvent(new Event('input',{bubbles:true}));
@@ -29,6 +31,7 @@ async function main(){
       return {startup:start,firstEditPaint:performance.now()-start,priceMs,domInteractive:n.domInteractive,domContentLoaded:n.domContentLoadedEventEnd,load:n.loadEventEnd};
      });
      assert.deepEqual(errors,[]);samples[i].push(sample);
+      console.log('STARTUP_SAMPLE',name,labels[i],round,JSON.stringify(sample));
     }finally{await ctx.close();}
    }
   }finally{await b.close();}

@@ -3,3 +3,6 @@ Previous accepted isolated tests: session reuse, scope, expiry, auth failure, no
 
 ## Updated evidence
 Run 46757943339 passed actual Chromium/Firefox optional libraries and IndexedDB resilience (marker interruption, injected quota exception, orphan lease and reopen), so the new isolated storage cases now PASS for that commit. Precommit reset and independent conflict cases still not executed because performance stopped the prior workflow. New campaign keeps independent regression steps running even if performance fails (overall CI still fails). Added Chromium actual transport CDP bandwidth 1Mbps/256Kbps, latency 300/1000ms, normal auth fetch to loopback, actual 20s PIN timeout and delayed service/local edit test. NET-02/03/04/05/09/13 tests pending; scope limited to tested auth transport/local editing, not a complete cloud roundtrip under each condition. NET-06 actual TCP 5% packet loss remains NOT RUN. Real backend and physical devices still not available.
+
+## Run 46760598526
+PASS isolated real-browser auth transport NET-01/02/03/04/05, actual 20s auth timeout NET-09, delayed response/local edit NET-13. Extended sync suite 70 assertions PASS. Synthetic service only; actual TCP loss NET-06, real devices and live lab integration NOT RUN.

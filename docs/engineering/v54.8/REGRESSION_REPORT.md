@@ -3,3 +3,6 @@ Run 46755376424 passed source/build (including prepare-hosting unit suites), rec
 
 ## Run 46757943339
 PASS source/build, optional-library browser, IDB storage-resilience browser, source equivalence. FAIL performance only (startup threshold). Downstream admin, report recovery, sync, PDF, full frontend and silent-update regression were SKIPPED for this commit. New workflow retains every hard gate and runs independent regression steps after source/build/tool success even if another gate fails. No main merge, Firebase change, backend write, Gemini call or production report used.
+
+## Run 46760598526
+PASS source/build, optional libraries, IndexedDB resilience, network/auth timeout, price equivalence, comparative performance, PDF/heap, phase1 recovery 48, phase2 sync 70, admin, real PDF 273, full frontend 117, silent update 78. FAIL only static CSS and exact v54.7.4 startup due shared readiness predicate timeout. Actual CSS parity and reference startup NOT RUN. Test-only correction; no assertion removed.

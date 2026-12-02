@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium,firefox}=require('playwright');
+const {waitForEditorCss,verifyReadinessContract}=require('./browser-readiness-v54.8.cjs');
 const root=path.resolve(__dirname,'..'),dist=path.join(root,'hosting-dist'),files=new Set(fs.readdirSync(dist));
 const source=fs.readFileSync(path.join(root,'index.html'),'utf8'),built=fs.readFileSync(path.join(dist,'index.html'),'utf8');
 assert(source.includes('src="https://cdn.tailwindcss.com/3.4.17"'));
@@ -14,6 +15,7 @@ async function main(){
  for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
   const b=await engine.launch();
   try{
+   await verifyReadinessContract(b,source,name);
    for(const [width,height] of [[360,800],[390,844],[768,1024],[1440,900]]){
     const errors=[],results=[];
     for(const filename of ['runtime.html','index.html']){
@@ -23,11 +25,12 @@ async function main(){
       const p=await context.newPage();p.on('pageerror',e=>errors.push(String(e)));
       await p.goto(origin+'/'+filename,{waitUntil:'load',timeout:60000});
       await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===81&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
-      if(filename==='runtime.html')await p.waitForFunction(()=>typeof tailwind==='object'&&getComputedStyle(document.querySelector('.price-step-btn')).height==='28px',null,{timeout:20000});
+      await waitForEditorCss(p,filename==='runtime.html'?'runtime':'compiled',name+' '+width+'x'+height+' '+filename);
       await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
       const styles=()=>p.evaluate(({selectors,props})=>Object.fromEntries(selectors.map(s=>{const e=document.querySelector(s);if(!e)throw Error('missing '+s);const c=getComputedStyle(e);return [s,Object.fromEntries(props.map(k=>[k,c[k]]))];})),{selectors,props});
       const initial=await styles();
       await p.evaluate(()=>{const el=document.querySelector('.price-input');el.value='1250';el.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('openHistoryModalBtn').click();});
+      await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const changed=await styles();
       // A real saved snapshot must not be rewritten for an identical change.
       const save=await p.evaluate(()=>{

@@ -13,3 +13,6 @@ Source/build passed; real optional-library browser failed with execution context
 
 ## Latest execution
 Reviewed actual artifact for failed run 46757943339; only startup <30% improvement gate failed, all earlier targeted tests passed. Removed runtime Tailwind JIT from hosted district startup via build-time compile, retaining source CDN and preserving 13-file manifest and worker protocol. Added strict style equivalence (2 browsers x 4 viewport sizes), exact three-version reference benchmark, real browser transport throttling/auth timeout, PDF timing/heap diagnostics, and draft dedup/field lookup improvements. Source syntax checked in V8 (5 scripts) and 5 field-map assertions. Local compiler execution BLOCKED by DNS. Browser results pending. No final production release.
+
+## Corrective checkpoint
+Root cause reproduced with actual local Chromium at four widths. Shared helper checks neutral utility probe plus approved mobile 38x36 and desktop 28x28, with negative controls. App/build/worker unchanged. Three changed/new test scripts syntax checked. Full campaign pending. Phase2 startup P95 improvement 54.60% Chromium, 40.38% Firefox. Exact v54.7.4 startup and CSS parity still unresolved.
