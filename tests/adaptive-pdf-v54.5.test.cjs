@@ -50,7 +50,7 @@ async function acceptance(html,ops){
    const hp=fallback?()=>({set(){return this},from(c,kind){if(kind!=="canvas")throw Error("unsafe fallback");return this},toPdf(){return this},async get(key){if(key!=="pdf")throw Error("wrong key");return new PDF()}}):undefined;
    const createFrame=()=>{if(mountFail)throw Error("mount");const host={children:[],replaceChildren(...v){this.children=v}};mounted.push(host);return {host,dispose(){mounted=mounted.filter(x=>x!==host)}}};
    const builder=(snapshot,host)=>{renders.push({snapshot});const v=["page 1","page 2","evidence"];host.replaceChildren(...v.map(html=>({html})));return v};
-   const api=new Function("window","document","MoitClosure","html2canvas","html2pdf","getLocalTodayIso","showToast","buildMeasuredDistrictPages","createDistrictPdfFrame","captureDistrictPdfPage",receiptSrc+"\n"+pdfSrc+"\nreturn {committedPdfSnapshot,downloadCommittedPdf,exportA4PdfFile};")(win,doc,{safeReportHtml:x=>x},noEngine?undefined:canvas,hp,()=>"fallback",()=>{},builder,createFrame,canvas);
+   const api=new Function("window","document","MoitClosure","MoitAnalytics","html2canvas","html2pdf","getLocalTodayIso","showToast","buildMeasuredDistrictPages","createDistrictPdfFrame","captureDistrictPdfPage",receiptSrc+"\n"+pdfSrc+"\nreturn {committedPdfSnapshot,downloadCommittedPdf,exportA4PdfFile};")(win,doc,{safeReportHtml:x=>x},require("../analytics-v54.js"),noEngine?undefined:canvas,hp,()=>"fallback",()=>{},builder,createFrame,canvas);
    return {api,dir:()=>dir,mounted:()=>mounted.length,saved,renders,pages:()=>pages,repair:()=>{fail=false;saveFail=false;mountFail=false}};
  }
  let h=harness(),snap=h.api.committedPdfSnapshot(receipt,payload);
@@ -69,7 +69,7 @@ async function acceptance(html,ops){
  h=harness({fallback:true});ok(await h.api.downloadCommittedPdf(receipt,payload)==="download_requested"&&h.saved.length===1,"validated raster-only html2pdf fallback");
  h=harness();const concurrent=await Promise.all([h.api.downloadCommittedPdf(receipt,payload),h.api.downloadCommittedPdf(receipt,payload)]);ok(concurrent.includes("download_requested")&&h.saved.length===1,"concurrent PDF deduplication");
  const archiveSrc=segment("      function archivedDistrictPdfSnapshot(","      // END V5472_PAGINATION");
- const archive=new Function("MoitClosure",archiveSrc+"\nreturn archivedDistrictPdfSnapshot")({safeImageSrc:x=>typeof x==="string"&&x.startsWith("data:image/")?x:""});
+ const archive=new Function("MoitClosure","MoitAnalytics",archiveSrc+"\nreturn archivedDistrictPdfSnapshot")({safeImageSrc:x=>typeof x==="string"&&x.startsWith("data:image/")?x:""},require("../analytics-v54.js"));
  const record={directorate:"المعلا",visitDate:"2026-11-29",reportId:"r1",revision:2,gasTotal:0,violTotal:null,actTotal:0,prices:'{"f1":0,"f2":null}',gasRows:'[{"agent":"A","qty":0}]',extraDataJson:'{"violations":{"v1":0},"actions":{},"seizRows":[{"qty":0}]}'};
  const ev=[{directorate:record.directorate,visitDate:record.visitDate,reportId:"r1",reportRevision:2,firm:"valid",photo1:"https://drive.google.com/file/d/fixture/view"},{directorate:record.directorate,visitDate:record.visitDate,reportId:"r1",reportRevision:1,firm:"old"},{directorate:"different",visitDate:record.visitDate,firm:"wrong"}];
  const old=archive(record,ev);

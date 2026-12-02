@@ -13,7 +13,7 @@ function make(source,fixture){
  const ls={getItem:k=>{reads++;return fixture.store[k]??null;}};
  const radar=()=>{radars++;return {map:fixture.radar};};
  const parseNum=v=>Number(String(v??'').replaceAll(',',''))||0;
- const fn=new Function('document','localStorage','getRadarBaselinePrices','parseNum',source+"\nreturn {one:getRealBaselineForItem,scan:typeof moitCreatePriceBaselineReader==='function'?moitCreatePriceBaselineReader:null};")(doc,ls,radar,parseNum);
+ const fn=new Function('document','localStorage','getRadarBaselinePrices','parseNum','MoitAnalytics',source+"\nreturn {one:getRealBaselineForItem,scan:typeof moitCreatePriceBaselineReader==='function'?moitCreatePriceBaselineReader:null};")(doc,ls,radar,parseNum,require('../analytics-v54.js'));
  return {fn,counts:()=>({reads,radars})};
 }
 const old=extract(oldFile),next=extract(newFile);

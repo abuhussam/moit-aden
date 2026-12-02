@@ -2,6 +2,18 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.MoitAnalytics=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const VERSION='v54.1-repair-phase1';
+// v54.9: one active catalog. No parallel archive or database migration.
+// A single provenance marker prevents old prices of reused IDs from appearing as new readings.
+const PRICE_CATALOG_REVISION='v54.9';
+const resetPriceIds=new Set(['f4','f5','f6','m11','m12','r11','r12','o11','o12','o13','o14','f13','f14','f15','s13']);
+const retiredPriceIds=new Set(['s7','s8']);
+function catalogPriceReset(id){return resetPriceIds.has(id);}
+function catalogPriceMap(raw,metadata){
+ let meta=metadata;try{if(typeof meta==='string')meta=JSON.parse(meta);}catch(_){meta=null;}
+ const current=meta?.priceCatalogRevision===PRICE_CATALOG_REVISION;
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
+ return Object.fromEntries(Object.entries(raw).filter(([id])=>id!=='priceCatalogRevision'&&!retiredPriceIds.has(id)&&(current||!resetPriceIds.has(id))));
+}
 const BASKET=Object.freeze({version:'proposal-1',approved:false,items:Object.freeze(['f2','r1','s1','o1','m1','p1'].map(id=>Object.freeze({id,quantity:1})))});
 function number(raw,{integer=false,positive=false}={}){
  if(raw==null||raw==='')return {state:'missing',value:null};
@@ -101,5 +113,5 @@ function auditSnapshot(s){const flags=[];const add=(code,text,refs=[])=>flags.pu
  for(const p of s.prices){const byDay=new Map();for(const e of p.entries){if(!byDay.has(e.date))byDay.set(e.date,[]);byDay.get(e.date).push(e);}for(const entries of byDay.values()){if(entries.length<5||new Set(entries.map(e=>e.dir)).size<5)continue;const vals=entries.map(e=>e.val).sort((a,b)=>a-b),median=a=>(a[Math.floor((a.length-1)/2)]+a[Math.ceil((a.length-1)/2)])/2;const med=median(vals),mad=median(vals.map(v=>Math.abs(v-med)).sort((a,b)=>a-b));if(mad>0)for(const e of entries)if(Math.abs(e.val-med)*0.67449/mad>3.5)add('outlier_candidate',p.name+' '+p.unit+' — '+e.dir+' '+e.date+': قيمة مرشحة للمراجعة وليست خطأ مثبتًا.',[e.reportId].filter(Boolean));}}
  return flags;
 }
-return Object.freeze({VERSION,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,canonical});
+return Object.freeze({VERSION,PRICE_CATALOG_REVISION,catalogPriceReset,catalogPriceMap,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,canonical});
 });

@@ -24,7 +24,7 @@ async function main(){
      await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(r.method()==='GET'&&(u.origin===origin||['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname)))return route.continue();return route.abort();});
       const p=await context.newPage();p.on('pageerror',e=>errors.push(String(e)));
       await p.goto(origin+'/'+filename,{waitUntil:'load',timeout:60000});
-      await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===81&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
+      await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===89&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
       await waitForEditorCss(p,filename==='runtime.html'?'runtime':'compiled',name+' '+width+'x'+height+' '+filename);
       await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
       const styles=()=>p.evaluate(({selectors,props})=>Object.fromEntries(selectors.map(s=>{const e=document.querySelector(s);if(!e)throw Error('missing '+s);const c=getComputedStyle(e);return [s,Object.fromEntries(props.map(k=>[k,c[k]]))];})),{selectors,props});

@@ -46,16 +46,16 @@ async function main(){
    });
    const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>d.type()==='prompt'?d.accept('مراجعة اختبارية'):d.accept());page.setDefaultTimeout(25000);
    await page.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
-   await page.waitForFunction(()=>typeof window.collectFullFormState==='function'&&document.querySelectorAll('.price-input').length===81&&typeof window.moitBackupDistrictSnapshot==='function');
+   await page.waitForFunction(()=>typeof window.collectFullFormState==='function'&&document.querySelectorAll('.price-input').length===89&&typeof window.moitBackupDistrictSnapshot==='function');
    const fixture=await page.evaluate(({dir,date,token})=>{
     const sel=document.getElementById('directorateSelect');sel.value=dir;sel.dispatchEvent(new Event('change'));
     document.getElementById('visitDateInput').value=date;
     window.__moitDirSessions[dir]=token;window.__dirSessionToken=token;window.promptCloudPinBeforeSubmit=async()=>true;
     return {endpoint:document.querySelector('meta[name=moit-v54-production-endpoint]').content,prices:[...document.querySelectorAll('.price-input')].map(x=>x.dataset.priceId),viol:[...document.querySelectorAll('.viol-input')].map(x=>x.dataset.violId),act:[...document.querySelectorAll('.act-input')].map(x=>x.dataset.actId)};
    },{dir,date,token});
-   check(fixture.prices.length===81,'catalog 81');
+   check(fixture.prices.length===89,'catalog 89');
    record.prices=Object.fromEntries(fixture.prices.map((id,i)=>[id,i===0?0:1000+i]));
-   record.extraDataJson=JSON.stringify({violations:Object.fromEntries(fixture.viol.map((id,i)=>[id,i===0?1:0])),actions:Object.fromEntries(fixture.act.map((id,i)=>[id,i===0?1:0])),poultryWeights:{},poultryStatus:{},seizRows:[{item:'اختبار',size:'1',qty:2,action:'تحريز',date,firm:'منشأة'}],observationStates:{gasTotal:'observedZero'},supplyDetails:'تفاصيل',inspectorTitle:'مسمى',directorStamp:'ختم'});
+   record.extraDataJson=JSON.stringify({priceCatalogRevision:'v54.9',violations:Object.fromEntries(fixture.viol.map((id,i)=>[id,i===0?1:0])),actions:Object.fromEntries(fixture.act.map((id,i)=>[id,i===0?1:0])),poultryWeights:{},poultryStatus:{},seizRows:[{item:'اختبار',size:'1',qty:2,action:'تحريز',date,firm:'منشأة'}],observationStates:{gasTotal:'observedZero'},supplyDetails:'تفاصيل',inspectorTitle:'مسمى',directorStamp:'ختم'});
    const open=async()=>{await page.locator('#openCloudHistoryBtn').evaluate(b=>b.click());await page.locator('[data-fill-cloud-idx="0"]').waitFor({state:'visible'});};
    await open();await page.locator('[data-fill-cloud-idx="0"]').click();await page.waitForFunction(()=>window.__loadedCloudReportId==='REP-FIXTURE');
    const snap=await page.evaluate(()=>collectFullFormState());

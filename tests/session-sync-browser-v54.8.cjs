@@ -64,7 +64,7 @@ async function main(){
    await ctx.addInitScript(({key,dir,date})=>{if(!localStorage.getItem(key)){const op='OP-LEGACY-FIXTURE';localStorage.setItem(key,JSON.stringify([{key:dir+'|'+date,operationId:op,directorate:dir,visitDate:date,payload:{operationId:op,directorate:dir,visitDate:date,baseRevision:0,logRows:[{photos:['data:image/png;base64,synthetic']}],sessionToken:'legacy-token'},attempted:false}]));}},{key,dir,date});
    const page=await ctx.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>d.type()==='prompt'?d.accept('اختبار'):d.accept());page.setDefaultTimeout(25000);
    await page.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
-   await page.waitForFunction(()=>typeof window.collectFullFormState==='function'&&typeof processOfflineOutbox==='function'&&document.querySelectorAll('.price-input').length===81&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
+   await page.waitForFunction(()=>typeof window.collectFullFormState==='function'&&typeof processOfflineOutbox==='function'&&document.querySelectorAll('.price-input').length===89&&moitQueueLoaded&&!window.__moitOutboxCorrupt);
    await page.evaluate(({dir,date})=>{
      const sel=document.getElementById('directorateSelect');sel.value=dir;sel.dispatchEvent(new Event('change'));document.getElementById('visitDateInput').value=date;
      // PDF failure deliberately injected; prior PDF suites exercise actual rendering.
