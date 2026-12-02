@@ -1,0 +1,2 @@
+# Baseline
+Production frontend main: 5e72bcb90a3997c55ac7fbabc36bc8f7adab653d; backend main d556b0824ff50f888431f91f9dc880e2430ce2f9 (verified previously). Phase 2 accepted isolated CI 46748338952, SHA 0a91c2d256056cba687b7df2bb7e4381b0959908. Historical reference campaign 46725110864. Full v54.7.4 timing comparison remains NOT RUN. Do not conflate phase 2 comparison with production baseline. CI writes protected asset SHA-256 to v548-integrity.log.

@@ -81,10 +81,11 @@ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
  check(result[0].text.includes('QUANTITY 100')&&!result[1].text.trim()&&result[2].text.includes('PAGE 3')&&result[3].text.includes('PAGE 4'),'real text/raster/mixed/rotated PDF '+name);
  check(errors.length===0,'real PDF.js page errors '+name);
  for(const filename of ['index.html','ops.html']){
-  for(const [width,height] of [[390,844],[768,1024],[1440,900],[1920,1080]]){
+  for(const [width,height] of [[360,800],[390,844],[768,1024],[1440,900],[1920,1080]]){
    errors.length=0;await page.setViewportSize({width,height});
    await page.goto(origin+'/'+filename,{waitUntil:'load',timeout:60000});
-   await page.waitForFunction(()=>typeof MoitAi547==='object'&&typeof MoitAnalytics==='object'&&typeof pdfjsLib==='object'&&typeof tailwind==='object',null,{timeout:20000});
+   await page.waitForFunction(file=>typeof MoitAi547==='object'&&typeof MoitAnalytics==='object'&&typeof pdfjsLib==='object'&&(file==='index.html'?document.getElementById('moit-compiled-tailwind')?.sheet?.cssRules.length>100:typeof tailwind==='object'),filename,{timeout:20000});
+   if(filename==='index.html')await page.waitForFunction(()=>!!window.XLSX&&typeof window.html2canvas==='function'&&!!window.jspdf?.jsPDF&&typeof window.html2pdf==='function',null,{timeout:25000});
    const metrics=await page.evaluate(()=>({rtl:document.documentElement.dir==='rtl',overflow:document.documentElement.scrollWidth-innerWidth,ai:typeof MoitAi547.run,body:!!document.body}));
    check(metrics.rtl&&metrics.body&&metrics.overflow<=1,filename+' '+name+' '+width+'x'+height+' RTL/no horizontal overflow');
    if(filename==='index.html'){

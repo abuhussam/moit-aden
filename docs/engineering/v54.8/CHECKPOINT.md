@@ -1,0 +1,19 @@
+# Phase 1 checkpoint — PARTIAL / NO-GO
+Base 5e72bcb90a3997c55ac7fbabc36bc8f7adab653d; backend d556b0824ff50f888431f91f9dc880e2430ce2f9 (read only). Production unchanged. Scope only index.html and new tests/docs. Source baseline: index 883945 characters, 11710 lines; actual timing baseline NOT RUN. Root causes: scope changes retain evidence IDs; history only matches directorate/date; gas parse fallback clears rows; manual retry repeats review errors; clear-all blindly deletes uncertain items. Actual Sira payload and deployed GAS not available.
+
+Implemented: strict cloud report adapter for history fill; reportId/revision/evidence owner checks; historical gas rows/unknown extensions; retained private cloud photo references, no automatic reupload; block adding to existing cloud photo slots until safe backend contract exists; preserve extra metadata; scope transition backup and reset; per-item cancellation with conservative journal status; malformed queue backup; mark attempts before network; skip review requests on manual retry. No PDF engine edits.
+
+V8 syntax: 4 scripts; 24 synthetic contract assertions passed. Real browser, round-trip GAS, multi-tab race, full regression, actual Sira recovery and performance NOT RUN. Do not advance phase 2 until remaining tests pass. Remaining: validate startup empty scope, legacy draft identity, photo edit semantics, pending restore/compare workflow, preservation of all field states and exact old test expectations; verify cancellation/replace race across tabs (phase 2 lock required). No claim of complete phase 1.
+
+## Subsequent phase 1 changes
+- 32 contract checks passed in V8, all 4 inline executable scripts parsed. Added strict historical ownership completeness, preserved known metadata, scope backup, malformed queue detection, review of rejected pending payload against report_head and authoritative read_data, quarantine unknown IDs, explicit row separation preserving original backup, legacy/modern operation status checks, Web Locks serialization for new tabs. Browsers without Web Locks cannot perform destructive cancellation/replacement; later phase must implement robust fallback. Existing old-version tabs may not participate in the lock. No production access or backend edit. Existing cloud photo slots are preserved, not editable through an unverified slot-replacement contract. Unique local recovery copies can be exported from local history. Storage quota failures abort replacement; no IndexedDB migration in phase 1.
+- Added isolated real browser recovery and full existing regression workflow. Actual browser/CI status must be checked at exact tested head; phase 1 still PARTIAL pending evidence. Real GAS integration, performance baseline, live Sira payload unavailable/NOT RUN. Synthetic browser tests do not claim actual cloud writes or end-to-end persistence.
+
+## Current phase3 checkpoint
+Candidate application source 3cd2af211476bdadacc7f1db55719f46cff184f9. Run 46760598526 failed two test readiness predicates, not actual measured gates. Corrected test only. Next verify exact-head CSS parity, v54.7.4 startup and full regression. No production release.
+
+## Current checkpoint
+Run 46812220676 readiness/exact production startup PASS. CSS parity FAIL fontWeight 700/800 cascade; phase2 Firefox P95 536ms vs limit 519.4ms. Actual trace downloaded. Build-only correction places generated utilities after authored styles, preconnect/preload existing Cairo, inline identical favicon. Syntax/source PASS; browser results pending. Production unchanged.
+
+## Current checkpoint
+46813768405 FAIL two gates; Chromium CSS 4/4 viewports passed, Firefox quote mismatch only. Exact baseline cold startup met 30%; Chromium first paint 140.7ms failed <100ms. Phase2 full performance PASS. Corrected compiler output and optional warm scheduling, explicit demand still immediate. No production deploy or merge.
