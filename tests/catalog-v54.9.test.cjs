@@ -65,4 +65,12 @@ ok(MoitAnalytics.metric({...full[0],violTotal:0},'violTotal').value===0,'real no
 const unaligned=MoitAnalytics.stats([full[0],mk(dirs[1],pb,prev)],ops.find(p=>p.id==='o11'));ok(unaligned.spread===null&&unaligned.spreadPct===null,'unaligned dates not compared');
 const ex=MoitAnalytics.snapshot({reports:full,catalog:ops,dirs,excluded:(d,t,id)=>d===dirs[0]&&id==='o11'}).prices.find(p=>p.id==='o11');ok(ex.avg===pb.o11&&ex.count===1&&ex.spread===null,'exclusion removes price from calculation');
 
+// PDF paginator must independently enforce the exact active release catalog without OCR helper dependencies.
+const pdfGuard=I.split('\n').find(x=>x.includes("throw Error('PDF_CATALOG_INCOMPLETE')"));
+const validatePdfCatalog=Function('expectedCatalog','catalog',pdfGuard);
+const pdfIds=arr.map(x=>'pdf-item-'+x.id);
+validatePdfCatalog(pdfIds,pdfIds);checks++;
+for(const [expected,actual] of [[pdfIds.slice(1),pdfIds.slice(1)],[pdfIds,pdfIds.slice(1)],[pdfIds,[...pdfIds.slice(1),pdfIds[1]]],[pdfIds,[...pdfIds.slice(1),'wrong']]]){
+ let rejected=false;try{validatePdfCatalog(expected,actual);}catch(e){rejected=e.message==='PDF_CATALOG_INCOMPLETE';}ok(rejected,'independent PDF catalog guard rejects invalid rows');
+}
 console.log('CATALOG_CONTRACT_ASSERTIONS='+checks);
