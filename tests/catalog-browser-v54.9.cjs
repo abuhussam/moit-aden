@@ -1,6 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
-const {chromium,firefox}=require('playwright'),XLSX=require('xlsx-js-style');
+const {chromium,firefox}=require('playwright'),XLSX=require('xlsx-js-style'),MoitAnalytics=require('../analytics-v54.js');
+// Compare semantic price states, not the presentation difference between input and blur/restore.
+const canonicalPrices=prices=>Object.fromEntries(Object.entries(prices).map(([id,v])=>[id,MoitAnalytics.number(v)]));
 const dist=path.resolve(__dirname,'../hosting-dist'),allowed=new Set(fs.readdirSync(dist));
 const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(req.method!=='GET'||!allowed.has(n)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':n.endsWith('.html')?'text/html; charset=utf-8':n.endsWith('.js')?'application/javascript':n.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(dist,n)));});
 const p95=a=>a.slice().sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1];
@@ -63,11 +65,21 @@ async function main(){
      const word=(await download('exportWordBtn')).toString('utf8');
      ok(word.includes('الفخامة')&&word.includes('1.5 لتر')&&word.includes('الرعاية')&&word.includes('دقيق مصري'),'actual Word includes new fields');
      const compact=XLSX.utils.book_new();
-     XLSX.utils.book_append_sheet(compact,XLSX.utils.aoa_to_sheet([[1,'الفخامة','1.5 لتر',7200,'',2,'الربان','40 كجم',38000]]),'Prices');
+     XLSX.utils.book_append_sheet(compact,XLSX.utils.aoa_to_sheet([[1,'الفخامة','1.5 لتر',7200,'',2,'الربان','40 كجم',38000],[3,'الفخامة','',99001],[4,'الربان','25 كجم',99002],[5,'الفخامة','5 لتر',-99003],[6,'ألبان','2500 جرام',99004],['m11','','','',99005],['s7','','','',99006]]),'Prices');
      await page.locator('#importExcelInput').setInputFiles({name:'catalog-fallback.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:XLSX.write(compact,{bookType:'xlsx',type:'buffer'})});
-     await page.waitForFunction(()=>Number(document.querySelector('[data-price-id="o14"]').value.replaceAll(',',''))===7200&&Number(document.querySelector('[data-price-id="r11"]').value.replaceAll(',',''))===38000);
+     await page.waitForFunction(()=>Number(document.querySelector('[data-price-id="o14"]').value.replaceAll(',',''))===7200&&Number(document.querySelector('[data-price-id="r11"]').value.replaceAll(',',''))===38000&&!document.getElementById('importExcelInput').value);
      const imported=await page.evaluate(()=>collectFullFormState());
-     ok(imported.prices.o7===snapshot.prices.o7&&imported.prices.r12===snapshot.prices.r12,'fallback import cannot fan out package prices');
+     const expected=canonicalPrices({...snapshot.prices,o14:7200,r11:38000});
+     // Negative control: the comparison must reject a changed sibling even if formatting differs.
+     assert.notDeepEqual(canonicalPrices({...snapshot.prices,o14:7200,r11:38000,o7:7200}),expected);count++;
+     assert.deepEqual(canonicalPrices(imported.prices),expected,'fallback import changes exactly the two matched packages; all other 87 prices preserved');count++;
+     ok(imported.notes===snapshot.notes&&imported.reportExtra.priceCatalogRevision==='v54.9','fallback preserves notes and catalog provenance');
+     const durable=await page.evaluate(()=>JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')));
+     assert.deepEqual(canonicalPrices(durable.prices),expected,'asynchronous import is persisted before success');count++;
+     await page.reload({waitUntil:'load',timeout:60000});
+     await page.waitForFunction(()=>moitQueueLoaded&&document.querySelectorAll('.price-input').length===89);
+     const afterImportReload=await page.evaluate(()=>collectFullFormState());
+     assert.deepEqual(canonicalPrices(afterImportReload.prices),expected,'all 89 prices survive reload after import');count++;
     }
     ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'district no viewport overflow');
     await page.goto(origin+'/ops.html',{waitUntil:'load',timeout:60000});

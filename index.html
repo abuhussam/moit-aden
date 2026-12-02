@@ -4994,6 +4994,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
             if (file.name.endsWith('.json')) {
               const parsed = JSON.parse(evt.target.result);
               applyFullFormState(parsed);
+              if(!saveReportInternally(false,false))return;
               showToast('تم استيراد البيانات من ملف JSON وتعبئة النموذج للتعديل', '📂');
               return;
             }
@@ -5062,6 +5063,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
               applyFullFormState(partialState);
             }
 
+            // FileReader completes after the input change event; persist the imported state itself.
+            if(!saveReportInternally(false,false))return;
             showToast(`تم استيراد الملف (${file.name}) وتعبئة كافة الحقول للتعديل!`, '✅');
           } catch (err) {
             showToast('تعذر قراءة الملف، تأكد من اختيار ملف Excel أو CSV صحيح', '⚠️');
