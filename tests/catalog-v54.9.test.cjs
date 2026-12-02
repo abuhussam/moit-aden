@@ -49,4 +49,20 @@ for(const [question,id] of [['كم سعر زيت ماليزي 20 لتر اليو
  const p=MoitHybrid.localPlan(question,env);const ids=[...new Set(p.intents.flatMap(x=>x.itemIds||[]))];ok(ids.length===1&&ids[0]===id,'local analyst '+id+' '+JSON.stringify(ids));
 }
 for(const s of [I,O])for(const m of s.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){if(!/\bsrc\s*=/.test(m[1])&&!/\btype\s*=\s*["'](?:application\/json|module)/.test(m[1])&&m[2].trim())new Function(m[2]);}
+
+// Phase 1: full synthetic matrix, exact ID-level prices, null states, exclusions and dates.
+const dirs=['المعلا','البريقة','صيرة (كريتر)'],dt='2026-12-02',prev='2026-12-01';
+const pa=Object.fromEntries(ops.map((x,n)=>[x.id,10000+n*100])),pb=Object.fromEntries(ops.map((x,n)=>[x.id,20000+n*100]));
+const mk=(directorate,prices,visitDate=dt)=>({directorate,visitDate,prices,reportId:directorate+visitDate});
+const full=[mk(dirs[0],pa),mk(dirs[1],pb),mk(dirs[2],{o11:0})];
+const snap=MoitAnalytics.snapshot({reports:full,catalog:ops,dirs});
+ok(snap.prices.length===89&&snap.coverage.itemPct===100,'full catalog coverage');
+for(const p of snap.prices){ok(p.count===2&&p.avg===(pa[p.id]+pb[p.id])/2&&p.min===pa[p.id]&&p.max===pb[p.id]&&p.spread===10000&&Math.abs(p.spreadPct-10000/pa[p.id]*100)<1e-9,'exact per-ID stats '+p.id);}
+for(const n of [0,1,3]){const partial=MoitAnalytics.snapshot({reports:[mk(dirs[0],Object.fromEntries(Object.entries(pa).slice(0,n)))],catalog:ops,dirs});ok(partial.prices.length===89&&partial.prices.filter(p=>p.count>0).length===n&&Math.abs(partial.coverage.itemPct-n/89*100)<1e-10,'partial coverage '+n);ok(partial.prices.slice(n).every(p=>p.avg===null&&p.spread===null),'missing not zero '+n);}
+for(const [v,state] of [[0,'legacyUnknown'],['','missing'],[-1,'invalid'],['bad','invalid']]){const r=mk(dirs[0],{o11:v});const p=MoitAnalytics.price(r,'o11');ok(p.state===state&&p.value===null,'state '+state);}
+ok(MoitAnalytics.price(full[0],'o11',()=>true).state==='excluded','excluded state');
+ok(MoitAnalytics.metric({...full[0],violTotal:0},'violTotal').value===0,'real non-price zero');
+const unaligned=MoitAnalytics.stats([full[0],mk(dirs[1],pb,prev)],ops.find(p=>p.id==='o11'));ok(unaligned.spread===null&&unaligned.spreadPct===null,'unaligned dates not compared');
+const ex=MoitAnalytics.snapshot({reports:full,catalog:ops,dirs,excluded:(d,t,id)=>d===dirs[0]&&id==='o11'}).prices.find(p=>p.id==='o11');ok(ex.avg===pb.o11&&ex.count===1&&ex.spread===null,'exclusion removes price from calculation');
+
 console.log('CATALOG_CONTRACT_ASSERTIONS='+checks);

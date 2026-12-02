@@ -1,7 +1,7 @@
 name: v54.9 commodity catalog and protected full regression
 on:
   push:
-    branches: [feature/v54.9-commodity-catalog-integration, fix/v54.9-package-order]
+    branches: [feature/v54.9-commodity-catalog-integration, fix/v54.9-package-order, feature/v54.9.1-full-catalog-output-integrity]
 permissions:
   contents: read
 jobs:

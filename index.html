@@ -1677,7 +1677,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       <div class="rounded-2xl bg-gradient-to-br from-[#0f2942] to-[#1e3a5f] p-4 text-white shadow-md hover-lift flex items-center justify-between">
         <div>
           <p class="text-xs text-slate-300 font-semibold">الأصناف المسعّرة</p>
-          <p class="text-2xl font-extrabold mt-0.5"><span id="kpiPricedCount">0</span> <span class="text-xs font-normal text-amber-300">/ 89 صنف</span></p>
+          <p class="text-2xl font-extrabold mt-0.5"><span id="kpiPricedCount">0</span> <span id="activeCatalogTotal" class="text-xs font-normal text-amber-300">/ 89 صنف</span></p>
         </div>
         <div class="h-11 w-11 rounded-2xl bg-white/10 flex items-center justify-center text-2xl icon-float">🛒</div>
       </div>
@@ -3554,6 +3554,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       if (!window.__PRISTINE_HTML__) {
         window.__PRISTINE_HTML__ = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
       }
+      document.getElementById('activeCatalogTotal').textContent='/ '+getFull81PriceCatalog().length+' صنف';
       renderCommodityTable('riceTbody', RICE_ITEMS, 1);
       renderCommodityTable('oilTbody', OIL_ITEMS, 1);
       renderCommodityTable('flourTbody', FLOUR_ITEMS, 1);
@@ -6275,7 +6276,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         if(!originals.length)throw Error('PDF_EMPTY');
         const catalog=Array.from(source.querySelectorAll('[class*="pdf-item-"]')).map(n=>n.className);
         const expectedCatalog=[...FLOUR_ITEMS,...RICE_ITEMS,...SUGAR_ITEMS,...OIL_ITEMS,...MILK_ITEMS,...FISH1_ITEMS,...FISH2_ITEMS,...VEG_MEAT_ITEMS,...POULTRY_ITEMS,...FROZEN_POULTRY_ITEMS].map(x=>'pdf-item-'+x.id);
-        if(expectedCatalog.length!==89||catalog.length!==expectedCatalog.length||new Set(catalog).size!==catalog.length||expectedCatalog.some(k=>!catalog.includes(k)))throw Error('PDF_CATALOG_INCOMPLETE');
+        if(expectedCatalog.length!==getFull81PriceCatalog().length||catalog.length!==expectedCatalog.length||new Set(catalog).size!==catalog.length||expectedCatalog.some(k=>!catalog.includes(k)))throw Error('PDF_CATALOG_INCOMPLETE');
         // Freeze typography and images before measuring. No modification of live form/root direction.
         if(d.fonts){
           // Resolve all used weights, including Arabic glyphs, before measuring.
