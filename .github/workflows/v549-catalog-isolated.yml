@@ -1,0 +1,79 @@
+name: v54.9 commodity catalog and protected full regression
+on:
+  push:
+    branches: [feature/v54.9-commodity-catalog-integration]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Protected source, catalog contracts and verified hosting build
+        id: source
+        run: |
+          set -euo pipefail
+          base=2e8d46bc94889b8f1815f13ede7435dcffccbda9
+          for f in closure-v54.js ai-client-v54.7.js auto-update-v54.js sw.js manifest.json manifest-ops.json firebase.json; do
+            test "$(git show "$base:$f" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$f" | cut -d' ' -f1)"
+          done
+          node tests/admin-contract-v54.7.4.test.cjs
+          node tests/admin-lifecycle-v54.7.4.test.cjs
+          node tests/report-integrity-v54.8.test.cjs
+          node tests/session-sync-v54.8.test.cjs
+          node tests/optional-libraries-v54.8.test.cjs
+          bash prepare-hosting.sh
+          node tests/hosting-css-order-v54.8.test.cjs
+          git show "$base:index.html" > /tmp/v549-reference-index.html
+          node tests/price-baseline-equivalence-v54.8.cjs /tmp/v549-reference-index.html index.html
+      - name: Pinned browser and export dependencies
+        id: tools
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0
+          npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Actual catalog, resets, calculations, exports and local performance
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
+        run: node tests/catalog-browser-v54.9.cjs
+      - name: Actual offline storage, recovery and authenticated synchronization
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
+        run: |
+          node tests/report-integrity-browser-v54.8.cjs
+          node tests/session-sync-browser-v54.8.cjs
+          node tests/storage-resilience-browser-v54.8.cjs
+      - name: Real admin, Gemini and secure reveal regression
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
+        run: |
+          node tests/admin-browser-v54.7.4.cjs
+          node tests/secure-pin-reveal-browser-v54.8.1.cjs
+      - name: Actual browser A4 pagination and PDF export
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
+        run: node tests/smart-pdf-browser.cjs
+      - name: Existing frontend, CSS and optional library gates
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
+        run: |
+          node tests/phase3-release-browser.cjs
+          node tests/static-css-browser-v54.8.cjs
+          node tests/optional-libraries-browser-v54.8.cjs
+      - name: Silent update and network transport
+        if: ${{ !cancelled() && steps.source.conclusion == 'success' && steps.tools.conclusion == 'success' }}
+        run: |
+          node tests/silent-update-browser.cjs
+          node tests/network-transport-v54.8.cjs
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v549-acceptance
+          path: |
+            v549-browser-results.json
+            v548-network.json
+            pdf-acceptance/
+          if-no-files-found: warn
+          retention-days: 7
