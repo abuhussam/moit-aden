@@ -1,0 +1,2 @@
+# Existing engine inventory (partial)
+Reference v54.9.6 bc9197a. See ARCHITECTURE_AUDIT.md. Read actual source: Service Worker stage/navigate/collect, auto-update start/verify, opsCloudRead and opsNormalizeCloudReports, index moitOpenQueueDb/moitAcquireQueueLease/moitWriteQueueRecord, MoitSyncPolicy wake loop, OcrP2, MoitAdaptive55, MoitAnalytics.snapshot/stats, MoitAi547.create/capabilities/run, hybrid-v54.js. Client implementations present; server and end-to-end behavior NOT_VERIFIED. No parallel engines added.
