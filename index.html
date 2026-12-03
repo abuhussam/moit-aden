@@ -4132,7 +4132,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(actual!==plain)fail('ZIP_STRUCTURE');bytes=new Uint8Array(actual);let off=0;for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.length;}
       }
       const xml=decoder.decode(bytes);
-      if(/<!DOCTYPE|<!ENTITY|macroEnabled|vbaProject|TargetMode\s*=\s*["']External|<(?:[\w.-]+:)?(?:f|externalLink|oleObject|hyperlink)\b/i.test(xml))fail('UNSAFE_WORKBOOK_CONTENT',name);
+      // SheetJS declares an unused default .bin MIME type even in ordinary XLSX.
+      // No .bin part can pass the ZIP allowlist; actual macro-enabled overrides remain forbidden.
+      const scan=name==='[Content_Types].xml'?xml.replace(/<Default\s+Extension=["']bin["']\s+ContentType=["']application\/vnd\.ms-excel\.sheet\.binary\.macroEnabled\.main["']\s*\/>/gi,''):xml;
+      if(/<!DOCTYPE|<!ENTITY|macroEnabled|vbaProject|TargetMode\s*=\s*["']External|<(?:[\w.-]+:)?(?:f|externalLink|oleObject|hyperlink)\b/i.test(scan))fail('UNSAFE_WORKBOOK_CONTENT',name);
       pos+=46+nl+ex+cl;
     }
     if(pos!==end||!names.has('[Content_Types].xml')||!names.has('xl/workbook.xml'))fail('ZIP_STRUCTURE');
