@@ -6182,19 +6182,20 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       const meta=window.__OPS_SYNC_META,dates=allReports.map(r=>r.visitDate).filter(Boolean).sort();
       return 'المصدر: التقارير المحملة؛ نطاق تواريخها: '+(dates.length?dates[0]+' إلى '+dates[dates.length-1]:'لا توجد تقارير محملة')+'؛ '+(meta?('نطاق المزامنة: '+(meta.days==='all'?'كامل الأرشيف':String(meta.days??'غير محدد'))+(meta.truncated?' (جزئي)':'')+(meta.asOf?'؛ لقطة: '+meta.asOf:'')):'لا توجد لقطة سحابية مؤكدة')+'؛ غياب القراءة في البيانات المحملة لا يثبت عدم الرصد في المصدر. '+(d.reportedDirs<d.dirs.length?'بعض المديريات بلا تقرير محمل في الفترة. ':'')+'الأسعار المستبعدة بالتدقيق لا تدخل الكشف.';
     }
+    function priceRegisterNumber(v){return v.toLocaleString('en-US',{maximumFractionDigits:20});}
     function priceRegisterMatrix(d,screen=false){
       const th=screen?' class="bg-[#102a4e] text-white p-2 border border-slate-300"':'',td=screen?' class="border border-slate-200 p-2 text-center"':'';
-      return '<thead><tr><th'+th+'>#</th><th'+th+'>الصنف / الوحدة</th>'+d.dirs.map(dir=>'<th'+th+'>'+escHtml(dir)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map((r,i)=>'<tr><td'+td+'>'+(i+1)+'</td><td'+td+'><strong>'+escHtml(r.item.name)+'</strong><br>'+escHtml(r.item.unit)+'</td>'+r.cells.map(c=>'<td'+td+'>'+(c.latest?'<strong>'+escHtml(v549PriceText(c.latest.value))+'</strong>'+(d.mode==='day'?'':'<br><small>'+escHtml(c.latest.date)+'</small>')+(d.mode==='all'?'<br><small>قراءات: '+c.count+'</small>':''):'<span style="color:#92400e" title="'+escHtml(c.reason)+'">غير مرصود</span>')+'</td>').join('')+'</tr>').join('')+'</tbody>';
+      return '<thead><tr><th'+th+'>#</th><th'+th+'>الصنف / الوحدة</th>'+d.dirs.map(dir=>'<th'+th+'>'+escHtml(dir)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map((r,i)=>'<tr><td'+td+'>'+(i+1)+'</td><td'+td+'><strong>'+escHtml(r.item.name)+'</strong><br>'+escHtml(r.item.unit)+'</td>'+r.cells.map(c=>'<td'+td+'>'+(c.latest?'<strong>'+escHtml(priceRegisterNumber(c.latest.value))+'</strong>'+(d.mode==='day'?'':'<br><small>'+escHtml(c.latest.date)+'</small>')+(d.mode==='all'?'<br><small>قراءات: '+c.count+'</small>':''):'<span style="color:#92400e" title="'+escHtml(c.reason)+'">غير مرصود</span>')+'</td>').join('')+'</tr>').join('')+'</tbody>';
     }
     function priceRegisterDetailHtml(d){
-      return '<table class="rep w-full text-xs border-collapse"><thead><tr><th>الصنف / الوحدة</th><th>المديرية</th><th>التاريخ</th><th>السعر (ر.ي)</th></tr></thead><tbody>'+d.details.map(v=>'<tr><td>'+escHtml(v.item.name)+' / '+escHtml(v.item.unit)+'</td><td>'+escHtml(v.dir)+'</td><td>'+escHtml(v.date)+'</td><td>'+escHtml(v549PriceText(v.value))+'</td></tr>').join('')+'</tbody></table>';
+      return '<table class="rep w-full text-xs border-collapse"><thead><tr><th>الصنف / الوحدة</th><th>المديرية</th><th>التاريخ</th><th>السعر (ر.ي)</th></tr></thead><tbody>'+d.details.map(v=>'<tr><td>'+escHtml(v.item.name)+' / '+escHtml(v.item.unit)+'</td><td>'+escHtml(v.dir)+'</td><td>'+escHtml(v.date)+'</td><td>'+escHtml(priceRegisterNumber(v.value))+'</td></tr>').join('')+'</tbody></table>';
     }
     function priceRegisterSubtitle(d){return 'الفترة: '+d.from+' إلى '+d.to+' | '+(d.mode==='day'?'يوم محدد':d.mode==='all'?'أحدث قراءة في المصفوفة وجميع القراءات في الملحق':'أحدث سعر مرصود لكل صنف ومديرية')+' | الأسعار بالريال اليمني';}
     function priceRegisterDoc(d){
       return '<p>'+escHtml(priceRegisterNote(d))+'</p><p>الأصناف: '+d.rows.length+' | المديريات: '+d.dirs.length+' | الخانات: '+d.total+' | مرصود: '+d.observed+' | غير مرصود: '+d.missing+' | القراءات: '+d.readings+'</p><table class="rep">'+priceRegisterMatrix(d)+'</table>'+(d.mode==='all'?'<h3>ملحق جميع القراءات الفعلية المؤهلة</h3>'+priceRegisterDetailHtml(d):'');
     }
     function renderPriceRegister(){
-      const panel=document.getElementById('tab-price-register');if(!panel||panel.classList.contains('hidden'))return;
+      const panel=document.getElementById('tab-price-register');if(!panel)return;if(panel.classList.contains('hidden')){if(!allReports.length){for(const id of ['prKpis','prMatrix','prDetails','prScope'])document.getElementById(id).textContent='';}return;}
       const mode=document.getElementById('prMode').value;document.getElementById('prToLabel').classList.toggle('hidden',mode==='day');
       const buttons=['prExcel','prWord','prPdf'].map(id=>document.getElementById(id));
       try{
