@@ -13,8 +13,20 @@ let d=get();assert.equal(d.rows.length,89);assert.equal(d.total,712);assert.equa
 const sh=sheets(d,'fixture');assert.equal(sh[0].aoa.length,90);assert.equal(sh[0].aoa[1][4],140);assert.equal(sh[0].aoa[1][6],'غير مرصود');assert.equal(sh[1].aoa[1][4],'2026-12-02');assert.equal(sh[4].aoa.length,5);
 d=get([], 'day',to,to);assert.equal(d.missing,712);assert.equal(d.observed,0);assert.equal(d.reportCount,0);
 d=get(reports,'day',to,to);assert.equal(d.observed,1);assert.equal(d.rows[0].cells[0].latest,null);assert.equal(d.rows[0].cells[1].latest.value,1250.25);
-d=get(reports,'latest');assert.equal(d.observed,3);assert.equal(d.details.length,0);assert.equal(sheets(d,'fixture').length,4);
+d=get(reports,'latest');assert.equal(d.observed,3);assert.equal(d.details.length,0);assert.equal(sheets(d,'fixture').length,5);
 assert.throws(()=>get(reports,'all',to,from));assert.throws(()=>get(reports,'all','2026-02-30',to));
 const full=dirs.map(dir=>r(dir,to,Object.fromEntries(catalog.map(i=>[i.id,10]))));d=build(full,catalog,dirs,to,to,'day',analytics.price);assert.equal(d.observed,712);assert.equal(d.missing,0);
 for(const id of ['prMode','prFrom','prTo','prMatrix','prExcel','prWord','prPdf'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
 console.log('PASS price register 89 x 8, zero/missing/excluded, scope, latest/all, Excel schema');
+
+const ins=vm.runInNewContext(code+';priceRegisterInsights');
+const cells=(values,dates=[])=>values.map((v,i)=>({dir:'d'+i,latest:v===null?null:{value:v,date:dates[i]||to}}));
+let x=ins(cells([100,100,100,180,null,null,null,null]));
+assert.equal(x.min,100);assert.equal(x.max,180);assert.equal(x.avg,120);assert.equal(x.minDirs.join(','),'d0,d1,d2');assert.equal(x.maxDirs.join(','),'d3');assert.equal(x.alerts.length,1);assert.equal(x.alerts[0].dir,'d3');assert.equal(x.alerts[0].pct,80);assert.match(x.note,/رصد 4\/8/);
+x=ins(cells([80,100,100,120]));assert.equal(x.alerts.length,2);assert.equal(x.avg,100);assert.equal(x.alerts[0].dir,'d0');assert.equal(x.alerts[1].dir,'d3');
+x=ins(cells([100,300,null]));assert.equal(x.alerts.length,0);assert.match(x.note,/رصد محدود/);
+x=ins(cells([100,100,100], [from,to,to]));assert.equal(x.mixedDates,true);assert.match(x.note,/تواريخ مختلفة/);assert.equal(x.minDirs.length,3);
+x=ins(cells([null,null]));assert.equal(x.avg,null);assert.equal(x.max,null);assert.equal(x.min,null);
+x=ins(cells([99.99,null]));assert.equal(x.avg,99.99);assert.match(x.note,/رصد منفرد/);
+d=get();const matrix=sheets(d,'fixture')[0].aoa;assert.equal(matrix[0].length,16);assert.equal(matrix[1][12],'140\nd0');assert.equal(matrix[1][13],'1250.25\nd1');assert.equal(matrix[1][14],695.13);assert.match(matrix[1][15],/تواريخ مختلفة/);
+assert.equal(sheets(d,'fixture').at(-1).aoa[1][4],140);console.log('PASS extrema, ties, arithmetic mean, robust median alerts, mixed dates, all exports schema');

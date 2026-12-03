@@ -1,9 +1,9 @@
 name: Directorate price register acceptance
 on:
   push:
-    branches: [feature/v54.9.5-directorate-price-register]
+    branches: [feature/v54.9.5-directorate-price-register, feature/v54.9.6-price-register-insights]
   pull_request:
-    paths: ['ops.html','tests/directorate-price-register.cjs','tests/directorate-price-register-browser.cjs','.github/workflows/directorate-price-register.yml']
+    paths: ['ops.html','closure-v54.js','tests/directorate-price-register.cjs','tests/directorate-price-register-browser.cjs','.github/workflows/directorate-price-register.yml']
 permissions:
   contents: read
 jobs:
@@ -24,6 +24,7 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 xlsx-js-style@1.2.0 chart.js@4.4.4
           npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Real browser downloads and report integrity
         run: node tests/directorate-price-register-browser.cjs
       - name: Preserve browser output evidence
