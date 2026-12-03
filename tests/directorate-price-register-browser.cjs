@@ -20,24 +20,24 @@ async function main(){
   window.__moitOpsToken='fixture-local';window.__OPS_SYNC_META={days:'all',truncated:false};
   document.getElementById('prFrom').value='2026-12-03';document.getElementById('prTo').value='2026-12-03';
   document.querySelector('[data-tab="price-register"]').click();
-  const inspect=()=>({rows:document.querySelectorAll('#prMatrix tbody tr').length,cells:document.querySelectorAll('#prMatrix tbody td').length,missing:[...document.querySelectorAll('#prMatrix tbody td')].filter(x=>x.textContent==='غير مرصود').length,first:[...document.querySelector('#prMatrix tbody tr').cells].map(x=>x.textContent)});
+  const inspect=()=>({rows:document.querySelectorAll('#prMatrix tbody tr').length,cells:document.querySelectorAll('#prMatrix tbody td').length,missing:[...document.querySelectorAll('#prMatrix tbody td.pr-district')].filter(x=>x.textContent==='غير مرصود').length,first:[...document.querySelector('#prMatrix tbody tr').cells].map(x=>x.textContent)});
   const day=inspect();document.getElementById('prMode').value='all';document.getElementById('prFrom').value='2026-12-01';document.getElementById('prMode').dispatchEvent(new Event('change'));return {day,all:inspect(),details:document.querySelectorAll('#prDetails tbody tr').length,ids:ALL_ITEMS.map(x=>x.id)};
  });
- assert.equal(fixture.day.rows,89);assert.equal(fixture.day.cells,890);assert.equal(fixture.day.missing,711);assert.equal(fixture.day.first[2],'غير مرصود');assert.match(fixture.day.first[3],/34,567/);
- assert.equal(fixture.all.missing,710);assert.match(fixture.all.first[2],/23,456/);assert.match(fixture.all.first[2],/2026-12-02/);assert.equal(fixture.details,3);
+ assert.equal(fixture.day.rows,89);assert.equal(fixture.day.cells,1246);assert.equal(fixture.day.missing,711);assert.equal(fixture.day.first[2],'غير مرصود');assert.match(fixture.day.first[3],/34,567/);
+ assert.equal(fixture.all.missing,710);assert.match(fixture.all.first[2],/23,456/);assert.match(fixture.all.first[2],/2026-12-02/);assert.equal(fixture.details,3);assert.match(fixture.all.first[10],/23,456/);assert.match(fixture.all.first[11],/34,567/);assert.match(fixture.all.first[12],/29,011.5/);assert.match(fixture.all.first[13],/تواريخ مختلفة/);
  const grab=async(fn,label)=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:180000}),page.evaluate(fn)]);assert.equal(await d.failure(),null);const bytes=fs.readFileSync(await d.path());assert.ok(bytes.length);fs.writeFileSync(path.join(out,name+'-'+label),bytes);return bytes;};
  const bytes=await grab(()=>document.getElementById('prExcel').click(),'register.xlsx');const wb=XLSX.read(bytes,{type:'buffer'}),rows=XLSX.utils.sheet_to_json(wb.Sheets['كشف_الأسعار'],{header:1,defval:null}).slice(3);
- assert.equal(rows.length,89);assert.deepEqual(rows.map(r=>r[0]),fixture.ids);assert.equal(rows[0][4],23456);assert.equal(rows[0][5],34567);assert.equal(rows[0][6],'غير مرصود');assert.equal(XLSX.utils.sheet_to_json(wb.Sheets['جميع_القراءات'],{header:1}).slice(3).length,3);
+ assert.equal(rows.length,89);assert.deepEqual(rows.map(r=>r[0]),fixture.ids);assert.equal(rows[0][4],23456);assert.equal(rows[0][5],34567);assert.equal(rows[0][6],'غير مرصود');assert.match(rows[0][12],/^23456\n/);assert.match(rows[0][13],/^34567\n/);assert.equal(rows[0][14],29011.5);assert.match(rows[0][15],/تواريخ مختلفة/);assert.equal(wb.Sheets['المؤشرات_الرقمية']['E4'].v,23456);assert.equal(XLSX.utils.sheet_to_json(wb.Sheets['جميع_القراءات'],{header:1}).slice(3).length,3);
  const word=await grab(()=>document.getElementById('prWord').click(),'register.doc');
  const wordInfo=await page.evaluate(s=>{const t=document.createElement('template');t.innerHTML=s;const rows=[...t.content.querySelectorAll('table.rep')];return {matrix:rows[0]?.querySelectorAll('tbody tr').length,details:rows[1]?.querySelectorAll('tbody tr').length,missing:rows[0]?.textContent.includes('غير مرصود')};},word.toString('utf8'));
- assert.equal(wordInfo.matrix,89);assert.equal(wordInfo.details,3);assert.equal(wordInfo.missing,true);
+ assert.equal(wordInfo.matrix,89);assert.equal(wordInfo.details,3);assert.equal(wordInfo.missing,true);assert.match(word.toString('utf8'),/mso-page-orientation: landscape/);assert.match(word.toString('utf8'),/متوسط السعر/);
  await page.evaluate(()=>document.getElementById('prPdf').click());
  const geometry=await page.evaluate(()=>{const t=document.querySelector('#pdfPreviewPaper table.rep');return {rows:t?.rows.length,width:t?.scrollWidth,available:t?.parentElement.clientWidth};});assert.equal(geometry.rows,90);assert.ok(geometry.width<=geometry.available+2,'PDF preview horizontal overflow '+JSON.stringify(geometry));
- const pdfBytes=await grab(()=>downloadCurrentPdf(),'register.pdf');const pdf=await PDFDocument.load(pdfBytes);assert.ok(pdf.getPageCount()>=2);assert.ok(pdf.getPages().every(p=>Math.abs(p.getWidth()-595.28)<1&&Math.abs(p.getHeight()-841.89)<1));
+ const pdfBytes=await grab(()=>downloadCurrentPdf(),'register.pdf');const pdf=await PDFDocument.load(pdfBytes);assert.ok(pdf.getPageCount()>=2);assert.ok(pdf.getPages().every(p=>Math.abs(p.getWidth()-841.89)<1&&Math.abs(p.getHeight()-595.28)<1));
  await page.evaluate(()=>{document.getElementById('pdfPreviewModal').classList.add('hidden');document.getElementById('prMode').value='day';document.getElementById('prFrom').value='2026-12-04';renderPriceRegister();});
- assert.equal(await page.locator('#prMatrix tbody td').filter({hasText:'غير مرصود'}).count(),712);
+ assert.equal(await page.locator('#prMatrix tbody td.pr-district').filter({hasText:'غير مرصود'}).count(),712);
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.getElementById('tab-price-register').scrollIntoView());
- await page.screenshot({path:path.join(out,name+'-mobile.png')});
+ const layout=await page.evaluate(()=>{const sc=document.querySelector('#tab-price-register .pr-scroll'),cell=document.querySelector('#prMatrix .pr-item');return {viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth,inner:sc.clientWidth,table:sc.scrollWidth,sticky:getComputedStyle(cell).position};});assert.ok(layout.table>layout.inner);assert.equal(layout.sticky,'sticky');assert.ok(layout.body<=layout.viewport+2,'page horizontal overflow '+JSON.stringify(layout));await page.screenshot({path:path.join(out,name+'-mobile.png')});
  assert.deepEqual(errors,[]);console.log('PASS '+name+' actual UI, Excel, Word and PDF, empty 712 cells');
  }finally{await ctx.close();}}finally{await browser.close();}
  }}finally{server.close();}

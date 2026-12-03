@@ -1016,6 +1016,48 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       #opsHudQuickPeek > div > span { min-width: 0; overflow-wrap: anywhere; }
     }
   </style>
+<style id="price-register-insights-css">
+#tab-price-register{--pr-paper:#fff;--pr-soft:#f1f5f9;--pr-ink:#183451;--pr-muted:#64748b;--pr-line:#dbe5ef}
+#tab-price-register .pr-hero{position:relative;overflow:hidden;background:linear-gradient(115deg,#0b1c36,#102a4e 58%,#194a60);border-radius:16px;padding:20px;color:#fff;border-bottom:3px solid #c89d3c;box-shadow:0 8px 25px #102a4e25}
+#tab-price-register .pr-hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 10% 0%,#e0c07825,transparent 55%)}
+#tab-price-register .pr-kpi{background:var(--pr-paper);color:var(--pr-ink);border:1px solid var(--pr-line);border-radius:13px;padding:10px;box-shadow:0 3px 12px #102a4e0b;transition:transform .18s,box-shadow .18s}
+#tab-price-register .pr-kpi:hover{transform:translateY(-2px);box-shadow:0 6px 16px #102a4e22}
+#tab-price-register .pr-kpi strong{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums}
+#tab-price-register .pr-scroll{max-width:100%;max-height:72vh;overflow:auto;isolation:isolate;border:1px solid var(--pr-line);border-radius:14px;overscroll-behavior:contain;scrollbar-color:#a6b7cc var(--pr-soft)}
+#prMatrix{width:100%;min-width:1580px;border-collapse:separate;border-spacing:0;font-size:12px;color:var(--pr-ink);background:var(--pr-paper)}
+#prMatrix th{position:sticky;top:0;z-index:3;background:#102a4e;color:#fff;padding:12px 9px;border-bottom:2px solid #c89d3c;border-inline-end:1px solid #ffffff20;font-weight:800}
+#prMatrix th.pr-summary{background:#18405e}
+#prMatrix td{border-bottom:1px solid var(--pr-line);border-inline-end:1px solid var(--pr-line);padding:10px 8px;text-align:center;vertical-align:middle;background:var(--pr-paper);transition:background .16s}
+#prMatrix tbody tr:nth-child(even) td{background:var(--pr-soft)}
+#prMatrix tbody tr:hover td{background:#e5eef9}
+#prMatrix td.pr-item,#prMatrix th.pr-item{position:sticky;right:0;z-index:2;min-width:158px;text-align:right;box-shadow:-4px 0 9px #102a4e12}
+#prMatrix th.pr-item{z-index:4}
+#prMatrix .pr-value{font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
+#prMatrix small{display:block;font-size:10px;line-height:1.5;color:var(--pr-muted)}
+#prMatrix .pr-missing{color:var(--pr-muted);font-size:10px}
+#prMatrix td.pr-low{background:#e6f5ec;color:#17633b}
+#prMatrix td.pr-high{background:#fcebec;color:#9b2532}
+#prMatrix td.pr-avg{background:#e9f0fb;color:#163f79}
+#prMatrix td.pr-alert{background:#fff0d9;color:#8a4308;box-shadow:inset 0 -2px #c17a24}
+#prMatrix .pr-note{min-width:175px;max-width:245px;text-align:right;font-size:11px;line-height:1.55}
+#prMatrix .pr-group-start td{border-top:2px solid #c89d3c}
+#tab-price-register .pr-legend{display:flex;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--pr-muted)}
+#tab-price-register .pr-legend span{border:1px solid var(--pr-line);border-radius:20px;padding:4px 8px;background:var(--pr-paper)}
+body.dark-mode #tab-price-register{--pr-ink:#e4edf8;--pr-paper:#15263c;--pr-soft:#1b3048;--pr-line:#334b63;--pr-muted:#b4c5d8}
+body.dark-mode #prMatrix tbody tr:hover td{background:#284565}
+body.dark-mode #prMatrix td.pr-low{background:#164337;color:#b0f2cc}
+body.dark-mode #prMatrix td.pr-high{background:#4b2938;color:#ffc1c8}
+body.dark-mode #prMatrix td.pr-avg{background:#223d62;color:#c5ddff}
+body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
+@media(max-width:640px){#tab-price-register .pr-hero{padding:16px 12px}#tab-price-register .pr-scroll{max-height:65vh}#prMatrix td.pr-item,#prMatrix th.pr-item{min-width:124px;max-width:135px}}
+@media(prefers-reduced-motion:reduce){#tab-price-register *{transition:none!important;animation:none!important}}
+#pdfPreviewModal.pr-wide-preview>div{max-width:1220px}
+#pdfPreviewModal.pr-wide-preview #pdfPreviewPaper{max-width:1122px;width:1122px;min-width:1122px;flex-shrink:0}
+#pdfPreviewModal.pr-wide-preview>div>div:nth-child(2){overflow:auto;justify-content:safe center}
+.pdf-doc table.pr-print{table-layout:fixed;width:100%;font-size:10px}
+.pdf-doc table.pr-print th,.pdf-doc table.pr-print td{white-space:normal;overflow-wrap:anywhere;padding:4px 3px;font-size:10px;line-height:1.45}
+.pdf-doc table.pr-print small{font-size:9px}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -2744,7 +2786,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
     <!-- ========================================================== -->
     <section id="tab-price-register" class="tab-panel moit-reveal hidden space-y-4 min-w-0" dir="rtl">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
-        <div class="bg-[#102a4e] rounded-xl p-4 text-white border-b-4 border-[#c89d3c]"><p class="text-xs text-amber-200">وزارة الصناعة والتجارة — العاصمة عدن | غرفة العمليات المركزية</p><h2 class="text-lg font-black">كشف الرصد الشامل لأسعار السلع</h2><p class="text-xs">الأسعار الفعلية بالريال اليمني دون متوسطات أو تعويض للقيم المفقودة.</p></div>
+        <div class="pr-hero"><p class="text-xs text-amber-200">وزارة الصناعة والتجارة — العاصمة عدن | غرفة العمليات المركزية</p><h2 class="text-xl font-black mt-1">كشف الرصد الشامل لأسعار السلع</h2><p class="text-xs mt-1">الرصد الفعلي · مؤشرات مقارنة المديريات · تنبيهات سعرية استرشادية</p></div>
         <div class="flex flex-wrap gap-3 items-end">
           <label class="text-xs font-bold">طريقة العرض<select id="prMode" class="block border rounded-xl p-2 bg-slate-50"><option value="day">يوم محدد</option><option value="latest">أحدث سعر مرصود خلال فترة</option><option value="all">جميع القراءات خلال فترة</option></select></label>
           <label class="text-xs font-bold">من تاريخ<input id="prFrom" type="date" class="block border rounded-xl p-2 bg-slate-50"></label>
@@ -2754,9 +2796,9 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
           <button id="prWord" type="button" class="bg-blue-700 text-white rounded-xl px-4 py-2 text-xs font-black">تصدير Word</button>
           <button id="prPdf" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-black">تصدير PDF</button>
         </div>
-        <p id="prScope" class="text-xs font-bold text-slate-600" role="status" aria-live="polite"></p><div id="prKpis" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs"></div>
+        <p id="prScope" class="text-xs font-bold text-slate-600" role="status" aria-live="polite"></p><div id="prKpis" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center text-xs"></div>
       </div>
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 min-w-0"><div class="overflow-x-auto" tabindex="0" aria-label="جدول الأسعار الشامل"><table class="w-full text-xs border-collapse" style="min-width:960px" id="prMatrix"></table></div></div>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 min-w-0"><div class="pr-legend mb-3"><span>● أدنى سعر — أخضر</span><span>● أعلى سعر — أحمر</span><span>● متوسط — أزرق</span><span>● تنبيه سعري — كهرماني</span><span>↔ مرّر أفقياً لعرض المؤشرات</span></div><p id="prMethod" class="text-xs mb-3 text-slate-500"></p><div class="pr-scroll" tabindex="0" aria-label="جدول الأسعار الشامل"><table id="prMatrix"></table></div></div>
       <div id="prDetailsWrap" class="hidden bg-white rounded-2xl border border-slate-200 p-3"><h3 class="font-black text-[#102a4e] mb-2">تفاصيل جميع القراءات المؤهلة خلال الفترة</h3><div id="prDetails" class="overflow-auto max-h-[65vh]" tabindex="0"></div></div>
     </section>
     <section id="tab-comparator" class="tab-panel moit-reveal hidden space-y-4">
@@ -5537,6 +5579,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         const fullAoa = [titleRow, subRow, ...sh.aoa].map(row=>row.map(v54ExportCell));
         const ws = XLSX.utils.aoa_to_sheet(fullAoa);
         styleWorksheet(ws, sh.widths, (sh.headerRowIdx ?? 0) + 2, colCount);
+        if(sh.priceRegisterRows){const firstSummary=4+sh.priceRegisterRows[0].cells.length;sh.priceRegisterRows.forEach((row,i)=>{const r=i+3;ws['!rows'][r]={hpt:Math.max(44,Math.min(150,24+12*Math.max(row.insights.minDirs.length,row.insights.maxDirs.length,Math.ceil(row.insights.note.length/35))))};const fill=(c,color)=>{const cell=ws[XLSX.utils.encode_cell({r,c})];if(cell?.s)cell.s={...cell.s,fill:{fgColor:{rgb:color}}};};fill(firstSummary,'E6F5EC');fill(firstSummary+1,'FCEBEC');fill(firstSummary+2,'E9F0FB');const avg=ws[XLSX.utils.encode_cell({r,c:firstSummary+2})];if(typeof avg?.v==='number')avg.z='#,##0.00';if(row.insights.alerts.length){fill(firstSummary+3,'FFF0D9');row.cells.forEach((cell,j)=>{if(row.insights.alerts.some(a=>a.dir===cell.dir))fill(4+j,'FFF0D9');});}});}
         for(let r=2;r<fullAoa.length;r++)for(let c=0;c<fullAoa[r].length;c++)if(fullAoa[r][c]===null){const cell=ws[XLSX.utils.encode_cell({r,c})];if(cell){delete cell.v;cell.t='z';}}
         XLSX.utils.book_append_sheet(wb, ws, sh.name.slice(0, 31));
       });
@@ -5588,13 +5631,15 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
     }
 
     function downloadWordDoc(title, subtitle, bodyHtml, filename) {
+      const prWide=bodyHtml.includes('class="rep pr-print"');
       const rtlBody = enforceRtlTables(MoitClosure.safeReportHtml(bodyHtml,document));
       const fullHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40" dir="rtl" lang="ar">
 <head>
 <meta charset="UTF-8" />
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
 <style>
-  @page Section1 { size: 21.0cm 29.7cm; margin: 1.4cm 1.4cm 1.4cm 1.4cm; mso-page-orientation: portrait; }
+  @page Section1 { size: ${prWide?'29.7cm 21.0cm':'21.0cm 29.7cm'}; margin: 1.4cm 1.4cm 1.4cm 1.4cm; mso-page-orientation: ${prWide?'landscape':'portrait'}; }
+  ${prWide?'table.pr-print th,table.pr-print td{font-size:8pt;padding:3px 2px;word-wrap:break-word;}table.pr-print{table-layout:fixed;}thead{display:table-header-group;}':''}
   div.Section1 { page: Section1; direction: rtl; text-align: right; }
   body { font-family: 'Cairo', 'Arial', sans-serif; mso-bidi-font-family: 'Cairo', 'Arial'; direction: rtl; text-align: right; color: #0f172a; font-size: 11.5pt; }
   table.rep { width: 100%; border-collapse: collapse; margin: 8px 0 12px 0; direction: rtl; border: 1.5px solid #102a4e; }
@@ -5618,7 +5663,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
 
 </body>
 </html>`;
-      if(confirm('تنزيل DOCX أصلي قابل للتحرير (نص وجداول وصور PNG/JPEG المضمنة)؟ إلغاء لاختيار Word القديم كامل التنسيق.')){try{MoitClosure.downloadDocx(fullHtml,filename,document);showToast('تم تجهيز DOCX وإرسال طلب التنزيل؛ تحقق من تنزيلات المتصفح','📝');}catch(e){showToast('تعذر استخراج DOCX؛ اختر Word القديم','⚠️');}return;}
+      if(confirm('تنزيل DOCX أصلي قابل للتحرير (نص وجداول وصور PNG/JPEG المضمنة)؟ إلغاء لاختيار Word القديم كامل التنسيق.')){try{MoitClosure.downloadDocx(fullHtml,filename,document,{landscape:prWide});showToast('تم تجهيز DOCX وإرسال طلب التنزيل؛ تحقق من تنزيلات المتصفح','📝');}catch(e){showToast('تعذر استخراج DOCX؛ اختر Word القديم','⚠️');}return;}
       const blob = new Blob(['\ufeff', fullHtml], { type: 'application/msword;charset=utf-8' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = String(filename).replace(/[\\/:*?"<>|]/g, '_');
       document.body.appendChild(a); a.click();
@@ -5633,7 +5678,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       document.getElementById('pdfModalTitle').textContent = title;
       currentPdfHtml=MoitClosure.safeReportHtml(currentPdfHtml,document);
       document.getElementById('pdfPreviewPaper').innerHTML = currentPdfHtml;
-      const m = document.getElementById('pdfPreviewModal'); m.classList.remove('hidden'); m.classList.add('flex');
+      const m = document.getElementById('pdfPreviewModal'); m.classList.toggle('pr-wide-preview',bodyHtml.includes('class="rep pr-print"'));m.classList.remove('hidden'); m.classList.add('flex');
     }
 
     // Measure real rows and images. Never split a protected row, header or image across raster pages.
@@ -5656,22 +5701,23 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       const btn = document.getElementById('pdfDownloadBtn');
       if(btn.disabled)return;
       const source=currentPdfHtml, filename=currentPdfFilename, token=window.__moitOpsToken;
+      const prWide=source.includes('class="rep pr-print"'),renderWidth=prWide?1122:794;
       if(!source||!token){showToast('لا توجد معاينة موثقة أو جلسة صالحة','⚠️');return;}
       btn.disabled=true;btn.textContent='⏳ جارٍ التوليد...';let host=null;
       try {
-        host=document.createElement('div');host.style.cssText='position:fixed; left:-9999px; top:0; width:794px; background:#ffffff; padding:24px 28px 42px 28px; direction:ltr;';
+        host=document.createElement('div');host.style.cssText='position:fixed; left:-9999px; top:0; width:'+renderWidth+'px; background:#ffffff; padding:24px 28px 42px 28px; direction:ltr;';
         host.innerHTML=`<div class="pdf-doc" dir="rtl" style="direction:rtl; width:100%;">${source}</div>`;
         document.body.appendChild(host);
         if(document.fonts?.ready)await document.fonts.ready;
         const images=Array.from(host.querySelectorAll('img'));
         await Promise.all(images.map(img=>img.decode?img.decode().catch(()=>{if(!img.complete||!img.naturalWidth)throw Error('صورة غير مكتملة');}):Promise.resolve()));
-        const {jsPDF}=window.jspdf,pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+        const {jsPDF}=window.jspdf,pdf=new jsPDF({orientation:prWide?'landscape':'portrait',unit:'mm',format:'a4'});
         const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight();
         const width=host.offsetWidth, height=host.scrollHeight, margin=8, bodyW=pageW-margin*2, bodyH=pageH-margin*2;
         const slices=v549PdfSlices(host,Math.floor(width*bodyH/bodyW));
         for(const [n,part] of slices.entries()){
           if(token!==window.__moitOpsToken||source!==currentPdfHtml||filename!==currentPdfFilename)throw Error('تغيرت المعاينة أو الجلسة');
-          const canvas=await html2canvas(host,{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794,width,height:part.end-part.start,y:part.start});
+          const canvas=await html2canvas(host,{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:renderWidth,width,height:part.end-part.start,y:part.start});
           try{
             if(canvas.width!==width*2||canvas.height!==(part.end-part.start)*2)throw Error('توليد غير مكتمل');
             if(n)pdf.addPage();pdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',margin,margin,bodyW,(part.end-part.start)*bodyW/width);
@@ -5690,7 +5736,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       document.body.appendChild(iframe);
       const doc = iframe.contentWindow.document;
       doc.open();
-      doc.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>@page{size:A4;margin:12mm;}tr,img{break-inside:avoid;page-break-inside:avoid;}thead{display:table-header-group;}h3,.pdf-sec-title{break-after:avoid;}body{font-family:'Cairo',Arial,sans-serif;direction:rtl;margin:0;}table.rep{width:100%;border-collapse:collapse;margin:8px 0;}table.rep th{background:#102a4e;color:#fff;padding:6px;border:1px solid #334155;font-size:11px;}table.rep{direction:rtl;border:1.5px solid #102a4e;}table.rep td{padding:6px 7px;border:1px solid #cbd5e1;font-size:11px;text-align:center;}table.rep tr:nth-child(even) td{background:#f8fafc;}h3{color:#102a4e;font-size:13px;font-weight:900;margin:12px 0 6px;border-right:4px solid #c89d3c;padding:3px 8px 3px 0;background:#f8fafc;}.pdf-sec-title{color:#102a4e;font-size:13px;font-weight:900;margin:12px 0 6px;padding:4px 8px;border-right:4px solid #c89d3c;background:#f1f5f9;}.pdf-sec-num{background:#102a4e;color:#f3d485;padding:1px 6px;border-radius:4px;margin-left:6px;}.total-row td{background:#fef3c7 !important;font-weight:900 !important;}
+      doc.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>@page{size:${currentPdfHtml.includes('class="rep pr-print"')?'A4 landscape':'A4'};margin:12mm;}table.pr-print{table-layout:fixed;}table.pr-print th,table.pr-print td{white-space:normal;overflow-wrap:anywhere;padding:3px;font-size:9px;}tr,img{break-inside:avoid;page-break-inside:avoid;}thead{display:table-header-group;}h3,.pdf-sec-title{break-after:avoid;}body{font-family:'Cairo',Arial,sans-serif;direction:rtl;margin:0;}table.rep{width:100%;border-collapse:collapse;margin:8px 0;}table.rep th{background:#102a4e;color:#fff;padding:6px;border:1px solid #334155;font-size:11px;}table.rep{direction:rtl;border:1.5px solid #102a4e;}table.rep td{padding:6px 7px;border:1px solid #cbd5e1;font-size:11px;text-align:center;}table.rep tr:nth-child(even) td{background:#f8fafc;}h3{color:#102a4e;font-size:13px;font-weight:900;margin:12px 0 6px;border-right:4px solid #c89d3c;padding:3px 8px 3px 0;background:#f8fafc;}.pdf-sec-title{color:#102a4e;font-size:13px;font-weight:900;margin:12px 0 6px;padding:4px 8px;border-right:4px solid #c89d3c;background:#f1f5f9;}.pdf-sec-num{background:#102a4e;color:#f3d485;padding:1px 6px;border-radius:4px;margin-left:6px;}.total-row td{background:#fef3c7 !important;font-weight:900 !important;}
     /* ===== v28: FUTURISTIC DATA-DRIVEN TELEMETRY TABS (HUD) ===== */
     .hud-tab-track {
       position: relative;
@@ -6146,6 +6192,28 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
     }
 
     // PRICE_REGISTER_CORE_START
+    const PRICE_REGISTER_INSIGHT_METHOD='المؤشرات من الأسعار المعروضة فقط؛ متوسط حسابي متساوي لكل مديرية مرصودة، مقرب إلى منزلتين. تنبيه استرشادي عند انحراف السعر عن وسيط 3 مديريات فأكثر بنسبة 20% على الأقل؛ ليس استبعاداً ولا إثبات مخالفة. اختلاف تواريخ الرصد يقلل قابلية المقارنة.';
+    function priceRegisterInsights(cells){
+      const entries=cells.filter(c=>c.latest).map(c=>({dir:c.dir,date:c.latest.date,value:c.latest.value}));
+      const n=entries.length;
+      if(!n)return {min:null,max:null,avg:null,minDirs:[],maxDirs:[],alerts:[],note:'لا توجد أسعار مرصودة',mixedDates:false,count:0};
+      const sorted=entries.map(e=>e.value).sort((a,b)=>a-b),min=sorted[0],max=sorted[n-1];
+      const median=n%2?sorted[(n-1)/2]:(sorted[n/2-1]+sorted[n/2])/2;
+      const avg=Number((entries.reduce((sum,e)=>sum+e.value/n,0)).toFixed(2));
+      const alerts=n>=3?entries.map(e=>({...e,pct:(e.value-median)/median*100})).filter(e=>Math.abs(e.value-median)>=median*.2):[];
+      const mixedDates=new Set(entries.map(e=>e.date)).size>1;
+      const gap=(max-min)/min*100,parts=[];
+      const pctText=v=>Number(v.toFixed(1)).toLocaleString('en-US');
+      if(alerts.length)parts.push('انحراف: '+alerts.map(a=>a.dir+' '+(a.pct>0?'+':'−')+pctText(Math.abs(a.pct))+'%').join('؛ '));
+      else if(n===1)parts.push('رصد منفرد؛ لا مقارنة');
+      else if(n===2)parts.push(gap>=20?'تفاوت '+pctText(gap)+'%؛ رصد محدود':'رصد محدود');
+      else if(gap>=20)parts.push('تفاوت '+pctText(gap)+'%');
+      else if(min===max)parts.push('أسعار متطابقة');
+      else parts.push('لا تنبيه سعري');
+      if(mixedDates)parts.push('تواريخ مختلفة');
+      if(n<cells.length)parts.push('رصد '+n+'/'+cells.length);
+      return {min,max,avg,minDirs:entries.filter(e=>e.value===min).map(e=>e.dir),maxDirs:entries.filter(e=>e.value===max).map(e=>e.dir),alerts,note:parts.join(' | '),mixedDates,count:n};
+    }
     function buildDirectoratePriceRegister(reports,catalog,dirs,from,to,mode,price){
       const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
       if(!['day','latest','all'].includes(mode)||!valid(from)||!valid(to)||from>to||(mode==='day'&&from!==to))throw Error('حدد فترة صحيحة للكشف.');
@@ -6159,18 +6227,24 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
         if(values.length){observed++;readings+=values.length;if(mode==='all')for(const v of values)details.push({item,dir,...v});}
         return {dir,latest:values[0]||null,count:values.length,states,reason:values.length?'مرصود':!list.length?'لا يوجد تقرير محمّل':states.excluded?'توجد قراءة مستبعدة بالتدقيق':'لا توجد قراءة مؤهلة'};
       })}));
+      for(const row of rows)row.insights=priceRegisterInsights(row.cells);
       const total=catalog.length*dirs.length;
-      return {from,to,mode,dirs,rows,details,observed,missing:total-observed,total,readings,reportCount:scope.length,reportedDirs:dirs.filter(d=>buckets.get(d).length).length};
+      return {from,to,mode,dirs,rows,details,observed,missing:total-observed,total,readings,alertedRows:rows.filter(r=>r.insights.alerts.length).length,reportCount:scope.length,reportedDirs:dirs.filter(d=>buckets.get(d).length).length};
     }
     function priceRegisterSheets(d,note){
       const base=['معرف الصنف','المجموعة','الصنف','الوحدة'];
       const rows=map=>[base.concat(d.dirs),...d.rows.map(r=>[r.item.id,r.item.groupLabel,r.item.name,r.item.unit,...r.cells.map(map)])];
       const widths=[15,20,30,14,...d.dirs.map(()=>20)];
-      const sheets=[{name:'كشف_الأسعار',aoa:rows(c=>c.latest?c.latest.value:'غير مرصود'),widths},
+      const value=(n)=>n===null?'غير مرصود':n;
+      const extreme=(n,dirs)=>n===null?'غير مرصود':String(n)+'\n'+dirs.join('، ');
+      const summary=['أدنى سعر','أعلى سعر','متوسط السعر','ملاحظات'];
+      const matrix=[base.concat(d.dirs,summary),...d.rows.map(r=>[r.item.id,r.item.groupLabel,r.item.name,r.item.unit,...r.cells.map(c=>c.latest?c.latest.value:'غير مرصود'),extreme(r.insights.min,r.insights.minDirs),extreme(r.insights.max,r.insights.maxDirs),value(r.insights.avg),r.insights.note])];
+      const sheets=[{name:'كشف_الأسعار',aoa:matrix,widths:[...widths,25,25,16,48],priceRegisterRows:d.rows},
         {name:'تواريخ_الرصد',aoa:rows(c=>c.latest?c.latest.date:'غير مرصود'),widths},
         {name:'حالة_الرصد',aoa:rows(c=>c.reason),widths},
-        {name:'نطاق_الكشف',aoa:[['البيان','القيمة'],['من',d.from],['إلى',d.to],['الوضع',d.mode==='day'?'يوم محدد':d.mode==='all'?'جميع القراءات':'أحدث سعر مرصود'],['المصدر',note],['الأصناف',d.rows.length],['المديريات',d.dirs.length],['الخانات',d.total],['مرصود',d.observed],['غير مرصود',d.missing],['القراءات المؤهلة',d.readings],['التقارير المحملة المطابقة',d.reportCount]],widths:[30,85]}];
+        {name:'نطاق_الكشف',aoa:[['البيان','القيمة'],['من',d.from],['إلى',d.to],['الوضع',d.mode==='day'?'يوم محدد':d.mode==='all'?'جميع القراءات':'أحدث سعر مرصود'],['المصدر',note],['منهج المؤشرات',PRICE_REGISTER_INSIGHT_METHOD],['أصناف عليها تنبيه',d.alertedRows],['الأصناف',d.rows.length],['المديريات',d.dirs.length],['الخانات',d.total],['مرصود',d.observed],['غير مرصود',d.missing],['القراءات المؤهلة',d.readings],['التقارير المحملة المطابقة',d.reportCount]],widths:[30,85]}];
       if(d.mode==='all')sheets.push({name:'جميع_القراءات',aoa:[['معرف الصنف','المجموعة','الصنف','الوحدة','المديرية','التاريخ','السعر','معرف التقرير','المراجعة'],...d.details.map(v=>[v.item.id,v.item.groupLabel,v.item.name,v.item.unit,v.dir,v.date,v.value,v.reportId,v.revision])],widths:[15,20,30,14,22,15,15,24,12]});
+      sheets.push({name:'المؤشرات_الرقمية',aoa:[base.concat(['أدنى سعر','مديريات الأدنى','أعلى سعر','مديريات الأعلى','متوسط السعر','عدد المديريات المرصودة','ملاحظات']),...d.rows.map(r=>[r.item.id,r.item.groupLabel,r.item.name,r.item.unit,r.insights.min,r.insights.minDirs.join('، '),r.insights.max,r.insights.maxDirs.join('، '),r.insights.avg,r.insights.count,r.insights.note])],widths:[15,20,30,14,16,35,16,35,16,18,48]});
       return sheets;
     }
     // PRICE_REGISTER_CORE_END
@@ -6184,23 +6258,36 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
     }
     function priceRegisterNumber(v){return v.toLocaleString('en-US',{maximumFractionDigits:20});}
     function priceRegisterMatrix(d,screen=false){
-      const th=screen?' class="bg-[#102a4e] text-white p-2 border border-slate-300"':'',td=screen?' class="border border-slate-200 p-2 text-center"':'';
-      return '<thead><tr><th'+th+'>#</th><th'+th+'>الصنف / الوحدة</th>'+d.dirs.map(dir=>'<th'+th+'>'+escHtml(dir)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map((r,i)=>'<tr><td'+td+'>'+(i+1)+'</td><td'+td+'><strong>'+escHtml(r.item.name)+'</strong><br>'+escHtml(r.item.unit)+'</td>'+r.cells.map(c=>'<td'+td+'>'+(c.latest?'<strong>'+escHtml(priceRegisterNumber(c.latest.value))+'</strong>'+(d.mode==='day'?'':'<br><small>'+escHtml(c.latest.date)+'</small>')+(d.mode==='all'?'<br><small>قراءات: '+c.count+'</small>':''):'<span style="color:#92400e" title="'+escHtml(c.reason)+'">غير مرصود</span>')+'</td>').join('')+'</tr>').join('')+'</tbody>';
+      const missing='<span class="pr-missing">غير مرصود</span>';
+      const headers=['#','الصنف / الوحدة',...d.dirs,'أدنى سعر','أعلى سعر','متوسط السعر','ملاحظات'];
+      const widths=[3,13,...d.dirs.map(()=>6.8),8,8,5.6,8];
+      const td=(content,cls='',style='')=>'<td class="'+cls+'"'+(style?' style="'+style+'"':'')+'>'+content+'</td>';
+      const num=v=>'<strong class="pr-value">'+escHtml(priceRegisterNumber(v))+'</strong>';
+      const extrema=(v,dirs,cls,color)=>td(v===null?missing:num(v)+'<br><small>'+escHtml(dirs.join('، '))+'</small>',cls,color?'background-color:'+color:'');
+      const heading='<thead><tr>'+headers.map((h,i)=>'<th scope="col" class="'+(i===1?'pr-item':i>=2+d.dirs.length?'pr-summary':'')+'">'+escHtml(h)+'</th>').join('')+'</tr></thead>';
+      const cols=screen?'':'<colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>';
+      return cols+heading+'<tbody>'+d.rows.map((r,i)=>{
+        const a=r.insights;
+        return '<tr class="'+(i===0||d.rows[i-1].item.groupKey!==r.item.groupKey?'pr-group-start':'')+'">'+td(i+1)+td('<strong>'+escHtml(r.item.name)+'</strong><br><small>'+escHtml(r.item.unit)+'</small>','pr-item')+
+        r.cells.map(c=>{const alert=a.alerts.find(x=>x.dir===c.dir);return td(c.latest?num(c.latest.value)+(d.mode==='day'?'':'<br><small>'+escHtml(c.latest.date)+'</small>')+(d.mode==='all'?'<br><small>قراءات: '+c.count+'</small>':'')+(alert?'<br><small>تنبيه '+(alert.pct>0?'+':'−')+Math.abs(alert.pct).toFixed(1)+'%</small>':''):'<span class="pr-missing" title="'+escHtml(c.reason)+'">غير مرصود</span>','pr-district'+(alert?' pr-alert':''),!screen&&alert?'background-color:#fff0d9':'');}).join('')+
+        extrema(a.min,a.minDirs,'pr-low',screen?'':'#e6f5ec')+extrema(a.max,a.maxDirs,'pr-high',screen?'':'#fcebec')+td(a.avg===null?missing:num(a.avg),'pr-avg',screen?'':'background-color:#e9f0fb')+td(escHtml(a.note),'pr-note'+(a.alerts.length?' pr-alert':''),!screen&&a.alerts.length?'background-color:#fff0d9':'')+'</tr>';
+      }).join('')+'</tbody>';
     }
     function priceRegisterDetailHtml(d){
       return '<table class="rep w-full text-xs border-collapse"><thead><tr><th>الصنف / الوحدة</th><th>المديرية</th><th>التاريخ</th><th>السعر (ر.ي)</th></tr></thead><tbody>'+d.details.map(v=>'<tr><td>'+escHtml(v.item.name)+' / '+escHtml(v.item.unit)+'</td><td>'+escHtml(v.dir)+'</td><td>'+escHtml(v.date)+'</td><td>'+escHtml(priceRegisterNumber(v.value))+'</td></tr>').join('')+'</tbody></table>';
     }
     function priceRegisterSubtitle(d){return 'الفترة: '+d.from+' إلى '+d.to+' | '+(d.mode==='day'?'يوم محدد':d.mode==='all'?'أحدث قراءة في المصفوفة وجميع القراءات في الملحق':'أحدث سعر مرصود لكل صنف ومديرية')+' | الأسعار بالريال اليمني';}
     function priceRegisterDoc(d){
-      return '<p>'+escHtml(priceRegisterNote(d))+'</p><p>الأصناف: '+d.rows.length+' | المديريات: '+d.dirs.length+' | الخانات: '+d.total+' | مرصود: '+d.observed+' | غير مرصود: '+d.missing+' | القراءات: '+d.readings+'</p><table class="rep">'+priceRegisterMatrix(d)+'</table>'+(d.mode==='all'?'<h3>ملحق جميع القراءات الفعلية المؤهلة</h3>'+priceRegisterDetailHtml(d):'');
+      return '<p>'+escHtml(priceRegisterNote(d))+'</p><p>الأصناف: '+d.rows.length+' | المديريات: '+d.dirs.length+' | الخانات: '+d.total+' | مرصود: '+d.observed+' | غير مرصود: '+d.missing+' | القراءات: '+d.readings+'</p><p>'+escHtml(PRICE_REGISTER_INSIGHT_METHOD)+'</p><table class="rep pr-print" dir="rtl" style="width:100%;table-layout:fixed;font-size:10px">'+priceRegisterMatrix(d)+'</table>'+(d.mode==='all'?'<h3>ملحق جميع القراءات الفعلية المؤهلة</h3>'+priceRegisterDetailHtml(d):'');
     }
     function renderPriceRegister(){
-      const panel=document.getElementById('tab-price-register');if(!panel)return;if(panel.classList.contains('hidden')){if(!allReports.length){for(const id of ['prKpis','prMatrix','prDetails','prScope'])document.getElementById(id).textContent='';}return;}
+      const panel=document.getElementById('tab-price-register');if(!panel)return;if(panel.classList.contains('hidden')){if(!allReports.length){for(const id of ['prKpis','prMatrix','prDetails','prScope','prMethod'])document.getElementById(id).textContent='';}return;}
       const mode=document.getElementById('prMode').value;document.getElementById('prToLabel').classList.toggle('hidden',mode==='day');
       const buttons=['prExcel','prWord','prPdf'].map(id=>document.getElementById(id));
       try{
         const d=priceRegisterData();document.getElementById('prScope').textContent=priceRegisterSubtitle(d)+' — '+priceRegisterNote(d);
-        document.getElementById('prKpis').innerHTML=[['الأصناف',d.rows.length],['المديريات',d.dirs.length],['خانات الرصد',d.total],['مرصود',d.observed],['غير مرصود',d.missing]].map(([k,v])=>'<div class="bg-slate-50 border rounded-xl p-2"><div>'+k+'</div><strong class="text-xl">'+v+'</strong></div>').join('');
+        document.getElementById('prKpis').innerHTML=[['الأصناف',d.rows.length],['المديريات',d.dirs.length],['خانات الرصد',d.total],['مرصود',d.observed],['غير مرصود',d.missing],['أصناف عليها تنبيه',d.alertedRows]].map(([k,v])=>'<div class="pr-kpi"><span>'+k+'</span><strong>'+v+'</strong></div>').join('');
+        document.getElementById('prMethod').textContent=PRICE_REGISTER_INSIGHT_METHOD;
         document.getElementById('prMatrix').innerHTML=priceRegisterMatrix(d,true);
         document.getElementById('prDetailsWrap').classList.toggle('hidden',mode!=='all');
         document.getElementById('prDetails').innerHTML=mode==='all'?priceRegisterDetailHtml(d):'';

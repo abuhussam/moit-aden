@@ -1,9 +1,9 @@
 name: Directorate price register acceptance
 on:
   push:
-    branches: [feature/v54.9.5-directorate-price-register]
+    branches: [feature/v54.9.5-directorate-price-register, feature/v54.9.6-price-register-insights]
   pull_request:
-    paths: ['ops.html','tests/directorate-price-register.cjs','tests/directorate-price-register-browser.cjs','.github/workflows/directorate-price-register.yml']
+    paths: ['ops.html','closure-v54.js','tests/directorate-price-register.cjs','tests/directorate-price-register-browser.cjs','.github/workflows/directorate-price-register.yml']
 permissions:
   contents: read
 jobs:
