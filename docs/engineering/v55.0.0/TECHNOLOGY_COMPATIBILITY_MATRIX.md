@@ -1,0 +1,2 @@
+# Compatibility matrix (interim)
+IMPLEMENTED in source: Firebase CDN headers, SHA-256 build, service worker, IndexedDB, scoped OCR cache, shared analytics. PARTIAL: client read priority and cancellation, job single-flight, recovery, session and AI contracts. NOT_VERIFIED: deployed GAS, shared project quotas, actual network latency, memory and full offline report commit. NOT_APPLICABLE by default: Redis/Kafka/Kubernetes or paid infrastructure. Chromium/Firefox candidate browser gate initiated; do not claim pass without its result.
