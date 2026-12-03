@@ -66,6 +66,18 @@ const sched=Function(O.slice(O.indexOf('    function opsGeminiScheduleState5493(
 ok(sched({},100).includes('غير متحقق'),'absent schedule unknown');ok(sched({dailyBlocked:false},100).includes('غير متحقق'),'partial schedule unknown');ok(sched({dailyBlocked:true},100).includes('حد يومي'),'daily block');ok(sched({dailyBlocked:false,blockedUntil:200},100).includes('انتظار مؤقت'),'temporary block');ok(sched({dailyBlocked:false,blockedUntil:0},100).includes('آخر قراءة'),'explicit known nonblock');ok(sched({dailyBlocked:false,blockedUntil:-1},100).includes('غير متحقق'),'invalid blocked time');ok(sched({dailyBlocked:false,blockedUntil:'0'},100).includes('غير متحقق'),'string blocked time rejected');
 ok(O.includes('opsGeminiReady=false;opsGeminiToggleUnsupported=true;'),'unsupported mutation marks snapshot stale and prevents further mutations');ok(O.includes('opsAiLocalMetrics542.length=0;ai547Clients.clear();'),'lock removes browser capability clients');ok(I.includes("if(context.current())moitOcrMetric542({kind:'request'"),'legacy late results not recorded');
 
+// RC4 project monitoring: run the actual renderer on synthetic DOM nodes, never contact Google.
+class FixtureNode{constructor(){this.children=[];this.dataset={};this.style={};this.attrs={};this.textContent='';}append(...items){this.children.push(...items)}replaceChildren(){this.children=[]}setAttribute(k,v){this.attrs[k]=v}}
+const domRoot=new FixtureNode(),document={createElement:()=>new FixtureNode(),getElementById:id=>id==='opsGeminiMonitor542'?domRoot:null};
+const renderer=Function('document','opsAiLocalSummary542','opsAiLocalMetrics542',O.slice(O.indexOf('    function opsGeminiQuotaGauge542('),O.indexOf('    function renderOpsGeminiKeysList('))+';return renderOpsGeminiMonitor542')(document,()=>({count:0}),[]);
+const project=(id,used)=>({id,model:'gemini-fixture-flash',freeApproved:true,limits:{rpm:5,rpd:20,tpm:100000},usedRpm:used,usedRpd:used,usedTpm:used,conservativeMinuteUpperBound:1,conservativeDailyUpperBound:2,conservativeTokenUpperBound:1000});
+renderer([],{projectRegistry:{mode:'PROJECT_AWARE_ACTIVE',registeredProjects:2,projects:[project('p1',null),project('p2',0)]}},null,Date.now());
+const cards=domRoot.children.filter(x=>x.dataset.projectQuota);
+ok(cards.length===2,'RC4 project cards match verified registry entries');
+ok(cards[0].children.filter(x=>x.attrs['aria-hidden']==='true').length===3&&cards[0].children.some(x=>x.textContent.includes('غير مقاس بالكامل')),'RC4 unknown project consumption is never zero');
+ok(cards[1].children.filter(x=>x.attrs.role==='progressbar'&&x.attrs['aria-valuenow']==='0').length===3,'RC4 explicit measured zero is retained');
+renderer([],{},null,Date.now());ok(!domRoot.children.some(x=>x.dataset.projectQuota),'RC4 compatible with old backend response');
+renderer([],{projectRegistry:{mode:'PROJECT_AWARE_ACTIVE',projects:[project('<img src=x>',0)]}},null,Date.now());ok(!domRoot.children.some(x=>x.dataset.projectQuota),'RC4 invalid project id not rendered');
 for(const s of [I,O])for(const x of s.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){if(!/\bsrc\s*=/.test(x[1])&&!/\btype\s*=\s*["'](?:application\/json|module)/.test(x[1])&&x[2].trim()){new Function(x[2]);checks++;}}
 console.log('GEMINI_RELIABILITY_ASSERTIONS='+checks);
 }
