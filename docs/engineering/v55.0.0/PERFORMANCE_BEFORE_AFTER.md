@@ -1,0 +1,2 @@
+# Controlled before/after
+Registration burst: 8 vs 1 invocation, 87.5% fewer in mock. 8,000 unique synthetic records plus two extra inputs: previous findIndex 31,996,001 comparisons; new Map 8,002 input iterations, equal output. Different operation types, not a latency ratio. Same OCR job duplicate: 2 vs 1 mocked send, repeated 8/16/32 attempts tested. Browser/device LCP, P95, memory, actual GAS/Sheets calls NOT_TESTED. No asserted live speed improvement.
