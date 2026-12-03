@@ -1,0 +1,45 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const {chromium,firefox}=require('playwright'),XLSX=require('xlsx-js-style'),{PDFDocument}=require('pdf-lib'),{PNG}=require('pngjs'),{execFileSync}=require('node:child_process');
+const dist=path.resolve(__dirname,'../hosting-dist'),out=path.resolve('price-register-acceptance');fs.mkdirSync(out,{recursive:true});
+const allowed=new Set(fs.readdirSync(dist));
+const deps={'/xlsx.js':require.resolve('xlsx-js-style/dist/xlsx.bundle.js'),'/canvas.js':require.resolve('html2canvas/dist/html2canvas.min.js'),'/jspdf.js':require.resolve('jspdf/dist/jspdf.umd.min.js'),'/chart.js':path.join(path.dirname(require.resolve('chart.js')),'chart.umd.js')};
+const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://localhost').pathname;const f=deps[n]||(allowed.has(n.slice(1))?path.join(dist,n.slice(1)):null);if(req.method!=='GET'||!f){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.js')?'application/javascript':f.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(f));});
+
+async function main(){
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
+ const browser=await engine.launch();try{const ctx=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true,serviceWorkers:'block'});
+ try{await ctx.route('**/*',async route=>{const r=route.request(),u=new URL(r.url());if(r.method()!=='GET')return route.abort();if(u.origin===origin)return route.continue();const file=u.pathname.split('/').pop();const map={'xlsx.bundle.js':'/xlsx.js','html2canvas.min.js':'/canvas.js','jspdf.umd.min.js':'/jspdf.js','chart.umd.min.js':'/chart.js'};if(map[file])return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(deps[map[file]])});if(['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))return route.continue();return route.abort();});
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>d.dismiss());
+ await page.goto(origin+'/ops.html',{waitUntil:'load',timeout:90000});
+ await page.waitForFunction(()=>typeof ALL_ITEMS!=='undefined'&&ALL_ITEMS.length===89&&window.XLSX&&window.jspdf&&window.html2canvas);
+ const fixture=await page.evaluate(()=>{
+  const id=ALL_ITEMS[0].id;const mk=(d,date,price)=>normalizeReport({directorate:d,visitDate:date,reportId:d+'-'+date,revision:1,prices:{[id]:price},extraDataJson:JSON.stringify({priceCatalogRevision:'v54.9'})});
+  allReports=[mk(ADEN_8_DIRS[0],'2026-12-01',12345),mk(ADEN_8_DIRS[0],'2026-12-02',23456),mk(ADEN_8_DIRS[0],'2026-12-03',0),mk(ADEN_8_DIRS[1],'2026-12-03',34567)];
+  window.__moitOpsToken='fixture-local';window.__OPS_SYNC_META={days:'all',truncated:false};
+  document.getElementById('prFrom').value='2026-12-03';document.getElementById('prTo').value='2026-12-03';
+  document.querySelector('[data-tab="price-register"]').click();
+  const inspect=()=>({rows:document.querySelectorAll('#prMatrix tbody tr').length,cells:document.querySelectorAll('#prMatrix tbody td').length,missing:[...document.querySelectorAll('#prMatrix tbody td')].filter(x=>x.textContent==='غير مرصود').length,first:[...document.querySelector('#prMatrix tbody tr').cells].map(x=>x.textContent)});
+  const day=inspect();document.getElementById('prMode').value='all';document.getElementById('prFrom').value='2026-12-01';document.getElementById('prMode').dispatchEvent(new Event('change'));return {day,all:inspect(),details:document.querySelectorAll('#prDetails tbody tr').length,ids:ALL_ITEMS.map(x=>x.id)};
+ });
+ assert.equal(fixture.day.rows,89);assert.equal(fixture.day.cells,890);assert.equal(fixture.day.missing,711);assert.equal(fixture.day.first[2],'غير مرصود');assert.match(fixture.day.first[3],/34,567/);
+ assert.equal(fixture.all.missing,710);assert.match(fixture.all.first[2],/23,456/);assert.match(fixture.all.first[2],/2026-12-02/);assert.equal(fixture.details,3);
+ const grab=async(fn,label)=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:180000}),page.evaluate(fn)]);assert.equal(await d.failure(),null);const bytes=fs.readFileSync(await d.path());assert.ok(bytes.length);fs.writeFileSync(path.join(out,name+'-'+label),bytes);return bytes;};
+ const bytes=await grab(()=>document.getElementById('prExcel').click(),'register.xlsx');const wb=XLSX.read(bytes,{type:'buffer'}),rows=XLSX.utils.sheet_to_json(wb.Sheets['كشف_الأسعار'],{header:1,defval:null}).slice(3);
+ assert.equal(rows.length,89);assert.deepEqual(rows.map(r=>r[0]),fixture.ids);assert.equal(rows[0][4],23456);assert.equal(rows[0][5],34567);assert.equal(rows[0][6],'غير مرصود');assert.equal(XLSX.utils.sheet_to_json(wb.Sheets['جميع_القراءات'],{header:1}).slice(3).length,3);
+ const word=await grab(()=>document.getElementById('prWord').click(),'register.doc');
+ const wordInfo=await page.evaluate(s=>{const t=document.createElement('template');t.innerHTML=s;const rows=[...t.content.querySelectorAll('table.rep')];return {matrix:rows[0]?.querySelectorAll('tbody tr').length,details:rows[1]?.querySelectorAll('tbody tr').length,missing:rows[0]?.textContent.includes('غير مرصود')};},word.toString('utf8'));
+ assert.equal(wordInfo.matrix,89);assert.equal(wordInfo.details,3);assert.equal(wordInfo.missing,true);
+ await page.evaluate(()=>document.getElementById('prPdf').click());
+ const geometry=await page.evaluate(()=>{const t=document.querySelector('#pdfPreviewPaper table.rep');return {rows:t?.rows.length,width:t?.scrollWidth,available:t?.parentElement.clientWidth};});assert.equal(geometry.rows,90);assert.ok(geometry.width<=geometry.available+2,'PDF preview horizontal overflow '+JSON.stringify(geometry));
+ const pdfBytes=await grab(()=>downloadCurrentPdf(),'register.pdf');const pdf=await PDFDocument.load(pdfBytes);assert.ok(pdf.getPageCount()>=2);assert.ok(pdf.getPages().every(p=>Math.abs(p.getWidth()-595.28)<1&&Math.abs(p.getHeight()-841.89)<1));
+ await page.evaluate(()=>{document.getElementById('pdfPreviewModal').classList.add('hidden');document.getElementById('prMode').value='day';document.getElementById('prFrom').value='2026-12-04';renderPriceRegister();});
+ assert.equal(await page.locator('#prMatrix tbody td').filter({hasText:'غير مرصود'}).count(),712);
+ await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.getElementById('tab-price-register').scrollIntoView());
+ await page.screenshot({path:path.join(out,name+'-mobile.png')});
+ assert.deepEqual(errors,[]);console.log('PASS '+name+' actual UI, Excel, Word and PDF, empty 712 cells');
+ }finally{await ctx.close();}}finally{await browser.close();}
+ }}finally{server.close();}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

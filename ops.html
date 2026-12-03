@@ -1100,6 +1100,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
           <span>📁</span><span>أرشيف التقارير</span>
           <span id="tabBadgeArchive" class="bg-slate-200 text-slate-800 text-[11px] px-1.5 py-0.5 rounded-full font-bold">0</span>
         </button>
+        <button data-tab="price-register" type="button" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0"><span>📋</span><span>كشف الأسعار الشامل للمديريات</span></button>
         <button data-tab="comparator" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0">
           <span>⚖️</span><span>مقارن السلع المتقدم</span>
         </button>
@@ -2741,6 +2742,23 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
     <!-- ========================================================== -->
     <!-- TAB 4: ADVANCED COMMODITY COMPARATOR                       -->
     <!-- ========================================================== -->
+    <section id="tab-price-register" class="tab-panel moit-reveal hidden space-y-4 min-w-0" dir="rtl">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <div class="bg-[#102a4e] rounded-xl p-4 text-white border-b-4 border-[#c89d3c]"><p class="text-xs text-amber-200">وزارة الصناعة والتجارة — العاصمة عدن | غرفة العمليات المركزية</p><h2 class="text-lg font-black">كشف الرصد الشامل لأسعار السلع</h2><p class="text-xs">الأسعار الفعلية بالريال اليمني دون متوسطات أو تعويض للقيم المفقودة.</p></div>
+        <div class="flex flex-wrap gap-3 items-end">
+          <label class="text-xs font-bold">طريقة العرض<select id="prMode" class="block border rounded-xl p-2 bg-slate-50"><option value="day">يوم محدد</option><option value="latest">أحدث سعر مرصود خلال فترة</option><option value="all">جميع القراءات خلال فترة</option></select></label>
+          <label class="text-xs font-bold">من تاريخ<input id="prFrom" type="date" class="block border rounded-xl p-2 bg-slate-50"></label>
+          <label id="prToLabel" class="text-xs font-bold hidden">إلى تاريخ<input id="prTo" type="date" class="block border rounded-xl p-2 bg-slate-50"></label>
+          <button id="prRefresh" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-black">عرض الكشف</button>
+          <button id="prExcel" type="button" class="bg-emerald-700 text-white rounded-xl px-4 py-2 text-xs font-black">تصدير Excel</button>
+          <button id="prWord" type="button" class="bg-blue-700 text-white rounded-xl px-4 py-2 text-xs font-black">تصدير Word</button>
+          <button id="prPdf" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-black">تصدير PDF</button>
+        </div>
+        <p id="prScope" class="text-xs font-bold text-slate-600" role="status" aria-live="polite"></p><div id="prKpis" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs"></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 min-w-0"><div class="overflow-x-auto" tabindex="0" aria-label="جدول الأسعار الشامل"><table class="w-full text-xs border-collapse" style="min-width:960px" id="prMatrix"></table></div></div>
+      <div id="prDetailsWrap" class="hidden bg-white rounded-2xl border border-slate-200 p-3"><h3 class="font-black text-[#102a4e] mb-2">تفاصيل جميع القراءات المؤهلة خلال الفترة</h3><div id="prDetails" class="overflow-auto max-h-[65vh]" tabindex="0"></div></div>
+    </section>
     <section id="tab-comparator" class="tab-panel moit-reveal hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -3631,6 +3649,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
 
     // ==================== GLOBAL REFRESH ====================
     function refreshAllViews() {
+      renderPriceRegister();
       document.getElementById('syncCountsBadge').textContent = `${fmtNum(allReports.length)} تقرير`;
       document.getElementById('tabBadgeArchive').textContent = fmtNum(allReports.length);
       document.getElementById('tabBadgeCampaigns').textContent = fmtNum(allCampaignRows.length);
@@ -6126,9 +6145,80 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       });
     }
 
+    // PRICE_REGISTER_CORE_START
+    function buildDirectoratePriceRegister(reports,catalog,dirs,from,to,mode,price){
+      const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
+      if(!['day','latest','all'].includes(mode)||!valid(from)||!valid(to)||from>to||(mode==='day'&&from!==to))throw Error('حدد فترة صحيحة للكشف.');
+      const scope=reports.filter(r=>dirs.includes(r.directorate)&&valid(r.visitDate)&&r.visitDate>=from&&r.visitDate<=to);
+      const buckets=new Map(dirs.map(d=>[d,scope.filter(r=>r.directorate===d).sort((a,b)=>b.visitDate.localeCompare(a.visitDate))]));
+      let observed=0,readings=0;const details=[];
+      const rows=catalog.map(item=>({item,cells:dirs.map(dir=>{
+        const list=buckets.get(dir),values=[],states={};
+        for(const r of list){const z=price(r,item.id);states[z.state]=(states[z.state]||0)+1;
+          if(typeof z.value==='number'&&Number.isFinite(z.value)&&z.value>0){values.push({date:r.visitDate,value:z.value,reportId:r.reportId||'',revision:r.revision??''});}}
+        if(values.length){observed++;readings+=values.length;if(mode==='all')for(const v of values)details.push({item,dir,...v});}
+        return {dir,latest:values[0]||null,count:values.length,states,reason:values.length?'مرصود':!list.length?'لا يوجد تقرير محمّل':states.excluded?'توجد قراءة مستبعدة بالتدقيق':'لا توجد قراءة مؤهلة'};
+      })}));
+      const total=catalog.length*dirs.length;
+      return {from,to,mode,dirs,rows,details,observed,missing:total-observed,total,readings,reportCount:scope.length,reportedDirs:dirs.filter(d=>buckets.get(d).length).length};
+    }
+    function priceRegisterSheets(d,note){
+      const base=['معرف الصنف','المجموعة','الصنف','الوحدة'];
+      const rows=map=>[base.concat(d.dirs),...d.rows.map(r=>[r.item.id,r.item.groupLabel,r.item.name,r.item.unit,...r.cells.map(map)])];
+      const widths=[15,20,30,14,...d.dirs.map(()=>20)];
+      const sheets=[{name:'كشف_الأسعار',aoa:rows(c=>c.latest?c.latest.value:'غير مرصود'),widths},
+        {name:'تواريخ_الرصد',aoa:rows(c=>c.latest?c.latest.date:'غير مرصود'),widths},
+        {name:'حالة_الرصد',aoa:rows(c=>c.reason),widths},
+        {name:'نطاق_الكشف',aoa:[['البيان','القيمة'],['من',d.from],['إلى',d.to],['الوضع',d.mode==='day'?'يوم محدد':d.mode==='all'?'جميع القراءات':'أحدث سعر مرصود'],['المصدر',note],['الأصناف',d.rows.length],['المديريات',d.dirs.length],['الخانات',d.total],['مرصود',d.observed],['غير مرصود',d.missing],['القراءات المؤهلة',d.readings],['التقارير المحملة المطابقة',d.reportCount]],widths:[30,85]}];
+      if(d.mode==='all')sheets.push({name:'جميع_القراءات',aoa:[['معرف الصنف','المجموعة','الصنف','الوحدة','المديرية','التاريخ','السعر','معرف التقرير','المراجعة'],...d.details.map(v=>[v.item.id,v.item.groupLabel,v.item.name,v.item.unit,v.dir,v.date,v.value,v.reportId,v.revision])],widths:[15,20,30,14,22,15,15,24,12]});
+      return sheets;
+    }
+    // PRICE_REGISTER_CORE_END
+    function priceRegisterData(){
+      const from=document.getElementById('prFrom').value,mode=document.getElementById('prMode').value,to=mode==='day'?from:document.getElementById('prTo').value;
+      return buildDirectoratePriceRegister(allReports,ALL_ITEMS,ADEN_8_DIRS,from,to,mode,(r,id)=>MoitAnalytics.price(r,id,isOutlierExcluded));
+    }
+    function priceRegisterNote(d){
+      const meta=window.__OPS_SYNC_META,dates=allReports.map(r=>r.visitDate).filter(Boolean).sort();
+      return 'المصدر: التقارير المحملة؛ نطاق تواريخها: '+(dates.length?dates[0]+' إلى '+dates[dates.length-1]:'لا توجد تقارير محملة')+'؛ '+(meta?('نطاق المزامنة: '+(meta.days==='all'?'كامل الأرشيف':String(meta.days??'غير محدد'))+(meta.truncated?' (جزئي)':'')+(meta.asOf?'؛ لقطة: '+meta.asOf:'')):'لا توجد لقطة سحابية مؤكدة')+'؛ غياب القراءة في البيانات المحملة لا يثبت عدم الرصد في المصدر. '+(d.reportedDirs<d.dirs.length?'بعض المديريات بلا تقرير محمل في الفترة. ':'')+'الأسعار المستبعدة بالتدقيق لا تدخل الكشف.';
+    }
+    function priceRegisterNumber(v){return v.toLocaleString('en-US',{maximumFractionDigits:20});}
+    function priceRegisterMatrix(d,screen=false){
+      const th=screen?' class="bg-[#102a4e] text-white p-2 border border-slate-300"':'',td=screen?' class="border border-slate-200 p-2 text-center"':'';
+      return '<thead><tr><th'+th+'>#</th><th'+th+'>الصنف / الوحدة</th>'+d.dirs.map(dir=>'<th'+th+'>'+escHtml(dir)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map((r,i)=>'<tr><td'+td+'>'+(i+1)+'</td><td'+td+'><strong>'+escHtml(r.item.name)+'</strong><br>'+escHtml(r.item.unit)+'</td>'+r.cells.map(c=>'<td'+td+'>'+(c.latest?'<strong>'+escHtml(priceRegisterNumber(c.latest.value))+'</strong>'+(d.mode==='day'?'':'<br><small>'+escHtml(c.latest.date)+'</small>')+(d.mode==='all'?'<br><small>قراءات: '+c.count+'</small>':''):'<span style="color:#92400e" title="'+escHtml(c.reason)+'">غير مرصود</span>')+'</td>').join('')+'</tr>').join('')+'</tbody>';
+    }
+    function priceRegisterDetailHtml(d){
+      return '<table class="rep w-full text-xs border-collapse"><thead><tr><th>الصنف / الوحدة</th><th>المديرية</th><th>التاريخ</th><th>السعر (ر.ي)</th></tr></thead><tbody>'+d.details.map(v=>'<tr><td>'+escHtml(v.item.name)+' / '+escHtml(v.item.unit)+'</td><td>'+escHtml(v.dir)+'</td><td>'+escHtml(v.date)+'</td><td>'+escHtml(priceRegisterNumber(v.value))+'</td></tr>').join('')+'</tbody></table>';
+    }
+    function priceRegisterSubtitle(d){return 'الفترة: '+d.from+' إلى '+d.to+' | '+(d.mode==='day'?'يوم محدد':d.mode==='all'?'أحدث قراءة في المصفوفة وجميع القراءات في الملحق':'أحدث سعر مرصود لكل صنف ومديرية')+' | الأسعار بالريال اليمني';}
+    function priceRegisterDoc(d){
+      return '<p>'+escHtml(priceRegisterNote(d))+'</p><p>الأصناف: '+d.rows.length+' | المديريات: '+d.dirs.length+' | الخانات: '+d.total+' | مرصود: '+d.observed+' | غير مرصود: '+d.missing+' | القراءات: '+d.readings+'</p><table class="rep">'+priceRegisterMatrix(d)+'</table>'+(d.mode==='all'?'<h3>ملحق جميع القراءات الفعلية المؤهلة</h3>'+priceRegisterDetailHtml(d):'');
+    }
+    function renderPriceRegister(){
+      const panel=document.getElementById('tab-price-register');if(!panel)return;if(panel.classList.contains('hidden')){if(!allReports.length){for(const id of ['prKpis','prMatrix','prDetails','prScope'])document.getElementById(id).textContent='';}return;}
+      const mode=document.getElementById('prMode').value;document.getElementById('prToLabel').classList.toggle('hidden',mode==='day');
+      const buttons=['prExcel','prWord','prPdf'].map(id=>document.getElementById(id));
+      try{
+        const d=priceRegisterData();document.getElementById('prScope').textContent=priceRegisterSubtitle(d)+' — '+priceRegisterNote(d);
+        document.getElementById('prKpis').innerHTML=[['الأصناف',d.rows.length],['المديريات',d.dirs.length],['خانات الرصد',d.total],['مرصود',d.observed],['غير مرصود',d.missing]].map(([k,v])=>'<div class="bg-slate-50 border rounded-xl p-2"><div>'+k+'</div><strong class="text-xl">'+v+'</strong></div>').join('');
+        document.getElementById('prMatrix').innerHTML=priceRegisterMatrix(d,true);
+        document.getElementById('prDetailsWrap').classList.toggle('hidden',mode!=='all');
+        document.getElementById('prDetails').innerHTML=mode==='all'?priceRegisterDetailHtml(d):'';
+        buttons.forEach(b=>b.disabled=false);
+      }catch(e){document.getElementById('prScope').textContent=e.message;for(const id of ['prKpis','prMatrix','prDetails'])document.getElementById(id).innerHTML='';document.getElementById('prDetailsWrap').classList.add('hidden');buttons.forEach(b=>b.disabled=true);}
+    }
+    function exportPriceRegister(kind){
+      try{
+        const d=priceRegisterData(),title='كشف الرصد الشامل لأسعار السلع — العاصمة عدن',filename='كشف_أسعار_المديريات_'+d.from+'_'+d.to;
+        if(kind==='excel')saveStyledWorkbook(priceRegisterSheets(d,priceRegisterNote(d)),filename+'.xlsx');
+        else if(kind==='word')downloadWordDoc(title,priceRegisterSubtitle(d),priceRegisterDoc(d),filename+'.doc');
+        else if(kind==='pdf')openPdfPreview(title,priceRegisterSubtitle(d),priceRegisterDoc(d),filename+'.pdf');
+      }catch(e){showToast('تعذر إعداد الكشف: '+e.message,'⚠️');}
+    }
     function switchTab(tabId) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById('tab-' + tabId)?.classList.remove('hidden');
+      if(tabId==='price-register')renderPriceRegister();
       document.querySelectorAll('.tab-btn').forEach(b => {
         const active = b.dataset.tab === tabId;
         b.classList.toggle('active', active);
@@ -6175,6 +6265,10 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
       document.getElementById('evDirFilter').innerHTML = '<option value="all">جميع المديريات</option>' + dirOpts;
 
       document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.getElementById('prFrom').value=todayIso();document.getElementById('prTo').value=todayIso();
+      for(const id of ['prMode','prFrom','prTo'])document.getElementById(id).addEventListener('change',renderPriceRegister);
+      document.getElementById('prRefresh').addEventListener('click',renderPriceRegister);
+      for(const [id,kind] of [['prExcel','excel'],['prWord','word'],['prPdf','pdf']])document.getElementById(id).addEventListener('click',()=>exportPriceRegister(kind));
       document.querySelectorAll('.subtab-btn').forEach(b => b.addEventListener('click', () => switchSubReport(b.dataset.subrep)));
 
       // Header
