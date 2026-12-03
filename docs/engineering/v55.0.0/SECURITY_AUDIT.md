@@ -1,0 +1,2 @@
+# Security checkpoint
+No credentials added, provider calls, production mutations or deployment. Source contains existing session and scope checks; stale read rejected, no write retries introduced. OCR job dedup is in-memory and not authorization. Deployed GAS authorization, evidence ownership, key protection, actual session expiry and PIN abuse controls remain NOT_VERIFIED. No production release approval.

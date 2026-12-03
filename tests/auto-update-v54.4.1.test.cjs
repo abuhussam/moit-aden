@@ -44,4 +44,22 @@ ok(!/moitSwUpdateBar|moitSwUpdateLock|confirm\(|location\.reload|localStorage|se
 for(const p of ['index.html','ops.html']){const s=fs.readFileSync(path.join(dir,p),'utf8');ok(s.includes('name="moit-build-id" content="__MOIT_BUILD_ID__"')&&s.includes('src="./auto-update-v54.js"'),p+' wiring');ok(!s.includes('initV40SwAutoUpdateWatcher')&&!s.includes("serviceWorker.register('./sw.js')"),p+' no duplicate old watcher');for(const m of s.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);}
 const build=fs.readFileSync(path.join(dir,'prepare-hosting.sh'),'utf8');new Function(build.split("node <<'MOIT_BUILD'\n")[1].split("\nMOIT_BUILD")[0]);ok(build.includes("prepare-hosting.sh','firebase.json'")&&build.includes('moit-build.json')&&build.includes('?moit_build='),'content addressed build and versioned assets');
 const headers=JSON.parse(fs.readFileSync(path.join(dir,'firebase.json'),'utf8')).hosting.headers;ok(['/sw.js','/moit-build.json','/index.html','/ops.html'].every(p=>headers.some(h=>h.source===p&&h.headers[0].value.includes('no-cache'))),'entry point revalidation');
+
+async function registrationBurst(source,failFirst=false){
+ const winEvents={},docEvents={},intervals=[],pending=[],posted=[];let registrations=0,updates=0;
+ const registration={update:async()=>{updates++}};
+ const sw={controller:{postMessage:m=>posted.push(m)},register:(_p,o)=>{if(o.updateViaCache!=='none')throw Error('updateViaCache');registrations++;return new Promise((resolve,reject)=>pending.push({resolve,reject}));},addEventListener:()=>{}};
+ const win={addEventListener:(k,f)=>winEvents[k]=f},doc={readyState:'loading',querySelector:()=>({content:'1111111111111111'}),addEventListener:(k,f)=>docEvents[k]=f};
+ const flush=async()=>{for(let i=0;i<24;i++)await Promise.resolve();};
+ new Function('navigator','document','window','location','setInterval',source)({serviceWorker:sw,onLine:true},doc,win,{protocol:'https:',hostname:'moit.test'},f=>intervals.push(f));
+ for(let i=0;i<8;i++)winEvents[['online','focus','pageshow'][i%3]]();
+ await flush();const burst=registrations;
+ if(failFirst){pending.splice(0).forEach(p=>p.reject(Error('offline')));await flush();winEvents.online();await flush();}
+ pending.splice(0).forEach(p=>p.resolve(registration));await flush();
+ const afterRecovery=registrations;winEvents.load();intervals[0]();await flush();
+ const afterLoad=registrations;pending.splice(0).forEach(p=>p.resolve(registration));await flush();
+ return {burst,afterRecovery,afterLoad,updates,pins:posted.length};
+}
+const burstResult=await registrationBurst(updater);ok(burstResult.burst===1&&burstResult.afterLoad===1&&burstResult.updates===1,'registration single flight under eight concurrent events and late load');
+const retryResult=await registrationBurst(updater,true);ok(retryResult.burst===1&&retryResult.afterRecovery===2&&retryResult.afterLoad===2&&retryResult.updates===1,'registration failure releases single flight for recovery');
 console.log(JSON.stringify({passed:n,failed:0,scope:'Node VM worker/cache mock and source/build checks; no real API calls'}));})().catch(e=>{console.error(e);process.exitCode=1});

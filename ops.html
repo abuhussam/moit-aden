@@ -3552,6 +3552,40 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
     }
 
     // ==================== CLOUD SYNC & EXCEL IMPORT ====================
+    // Shared cloud read admission: foreground wins; do not replay writes.
+    let _cloudReadActive = null;
+    async function opsCloudRead(reqUrl, priority, timeoutMs) {
+      if (_cloudReadActive && priority === 'background') return null;
+      if (_cloudReadActive) _cloudReadActive.controller.abort();
+      const controller = new AbortController(), flight = {controller, priority};
+      _cloudReadActive = flight;
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(reqUrl, {signal:controller.signal});
+        if (!res.ok) throw Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (controller.signal.aborted || _cloudReadActive !== flight) throw Error('STALE_CLOUD_READ');
+        return data;
+      } finally {
+        clearTimeout(timer);
+        if (_cloudReadActive === flight) _cloudReadActive = null;
+      }
+    }
+
+    // Preserve the old last-record-wins and insertion order without O(n²) findIndex.
+    function opsNormalizeCloudReports(rows) {
+      const result = [], index = new Map();
+      for (const raw of rows) {
+        const norm = normalizeReport({...raw, _source:'cloud'});
+        if (!norm.directorate || norm.directorate === 'غير محدد') continue;
+        let dates = index.get(norm.directorate);
+        if (!dates) { dates = new Map(); index.set(norm.directorate, dates); }
+        if (dates.has(norm.visitDate)) result[dates.get(norm.visitDate)] = norm;
+        else { dates.set(norm.visitDate, result.length); result.push(norm); }
+      }
+      return result;
+    }
+
     let _cloudSyncSeq = 0;
     async function syncFromCloud() {
       const url = getBakedUrl();
@@ -3566,14 +3600,7 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
       const reqUrl = url + (url.includes('?') ? '&' : '?') + 'days=' + encodeURIComponent(syncDays) + '&t=' + Date.now();
       let data = null;
       try {
-        const ctrl = new AbortController();
-        const tm = setTimeout(() => ctrl.abort(), 20000);
-        let res;
-        try {
-          res = await fetch(reqUrl, { signal: ctrl.signal });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          data = await res.json();
-        } finally { clearTimeout(tm); }
+        data = await opsCloudRead(reqUrl, 'foreground', 20000);
       } catch (_) {
         if(mySeq!==_cloudSyncSeq||token!==window.__moitOpsToken)return;
         { const err=new Error('تعذر الاتصال أو توثيق جلسة السحابة');
@@ -3598,8 +3625,7 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
         }
         if (Array.isArray(data.reports)) {
           // Keep locally imported Excel/JSON files, replace cloud records cleanly to prevent stale/deleted ghost rows
-          allReports = [];
-          data.reports.forEach(r => upsertReport({ ...r, _source: 'cloud' }));
+          allReports = opsNormalizeCloudReports(data.reports);
           allReports.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
           window.__OPS_SYNC_META = data.syncMeta || null;
           if (typeof saveOpsEmergencySnapshot === 'function') setTimeout(saveOpsEmergencySnapshot, 250);
@@ -9893,6 +9919,7 @@ ${txt}`;
     }
     function opsGeminiScheduleState5493(pool,now=Date.now()){
       if(pool?.dailyBlocked===true)return 'متوقفة لحد يومي';
+      if(pool?.schedulerMode==='strict-v54.7'&&pool.freePolicyReady===false)return 'متوقفة — اعتماد المجاني غير صالح';
       if(Number.isFinite(pool?.blockedUntil)&&pool.blockedUntil>now)return 'انتظار مؤقت حتى '+new Date(pool.blockedUntil).toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'});
       if(pool?.dailyBlocked===false&&Number.isFinite(pool.blockedUntil)&&pool.blockedUntil>=0)return 'لا يوجد توقف معلن في آخر قراءة';
       return 'غير متحقق — بيانات الجدولة ناقصة';
@@ -9914,23 +9941,24 @@ ${txt}`;
       const info=document.createElement('p');info.className='mt-1';info.textContent='الهامش الحسابي من حدود النظام فقط؛ لا يضمن توفر طلبات لدى Google. لا تُجمع الحصص حسب عدد المفاتيح.';
       const link=document.createElement('a');link.href='https://aistudio.google.com/rate-limit';link.target='_blank';link.rel='noopener noreferrer';link.className='inline-block mt-2 font-bold underline text-indigo-800';link.textContent='فتح حدود الحصة الفعلية في Google AI Studio';
       notice.append(title,info,link);root.append(notice);
-      const gauge=(code,label,used,limit)=>{
+      const gauge=(code,label,used,limit,unit='طلب')=>{
         const g=opsGeminiQuotaGauge542(used,limit),card=document.createElement('div');card.className='rounded-xl border border-indigo-100 bg-white p-3 min-w-0';card.dataset.quotaGauge=code;
         const h=document.createElement('div');h.className='text-xs font-bold text-slate-800';h.textContent=label;
-        const value=document.createElement('strong');value.className='block text-sm mt-1 text-slate-900';value.textContent=g.known?g.used.toLocaleString('en-US')+' / '+g.limit.toLocaleString('en-US')+' طلب':'غير مقاس — لا توجد قراءة كافية';
+        const value=document.createElement('strong');value.className='block text-sm mt-1 text-slate-900';value.textContent=g.known?g.used.toLocaleString('en-US')+' / '+g.limit.toLocaleString('en-US')+' '+unit:'غير مقاس — لا توجد قراءة كافية';
         const track=document.createElement('div');track.className='h-3 rounded-full bg-slate-200 overflow-hidden mt-2';
         const desc=document.createElement('div');desc.className='text-[11px] font-semibold mt-2 text-slate-700';
         if(g.known){
           const fill=document.createElement('div');fill.className='h-full rounded-full '+({green:'bg-emerald-600',amber:'bg-amber-500',red:'bg-rose-600'}[g.tone]);fill.style.width=g.fill+'%';track.append(fill);
           track.setAttribute('role','progressbar');track.setAttribute('aria-label',label);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(g.fill));track.setAttribute('aria-valuetext',g.pct.toFixed(1)+'% من الحد المحلي');
-          desc.textContent='الاستهلاك '+g.pct.toFixed(1)+'% • الهامش المحلي '+g.remaining.toLocaleString('en-US')+' طلب'+(g.over?' • تجاوز الحد بـ '+g.over.toLocaleString('en-US')+' طلب':'');
+          desc.textContent='الاستهلاك '+g.pct.toFixed(1)+'% • الهامش المحلي '+g.remaining.toLocaleString('en-US')+' '+unit+(g.over?' • تجاوز الحد بـ '+g.over.toLocaleString('en-US')+' '+unit:'');
         }else{track.setAttribute('aria-hidden','true');desc.textContent='الهامش المحلي غير معلوم؛ لا يُفترض أنه صفر أو متاح بالكامل.';}
         card.append(h,value,track,desc);root.append(card);
       };
       const local=pool&&typeof pool==='object'&&!Array.isArray(pool)?pool:{},limits=local.configuredLimits||{};
       gauge('rpm','الدقيقة — RPM (حد محلي)',local.observedGenerationRequestsLastMinute,limits.rpm);
       gauge('rpd','اليوم — RPD (حد محلي)',local.observedGenerationRequestsToday,limits.rpd);
-      add('TPM — استهلاك الرموز في الدقيقة','غير مقاس من الخادم الحالي');
+      gauge('tpm','الدقيقة — TPM (تقدير الحجز المحلي)',local.estimatedReservedTokensLastMinute,limits.tpm,'رمز');
+      add('دقة TPM','تقدير الحجز في خادم النظام، وليس عداد Google الفعلي');
       add('المفاتيح غير المعطلة / الإجمالي',Array.isArray(keys)&&keys.every(k=>typeof k.enabled==='boolean')?keys.filter(k=>k.enabled&&!k.authBlocked).length+' / '+keys.length+' (ليست ضمانًا للحصة)':null);
       add('النموذج المضبوط',activeModel||null);
       const browserMetrics=opsAiLocalSummary542(opsAiLocalMetrics542);add('رحلات المسار المركزي المرصودة في جلسة المتصفح',browserMetrics.count||null);
@@ -9947,6 +9975,29 @@ ${txt}`;
       add('المفاتيح المؤهلة المعتمدة / السقف الإداري',n(pool.eligibleApprovedKeys)!==null?pool.eligibleApprovedKeys+' / 9':null);
       add('طلبات انتظار الجدولة المركزية',n(pool.queuedRequests));
       add('أقدم تذكرة انتظار مرصودة (ث)',n(pool.queueOldestWaitMs)!==null?Math.floor(pool.queueOldestWaitMs/1000):null);
+      // RC4 registry: safe text rendering; per-project counts are local, unknown history stays unknown.
+      const registry=pool.projectRegistry;
+      if(registry&&typeof registry==='object'&&!Array.isArray(registry)){
+        const modes={COMPATIBILITY:'التوافق مع السياسة السابقة',SHADOW_PENDING:'مسودة اعتماد غير مفعلة',PROJECT_AWARE_ACTIVE:'إدارة المشاريع المفعلة',POLICY_INVALID:'سجل المشاريع غير صالح'};
+        add('وضع انتقال RC4',modes[registry.mode]||'غير معروف');
+        add('المشاريع المعتمدة في السجل',n(registry.registeredProjects));
+        if(Array.isArray(registry.projects)&&registry.projects.length<=9){
+          for(const p of registry.projects){
+            if(!p||typeof p.id!=='string'||!/^[A-Za-z0-9_-]{1,40}$/.test(p.id))continue;
+            const section=document.createElement('section');section.className='sm:col-span-2 rounded-xl border border-indigo-100 bg-white p-3 min-w-0';section.dataset.projectQuota=p.id;
+            const heading=document.createElement('strong');heading.className='block text-sm break-words';heading.textContent='مشروع '+p.id;section.append(heading);
+            const detail=document.createElement('p');detail.className='text-xs text-slate-700 break-words';detail.textContent=(typeof p.model==='string'?p.model:'نموذج غير مؤكد')+' • '+(p.freeApproved===true?'اعتماد إداري مجاني':p.freeApproved===false?'اعتماد غير صالح':'غير مؤكد')+' • '+(p.disabled===true?'معطل':p.authBlocked===true?'خطأ مصادقة':'الحالة حسب آخر قراءة');section.append(detail);
+            for(const [label,used,upper,limit,unit] of [['RPM',p.usedRpm,p.conservativeMinuteUpperBound,p.limits?.rpm,'طلب'],['RPD',p.usedRpd,p.conservativeDailyUpperBound,p.limits?.rpd,'طلب'],['TPM',p.usedTpm,p.conservativeTokenUpperBound,p.limits?.tpm,'رمز']]){
+              const g=opsGeminiQuotaGauge542(used,limit),line=document.createElement('p');line.className='text-xs mt-2 break-words';
+              line.textContent=label+' — '+(g.known?g.used+' / '+g.limit+' '+unit:'غير مقاس بالكامل'+(Number.isSafeInteger(upper)&&upper>=0?' • الحد الأعلى المحافظ: '+upper+' '+unit:'')+(Number.isSafeInteger(limit)&&limit>0?' / '+limit:''));section.append(line);
+              const track=document.createElement('div');track.className='h-2 rounded-full bg-slate-200 overflow-hidden mt-1';
+              if(g.known){const fill=document.createElement('div');fill.className='h-full rounded-full '+({green:'bg-emerald-600',amber:'bg-amber-500',red:'bg-rose-600'}[g.tone]);fill.style.width=g.fill+'%';track.append(fill);track.setAttribute('role','progressbar');track.setAttribute('aria-label',label+' '+p.id);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(g.fill));}else track.setAttribute('aria-hidden','true');section.append(track);
+            }
+            const meta=document.createElement('p');meta.className='text-xs mt-2 text-slate-600';meta.textContent='عمال نشطون: '+(n(p.activeWorkers)??'غير مقاس')+' • نجاح/فشل المفتاح الأساسي: '+(n(p.successCount)??'غير مقاس')+' / '+(n(p.failureCount)??'غير مقاس');section.append(meta);
+            const note=document.createElement('p');note.className='text-xs text-slate-600 mt-1';note.textContent='قياسات محلية فقط؛ الاستهلاك التاريخي غير المنسوب يُحتسب تحفظيًا. TPM تقدير للحجز. لا تجمع الحصص.';section.append(note);root.append(section);
+          }
+        }
+      }
       add('الحصة الفعلية المتبقية لدى Google','غير متاحة من هذه اللوحة');
       add('طلبات مكتملة مقبولة اليوم (كل وظائف AI)',n(t.completed));add('ناجحة / فاشلة',n(t.success)!==null&&n(t.failed)!==null?t.success+' / '+t.failed:null);
       add('نتائج حصة/انتظار ضمن الطلبات المقبولة',n(t.quotaErrors));add('إصابات Cache السحابي',n(t.cacheHits));add('استدعاءات التوليد للطلبات المكتملة',n(t.generationCalls));
@@ -10222,7 +10273,7 @@ ${txt}`;
       };
 
       const silentCheck = async () => {
-        if (!autoPollEnabled || pollBusy || !navigator.onLine || document.visibilityState !== 'visible'||!window.__moitOpsToken) return;
+        if (!autoPollEnabled || pollBusy || _cloudReadActive || !navigator.onLine || document.visibilityState !== 'visible'||!window.__moitOpsToken) return;
         const token=window.__moitOpsToken,seq=_cloudSyncSeq;
         const url = typeof getBakedUrl === 'function' ? getBakedUrl() : '';
         if (!url) return;
@@ -10230,12 +10281,7 @@ ${txt}`;
         try {
           const syncDays = document.getElementById('opsSyncDaysSelect')?.value || 'all';
           const reqUrl = url + (url.includes('?') ? '&' : '?') + 'days=' + encodeURIComponent(syncDays) + '&t=' + Date.now();
-          const ctrl = new AbortController();
-          const tm = setTimeout(() => ctrl.abort(), 15000);
-          let res;
-          try { res = await fetch(reqUrl, { signal: ctrl.signal }); } finally { clearTimeout(tm); }
-          if (!res.ok) return;
-          const data = await res.json();
+          const data = await opsCloudRead(reqUrl, 'background', 15000);
           if (token!==window.__moitOpsToken||seq!==_cloudSyncSeq||syncDays!==(document.getElementById('opsSyncDaysSelect')?.value||'all')||!data||data.status!=='success'||data.schemaVersion!=='v53-integrity'||data.syncMeta?.days!==syncDays||!['reports','evidenceRows','campaigns','campaignRows','exclusions'].every(k=>Array.isArray(data[k])))return;
 
           // Detect genuinely new or updated cloud reports
@@ -10256,8 +10302,7 @@ ${txt}`;
             if (Array.isArray(data.exclusions) && typeof saveExcludedOutliersSet === 'function') {
               saveExcludedOutliersSet(new Set(data.exclusions.map(x => String(x.key || '').trim()).filter(Boolean)));
             }
-            allReports = [];
-            data.reports.forEach(r => upsertReport({ ...r, _source: 'cloud' }));
+            allReports = opsNormalizeCloudReports(data.reports);
             allReports.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
             if (Array.isArray(data.evidenceRows)) allEvidence = data.evidenceRows.map(e => ({ ...e, directorate: cleanDirName(e.directorate), visitDate: cleanIsoDate(e.visitDate) }));
             if (Array.isArray(data.campaigns)) managedCampaigns = data.campaigns.map(c => ({ ...c, createdAt: cleanIsoDate(c.createdAt) }));

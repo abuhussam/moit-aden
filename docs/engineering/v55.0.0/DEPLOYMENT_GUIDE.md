@@ -1,0 +1,2 @@
+# Deployment guide — HOLD
+Branch feature/v55.0.0-enterprise-turbocore only. Run Node gate and browser workflow; verify exact commit, isolated LAB GAS/Sheets/Drive, baseline and integrity before proposing release. No merge to main or production deploy without user approval. Build command bash prepare-hosting.sh stages hosting-dist locally; not a deployment. Existing main workflow automatically deploys, so do not merge to test.

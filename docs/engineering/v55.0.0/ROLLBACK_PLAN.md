@@ -1,0 +1,2 @@
+# Rollback plan
+Production unchanged. Candidate rollback by reverting branch-specific commits or discarding candidate; base bc9197a33a3cf9ddc5f46a9bb33f9c0ba8dc415a. No data migration or schema change. If later approved deployment requires rollback, publish verified previous hosting generation only under explicit approval; verify manifest/hash and preserve user IDB. Rehearsal in isolated LAB still required.

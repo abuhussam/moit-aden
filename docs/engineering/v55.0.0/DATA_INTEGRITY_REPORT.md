@@ -1,0 +1,2 @@
+# Data integrity checkpoint
+opsNormalizeCloudReports uses nested directorate/date Map preserving prior exact last-record-wins and insertion order. Test compares against actual legacy upsert on 8,000 distinct synthetic records, replacement, invalid directorates, missing/zero and source unchanged. 89 IDs previously matched in both UI definitions. Node gates passed. Live report commit, evidence ownership, revision conflict, cross-device recovery and full output equivalence remain NOT_TESTED. No production records modified.

@@ -1,0 +1,70 @@
+name: TurboCore phase 1 and isolated OCR integration
+on:
+  push:
+    branches: [feature/v55.0.0-enterprise-turbocore]
+    paths-ignore:
+      - 'docs/**'
+permissions:
+  contents: read
+concurrency:
+  group: turbocore-phase1-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Existing and new mocked acceptance gates
+        run: |
+          set -euo pipefail
+          node tests/turbocore-cloud-v55.cjs
+          node tests/auto-update-v54.4.1.test.cjs
+          node tests/catalog-v54.9.test.cjs
+          node tests/reliability-v54.9.3.cjs
+          node tests/gemini-reliability-v54.9.3.cjs
+          node tests/ai-client-v54.7.test.cjs
+          node tests/report-import-v54.4.test.cjs
+          node tests/adaptive-pdf-v54.5.test.cjs
+          node tests/layout-v54.6.test.cjs
+          node tests/ai-transport-v54.7.test.cjs
+          node tests/ai-admission-wait-v54.7.test.cjs
+  browser:
+    needs: regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build verified local hosting assets (no deploy)
+        run: bash prepare-hosting.sh
+      - name: Install pinned browser and export dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 xlsx-js-style@1.2.0 chart.js@4.4.4
+          npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Real browser worker generation and offline fixture
+        run: node tests/turbocore-worker-browser-v55.cjs
+      - name: Existing catalog, CSS and export gates
+        run: |
+          node tests/catalog-output-contract-v54.9.1.cjs
+          node tests/directorate-price-register.cjs
+          node tests/hosting-css-order-v54.8.test.cjs
+          node tests/directorate-price-register-browser.cjs
+      - name: Preserve browser export evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: turbocore-price-register-acceptance
+          path: price-register-acceptance/
+          if-no-files-found: warn
+          retention-days: 7
