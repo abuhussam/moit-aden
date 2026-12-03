@@ -31,8 +31,10 @@ let starting=null;
 function start(){
  if(reg)return Promise.resolve(reg);
  if(starting)return starting;
- starting=Promise.resolve().then(async()=>{try{reg=await sw.register('./sw.js',{updateViaCache:'none'});pin();void check();return reg;}catch(_){return null;}}).finally(()=>{starting=null;});
- return starting;
+ let finish;
+ const pending=new Promise(resolve=>{finish=resolve;});starting=pending;
+ void (async()=>{try{reg=await sw.register('./sw.js',{updateViaCache:'none'});pin();void check();return reg;}catch(_){return null;}})().then(result=>{starting=null;finish(result);});
+ return pending;
 }
 sw.addEventListener('controllerchange',pin);
 for(const k of ['online','focus','pageshow'])window.addEventListener(k,()=>{if(reg)void check();else void start()});
