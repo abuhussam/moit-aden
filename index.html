@@ -1832,7 +1832,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     <!-- SECTION 01: أسعار السلع الأساسية -->
     <!-- =================================================================== -->
     <section data-group="prices" class="section-card rounded-2xl bg-white shadow-md border border-slate-200 overflow-hidden animate-section">
-      <div class="bg-gradient-to-l from-[#0f2942] via-[#163a5c] to-[#0d6e6e] px-5 py-3.5 text-white flex items-center justify-between">
+      <div class="bg-gradient-to-l from-[#0f2942] via-[#163a5c] to-[#0d6e6e] px-5 py-3.5 text-white flex flex-wrap gap-3 items-center justify-between">
         <div class="flex items-center gap-3">
           <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-[#0f2942] font-extrabold text-sm shadow">01</span>
           <span class="text-xl icon-float">🧺</span>
@@ -1853,7 +1853,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">العملة: ريال يمني (أزرار ±500 سريعة)</span>
         </div>
       </div>
-<div class="no-print px-4 py-2"><div id="v552PriceStatus" role="status" aria-live="polite" hidden class="text-xs font-bold whitespace-pre-wrap break-words max-h-48 overflow-auto text-[#0f2942] bg-slate-50 rounded-lg p-2"></div><button id="v552PriceConfirm" type="button" hidden class="rounded-lg bg-amber-400 text-[#0f2942] font-bold text-xs px-3 py-2 mt-2">اعتماد الأسعار بعد مراجعة التعارضات</button></div>
+<div id="v552PriceFeedback" hidden class="no-print px-4 py-2"><div id="v552PriceStatus" role="status" aria-live="polite" hidden class="text-xs font-bold whitespace-pre-wrap break-words max-h-48 overflow-auto text-[#0f2942] bg-slate-50 rounded-lg p-2"></div><button id="v552PriceConfirm" type="button" hidden class="rounded-lg bg-amber-400 text-[#0f2942] font-bold text-xs px-3 py-2 mt-2">اعتماد الأسعار بعد مراجعة التعارضات</button></div>
 
       <div class="p-4 space-y-5">
         <!-- Flour/Wheat (1st) & Rice (2nd) Grid -->
@@ -4029,7 +4029,16 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
   'use strict';
   const VERSION='MOIT_PRICE_TEMPLATE_1', SHEET='أسعار السلع', META='_MOIT_META', HEADER=['م','الصنف','الوزن أو العبوة','السعر (ريال يمني)','ProductID'];
   const fail=(code,details='')=>{const e=new Error(code);e.details=details;throw e;};
-  const str=v=>typeof v==='string'?v:'';
+  // Preserve canonical decimal text; never introduce scientific notation or accept rounded text.
+  function decimalText(value){
+    let s=String(value);if(!/[eE]/.test(s))return s;
+    const [coefficient,exponent]=s.toLowerCase().split('e');const [a,b='']=coefficient.split('.');const point=a.length+Number(exponent),digits=a+b;
+    return point<=0?'0.'+'0'.repeat(-point)+digits:point>=digits.length?digits+'0'.repeat(point-digits.length):digits.slice(0,point)+'.'+digits.slice(point);
+  }
+  function normalizedDecimal(text){
+    const s=String(text).trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g,'.').replace(/[,،٬\u00a0\u2009\u202f ]/g,'');
+    const [a,b='']=s.split('.');const whole=a.replace(/^0+(?=\d)/,'')||'0',fraction=b.replace(/0+$/,'');return whole+(fraction?'.'+fraction:'');
+  }
   const equal=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
   function catalog(items){
     if(!Array.isArray(items)||!items.length||items.length>500)fail('CATALOG_INVALID');
@@ -4081,11 +4090,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if(!['s','n','str'].includes(p.t)||typeof v!=='string'&&typeof v!=='number'){issues.push({row:r+1,name,value:String(v),reason:'نوع سعر غير صالح'});continue;}
       const q=parse(v,{nonNegative:true});
       if(!q.ok||q.value===null||!Number.isFinite(q.value)){issues.push({row:r+1,name,value:String(v).slice(0,80),reason:'قيمة رقمية غير صالحة'});continue;}
-      if(q.value===0){zero++;continue;}
+      if(q.value===0){if(typeof v==='string'&&normalizedDecimal(v)!=='0'){issues.push({row:r+1,name,value:String(v).slice(0,80),reason:'القيمة أصغر من دقة التخزين'});continue;}zero++;continue;}
+      const text=decimalText(q.value);
+      if(typeof v==='string'&&normalizedDecimal(v)!==text||!parse(text,{nonNegative:true}).ok){issues.push({row:r+1,name,value:String(v).slice(0,80),reason:'لا يمكن تمثيل القيمة دون تغيير دقتها'});continue;}
       valid++;
       const old=previous[id]??'',prior=parse(old,{nonNegative:true});
       if(prior.ok&&prior.value===q.value){unchanged++;continue;}
-      const change={id,name,value:q.value,old,row:r+1};
+      const change={id,name,value:q.value,text,old,row:r+1};
       if(String(old).trim()&&(!prior.ok||prior.value>0))conflicts.push(change);
       changes.push(change);
     }
@@ -4134,7 +4145,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
   const download=$('v552PriceTemplateBtn'),pick=$('v552PriceImportBtn'),input=$('v552PriceFile'),status=$('v552PriceStatus'),review=$('v552PriceConfirm');
   let busy=false,pending=null;
   const errors={SESSION:'يلزم وجود جلسة مديرية صالحة. وثّق المديرية بالطريقة المعتادة.',SCOPE:'حدد المديرية وتاريخ التقرير أولًا.',SCOPE_CHANGED:'تغيرت المديرية أو التاريخ أو حالة التقرير أثناء العملية؛ لم تُعدّل الأسعار.',FORM_CHANGED:'تغيرت الأسعار أثناء قراءة الملف؛ أعد الاستيراد لمراجعة أحدث القيم.',XLSX_UNAVAILABLE:'مكتبة Excel غير متاحة محليًا؛ افتح النظام عند توفر الاتصال ثم أعد المحاولة.',DIRECTORATE_MISMATCH:'النموذج صادر لمديرية أخرى.',DATE_MISMATCH:'تاريخ النموذج مختلف عن تاريخ التقرير الحالي.',CATALOG_VERSION:'إصدار الكتالوج مختلف؛ حمّل النموذج الأحدث.',PRODUCT_ID_INVALID:'معرف صنف مجهول أو مكرر.',PRODUCT_IDENTITY_MISMATCH:'اسم الصنف أو العبوة لا يطابق المعرف.',FILE_SIZE:'حجم الملف يتجاوز الحد أو الملف غير صالح.',ZIP_BROWSER_UNSUPPORTED:'المتصفح لا يدعم التحقق الآمن من ضغط الملف.',SAVE_FAILED:'تعذر حفظ المسودة؛ أُعيدت قيم الحقول قدر الإمكان.',UNSAFE_WORKBOOK_CONTENT:'يحتوي الملف على صيغ أو روابط أو محتوى غير مسموح.',WORKBOOK_STRUCTURE:'بنية الملف لا تطابق نموذج الأسعار الرسمي.',TEMPLATE_VERSION:'إصدار نموذج غير مدعوم.'};
-  function report(message,lines=[]){status.hidden=false;status.textContent=[message,...lines].join('\n');}
+  function report(message,lines=[]){$('v552PriceFeedback').hidden=false;status.hidden=false;status.textContent=[message,...lines].join('\n');}
   function error(e){pending=null;review.hidden=true;report(errors[e.message]||'تعذر معالجة النموذج بأمان ('+String(e.message||'INVALID_FILE').slice(0,80)+').',e.details?[String(e.details).slice(0,200)]:[]);}
   function snapshot(){
     const dir=$('directorateSelect').value,date=$('visitDateInput').value;
@@ -4154,7 +4165,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
   function apply(old,plan){
     const now=current(old),changed=[];
     try{
-      for(const x of plan.changes){const el=now.fields.get(x.id);changed.push({el,value:el.value,validity:el.validity.customError?el.validationMessage:''});el.value=String(x.value);el.setCustomValidity('');}
+      for(const x of plan.changes){const el=now.fields.get(x.id);changed.push({el,value:el.value,validity:el.validity.customError?el.validationMessage:''});el.value=x.text;el.setCustomValidity('');}
       if(changed.length){refresh();if(saveReportInternally(false,false)!==true)throw Error('SAVE_FAILED');}
     }catch(e){for(const x of changed){x.el.value=x.value;x.el.setCustomValidity(x.validity);}try{refresh();saveReportInternally(false,false);}catch(_){}throw e;}
     report('تم استيراد أسعار '+changed.length+' صنفًا إلى المسودة دون رفع تلقائي.', ['الأصناف في الملف: '+plan.total+' | دون تغيير: '+plan.unchanged+' | خلايا فارغة: '+plan.empty+' | صفر غير مرصود: '+plan.zero+' | صفوف غير موجودة: '+plan.missing,'الأخطاء: 0 | استدعاءات Gemini لهذا المسار: 0']);
@@ -4164,7 +4175,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
   async function run(button,fn){if(busy||window.MoitVisual551?.busy())return;busy=true;pending=null;review.hidden=true;try{await window.MoitVisual551.run('excel',fn,button);}catch(e){error(e);}finally{busy=false;}}
   download.addEventListener('click',()=>{void run(download,async()=>{const s=snapshot();MoitVisual551.stage('قراءة الكتالوج وتجهيز نموذج الأسعار');const X=await library();current(s);const wb=E.generate(X,s.items,s);MoitVisual551.stage('تسليم نموذج Excel للمتصفح');X.writeFile(wb,'نموذج_أسعار_'+s.dir.replace(/[\\/:*?"<>|]/g,'_')+'_'+s.date+'.xlsx',{bookType:'xlsx',compression:true});report('تم تجهيز نموذج '+s.items.length+' صنفًا بخلايا أسعار فارغة.');});});
   pick.addEventListener('click',()=>{if(busy||window.MoitVisual551?.busy())return;try{snapshot();input.click();}catch(e){error(e);}});
-  input.addEventListener('change',()=>{const file=input.files?.[0];input.value='';if(!file)return;void run(pick,async()=>{const s=snapshot();if(!/\.xlsx$/i.test(file.name)||file.size>2*1024*1024)throw Error('FILE_SIZE');MoitVisual551.stage('قراءة الملف والتحقق من بنيته');const buffer=await file.arrayBuffer();await E.zipGuard(buffer);const X=await library();const wb=X.read(buffer,{type:'array',cellFormula:true,cellDates:true,cellHTML:false,bookVBA:true});if(wb.vbaraw)throw Error('UNSAFE_WORKBOOK_CONTENT');MoitVisual551.stage('مطابقة معرفات الأصناف وفحص الأسعار');const plan=E.readPlan(X,wb,s.items,s,parseNumStrict,s.prices);current(s);
+  input.addEventListener('input',e=>e.stopPropagation());
+  input.addEventListener('change',e=>{e.stopPropagation();const file=input.files?.[0];input.value='';if(!file)return;void run(pick,async()=>{const s=snapshot();if(!/\.xlsx$/i.test(file.name)||file.size>2*1024*1024)throw Error('FILE_SIZE');MoitVisual551.stage('قراءة الملف والتحقق من بنيته');const buffer=await file.arrayBuffer();await E.zipGuard(buffer);const X=await library();const wb=X.read(buffer,{type:'array',cellFormula:true,cellDates:true,cellHTML:false,bookVBA:true});if(wb.vbaraw)throw Error('UNSAFE_WORKBOOK_CONTENT');MoitVisual551.stage('مطابقة معرفات الأصناف وفحص الأسعار');const plan=E.readPlan(X,wb,s.items,s,parseNumStrict,s.prices);current(s);
     if(plan.issues.length){report('لم يُستورد أي سعر. صحح القيم التالية ثم أعد المحاولة:',plan.issues.map(x=>'صف '+x.row+' — '+x.name+' — '+x.value+' — '+x.reason));return;}
     if(plan.conflicts.length){pending={s,plan};review.hidden=false;report('يوجد '+plan.conflicts.length+' سعرًا يختلف عن السعر الحالي. راجع الفروق قبل اعتماد الدفعة:',plan.conflicts.map(x=>'صف '+x.row+' — '+x.name+' — الحالي: '+x.old+' | الملف: '+x.value));return;}
     MoitVisual551.stage('تطبيق الأسعار وتحديث المسودة');apply(s,plan);
