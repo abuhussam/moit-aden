@@ -18,6 +18,35 @@ const E=Function('MoitAdaptive55','moitUUID','moitOcrError542',I.slice(ns,ne)+'\
 const page={fromPdf:false,base64:'fixture',mime:'image/jpeg'},job=E.create([page,page,page],'["fixture","dir","session"]','prices');let sends=0;ok(job.workerLimit===1,'single initial worker');
 await E.run(job,{catalog:[],current:()=>true,cloud:()=>true,send:async()=>{sends++;throw Object.assign(Error('uncertain'),{code:'AI_RESULT_UNKNOWN'})}});
 ok(sends===1&&job.pages[0].state==='failed'&&job.pages[1].state==='waiting'&&job.pages[2].state==='waiting','unknown result stops further dispatch');ok(!E.retryable(job.pages[0].code)&&E.retryable(job.pages[1].code),'uncertain page not replayed; unsent pages preserved');
+// v55: one active run per OCR job, not a new provider scheduler.
+const drain=async()=>{for(let n=0;n<100;n++)await Promise.resolve();};
+for(const count of [8,16,32]){
+ const j=E.create([page],'["fixture","dir","session"]','prices');
+ const pending=[];const opt={catalog:[],current:()=>true,cloud:()=>true,send:()=>new Promise(resolve=>pending.push(resolve))};
+ const initial=E.run(j,opt);
+ // Wait for the active provider dispatch; cache hashing may use native WebCrypto.
+ for(let n=0;!pending.length&&n<200;n++)await new Promise(r=>setImmediate(r));
+ ok(pending.length===1,'initial dispatch '+count);
+ const duplicates=Array.from({length:count-1},()=>E.run(j,opt));
+ await drain();ok(duplicates.every(p=>p===initial)&&pending.length===1,'same OCR job single flight '+count);
+ ok(E.resetPage(j,j.pages[0].id)===false,'cannot reset active job '+count);
+ pending[0]({items:[],fx:{},noData:true});await Promise.all([initial,...duplicates]);
+ ok(j.pages[0].state==='done'&&j.pages[0].attempts===1,'one accepted page result '+count);
+ ok(E.resetPage(j,j.pages[0].id),'completed page can be intentionally reset '+count);
+ await E.run(j,{...opt,send:async()=>({items:[],fx:{},noData:true})});
+ ok(j.pages[0].attempts===2&&j.pages[0].state==='done','explicit subsequent run not blocked '+count);
+}
+const capJob=E.create([], '[]','prices');
+E.setCapacity(capJob,10);ok(capJob.workerLimit===1,'unapproved capacity rejected');
+E.setCapacity(capJob,9);ok(capJob.workerLimit===9,'verified capacity upper bound nine');
+capJob.adaptiveSerial=true;E.setCapacity(capJob,5);ok(capJob.workerLimit===1,'serial downgrade remains authoritative');
+E.clear();for(let i=0;i<64;i++)E.cachePut('v55-'+i,{v:i});
+const cached=E.cacheGet('v55-0');cached.v=999;
+E.cachePut('v55-64',{v:64});
+ok(E.cacheGet('v55-0')?.v===0&&E.cacheGet('v55-1')===null,'LRU hot result retained, cold evicted, cloned result isolated');
+const now=Date.now;
+try{let tick=1000000;Date.now=()=>tick;E.clear();E.cachePut('expired',{v:1});tick+=30*60000;ok(E.cacheGet('expired')===null,'TTL expiration at boundary');}finally{Date.now=now;E.clear();}
+
 const local=Function(O.slice(O.indexOf('    function opsAiLocalSummary542('),O.indexOf('    function opsAiLocalRecord542('))+'\nreturn opsAiLocalSummary542')();
 const series=Array.from({length:100},(_,n)=>({route:'strict',code:'SUCCESS',elapsedMs:n+1,capabilityMs:2,roundTripMs:3,waitMs:4}));
 const stats=local([...series,{route:'legacy',code:'SUCCESS',elapsedMs:999},{route:'strict',code:'FAILED',elapsedMs:200,capabilityMs:2,roundTripMs:3,waitMs:4}]);
