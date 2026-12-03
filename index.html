@@ -1320,6 +1320,53 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
   @media(prefers-reduced-motion:reduce){#moitPdfProgress * ,#moitPdfProgress *:before,#moitPdfProgress *:after{animation:none!important;transition:none!important}}
   @media print{#moitPdfProgress,.moit-pdf-render-enclosure{display:none!important}}
 </style>
+
+<style id="moit-visual-experience-551-css">
+#moitBusy551{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:16px;background:rgba(6,18,35,.65);direction:rtl;overscroll-behavior:contain}
+#moitBusy551[hidden]{display:none!important}
+#moitBusy551 .vx-card{box-sizing:border-box;width:min(100%,410px);max-height:calc(100dvh - 32px);overflow:auto;padding:26px 24px 22px;border:1px solid #c89d3c88;border-radius:24px;background:radial-gradient(ellipse at 50% 0,#244969,#102a4e 65%);color:#fff;box-shadow:0 20px 70px #0006;text-align:center;font-family:inherit}
+#moitBusy551 .vx-kicker{font-size:11px;letter-spacing:2px;color:#e9c77a;font-weight:800;direction:ltr}
+#moitBusy551 .vx-orbit{width:80px;height:80px;margin:20px auto;position:relative;display:grid;place-items:center;border:1px solid #72d6e744;border-radius:50%;background:#ffffff0b}
+#moitBusy551 .vx-orbit:before{content:"";position:absolute;inset:-5px;border:2px solid transparent;border-top-color:#e8c474;border-right-color:#65e1e9;border-radius:50%;animation:vx551Spin 1.4s linear infinite}
+#moitBusy551 .vx-icon{font:800 17px/1.3 Arial,sans-serif;color:#f0d18b;direction:ltr}
+#moitBusy551 .vx-title{font-size:19px;font-weight:900;line-height:1.6;color:white}
+#moitBusy551 .vx-stage{font-size:14px;color:#dbe8f7;margin:9px 0;line-height:1.8}
+#moitBusy551 .vx-track{height:7px;border-radius:9px;background:#ffffff22;overflow:hidden;margin-top:20px}
+#moitBusy551 .vx-bar{height:100%;width:36%;border-radius:9px;background:linear-gradient(90deg,#5fceda,#edc97a);animation:vx551Travel 1.5s ease-in-out infinite alternate}
+#moitBusy551 .vx-track[data-measured] .vx-bar{animation:none;width:var(--vx-progress,0%)}
+#moitBusy551 .vx-note{font-size:12px;line-height:1.7;margin-top:12px;color:#cbd8e7}
+@keyframes vx551Spin{to{transform:rotate(360deg)}}
+@keyframes vx551Travel{from{transform:translateX(0)}to{transform:translateX(-175%)}}
+@media(prefers-reduced-motion:reduce){#moitBusy551 .vx-orbit:before,#moitBusy551 .vx-bar{animation:none!important}}
+@media print{#moitBusy551{display:none!important}}
+</style>
+<script id="moit-visual-experience-551">
+(function(){
+  'use strict';
+  const labels={excel:['XLSX','جارٍ تجهيز ملف Excel','ترتيب البيانات والجداول'],word:['DOC','جارٍ تجهيز مستند Word','تنسيق المستند والجداول'],pdf:['PDF','جارٍ تجهيز معاينة PDF','إعداد محتوى التقرير'],download:['PDF','جارٍ إنشاء ملف PDF','تحضير الصفحات'],report:['REPORT','جارٍ عرض التقرير','تجهيز البيانات للعرض'],preview:['A4','جارٍ تجهيز معاينة التقرير','تنظيم صفحات التقرير']};
+  let active=null;
+  function paint(){return new Promise(resolve=>{let done=false,timer=0,frame=0;const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(frame)cancelAnimationFrame(frame);resolve()};timer=setTimeout(finish,100);if(typeof requestAnimationFrame==='function')frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(finish)});});}
+  function stage(message,done,total){if(!active)return;active.el.querySelector('.vx-stage').textContent=message;const track=active.el.querySelector('.vx-track');if(Number.isInteger(done)&&Number.isInteger(total)&&total>0&&done>=0&&done<=total){const p=Math.floor(done*100/total);track.setAttribute('data-measured','');track.setAttribute('aria-valuenow',String(p));track.style.setProperty('--vx-progress',p+'%');}else{track.removeAttribute('data-measured');track.removeAttribute('aria-valuenow');track.style.removeProperty('--vx-progress');}}
+  async function run(kind,fn,button){
+    if(active||button?.disabled)return;
+    const l=labels[kind]||labels.report,el=document.createElement('div');
+    el.id='moitBusy551';el.tabIndex=-1;el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-labelledby','vx551Title');
+    el.innerHTML='<div class="vx-card"><div class="vx-kicker">MOIT • DIGITAL OPERATIONS</div><div class="vx-orbit" aria-hidden="true"><span class="vx-icon"></span></div><div class="vx-title" id="vx551Title"></div><div class="vx-stage" role="status" aria-live="polite"></div><div class="vx-track" role="progressbar" aria-label="تقدم تجهيز العملية" aria-valuemin="0" aria-valuemax="100"><div class="vx-bar"></div></div><div class="vx-note">يرجى عدم إغلاق الصفحة أثناء تجهيز العملية.</div></div>';
+    el.querySelector('.vx-icon').textContent=l[0];el.querySelector('.vx-title').textContent=l[1];el.querySelector('.vx-stage').textContent=l[2];
+    const before=document.activeElement,old=button?.getAttribute('aria-busy'),token=window.__moitOpsToken,job={el};
+    const stop=e=>{if(['Tab','Enter',' ','Escape'].includes(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();e.stopImmediatePropagation();}};
+    active=job;
+    try{document.body.append(el);button?.setAttribute('aria-busy','true');document.addEventListener('keydown',stop,true);el.focus({preventScroll:true});await paint();
+      if(token!==undefined&&window.__moitOpsToken!==token)return;
+      return await fn();
+    }finally{document.removeEventListener('keydown',stop,true);el.remove();if(button){if(old===null)button.removeAttribute('aria-busy');else button.setAttribute('aria-busy',old);}if(active===job)active=null;if((document.activeElement===document.body||document.activeElement===el)&&before?.isConnected&&!before.disabled){try{before.focus({preventScroll:true})}catch(_){}}}
+  }
+  function reportError(){if(typeof showToast==='function')showToast('تعذر تجهيز العملية؛ أعد المحاولة','⚠️');}
+  window.MoitVisual551={run,stage,paint,busy:()=>!!active};
+  window.moitVisualBind551=(target,kind,fn)=>{if(target)target.addEventListener('click',function(e){if(active)return;e.preventDefault();void run(kind,()=>fn.call(this,e),this).catch(reportError);});};
+  window.moitVisualInline551=(button,kind,fn)=>{void run(kind,fn,button).catch(reportError);};
+})();
+</script>
 </head>
 <body class="min-h-screen pb-12">
 
@@ -4974,7 +5021,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         return `تقرير_النزول_الميداني_${dir}_${dt}.xlsx`;
       }
 
-      document.getElementById('exportExcelBtn').addEventListener('click', async () => {
+      moitVisualBind551(document.getElementById('exportExcelBtn'),'excel', async () => {
         if(typeof XLSX==='undefined')await window.moitOptionalLoad('xlsx');
         if (typeof XLSX === 'undefined') {
           showToast('جارٍ تحميل مكتبة الإكسل، يرجى المحاولة بعد لحظة', '⏳');
@@ -6102,7 +6149,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         </html>`;
       }
 
-      document.getElementById('exportWordBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('exportWordBtn'),'word', () => {
         const htmlContent = generateFormattedWordHtml().replace(/(<body\b[^>]*>)([\s\S]*?)(<\/body>)/i,(_,a,b,c)=>a+MoitClosure.safeReportHtml(b,document)+c);
         const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword;charset=utf-8' });
         const dir = (document.getElementById('directorateSelect').value || 'عدن').replace(/[\\/:*?"<>|()]/g, '').replace(/\s+/g, '_');
@@ -6766,7 +6813,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
           win.focus();win.print();
         }catch(err){showToast('تعذرت الطباعة؛ استخدم تنزيل PDF', '⚠️')}
       }
-      document.getElementById('printFormBtn').addEventListener('click', async () => {
+      moitVisualBind551(document.getElementById('printFormBtn'),'preview', async () => {
         if(previewBuilding)return;
         previewBuilding=true;
         try{
@@ -6803,7 +6850,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
       document.getElementById('closePrintModalBtn').addEventListener('click', closeDistrictPreview);
 
       // CSV Export button
-      document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('exportCsvBtn'),'excel', () => {
         const rows = [['القسم', 'الصنف / البند', 'القيمة / السعر']];
         rows.push(['بيانات أساسية', 'المديرية', document.getElementById('directorateSelect').value || 'غير محدد']);
         rows.push(['بيانات أساسية', 'تاريخ النزول', fmtDateDMY(document.getElementById('visitDateInput').value)]);
@@ -7258,7 +7305,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
 
         searchInp.addEventListener('input', renderOpsDashboard);
 
-        exportBtn.addEventListener('click', async () => {
+        moitVisualBind551(exportBtn,'excel',async () => {
           const data = window.__OPS_LAST_STATS__;
           if (!data || data.opsReports.length === 0) return;
           if(typeof XLSX==='undefined'&&!await window.moitOptionalLoad('xlsx')){showToast('تعذر تحميل مكتبة الإكسل','⚠️');return;}
