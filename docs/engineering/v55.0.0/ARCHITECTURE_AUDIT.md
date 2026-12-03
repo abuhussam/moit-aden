@@ -16,3 +16,6 @@ Reference: bc9197a33a3cf9ddc5f46a9bb33f9c0ba8dc415a (v54.9.6 merge). Production 
 | private Code.gs | actual deployed backend | BLOCKED: prior docs/engineering/v54.7/CHECKPOINT.md says private Code.gs was not committed; current backend not obtained |
 
 Full repository tree and clone unavailable in current runtime (DNS failure); individual files read through GitHub. This is not a complete architecture inventory. No production mutation or Gemini call. Do not infer server quotas from client state. The 89 active catalog IDs match both HTML sources under the existing catalog normalization; no export equivalence claim.
+
+## Follow-up verified checkpoint
+opsCloudRead and opsNormalizeCloudReports integrated in existing ops.html; OcrP2 single-flight/LRU integrated in existing index.html. No new runtime JS module, storage schema or server change. Node and Chromium/Firefox fixture acceptance passed on a508afdef13ee51fdb1b4cfe326e77769fbc7ea5, run 47197011344. Full private deployed GAS, physical phone and live performance still not verified.
