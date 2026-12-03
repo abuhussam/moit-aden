@@ -1,0 +1,2 @@
+# Gemini quota audit
+OcrP2 same-job WeakMap admission and max accepted advertised limit nine; unknown or greater limit rejected, existing serial downgrade retained. Tests 8/16/32 invocations of same job, one mocked dispatch. No real Gemini calls. This is not a global quota allocator: project/model RPM/RPD/TPM and free-only server policy remain BLOCKED until exact deployed GAS and official project quota evidence. Do not disclose keys or bypass shared limits.
