@@ -40,8 +40,8 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     if(!current())throw error('CANCELLED','ألغيت المهمة');
     if(!strict)return legacy();
     if(!await attest()||!current())throw error('PRIVACY_REQUIRED','يلزم مصدر عام منقح ومصرح به');
-    const id='AI-'+clock()+'-'+uuid(),end=clock()+Math.min(115000,Math.max(3000,opt.timeoutMs||65000));
-    const envelope={...payload,aiRequestId:id,aiDataClass:'PUBLIC_REDACTED',aiPrivacyConfirmed:true};
+    const issued=clock(),id='AI-'+issued+'-'+uuid(),end=issued+Math.min(115000,Math.max(3000,Number.isFinite(opt.timeoutMs)?Math.trunc(opt.timeoutMs):65000));
+    const envelope={...payload,aiRequestId:id,aiDeadlineAt:end,aiDataClass:'PUBLIC_REDACTED',aiPrivacyConfirmed:true};
     const matches=r=>r&&r.aiRequestId===id&&(r.aiJobId==null||r.aiJobId===envelope.aiJobId)&&(r.aiPageId==null||r.aiPageId===envelope.aiPageId);
     const matchesResult=r=>matches(r)&&(r.aiJobId??null)===(envelope.aiJobId??null)&&(r.aiPageId??null)===(envelope.aiPageId??null);
     let sent=false,statusOnly=false;
@@ -62,9 +62,11 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
           else throw error('AI_RESULT_UNKNOWN','نتيجة الطلب غير مؤكدة أو غير متاحة؛ لا تعِد الإرسال',true);
         }
         if(!matches(r)){
-          if(r?.status==='error'&&['OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY'].includes(r.code))throw error(r.code,r.error);
+          if(r?.status==='error'&&['OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY','AI_DEADLINE'].includes(r.code))throw error(r.code,r.error);
           throw error('AI_RESULT_UNKNOWN','هوية الرد غير مطابقة؛ لا تعِد التوليد',true);
         }
+        // The provider may have accepted the request even when the code claims retry safety.
+        if(r.executionUnknown===true){capture(r);throw error('AI_RESULT_UNKNOWN','نتيجة الطلب غير مؤكدة؛ لا تعِد التوليد',true);}
         if(r.ocrQuotaVerified===true&&Number.isSafeInteger(r.ocrWorkerLimit)&&r.ocrWorkerLimit>=1&&r.ocrWorkerLimit<=9)onCapacity(r.ocrWorkerLimit);
         if(r.status==='success'&&typeof r.text==='string'&&r.text){if(!matchesResult(r))throw error('AI_RESULT_UNKNOWN','هوية الصفحة أو المهمة غير مطابقة',true);capture(r);onState('COMPLETED');return r;}
         if(r.code==='AI_IN_PROGRESS'){statusOnly=true;onState('RUNNING');continue;}
@@ -73,7 +75,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
           if(typeof hint!=='number'||!Number.isFinite(hint)||hint<0||clock()+Math.max(1000,hint)>=end-500)break;
           onState('QUEUED');await pause(Math.max(1000,hint));continue;
         }
-        throw error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',/UNKNOWN|NETWORK|HTTP_ERROR/.test(r.code||''));
+        capture(r);throw error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',/UNKNOWN|NETWORK|HTTP_ERROR|TIMEOUT/.test(r.code||''));
       }
       await cancel();throw error('AI_RESULT_UNKNOWN','انتهت نافذة الطلب؛ لم يُعَد توليده بهوية جديدة',sent);
     }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&e.code!=='AI_RESULT_UNKNOWN')await cancel();throw e;}

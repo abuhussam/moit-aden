@@ -1,0 +1,5 @@
+# v54.9.4 — phase 1 baseline
+- Production main verified at 243bfc53af70634ced9f0eb520ec7ab901406508; PR 16 merged. Previous full acceptance: 46958494443; prior deployment: 46960484821.
+- Actual frontend client, index, ops, build gate and previous acceptance sources inspected. Backend production source was supplied as text in chat and reviewed. It is not in the public Git repository. The accessible historical file is older (missing secure PIN reveal); its 260-line indexed text compiled once, but later source reads failed. Do not use it as the production baseline.
+- Full byte-for-byte current private source, deployed version, Script Properties, billing proof, isolated GAS/LAB permissions and representative documents not available in a programmatically verified form. Private source hash and full backend application are BLOCKED. No claim of production backend repair.
+- No changes to index/ops UI, catalog, Sheets, Drive, Firebase, session schema, keys or production properties. No live Gemini calls.

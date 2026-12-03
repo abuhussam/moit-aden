@@ -1,0 +1,93 @@
+// MOIT_V5494_PHASE1: isolated candidate helpers; not production activation.
+// Administrative evidence must be verified separately in AI Studio/Cloud console.
+var AI5494_FENCE_PROP_='V5494_DISPATCH_FENCES';
+function ai5494Json_(name){try{return JSON.parse(props_().getProperty(name)||'null');}catch(_){return null;}}
+function ai5494PolicyDigest_(policy,limits){return computePayloadHash_({policy:policy,limits:limits});}
+function ai5494Gate_(){
+ var p=props_(),now=Date.now();
+ check_(ai547Enabled_(),'AI_FEATURE_OFF','الجدولة الآمنة غير مفعلة؛ لم يرسل طلب Gemini');
+ var policy=ai547Policy_(),limits=ai542Limits_(),e=ai5494Json_('V5494_FREE_APPROVAL');
+ check_(limits.verified&&limits.max<=9&&['V542_AI_RPM','V542_AI_RPD','V542_AI_TPM','V542_AI_MAX_WORKERS'].every(k=>p.getProperty(k)!=null&&p.getProperty(k)!==''),'AI_POLICY_UNVERIFIED','يلزم اعتماد حدود صريحة');
+ check_(e&&e.freeTier===true&&e.billingDisabled===true&&typeof e.evidenceRef==='string'&&/^[A-Za-z0-9_-]{8,80}$/.test(e.evidenceRef)&&Number.isSafeInteger(e.verifiedAt)&&e.verifiedAt<=now&&Number.isSafeInteger(e.expiresAt)&&e.expiresAt>now&&e.expiresAt<=policy.expiresAt&&e.expiresAt-e.verifiedAt<=86400000&&e.policyDigest===ai5494PolicyDigest_(policy,limits),'AI_POLICY_UNVERIFIED','يلزم تحقق إداري موثق وساري من الموارد المجانية');
+ return {policy:policy,limits:limits};
+}
+// Exact digest allowlist is a temporary trusted-admin LAB gate, not automatic redaction.
+function ai5494PublicHash_(d,s,parts,json){return computePayloadHash_({dir:s.dir,action:d.action,parts:parts,json:json});}
+function ai5494RequirePublic_(hash){
+ var a=ai5494Json_('V5494_PUBLIC_PAYLOAD_APPROVALS'),now=Date.now();
+ check_(a&&Number.isSafeInteger(a.expiresAt)&&a.expiresAt>now&&a.expiresAt<=now+86400000&&Array.isArray(a.hashes)&&a.hashes.length<=64&&new Set(a.hashes).size===a.hashes.length&&a.hashes.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h))&&a.hashes.includes(hash),'OCR_PRIVACY_REQUIRED','المحتوى غير معتمد سحابياً؛ استخدم المراجعة المحلية');
+}
+function ai5494Timeout_(start,rid,deadline){
+ var m=/^AI-(\d{13})-[A-Za-z0-9_-]{8,80}$/.exec(text_(rid)),now=Date.now();
+ check_(m,'AI_REQUEST_EXPIRED_OR_LEGACY','معرف طلب غير صالح');
+ var issued=Number(m[1]),end=deadline==null?issued+65000:deadline;
+ check_(Number.isSafeInteger(end)&&end>=issued+3000&&end<=issued+115000,'AI_DEADLINE','مهلة طلب غير صالحة');
+ var seconds=Math.floor((Math.min(start+90000,issued+110000,end-4000)-now)/1000);
+ check_(seconds>=1,'AI_DEADLINE','انتهت المهلة قبل الإرسال');
+ return seconds;
+}
+function ai5494FenceRead_(now){
+ var p=props_(),raw=p.getProperty(AI5494_FENCE_PROP_),q=raw?ai5494Json_(AI5494_FENCE_PROP_):{};
+ check_(dict_(q)&&Object.keys(q).length<=100,'AI_STATE_INVALID','سجل منع التكرار غير صالح');
+ Object.keys(q).forEach(k=>{check_(/^[a-f0-9]{64}$/.test(k)&&Number.isSafeInteger(q[k])&&q[k]>=0,'AI_STATE_INVALID','سجل منع التكرار غير صالح');if(q[k]<=now)delete q[k];});
+ return q;
+}
+// Called inside existing reservation ScriptLock. No network call; persist before dispatch.
+function ai5494PrepareFenceLocked_(st,l,req,d,model,now){
+ var g=ai5494Gate_(),r=st.receipts[req];
+ check_(d&&l.strict===true&&l.dir===d.dir&&l.key===d.keyId&&l.until>now&&r&&r.state==='running'&&r.hash===d.payloadHash,'AI_RESULT_UNKNOWN','لم يثبت حجز الطلب');
+ check_(g.policy.model===model&&g.policy.approvedKeyRefs.includes(l.key),'AI_POLICY_UNVERIFIED','تغير اعتماد المورد');
+ ai547RequireFresh_(d.rid);ai5494RequirePublic_(d.publicHash);
+ var q=ai5494FenceRead_(now),id=computePayloadHash_({dir:d.dir,id:d.rid});
+ check_(!Object.prototype.hasOwnProperty.call(q,id),'AI_RESULT_UNKNOWN','سبق حجز إرسال هذا المعرف؛ لا تعِد التوليد');
+ q[id]=now+180000;var raw=JSON.stringify(q);
+ check_(Object.keys(q).length<=100&&Utilities.newBlob(raw).getBytes().length<=7500,'AI_STATE_CAPACITY','سجل منع التكرار ممتلئ');
+ return raw;
+}
+function ai5494ListingAllowed_(k){
+ return ai542Lock_(function(){var g=ai5494Gate_(),id=ai542KeyId_(k),r=ai542Read_().stats[id]||{};
+ check_(props_().getProperty('V5494_MODEL_LISTING_APPROVED')==='YES'&&g.policy.approvedKeyRefs.includes(id)&&keys_().includes(k)&&!r.disabled&&!r.authBlocked,'AI_POLICY_UNVERIFIED','الفحص الخارجي غير معتمد');return true;},null);
+}
+function ai5494ErrorSource_(c){
+ if(/PRIVACY/.test(c))return 'privacy';
+ if(/POLICY|FEATURE_OFF/.test(c))return 'policy';
+ if(/QUOTA|RATE_LIMIT|BACKOFF/.test(c))return 'quota';
+ if(/AUTH|KEY_INVALID|FORBIDDEN|PERMISSION/.test(c))return 'authorization';
+ if(/QUEUE|SERVER_BUSY|LEASE|STATE|REQUEST_CONFLICT|DEADLINE/.test(c))return 'scheduler';
+ if(/NETWORK|TIMEOUT|UNKNOWN|HTTP_ERROR|PROVIDER/.test(c))return 'transport_or_provider';
+ if(/JSON|INCOMPLETE|CONTENT_BLOCKED|MAX_TOKENS|EMPTY_RESPONSE|SCHEMA/.test(c))return 'response';
+ if(/EXPIRED/.test(c))return 'recovery';return 'other';
+}
+function ai5494ResultMeta_(r,m){
+ var c=text_(r.code),unknown=r.executionUnknown===true||/^(AI_RESULT_UNKNOWN|TIMEOUT_UNKNOWN|NETWORK_ERROR|GEMINI_HTTP_ERROR|AI_TIMEOUT_UNKNOWN|AI_RESPONSE_UNKNOWN)$/.test(c);
+ var state=unknown?'OUTCOME_UNKNOWN':c==='AI_IN_PROGRESS'?'RUNNING':c==='AI_QUEUE_BUSY'?'QUEUED':c==='AI_RESULT_EXPIRED'?'RESULT_EXPIRED':r.status==='success'?'RESPONSE_RECEIVED':m.generationCalls>0?'PROVIDER_RESPONSE_REJECTED':'NOT_DISPATCHED';
+ return {backendRelease:'v54.9.4-phase1-candidate',dispatchState:state,executionUnknown:unknown,retrySafe:!unknown&&c==='AI_QUEUE_BUSY'&&r.retrySafe===true,verificationState:r.status==='success'?'UNVERIFIED_PROVIDER_RESPONSE':null,errorSource:r.status==='success'?null:ai5494ErrorSource_(c)};
+}
+function ai5494FailureView_(t){
+ var x=t.failureReasons,n=t.failureReasonSampleCount,u=t.unknownOutcomeCount;
+ if(!dict_(x)||Object.keys(x).length>12||!Number.isSafeInteger(n)||n<0||!Number.isSafeInteger(u)||u<0||u>n||!Object.keys(x).every(k=>/^[a-z_]{1,40}$/.test(k)&&Number.isSafeInteger(x[k])&&x[k]>=0)||Object.values(x).reduce((a,b)=>a+b,0)!==n)return {failureReasons:null,failureReasonSampleCount:null,unknownOutcomeCount:null};
+ return {failureReasons:x,failureReasonSampleCount:n,unknownOutcomeCount:u};
+}
+function ai5494RecordFailure_(t,r){
+ var old=ai5494FailureView_(t),k=ai5494ErrorSource_(text_(r.code));t.failureReasons=old.failureReasons||{};t.failureReasons[k]=(t.failureReasons[k]||0)+1;
+ t.failureReasonSampleCount=(old.failureReasonSampleCount||0)+1;t.unknownOutcomeCount=(old.unknownOutcomeCount||0)+(r.executionUnknown===true?1:0);
+}
+function diagnoseV5494QuotaPolicyReadOnly(){
+ var ready=false,reason=null,digest=null,eligible=null,limits=null;
+ try{limits=ai542Limits_();digest=ai5494PolicyDigest_(ai547Policy_(),limits);var g=ai5494Gate_(),st=ai542Read_();eligible=keys_().filter(k=>{var id=ai542KeyId_(k),r=st.stats[id]||{};return g.policy.approvedKeyRefs.includes(id)&&!r.disabled&&!r.authBlocked;}).length;ready=eligible>0;if(!ready)reason='NO_HEALTHY_KEY';}catch(e){reason=e.code||'AI_CONFIG_INVALID';}
+ return {readOnly:true,enabled:ai547Enabled_(),administrativeApprovalReady:ready,providerBillingVerified:false,reason:reason,policyDigest:digest,registeredKeys:keys_().length,eligibleApprovedKeys:eligible,configuredLimits:limits};
+}
+function diagnoseV5494SchedulerReadOnly(){
+ var now=Date.now(),p=props_(),st=ai542Read_(),lim=ai542Limits_();ai542Clean_(st,now,lim);
+ var q=ai547QueueRead_(now),f=ai5494FenceRead_(now),a=p.getProperties(),bytes=Object.keys(a).reduce((n,k)=>n+Utilities.newBlob(k+text_(a[k])).getBytes().length,0);
+ return {readOnly:true,activeWorkers:Object.keys(st.leases).length,queuedRequests:Object.values(q).filter(x=>!x.cancelled).length,receiptCount:Object.keys(st.receipts).length,unknownReceiptCount:Object.values(st.receipts).filter(x=>x.state==='unknown').length,dispatchFenceCount:Object.keys(f).length,propertyCount:Object.keys(a).length,estimatedPropertyBytes:bytes,localLimits:lim,observedGenerationReservationsToday:st.daily,telemetry:ai542P3View_(),cacheAvailability:'evictable'};
+}
+function diagnoseV5494BackendHealthReadOnly(){
+ var configured=false;try{v54ProductionConfig_();configured=true;}catch(_){}
+ return {readOnly:true,release:'v54.9.4-phase1-candidate',schemaVersion:SCHEMA_VERSION,productionConfigMatches:configured,schemaSignaturePresent:!!props_().getProperty('V53_SCHEMA_SIGNATURE'),requiresMigration:false,liveDeploymentVerified:false};
+}
+function preflightV5494ReadOnly(){
+ var out={status:'success',readOnly:true,backend:diagnoseV5494BackendHealthReadOnly(),quota:diagnoseV5494QuotaPolicyReadOnly(),scheduler:null,readyForCloud:false};
+ try{out.scheduler=diagnoseV5494SchedulerReadOnly();}catch(e){out.status='error';out.scheduler={code:e.code||'AI_STATE_INVALID'};}
+ Logger.log(JSON.stringify(out));return out;
+}

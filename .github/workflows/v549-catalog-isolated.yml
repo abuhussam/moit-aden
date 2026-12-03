@@ -1,7 +1,7 @@
 name: v54.9 commodity catalog and protected full regression
 on:
   push:
-    branches: [feature/v54.9-commodity-catalog-integration, fix/v54.9-package-order, feature/v54.9.1-full-catalog-output-integrity, feature/v54.9.2-gemini-quota-intelligence, feature/v54.9.3-reliability-intelligence]
+    branches: [feature/v54.9-commodity-catalog-integration, fix/v54.9-package-order, feature/v54.9.1-full-catalog-output-integrity, feature/v54.9.2-gemini-quota-intelligence, feature/v54.9.3-reliability-intelligence, feature/v54.9.4-verified-hybrid-turbocore]
 permissions:
   contents: read
 jobs:
@@ -21,7 +21,20 @@ jobs:
           set -euo pipefail
           base=2e8d46bc94889b8f1815f13ede7435dcffccbda9
           protected='closure-v54.js manifest.json manifest-ops.json firebase.json'
-          if [ "$GITHUB_REF_NAME" != 'feature/v54.9.3-reliability-intelligence' ]; then protected="$protected auto-update-v54.js sw.js ai-client-v54.7.js"; fi
+          if [ "$GITHUB_REF_NAME" = 'feature/v54.9.4-verified-hybrid-turbocore' ]; then
+            # Phase 1 permits only the AI client transport change. Protect actual v54.9.3 production baseline.
+            phasebase=243bfc53af70634ced9f0eb520ec7ab901406508
+            for f in index.html ops.html auto-update-v54.js sw.js prepare-hosting.sh analytics-v54.js hybrid-v54.js; do
+              test "$(git show "$phasebase:$f" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$f" | cut -d' ' -f1)"
+            done
+            node tests/backend-phase1-helpers-v5494.cjs
+            node tests/backend-phase1-patch-v5494.cjs
+            node tests/client-deadline-v5494.cjs
+            node --check tests/backend-phase1-private-v5494.cjs
+            echo 'Private full-source test and deployed LAB remain BLOCKED; this CI is not production certification.'
+          elif [ "$GITHUB_REF_NAME" != 'feature/v54.9.3-reliability-intelligence' ]; then
+            protected="$protected auto-update-v54.js sw.js ai-client-v54.7.js"
+          fi
           for f in $protected; do
             test "$(git show "$base:$f" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$f" | cut -d' ' -f1)"
           done
