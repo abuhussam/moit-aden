@@ -34,8 +34,9 @@ async function main(){
  nativeWord=true;const docx=await grab(()=>document.getElementById('prWord').click(),'register.docx');nativeWord=false;
  const xml=execFileSync('unzip',['-p',path.join(out,name+'-register.docx'),'word/document.xml']).toString('utf8');assert.ok(docx.length>0&&xml.includes('w:orient="landscape"')&&xml.includes('متوسط السعر')&&xml.includes('23,456')&&xml.includes('w:tblHeader'));
  await page.evaluate(()=>document.getElementById('prPdf').click());
+ await page.waitForFunction(()=>!!document.querySelector('#pdfPreviewPaper table.rep')&&!window.MoitVisual551.busy());
  const geometry=await page.evaluate(()=>{const t=document.querySelector('#pdfPreviewPaper table.rep');return {rows:t?.rows.length,width:t?.scrollWidth,available:t?.parentElement.clientWidth};});assert.equal(geometry.rows,90);assert.ok(geometry.width<=geometry.available+2,'PDF preview horizontal overflow '+JSON.stringify(geometry));
- const pdfBytes=await grab(()=>downloadCurrentPdf(),'register.pdf');const pdf=await PDFDocument.load(pdfBytes);assert.ok(pdf.getPageCount()>=2);assert.ok(pdf.getPages().every(p=>Math.abs(p.getWidth()-841.89)<1&&Math.abs(p.getHeight()-595.28)<1));
+ const pdfBytes=await grab(()=>document.getElementById('pdfDownloadBtn').click(),'register.pdf');await page.waitForFunction(()=>!window.MoitVisual551.busy());const pdf=await PDFDocument.load(pdfBytes);assert.ok(pdf.getPageCount()>=2);assert.ok(pdf.getPages().every(p=>Math.abs(p.getWidth()-841.89)<1&&Math.abs(p.getHeight()-595.28)<1));
  execFileSync('pdftoppm',['-r','48','-png',path.join(out,name+'-register.pdf'),path.join(out,name+'-page')],{timeout:120000});const images=fs.readdirSync(out).filter(n=>n.startsWith(name+'-page-')&&n.endsWith('.png'));assert.equal(images.length,pdf.getPageCount());for(const file of images){const im=PNG.sync.read(fs.readFileSync(path.join(out,file)));let ink=0;for(let j=0;j<im.data.length;j+=4)if(im.data[j]<215||im.data[j+1]<215||im.data[j+2]<215)ink++;assert.ok(ink>im.width*im.height*.005,'blank page '+file);}
  await page.evaluate(()=>{document.getElementById('pdfPreviewModal').classList.add('hidden');document.getElementById('prMode').value='day';document.getElementById('prFrom').value='2026-12-04';renderPriceRegister();});
  assert.equal(await page.locator('#prMatrix tbody td.pr-district').filter({hasText:'غير مرصود'}).count(),712);
@@ -45,7 +46,42 @@ async function main(){
  await page.evaluate(()=>document.body.classList.add('dark-mode'));assert.equal(await first.locator('td.pr-district.pr-alert').count(),1);await page.screenshot({path:path.join(out,name+'-dark.png')});await page.evaluate(()=>document.body.classList.remove('dark-mode'));
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.getElementById('tab-price-register').scrollIntoView());
  const layout=await page.evaluate(()=>{const sc=document.querySelector('#tab-price-register .pr-scroll'),cell=document.querySelector('#prMatrix .pr-item');return {viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth,inner:sc.clientWidth,table:sc.scrollWidth,sticky:getComputedStyle(cell).position};});assert.ok(layout.table>layout.inner);assert.equal(layout.sticky,'sticky');assert.ok(layout.body<=layout.viewport+2,'page horizontal overflow '+JSON.stringify(layout));await page.screenshot({path:path.join(out,name+'-mobile.png')});
- assert.deepEqual(errors,[]);console.log('PASS '+name+' actual UI, Excel, Word and PDF, empty 712 cells');
+ // Exercise the actual RC4 monitor renderer and its new dedicated view with a synthetic session.
+ await page.evaluate(()=>{
+  const modal=document.getElementById('opsPinsModal');modal.classList.remove('hidden');modal.classList.add('flex');document.getElementById('opsAdminGateView').classList.add('hidden');document.getElementById('opsPinsUnlockedView').classList.remove('hidden');opsAdminView551('gemini');
+  const ids=['gemini-project',...Array.from({length:7},(_,i)=>'gemini-project-'+(i+2)),'default-gemini-project'];
+  const projects=ids.map((id,i)=>({id,scopeCount:1,model:'gemini-3-flash-preview',freeApproved:true,limits:{rpm:5,rpd:20,tpm:250000},usedRpm:i===0?null:0,usedRpd:i===0?null:3,usedTpm:i===0?null:800,activeWorkers:0,successCount:5,failureCount:2}));
+  renderOpsGeminiMonitor542([],{dailyBlocked:true,configuredLimits:{rpm:5,rpd:20,tpm:100000,max:3},workerLimit:1,activeWorkers:0,projectRegistry:{mode:'PROJECT_AWARE_ACTIVE',registeredProjects:9,projects},telemetry:{completed:7,success:5,failed:2}},'gemini-3-flash-preview',Date.now());
+ });
+ assert.equal(await page.locator('#opsGeminiMonitor542 details[data-project-quota]').count(),9);
+ assert.match(await page.locator('[data-project-quota="gemini-project"] summary').innerText(),/غرفة العمليات/);
+ assert.match(await page.locator('[data-project-quota="gemini-project-5"] summary').innerText(),/التواهي/);
+ await page.locator('[data-project-quota="gemini-project"] summary').click();assert.equal(await page.locator('[data-project-quota="gemini-project"] [aria-hidden="true"]').count(),3);
+ await page.locator('[data-project-quota="gemini-project-2"] summary').click();assert.equal(await page.locator('[data-project-quota="gemini-project-2"] [role="progressbar"]').count(),3);
+ assert.equal(await page.locator('#opsPinsManagePane').isVisible(),false);
+ assert.equal(await page.locator('#opsGeminiCountdown551').count(),1);
+ for(const [w,h] of [[360,640],[390,844],[768,1024],[1440,900]]){
+   await page.setViewportSize({width:w,height:h});
+   const g=await page.evaluate(()=>{const b=document.querySelector('#opsPinsModal>div').getBoundingClientRect(),p=document.getElementById('opsPinsUnlockedView');return {width:document.documentElement.clientWidth,x:b.x,right:b.right,panel:p.clientWidth,scroll:p.scrollWidth};});
+   assert.ok(g.x>=-1&&g.right<=g.width+1&&g.scroll<=g.panel+2,'Gemini overflow '+JSON.stringify(g));
+ }
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(out,name+'-gemini-studio.png')});
+ await page.evaluate(()=>opsAdminView551('pins'));assert.equal(await page.locator('#opsGeminiPanel551').isVisible(),false);assert.equal(await page.locator('#opsPinsTabs551').isVisible(),true);
+ await page.evaluate(()=>{document.getElementById('opsPinsModal').classList.add('hidden');opsAdminReset();});
+ assert.equal(await page.locator('#opsGeminiMonitor542 [data-project-quota]').count(),0);
+ // Real overlay lifecycle: pending, measured progress, duplicate rejection, cleanup, failure.
+ await page.evaluate(()=>{window.fixtureCalls551=0;window.fixtureRelease551=null;window.fixturePromise551=MoitVisual551.run('download',()=>{window.fixtureCalls551++;return new Promise(r=>window.fixtureRelease551=r);},document.getElementById('prPdf'));});
+ await page.waitForFunction(()=>window.fixtureRelease551!==null);
+ assert.equal(await page.locator('#moitBusy551').isVisible(),true);
+ assert.equal(await page.locator('#moitBusy551 [role="progressbar"]').getAttribute('aria-valuenow'),null);
+ await page.evaluate(()=>{MoitVisual551.stage('صفحة 2 من 4',2,4);void MoitVisual551.run('word',()=>window.fixtureCalls551++);});
+ assert.equal(await page.locator('#moitBusy551 [role="progressbar"]').getAttribute('aria-valuenow'),'50');assert.equal(await page.evaluate(()=>window.fixtureCalls551),1);
+ await page.screenshot({path:path.join(out,name+'-busy-mobile.png')});
+ await page.evaluate(async()=>{window.fixtureRelease551();await window.fixturePromise551;});
+ assert.equal(await page.locator('#moitBusy551').count(),0);assert.equal(await page.locator('#prPdf').getAttribute('aria-busy'),null);
+ assert.equal(await page.evaluate(async()=>{try{await MoitVisual551.run('word',()=>{throw Error('fixture');});}catch(e){return !MoitVisual551.busy()&&e.message==='fixture';}}),true);
+ assert.equal(await page.locator('#moitBusy551').count(),0);
+ assert.deepEqual(errors,[]);console.log('PASS '+name+' actual UI, Excel, Word and PDF, empty 712 cells, Gemini studio, overlay and four viewports');
  }finally{await ctx.close();}}finally{await browser.close();}
  }}finally{server.close();}
 }
