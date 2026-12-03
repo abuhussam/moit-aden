@@ -3552,6 +3552,40 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
     }
 
     // ==================== CLOUD SYNC & EXCEL IMPORT ====================
+    // Shared cloud read admission: foreground wins; do not replay writes.
+    let _cloudReadActive = null;
+    async function opsCloudRead(reqUrl, priority, timeoutMs) {
+      if (_cloudReadActive && priority === 'background') return null;
+      if (_cloudReadActive) _cloudReadActive.controller.abort();
+      const controller = new AbortController(), flight = {controller, priority};
+      _cloudReadActive = flight;
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(reqUrl, {signal:controller.signal});
+        if (!res.ok) throw Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (controller.signal.aborted || _cloudReadActive !== flight) throw Error('STALE_CLOUD_READ');
+        return data;
+      } finally {
+        clearTimeout(timer);
+        if (_cloudReadActive === flight) _cloudReadActive = null;
+      }
+    }
+
+    // Preserve the old last-record-wins and insertion order without O(n²) findIndex.
+    function opsNormalizeCloudReports(rows) {
+      const result = [], index = new Map();
+      for (const raw of rows) {
+        const norm = normalizeReport({...raw, _source:'cloud'});
+        if (!norm.directorate || norm.directorate === 'غير محدد') continue;
+        let dates = index.get(norm.directorate);
+        if (!dates) { dates = new Map(); index.set(norm.directorate, dates); }
+        if (dates.has(norm.visitDate)) result[dates.get(norm.visitDate)] = norm;
+        else { dates.set(norm.visitDate, result.length); result.push(norm); }
+      }
+      return result;
+    }
+
     let _cloudSyncSeq = 0;
     async function syncFromCloud() {
       const url = getBakedUrl();
@@ -3566,14 +3600,7 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
       const reqUrl = url + (url.includes('?') ? '&' : '?') + 'days=' + encodeURIComponent(syncDays) + '&t=' + Date.now();
       let data = null;
       try {
-        const ctrl = new AbortController();
-        const tm = setTimeout(() => ctrl.abort(), 20000);
-        let res;
-        try {
-          res = await fetch(reqUrl, { signal: ctrl.signal });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          data = await res.json();
-        } finally { clearTimeout(tm); }
+        data = await opsCloudRead(reqUrl, 'foreground', 20000);
       } catch (_) {
         if(mySeq!==_cloudSyncSeq||token!==window.__moitOpsToken)return;
         { const err=new Error('تعذر الاتصال أو توثيق جلسة السحابة');
@@ -3598,8 +3625,7 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
         }
         if (Array.isArray(data.reports)) {
           // Keep locally imported Excel/JSON files, replace cloud records cleanly to prevent stale/deleted ghost rows
-          allReports = [];
-          data.reports.forEach(r => upsertReport({ ...r, _source: 'cloud' }));
+          allReports = opsNormalizeCloudReports(data.reports);
           allReports.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
           window.__OPS_SYNC_META = data.syncMeta || null;
           if (typeof saveOpsEmergencySnapshot === 'function') setTimeout(saveOpsEmergencySnapshot, 250);
@@ -10222,7 +10248,7 @@ ${txt}`;
       };
 
       const silentCheck = async () => {
-        if (!autoPollEnabled || pollBusy || !navigator.onLine || document.visibilityState !== 'visible'||!window.__moitOpsToken) return;
+        if (!autoPollEnabled || pollBusy || _cloudReadActive || !navigator.onLine || document.visibilityState !== 'visible'||!window.__moitOpsToken) return;
         const token=window.__moitOpsToken,seq=_cloudSyncSeq;
         const url = typeof getBakedUrl === 'function' ? getBakedUrl() : '';
         if (!url) return;
@@ -10230,12 +10256,7 @@ ${txt}`;
         try {
           const syncDays = document.getElementById('opsSyncDaysSelect')?.value || 'all';
           const reqUrl = url + (url.includes('?') ? '&' : '?') + 'days=' + encodeURIComponent(syncDays) + '&t=' + Date.now();
-          const ctrl = new AbortController();
-          const tm = setTimeout(() => ctrl.abort(), 15000);
-          let res;
-          try { res = await fetch(reqUrl, { signal: ctrl.signal }); } finally { clearTimeout(tm); }
-          if (!res.ok) return;
-          const data = await res.json();
+          const data = await opsCloudRead(reqUrl, 'background', 15000);
           if (token!==window.__moitOpsToken||seq!==_cloudSyncSeq||syncDays!==(document.getElementById('opsSyncDaysSelect')?.value||'all')||!data||data.status!=='success'||data.schemaVersion!=='v53-integrity'||data.syncMeta?.days!==syncDays||!['reports','evidenceRows','campaigns','campaignRows','exclusions'].every(k=>Array.isArray(data[k])))return;
 
           // Detect genuinely new or updated cloud reports
@@ -10256,8 +10277,7 @@ ${txt}`;
             if (Array.isArray(data.exclusions) && typeof saveExcludedOutliersSet === 'function') {
               saveExcludedOutliersSet(new Set(data.exclusions.map(x => String(x.key || '').trim()).filter(Boolean)));
             }
-            allReports = [];
-            data.reports.forEach(r => upsertReport({ ...r, _source: 'cloud' }));
+            allReports = opsNormalizeCloudReports(data.reports);
             allReports.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
             if (Array.isArray(data.evidenceRows)) allEvidence = data.evidenceRows.map(e => ({ ...e, directorate: cleanDirName(e.directorate), visitDate: cleanIsoDate(e.visitDate) }));
             if (Array.isArray(data.campaigns)) managedCampaigns = data.campaigns.map(c => ({ ...c, createdAt: cleanIsoDate(c.createdAt) }));
