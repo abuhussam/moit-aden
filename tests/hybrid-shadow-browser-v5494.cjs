@@ -25,6 +25,9 @@ async function main(){
    await page.waitForFunction(()=>document.getElementById('moitV5494ShadowPanel').textContent.includes('تمت مراجعة 2 صفحة'),{},{timeout:30000});
    const text=await page.locator('#moitV5494ShadowPanel').innerText();ok(text.includes('0 مرشحاً')&&text.includes('لا توجد نتائج معتمدة للدمج'),name+' unsupported actual PDF not guessed');
    ok(await page.locator('#dirFullReportApply').isDisabled(),name+' no apply');
+   await page.locator('#moitV5494ShadowRun').click();
+   await page.waitForFunction(()=>document.getElementById('moitV5494ShadowPanel').textContent.includes('الذاكرة المؤقتة لهذه النافذة: 2'),{},{timeout:30000});
+   ok(await page.locator('#dirFullReportApply').isDisabled(),name+' cached raw reads still not applyable');
    const v=await page.evaluate(()=>{
     const E=window.MoitVerified5494,items=[],rows=[['مديرية: المعلا'],['التاريخ: 2026-12-03'],['الصنف','العبوة','السعر السابق','السعر الحالي'],['زيت ماليزي','20 لتر','33000','35000']];
     rows.forEach((r,i)=>r.forEach((s,j)=>items.push({str:s,height:12,transform:[12,0,0,12,400-j*100,450-i*24]})));

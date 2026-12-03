@@ -14,7 +14,9 @@
 | G10 report import | PARTIAL | LAB candidate preview; no new merge and not all sections implemented |
 | G11 security | PARTIAL | Mock gates; privacy redaction, real backend tests pending |
 | G12 offline | PARTIAL | Previous regression passed; new durable page/cache recovery not certified |
-| G13 browsers | PENDING | New actual browser test included in CI, real Android pending |
-| G14 regression | PENDING | Phase-1 run passed; phase-2/3 commit requires its own full run |
+| G13 browsers | PARTIAL | Prior phase 2/3 CI success; new hardening CI pending and actual Android not run |
+| G14 regression | PARTIAL | Phase 1 and phase 2/3 CI passed; final hardening commit needs its own full run |
 | G15 live performance | NOT RUN | no live timings or comparable field benchmark |
 | G16 production | NO-GO | No merge or production deployment |
+
+Final hardening: 22 additional checks passed; historical mock suite rerun. No production certification. See FINAL-HARDENING.md.

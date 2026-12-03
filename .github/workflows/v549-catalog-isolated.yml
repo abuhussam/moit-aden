@@ -34,6 +34,7 @@ jobs:
             node --check tools/v5494/patch-backend-phase2.cjs
             node tests/hybrid-scheduler-v5494.cjs
             node tests/golden-benchmark-gates-v5494.cjs
+            node tests/final-hardening-v5494.cjs
             echo 'Private full-source test and deployed LAB remain BLOCKED; this CI is not production certification.'
           elif [ "$GITHUB_REF_NAME" != 'feature/v54.9.3-reliability-intelligence' ]; then
             protected="$protected auto-update-v54.js sw.js ai-client-v54.7.js"

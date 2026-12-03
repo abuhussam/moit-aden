@@ -225,7 +225,7 @@ function extractPage(page,catalog,scope){
  if(!validPage(page)){out.state='UNREADABLE';out.issues.push({code:'DOCUMENT_UNREADABLE',row:null});return out;}
  if(!Array.isArray(catalog)||catalog.length>500||new Set(catalog.map(c=>c.id)).size!==catalog.length){out.state='CONFLICT';out.issues.push({code:'CATALOG_INVALID',row:null});return out;}
  const issue=(code,row)=>out.issues.push({code,row});
- const add=(kind,key,value,rawName,rawUnit,row,col,cells)=>out.candidates.push({kind,key,value,rawName,rawUnit,rawValue:cells[col].s,source:{documentHash:page.fileHash,page:page.pageNum,row,column:col,x:cells[col].x},verificationState:value===null?'D':'B',reviewRequired:true});
+ const add=(kind,key,value,rawName,rawUnit,row,col,cells)=>out.candidates.push({kind,key,value,rawName,rawUnit,rawValue:cells[col].s,source:{documentHash:page.fileHash,page:page.pageNum,row,column:col,x:cells[col].x,y:Number.isFinite(cells[col].y)?cells[col].y:null},verificationState:value===null?'D':'B',reviewRequired:true});
  let cols=null,kind=null,gasStart=-1,gasSum=0,gasUnknown=false,gasCount=0,gasTotalSeen=false;
  const finishGas=row=>{if(kind==='gas'&&gasCount&&!gasTotalSeen)issue('GAS_TOTAL_MISSING',row);};
  const meta=(k,v,row)=>{if(!v||out.meta[k]&&out.meta[k]!==v)issue('DOCUMENT_SCOPE_CONFLICT',row);else out.meta[k]=v;};
@@ -299,7 +299,7 @@ function verifyCandidates(page,catalog,scope,proposals){
  if(!Array.isArray(proposals)||proposals.length>1000)return {state:'CONFLICT',rows:[],issues:[{code:'PROPOSAL_SCHEMA'}]};
  const rows=proposals.map(p=>{
   const s=p?.source&&source.get(p.source.row+'|'+p.source.column);
-  const matches=s&&p.source.documentHash===s.source.documentHash&&p.source.page===s.source.page&&p.key===s.key&&p.value===s.value&&p.rawName===s.rawName&&p.rawUnit===s.rawUnit&&p.rawValue===s.rawValue;
+  const matches=s&&p.source.documentHash===s.source.documentHash&&p.source.page===s.source.page&&p.source.x===s.source.x&&p.source.y===s.source.y&&p.key===s.key&&p.value===s.value&&p.rawName===s.rawName&&p.rawUnit===s.rawUnit&&p.rawValue===s.rawValue;
   return {proposal:p,source:matches?s:null,state:!matches?'C':s.verificationState,bulkAllowed:false,reason:!matches?'OCR_SOURCE_UNVERIFIED':'VISUAL_AND_TEMPLATE_CERTIFICATION_REQUIRED'};
  });
  return {state:rows.some(r=>r.state==='C')?'CONFLICT':'NEEDS_REVIEW',rows,issues:extracted.issues};
@@ -329,7 +329,7 @@ function nativeRows(items,viewport){
   if(r&&Math.abs(c.y-r.y)<=tol)r.cells.push(c);else rows.push({y:c.y,font:c.font,cells:[c]});
   if(rows.length>800)throw Error('PDF_ROW_LIMIT');
  }
- return rows.map(r=>r.cells.sort((a,b)=>b.x-a.x).map(c=>({x:c.x,s:c.s})));
+ return rows.map(r=>r.cells.sort((a,b)=>b.x-a.x).map(c=>({x:c.x,y:c.y,s:c.s})));
 }
 // Manifest explicitly accounts for every requested page, including duplicate and unreadable pages.
 function analyzeDocument(pages,catalog,scope){
@@ -340,11 +340,35 @@ function analyzeDocument(pages,catalog,scope){
   if(k)seen.add(k);
   const v=extractPage(p,catalog,scope);results.push({...v,page:p?.pageNum??null});
  }
+ // A field appearing on multiple pages may be repeated or contradictory; never sum or overwrite.
+ const byField=new Map();
+ for(const p of results)for(const c of p.candidates){
+  if(c.kind==='gas')continue;
+  const old=byField.get(c.key);
+  if(old){old.verificationState='C';c.verificationState='C';p.issues.push({code:old.value===c.value?'REPEATED_DOCUMENT_FIELD':'CONFLICTING_DOCUMENT_FIELD',row:c.source.row});}
+  else byField.set(c.key,c);
+ }
  const mismatch=results.some(p=>p.issues.some(i=>/DOCUMENT_SCOPE_(CONFLICT|MISMATCH)/.test(i.code)));
  if(mismatch)for(const p of results)for(const c of p.candidates)c.verificationState='C';
  return {state:mismatch?'CONFLICT':'NEEDS_REVIEW',pages:results,bulkAllowed:false,issues:mismatch?[{code:'DOCUMENT_SCOPE_MISMATCH'}]:[],pageCount:pages.length,candidateCount:results.reduce((a,p)=>a+p.candidates.length,0)};
 }
-root.MoitVerified5494=Object.freeze({extractPage,verifyCandidates,route,parseNumber,unit,catalogUnit,nativeRows,analyzeDocument});
+// Ephemeral raw extraction cache, never a verified content cache. No disk or cloud writes.
+function createLocalExtractionCache(maxBytes=2*1024*1024){
+ const m=new Map();let bytes=0;const limit=Math.max(1024,Math.min(4*1024*1024,Number(maxBytes)||1024));
+ const key=(hash,page,scope,catalogSignature)=>JSON.stringify(['raw-pdf-v5494.2','schema1','local-only',hash,page,scope.dir,scope.date,scope.session||'',catalogSignature]);
+ return Object.freeze({
+  key,
+  get(k){const x=m.get(k);if(!x)return null;m.delete(k);m.set(k,x);return JSON.parse(x.raw);},
+  put(k,p){if(typeof k!=='string'||k.length>30000||!validPage(p)||!p.textRows.length)return false;
+   let raw;try{raw=JSON.stringify(p);}catch(_){return false;}const n=(raw.length+k.length)*2;
+   if(n>limit)return false;if(m.has(k)){bytes-=m.get(k).size;m.delete(k);}
+   while(m.size&&(bytes+n>limit||m.size>=30)){const first=m.keys().next().value;bytes-=m.get(first).size;m.delete(first);}
+   m.set(k,{raw,size:n});bytes+=n;return true;
+  },
+  clear(){m.clear();bytes=0;},stats(){return {entries:m.size,estimatedBytes:bytes,limit};}
+ });
+}
+root.MoitVerified5494=Object.freeze({extractPage,verifyCandidates,route,parseNumber,unit,catalogUnit,nativeRows,analyzeDocument,createLocalExtractionCache});
 
 // Separate, local-only preview attached to the existing field-report importer on explicit
 // LAB opt-in. Never intercepts the existing run/apply controls. No upload or persistence.
@@ -356,46 +380,81 @@ function installLabPreview(){
  btn.id='moitV5494ShadowRun';btn.type='button';btn.className='rounded-lg border border-teal-700 text-teal-900 px-3 py-2 font-bold';btn.textContent='قراءة PDF محلية تجريبية — دون دمج';
  panel.id='moitV5494ShadowPanel';panel.className='rounded-lg border p-2 text-xs space-y-1';panel.setAttribute('aria-live','polite');panel.hidden=true;
  run.insertAdjacentElement('afterend',btn);btn.insertAdjacentElement('afterend',panel);
- let generation=0,running=false;
- const scopeNow=()=>({dir:$('directorateSelect')?.value||'',date:$('visitDateInput')?.value||''});
- const clear=()=>{generation++;panel.replaceChildren();panel.hidden=true;};
- for(const id of ['dirFullReportFile','directorateSelect','visitDateInput'])$(id)?.addEventListener('change',clear);
- for(const id of ['dirFullReportClose','dirFullReportCancel','openDirFullReportBtn'])$(id)?.addEventListener('click',clear);
+ let generation=0,running=false,activeTask=null,renderTask=null,visibleCanvas=null;
+ const cache=createLocalExtractionCache();
+ const scopeNow=()=>({dir:$('directorateSelect')?.value||'',date:$('visitDateInput')?.value||'',session:root.__dirSessionToken||''});
+ const releaseCanvas=()=>{if(visibleCanvas){visibleCanvas.width=0;visibleCanvas.height=0;visibleCanvas.remove();visibleCanvas=null;}};
+ const clear=(purge=true)=>{generation++;releaseCanvas();if(purge)cache.clear();try{renderTask?.cancel();}catch(_){}if(activeTask)Promise.resolve(activeTask.destroy()).catch(()=>{});panel.replaceChildren();panel.hidden=true;};
+ $('dirFullReportFile')?.addEventListener('change',()=>clear(false));
+ for(const id of ['directorateSelect','visitDateInput'])$(id)?.addEventListener('change',()=>clear());
+ for(const id of ['dirFullReportClose','dirFullReportCancel','openDirFullReportBtn'])$(id)?.addEventListener('click',()=>clear());
  const line=t=>{const p=d.createElement('p');p.textContent=t;panel.append(p);};
  btn.addEventListener('click',async()=>{
-  if(running)return;clear();const g=generation,scope=scopeNow(),files=Array.from(file.files||[]);
-  panel.hidden=false;const valid=()=>g===generation&&!modal.classList.contains('hidden')&&scope.dir===scopeNow().dir&&scope.date===scopeNow().date;
+  if(running)return;clear(false);const g=generation,scope=scopeNow(),files=Array.from(file.files||[]);
+  panel.hidden=false;const valid=()=>g===generation&&!modal.classList.contains('hidden')&&scope.dir===scopeNow().dir&&scope.date===scopeNow().date&&scope.session===scopeNow().session;
   if(!scope.dir||!scope.date||!files.length||files.length>4||files.some(f=>f.size<=0||f.size>14*1024*1024)||files.reduce((a,f)=>a+f.size,0)>28*1024*1024){line('اختر مديرية وتاريخاً وملفات ضمن الحد المعتمد.');return;}
   running=true;btn.disabled=true;line('تجهيز القراءة المحلية — لا إرسال إلى Gemini ولا تعديل للمسودة.');
   try{
    if(!root.pdfjsLib&&root.moitOptionalLoad)await root.moitOptionalLoad('pdfjs');
    if(!valid())return;
    if(!root.pdfjsLib||!root.crypto?.subtle||typeof root.getFull81PriceCatalog!=='function')throw Error('LOCAL_RESOURCES_UNAVAILABLE');
-   const catalog=root.getFull81PriceCatalog(),pages=[];
+   const catalog=root.getFull81PriceCatalog(),catalogSignature=JSON.stringify(catalog.map(x=>[x.id,x.name,x.unit,x.cat])),pages=[],sources=new Map();let cacheHits=0;
+   if(!root.pdfjsLib.GlobalWorkerOptions.workerSrc)root.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
    for(const f of files){
     if(!valid())return;
     if(f.type!=='application/pdf'&&!/\.pdf$/i.test(f.name)){pages.push({fromPdf:false,pageNum:1});continue;}
     const bytes=await f.arrayBuffer(),hash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
     if(!valid())return;
-    const task=root.pdfjsLib.getDocument({data:bytes,disableAutoFetch:true,disableStream:true,isEvalSupported:false});
+    sources.set(hash,f);
+    const task=root.pdfjsLib.getDocument({data:bytes,disableAutoFetch:true,disableStream:true,isEvalSupported:false});activeTask=task;
     const pdf=await task.promise;
     try{
      if(!Number.isSafeInteger(pdf.numPages)||pdf.numPages<1||pages.length+pdf.numPages>30)throw Error('DOCUMENT_PAGE_LIMIT');
      for(let n=1;n<=pdf.numPages;n++){
-      if(!valid())return;const page=await pdf.getPage(n);
-      try{const tc=await page.getTextContent(),rows=nativeRows(tc.items,page.getViewport({scale:1}));pages.push({fromPdf:true,fileHash:hash,pageNum:n,textRows:rows,rotated:!!page.rotate,hasRaster:null});}
-      catch(_){pages.push({fromPdf:true,fileHash:hash,pageNum:n,textRows:[],rotated:!!page.rotate,hasRaster:null});}
-      finally{page.cleanup?.();}
+      if(!valid())return;const k=cache.key(hash,n,scope,catalogSignature),saved=cache.get(k);
+      if(saved){pages.push(saved);cacheHits++;}
+      else{
+       const page=await pdf.getPage(n);
+       try{const tc=await page.getTextContent(),rows=nativeRows(tc.items,page.getViewport({scale:1}));const result={fromPdf:true,fileHash:hash,pageNum:n,textRows:rows,rotated:!!page.rotate,hasRaster:null};if(valid()){pages.push(result);cache.put(k,result);}}
+       catch(_){if(valid())pages.push({fromPdf:true,fileHash:hash,pageNum:n,textRows:[],rotated:!!page.rotate,hasRaster:null});}
+       finally{page.cleanup?.();}
+      }
+      if(valid())line('صفحات جرى فحصها: '+pages.length+' — من الذاكرة المحلية: '+cacheHits);
       await new Promise(resolve=>setTimeout(resolve,0));
      }
-    }finally{await pdf.destroy();}
+    }finally{if(activeTask===task){activeTask=null;await task.destroy();}}
    }
    if(!valid())return;const result=analyzeDocument(pages,catalog,scope);
    panel.replaceChildren();line('تمت مراجعة '+(result.pageCount??0)+' صفحة محلياً؛ '+(result.candidateCount??0)+' مرشحاً. لا توجد نتائج معتمدة للدمج.');
-   for(const p of result.pages){line('الصفحة '+(p.page??'—')+' — '+p.state);for(const c of p.candidates)line([c.rawName,c.rawUnit,c.value===null?'غير مقروء':String(c.value),'صف '+c.source.row,'عمود '+c.source.column,'حالة '+c.verificationState].filter(Boolean).join(' • '));for(const i of p.issues)line('مراجعة: '+i.code+(i.row?' / صف '+i.row:''));}
+   line('قراءات أعيد استخدامها من الذاكرة المؤقتة لهذه النافذة: '+cacheHits+' — ليست قيماً معتمدة.');
+   let previewBusy=false;
+   const showSource=async(source,host)=>{
+    if(previewBusy||!valid()||!sources.has(source.documentHash))return;
+    previewBusy=true;releaseCanvas();host.replaceChildren();let task=null;
+    const canvas=d.createElement('canvas');canvas.style.maxWidth='100%';canvas.setAttribute('aria-label','الصفحة الأصلية للمراجعة');
+    try{
+     const bytes=await sources.get(source.documentHash).arrayBuffer();if(!valid())return;
+     task=root.pdfjsLib.getDocument({data:bytes,disableAutoFetch:true,disableStream:true,isEvalSupported:false});activeTask=task;
+     const doc=await task.promise,page=await doc.getPage(source.page);
+     try{if(!valid())return;const v0=page.getViewport({scale:1}),v=page.getViewport({scale:Math.min(1.5,1000/Math.max(v0.width,v0.height))});
+      canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);if(canvas.width*canvas.height>1200000)throw Error('PREVIEW_LIMIT');
+      renderTask=page.render({canvasContext:canvas.getContext('2d'),viewport:v});await renderTask.promise;if(valid()){if(Number.isFinite(source.y)&&Number.isFinite(source.x)){const ctx=canvas.getContext('2d'),scale=v.scale;ctx.strokeStyle='#b45309';ctx.lineWidth=2;const x=Math.max(0,source.x*scale-24),y=Math.max(0,source.y*scale-16);ctx.strokeRect(x,y,Math.min(130,canvas.width-x),Math.min(24,canvas.height-y));}visibleCanvas=canvas;host.append(canvas);}else{canvas.width=0;canvas.height=0;}
+     }finally{page.cleanup?.();}
+    }catch(_){if(valid())host.textContent='تعذرت معاينة الصفحة الأصلية.';}
+    finally{renderTask=null;if(task&&activeTask===task){activeTask=null;try{await task.destroy();}catch(_){}}previewBusy=false;}
+   };
+   for(const p of result.pages){
+    line('الصفحة '+(p.page??'—')+' — '+p.state);
+    if(p.candidates.length){
+     const source=p.candidates[0].source,show=d.createElement('button'),host=d.createElement('div');
+     show.type='button';show.className='rounded border px-2 py-1';show.textContent='معاينة الصفحة الأصلية';show.addEventListener('click',()=>void showSource(source,host));panel.append(show,host);
+    }
+    for(const c of p.candidates){line([c.rawName,c.rawUnit,c.value===null?'غير مقروء':String(c.value),'صف '+c.source.row,'عمود '+c.source.column,'حالة '+c.verificationState].filter(Boolean).join(' • '));if(Number.isFinite(c.source.y)){const b=d.createElement('button'),host=d.createElement('div');b.type='button';b.textContent='موضع القراءة في الأصل';b.className='rounded border px-2 py-1 text-teal-900';b.addEventListener('click',()=>void showSource(c.source,host));panel.append(b,host);}}
+    for(const i of p.issues)line('مراجعة: '+i.code+(i.row?' / صف '+i.row:''));
+   }
    for(const i of result.issues)line('مراجعة: '+i.code);
   }catch(_){if(valid()){panel.replaceChildren();line('تعذر إتمام القراءة المحلية؛ تحقق من الموارد أو الملف. لم يُرسل المستند ولم تُدمج بيانات.');}}
-  finally{running=false;btn.disabled=false;}
+  finally{if(activeTask){const t=activeTask;activeTask=null;try{await t.destroy();}catch(_){}}const latest=scopeNow();if(modal.classList.contains('hidden')||latest.dir!==scope.dir||latest.date!==scope.date||latest.session!==scope.session)cache.clear();running=false;btn.disabled=false;}
  });
 }
 if(root.document)root.document.addEventListener('DOMContentLoaded',installLabPreview,{once:true});

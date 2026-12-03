@@ -2,6 +2,13 @@
 function ai5494FairEnabled_(){return props_().getProperty('V5494_FAIR_SCHEDULER')==='YES';}
 // Two outstanding waiting tickets per scope leaves room for all nine sources (18/24).
 function ai5494ScopeQueueFull_(q,dir){return Object.values(q).filter(t=>t.dir===dir&&!t.cancelled).length>=2;}
+// Account for leases admitted but not yet reserved, without double-charging reserved calls.
+function ai5494PendingBudget_(active,minute,limits,now,daily){
+ var pending=active.filter(l=>l.reserved!==true),rows=minute.slice();
+ if(pending.some(l=>l.strict!==true||!Number.isSafeInteger(l.estimatedTokens)||l.estimatedTokens<=0||!DIRS.concat(['ADMIN']).includes(l.dir)))return {blocked:true,reason:'UNVERIFIED_PENDING_LEASE'};
+ for(var l of pending)rows.push([now,l.estimatedTokens,l.dir,'pending']);
+ return {blocked:daily+pending.length>=limits.rpd||rows.length>=limits.rpm,reason:'PENDING_CAPACITY',minute:rows,pending:pending.length};
+}
 function ai5494Cost_(tokens){return Math.max(1,Math.min(16,Math.ceil(tokens/8192)));}
 function ai5494FairState_(st){
  var dirs=DIRS.concat(['ADMIN']),f=st.fairService;
