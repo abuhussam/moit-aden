@@ -4143,13 +4143,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 (function bindSmartExcel552(){
   const E=window.MoitSmartExcelPriceEngine, $=id=>document.getElementById(id);
   const download=$('v552PriceTemplateBtn'),pick=$('v552PriceImportBtn'),input=$('v552PriceFile'),status=$('v552PriceStatus'),review=$('v552PriceConfirm');
-  let busy=false,pending=null;
+  let busy=false,authBusy=false,pending=null;
   const errors={SESSION:'يلزم وجود جلسة مديرية صالحة. وثّق المديرية بالطريقة المعتادة.',SCOPE:'حدد المديرية وتاريخ التقرير أولًا.',SCOPE_CHANGED:'تغيرت المديرية أو التاريخ أو حالة التقرير أثناء العملية؛ لم تُعدّل الأسعار.',FORM_CHANGED:'تغيرت الأسعار أثناء قراءة الملف؛ أعد الاستيراد لمراجعة أحدث القيم.',XLSX_UNAVAILABLE:'مكتبة Excel غير متاحة محليًا؛ افتح النظام عند توفر الاتصال ثم أعد المحاولة.',DIRECTORATE_MISMATCH:'النموذج صادر لمديرية أخرى.',DATE_MISMATCH:'تاريخ النموذج مختلف عن تاريخ التقرير الحالي.',CATALOG_VERSION:'إصدار الكتالوج مختلف؛ حمّل النموذج الأحدث.',PRODUCT_ID_INVALID:'معرف صنف مجهول أو مكرر.',PRODUCT_IDENTITY_MISMATCH:'اسم الصنف أو العبوة لا يطابق المعرف.',FILE_SIZE:'حجم الملف يتجاوز الحد أو الملف غير صالح.',ZIP_BROWSER_UNSUPPORTED:'المتصفح لا يدعم التحقق الآمن من ضغط الملف.',SAVE_FAILED:'تعذر حفظ المسودة؛ أُعيدت قيم الحقول قدر الإمكان.',UNSAFE_WORKBOOK_CONTENT:'يحتوي الملف على صيغ أو روابط أو محتوى غير مسموح.',WORKBOOK_STRUCTURE:'بنية الملف لا تطابق نموذج الأسعار الرسمي.',TEMPLATE_VERSION:'إصدار نموذج غير مدعوم.'};
   function report(message,lines=[]){$('v552PriceFeedback').hidden=false;status.hidden=false;status.textContent=[message,...lines].join('\n');}
   function error(e){pending=null;review.hidden=true;report(errors[e.message]||'تعذر معالجة النموذج بأمان ('+String(e.message||'INVALID_FILE').slice(0,80)+').',e.details?[String(e.details).slice(0,200)]:[]);}
   function snapshot(){
     const dir=$('directorateSelect').value,date=$('visitDateInput').value;
-    if(!dir||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('SCOPE');
+    if(!Object.prototype.hasOwnProperty.call(DIRECTORATE_DATA,dir)||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('SCOPE');
     const token=moitDirSession(dir);if(!token)throw Error('SESSION');
     if(window.__moitDirectSubmitBusy)throw Error('SCOPE_CHANGED');
     const items=E.catalog(getAllCommoditiesCatalog()),fields=new Map();
@@ -4173,8 +4173,15 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
   }
   async function library(){if(typeof XLSX==='undefined'&&!await window.moitOptionalLoad('xlsx'))throw Error('XLSX_UNAVAILABLE');return XLSX;}
   async function run(button,fn){if(busy||window.MoitVisual551?.busy())return;busy=true;pending=null;review.hidden=true;try{await window.MoitVisual551.run('excel',fn,button);}catch(e){error(e);}finally{busy=false;}}
-  download.addEventListener('click',()=>{void run(download,async()=>{const s=snapshot();MoitVisual551.stage('قراءة الكتالوج وتجهيز نموذج الأسعار');const X=await library();current(s);const wb=E.generate(X,s.items,s);MoitVisual551.stage('تسليم نموذج Excel للمتصفح');X.writeFile(wb,'نموذج_أسعار_'+s.dir.replace(/[\\/:*?"<>|]/g,'_')+'_'+s.date+'.xlsx',{bookType:'xlsx',compression:true});report('تم تجهيز نموذج '+s.items.length+' صنفًا بخلايا أسعار فارغة.');});});
-  pick.addEventListener('click',()=>{if(busy||window.MoitVisual551?.busy())return;try{snapshot();input.click();}catch(e){error(e);}});
+  async function authorized(fn){
+    if(busy||authBusy||window.MoitVisual551?.busy())return;authBusy=true;
+    try{const dir=$('directorateSelect').value,date=$('visitDateInput').value;if(!Object.prototype.hasOwnProperty.call(DIRECTORATE_DATA,dir)||!date)throw Error('SCOPE');
+      if(!moitDirSession(dir)){if(!navigator.onLine)throw Error('SESSION');await window.promptCloudPinBeforeSubmit(dir,'توثيق المديرية لنموذج الأسعار المحلي');}
+      if($('directorateSelect').value!==dir||$('visitDateInput').value!==date)throw Error('SCOPE_CHANGED');snapshot();fn();
+    }catch(e){error(e);}finally{authBusy=false;}
+  }
+  download.addEventListener('click',()=>{void authorized(()=>run(download,async()=>{const s=snapshot();MoitVisual551.stage('قراءة الكتالوج وتجهيز نموذج الأسعار');const X=await library();current(s);const wb=E.generate(X,s.items,s);MoitVisual551.stage('تسليم نموذج Excel للمتصفح');X.writeFile(wb,'نموذج_أسعار_'+s.dir.replace(/[\\/:*?"<>|]/g,'_')+'_'+s.date+'.xlsx',{bookType:'xlsx',compression:true});report('تم تجهيز نموذج '+s.items.length+' صنفًا بخلايا أسعار فارغة.');}));});
+  pick.addEventListener('click',()=>{void authorized(()=>input.click());});
   input.addEventListener('input',e=>e.stopPropagation());
   input.addEventListener('change',e=>{e.stopPropagation();const file=input.files?.[0];input.value='';if(!file)return;void run(pick,async()=>{const s=snapshot();if(!/\.xlsx$/i.test(file.name)||file.size>2*1024*1024)throw Error('FILE_SIZE');MoitVisual551.stage('قراءة الملف والتحقق من بنيته');const buffer=await file.arrayBuffer();await E.zipGuard(buffer);const X=await library();const wb=X.read(buffer,{type:'array',cellFormula:true,cellDates:true,cellHTML:false,bookVBA:true});if(wb.vbaraw)throw Error('UNSAFE_WORKBOOK_CONTENT');MoitVisual551.stage('مطابقة معرفات الأصناف وفحص الأسعار');const plan=E.readPlan(X,wb,s.items,s,parseNumStrict,s.prices);current(s);
     if(plan.issues.length){report('لم يُستورد أي سعر. صحح القيم التالية ثم أعد المحاولة:',plan.issues.map(x=>'صف '+x.row+' — '+x.name+' — '+x.value+' — '+x.reason));return;}
@@ -10308,7 +10315,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     const OcrP3Monitor=(()=>{
       const states={queued:'بانتظار المعالجة',active:'قيد التحليل',done:'مكتملة — راجع القراءة',waiting:'معلقة',failed:'فشلت'};
       const routes={local:'استخراج محلي',cache:'ذاكرة محلية',text:'Gemini نصي',vision:'Gemini صور',cloudCache:'ذاكرة سحابية'};
-      const reasons={PRIVACY_REQUIRED:'يلزم التحقق من الخصوصية',OFFLINE:'الاتصال غير متاح',AI_SESSION_REQUIRED:'يلزم تسجيل الدخول',QUOTA_DAILY:'بلغ الحد اليومي',QUOTA_EXCEEDED:'بلغت الحصة',RATE_LIMIT:'بلغ حد الطلبات',GEMINI_BACKOFF:'انتظار الحصة',AI_QUEUE_BUSY:'الطابور مشغول',OCR_TIMEOUT:'انتهت مهلة الانتظار؛ قد يستمر الطلب',NETWORK_OR_RESPONSE_ERROR:'نتيجة الاتصال غير مؤكدة',NO_HEALTHY_KEY:'لا يوجد مفتاح متاح',AUTH_ERROR:'تعذر التفويض'};
+      const reasons={OCR_PRIVACY_REQUIRED:'رفض الخادم إرسال الصفحة؛ يلزم مستند عام مؤهل وسياسة خادم معتمدة. احتفظ بالملف ولا تكرر الطلب قبل مراجعة السبب.',PRIVACY_REQUIRED:'يلزم التحقق من الخصوصية',OFFLINE:'الاتصال غير متاح',AI_SESSION_REQUIRED:'يلزم تسجيل الدخول',QUOTA_DAILY:'بلغ الحد اليومي',QUOTA_EXCEEDED:'بلغت الحصة',RATE_LIMIT:'بلغ حد الطلبات',GEMINI_BACKOFF:'انتظار الحصة',AI_QUEUE_BUSY:'الطابور مشغول',OCR_TIMEOUT:'انتهت مهلة الانتظار؛ قد يستمر الطلب',NETWORK_OR_RESPONSE_ERROR:'نتيجة الاتصال غير مؤكدة',NO_HEALTHY_KEY:'لا يوجد مفتاح متاح',AUTH_ERROR:'تعذر التفويض'};
       const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
       const fmt=n=>Number.isFinite(n)?Math.round(n).toLocaleString('en-US'):'غير مقاس';
       function clear(id){const root=document.getElementById(id);if(root){root.replaceChildren();root.hidden=true;}}
@@ -11072,6 +11079,7 @@ ${catalogText}`;
     function explainDirErrorSmart(err, fallbackAr) {
       const raw = String((err && err.message) ? err.message : (err || '')).trim();
       const low = raw.toLowerCase();
+      if(err?.code==='OCR_PRIVACY_REQUIRED'||raw==='OCR_PRIVACY_REQUIRED')return 'رفض الخادم إرسال المستند إلى Gemini وفق سياسة الخصوصية. راجع أهلية المستند وسياسة الخادم؛ لا تكرر الإرسال قبل معالجة السبب.';
       if (!navigator.onLine || low.includes('failed to fetch') || low.includes('load failed') || low.includes('networkerror') || low.includes('network request failed')) {
         return 'انقطع الاتصال بالإنترنت — تأكد من الشبكة وأعد المحاولة (بياناتك محفوظة محلياً بأمان)';
       }
@@ -11344,7 +11352,7 @@ ${catalogText}`;
             });
 
             if (!_gasExtractedRows.length) {
-              if (statusEl) statusEl.textContent = 'لم تظهر صفوف غاز قابلة للمراجعة. '+progress.complete+'/'+progress.total+' صفحة؛ '+gasJob.pages.filter(p=>p.state!=='done').map(p=>p.id+': '+p.code).join(' | ');
+              if (statusEl) statusEl.textContent = 'لم تظهر صفوف غاز قابلة للمراجعة. '+progress.complete+'/'+progress.total+' صفحة؛ '+gasJob.pages.filter(p=>p.state!=='done').map(p=>p.id+': '+(p.code==='OCR_PRIVACY_REQUIRED'?'رفض الخادم أهلية الإرسال؛ راجع سياسة المستند':p.code)).join(' | ');
               return;
             }
 
@@ -11380,7 +11388,7 @@ ${catalogText}`;
             if (resWrap) resWrap.classList.remove('hidden');
             updateGasReview();
             renderMs=performance.now()-renderStart;jobCode=complete?'SUCCESS':'PARTIAL';gasReviewCurrent=complete?current:null;
-            if (statusEl) statusEl.textContent = `${complete?'اكتملت معالجة الصفحات؛ راجع الجدول':'نتيجة جزئية أو تعارض محطة؛ الاعتماد معطل'} (${progress.complete}/${progress.total})`+(!complete?' • '+gasJob.pages.filter(p=>p.state!=='done').map(p=>p.id+': '+p.code).join(' | '):'');
+            if (statusEl) statusEl.textContent = `${complete?'اكتملت معالجة الصفحات؛ راجع الجدول':'نتيجة جزئية أو تعارض محطة؛ الاعتماد معطل'} (${progress.complete}/${progress.total})`+(!complete?' • '+gasJob.pages.filter(p=>p.state!=='done').map(p=>p.id+': '+(p.code==='OCR_PRIVACY_REQUIRED'?'رفض الخادم أهلية الإرسال؛ راجع سياسة المستند':p.code)).join(' | '):'');
           } catch (err) {
             jobCode=err.code||'FAILED';if(commitBtn)commitBtn.disabled=true;
             if (statusEl&&current()) statusEl.textContent = '⚠️ ' + explainDirErrorSmart(err, 'تعذر قراءة كشف الغاز — جرّب صورة أوضح أو تأكد من الإنترنت');
@@ -12340,7 +12348,7 @@ function makeReportCore(catalog,violations,actions){
   const msg=t=>status.textContent=t;
   const rate=c=>/QUOTA|RATE_LIMIT|RPM|RPD|TPM|BACKOFF|NO_HEALTHY_KEY|NO_API_KEY|AUTH_ERROR/.test(c||"");
   const retry=c=>rate(c)||["PRIVACY_REQUIRED","OFFLINE","AI_SESSION_REQUIRED","AI_QUEUE_BUSY","DISCOVERY_BUSY","MODEL_NOT_FOUND"].includes(c)||/^REPORT_SCHEMA_/.test(c||"");
-  const codes={RATE_LIMIT:"بلغ حد الطلبات؛ أعد المعلقة بعد زوال الحد",QUOTA_DAILY:"بلغ الحد اليومي",PRIVACY_REQUIRED:"الإذن السحابي غير متاح أو رُصدت بيانات خاصة",OFFLINE:"غير متصل",AI_SESSION_REQUIRED:"يلزم توثيق المديرية",OCR_TIMEOUT:"طلب غير مؤكد؛ لا يُعاد تلقائيًا",NETWORK_OR_RESPONSE_ERROR:"اتصال أو رد غير مؤكد؛ لا يُعاد تلقائيًا"};
+  const codes={OCR_PRIVACY_REQUIRED:"رفض الخادم إرسال المستند؛ راجع أهلية المستند وسياسة الخادم قبل إعادة التحليل",RATE_LIMIT:"بلغ حد الطلبات؛ أعد المعلقة بعد زوال الحد",QUOTA_DAILY:"بلغ الحد اليومي",PRIVACY_REQUIRED:"الإذن السحابي غير متاح أو رُصدت بيانات خاصة",OFFLINE:"غير متصل",AI_SESSION_REQUIRED:"يلزم توثيق المديرية",OCR_TIMEOUT:"طلب غير مؤكد؛ لا يُعاد تلقائيًا",NETWORK_OR_RESPONSE_ERROR:"اتصال أو رد غير مؤكد؛ لا يُعاد تلقائيًا"};
   const pending=p=>p.state==="queued"||p.state==="waiting"&&(retry(p.code)||["INCOMPLETE_RESPONSE","EMPTY_RESPONSE","MALFORMED_JSON"].includes(p.code));
   function buttons(){const ready=!!merged&&core.ready(pages,merged)&&!busy&&!applied;run.disabled=busy||applied||!pages.some(pending);all.disabled=!ready||!review.some(x=>core.bulk(x)&&!selected.has(x.uid));clear.disabled=busy||!selected.size;apply.disabled=!ready||!ack.checked||!selected.size;summary.textContent="مكتمل "+pages.filter(p=>p.state==="done").length+"/"+pages.length+" • مستبعد "+pages.filter(p=>p.state==="excluded").length+" • محدد "+selected.size;}
   function reset(){generation++;pages=[];scope=null;busy=false;applied=false;autoRetryUsed=false;selected.clear();review=[];merged=null;file.value="";cloud.checked=false;ack.checked=false;file.disabled=false;cloud.disabled=false;pagesEl.replaceChildren();rowsEl.replaceChildren();$("dirFullReportScopeText").textContent="";buttons()}
