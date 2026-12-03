@@ -1,7 +1,7 @@
 name: TurboCore phase 1 and isolated OCR integration
 on:
   push:
-    branches: [feature/v55.0.0-enterprise-turbocore]
+    branches: [feature/v55.0.0-enterprise-turbocore, feature/v55.1-visual-experience]
     paths-ignore:
       - 'docs/**'
 permissions:
