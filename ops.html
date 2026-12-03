@@ -1058,6 +1058,53 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
 .pdf-doc table.pr-print th,.pdf-doc table.pr-print td{white-space:normal;overflow-wrap:anywhere;padding:4px 3px;font-size:10px;line-height:1.45}
 .pdf-doc table.pr-print small{font-size:9px}
 </style>
+
+<style id="moit-visual-experience-551-css">
+#moitBusy551{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:16px;background:rgba(6,18,35,.65);direction:rtl;overscroll-behavior:contain}
+#moitBusy551[hidden]{display:none!important}
+#moitBusy551 .vx-card{box-sizing:border-box;width:min(100%,410px);max-height:calc(100dvh - 32px);overflow:auto;padding:26px 24px 22px;border:1px solid #c89d3c88;border-radius:24px;background:radial-gradient(ellipse at 50% 0,#244969,#102a4e 65%);color:#fff;box-shadow:0 20px 70px #0006;text-align:center;font-family:inherit}
+#moitBusy551 .vx-kicker{font-size:11px;letter-spacing:2px;color:#e9c77a;font-weight:800;direction:ltr}
+#moitBusy551 .vx-orbit{width:80px;height:80px;margin:20px auto;position:relative;display:grid;place-items:center;border:1px solid #72d6e744;border-radius:50%;background:#ffffff0b}
+#moitBusy551 .vx-orbit:before{content:"";position:absolute;inset:-5px;border:2px solid transparent;border-top-color:#e8c474;border-right-color:#65e1e9;border-radius:50%;animation:vx551Spin 1.4s linear infinite}
+#moitBusy551 .vx-icon{font:800 17px/1.3 Arial,sans-serif;color:#f0d18b;direction:ltr}
+#moitBusy551 .vx-title{font-size:19px;font-weight:900;line-height:1.6;color:white}
+#moitBusy551 .vx-stage{font-size:14px;color:#dbe8f7;margin:9px 0;line-height:1.8}
+#moitBusy551 .vx-track{height:7px;border-radius:9px;background:#ffffff22;overflow:hidden;margin-top:20px}
+#moitBusy551 .vx-bar{height:100%;width:36%;border-radius:9px;background:linear-gradient(90deg,#5fceda,#edc97a);animation:vx551Travel 1.5s ease-in-out infinite alternate}
+#moitBusy551 .vx-track[data-measured] .vx-bar{animation:none;width:var(--vx-progress,0%)}
+#moitBusy551 .vx-note{font-size:12px;line-height:1.7;margin-top:12px;color:#cbd8e7}
+@keyframes vx551Spin{to{transform:rotate(360deg)}}
+@keyframes vx551Travel{from{transform:translateX(0)}to{transform:translateX(-175%)}}
+@media(prefers-reduced-motion:reduce){#moitBusy551 .vx-orbit:before,#moitBusy551 .vx-bar{animation:none!important}}
+@media print{#moitBusy551{display:none!important}}
+</style>
+<script id="moit-visual-experience-551">
+(function(){
+  'use strict';
+  const labels={excel:['XLSX','جارٍ تجهيز ملف Excel','ترتيب البيانات والجداول'],word:['DOC','جارٍ تجهيز مستند Word','تنسيق المستند والجداول'],pdf:['PDF','جارٍ تجهيز معاينة PDF','إعداد محتوى التقرير'],download:['PDF','جارٍ إنشاء ملف PDF','تحضير الصفحات'],report:['REPORT','جارٍ عرض التقرير','تجهيز البيانات للعرض'],preview:['A4','جارٍ تجهيز معاينة التقرير','تنظيم صفحات التقرير']};
+  let active=null;
+  function paint(){return new Promise(resolve=>{let done=false,timer=0,frame=0;const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(frame)cancelAnimationFrame(frame);resolve()};timer=setTimeout(finish,100);if(typeof requestAnimationFrame==='function')frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(finish)});});}
+  function stage(message,done,total){if(!active)return;active.el.querySelector('.vx-stage').textContent=message;const track=active.el.querySelector('.vx-track');if(Number.isInteger(done)&&Number.isInteger(total)&&total>0&&done>=0&&done<=total){const p=Math.floor(done*100/total);track.setAttribute('data-measured','');track.setAttribute('aria-valuenow',String(p));track.style.setProperty('--vx-progress',p+'%');}else{track.removeAttribute('data-measured');track.removeAttribute('aria-valuenow');track.style.removeProperty('--vx-progress');}}
+  async function run(kind,fn,button){
+    if(active||button?.disabled)return;
+    const l=labels[kind]||labels.report,el=document.createElement('div');
+    el.id='moitBusy551';el.tabIndex=-1;el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-labelledby','vx551Title');
+    el.innerHTML='<div class="vx-card"><div class="vx-kicker">MOIT • DIGITAL OPERATIONS</div><div class="vx-orbit" aria-hidden="true"><span class="vx-icon"></span></div><div class="vx-title" id="vx551Title"></div><div class="vx-stage" role="status" aria-live="polite"></div><div class="vx-track" role="progressbar" aria-label="تقدم تجهيز العملية" aria-valuemin="0" aria-valuemax="100"><div class="vx-bar"></div></div><div class="vx-note">يرجى عدم إغلاق الصفحة أثناء تجهيز العملية.</div></div>';
+    el.querySelector('.vx-icon').textContent=l[0];el.querySelector('.vx-title').textContent=l[1];el.querySelector('.vx-stage').textContent=l[2];
+    const before=document.activeElement,old=button?.getAttribute('aria-busy'),token=window.__moitOpsToken,job={el};
+    const stop=e=>{if(['Tab','Enter',' ','Escape'].includes(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();e.stopImmediatePropagation();}};
+    active=job;
+    try{document.body.append(el);button?.setAttribute('aria-busy','true');document.addEventListener('keydown',stop,true);el.focus({preventScroll:true});await paint();
+      if(token!==undefined&&window.__moitOpsToken!==token)return;
+      return await fn();
+    }finally{document.removeEventListener('keydown',stop,true);el.remove();if(button){if(old===null)button.removeAttribute('aria-busy');else button.setAttribute('aria-busy',old);}if(active===job)active=null;if((document.activeElement===document.body||document.activeElement===el)&&before?.isConnected&&!before.disabled){try{before.focus({preventScroll:true})}catch(_){}}}
+  }
+  function reportError(){if(typeof showToast==='function')showToast('تعذر تجهيز العملية؛ أعد المحاولة','⚠️');}
+  window.MoitVisual551={run,stage,paint,busy:()=>!!active};
+  window.moitVisualBind551=(target,kind,fn)=>{if(target)target.addEventListener('click',function(e){if(active)return;e.preventDefault();void run(kind,()=>fn.call(this,e),this).catch(reportError);});};
+  window.moitVisualInline551=(button,kind,fn)=>{void run(kind,fn,button).catch(reportError);};
+})();
+</script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -5055,9 +5102,9 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
             <td class="text-xs font-semibold">${escHtml(r.inspectorName)}</td>
             <td>
               <div class="flex items-center justify-center gap-1.5">
-                <button type="button" onclick="openReportViewer(${keyIdx})" class="bg-[#102a4e] hover:bg-[#1b3b6f] text-white px-2.5 py-1 rounded-lg text-[11px] font-extrabold">👁️ عرض</button>
-                <button type="button" onclick="exportSingleReportExcel(${keyIdx})" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2 py-1 rounded-lg text-[11px] font-extrabold">إكسل</button>
-                <button type="button" onclick="exportSingleReportWord(${keyIdx})" class="bg-blue-700 hover:bg-blue-800 text-white px-2 py-1 rounded-lg text-[11px] font-extrabold">وورد</button>
+                <button type="button" onclick="moitVisualInline551(this,'report',()=>openReportViewer(${keyIdx}))" class="bg-[#102a4e] hover:bg-[#1b3b6f] text-white px-2.5 py-1 rounded-lg text-[11px] font-extrabold">👁️ عرض</button>
+                <button type="button" onclick="moitVisualInline551(this,'excel',()=>exportSingleReportExcel(${keyIdx}))" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2 py-1 rounded-lg text-[11px] font-extrabold">إكسل</button>
+                <button type="button" onclick="moitVisualInline551(this,'word',()=>exportSingleReportWord(${keyIdx}))" class="bg-blue-700 hover:bg-blue-800 text-white px-2 py-1 rounded-lg text-[11px] font-extrabold">وورد</button>
               </div>
             </td>
           </tr>`;
@@ -5751,6 +5798,7 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
           try{if(headerCanvas.width!==width*2||headerCanvas.height!==headingHeight*2)throw Error('PDF_REGISTER_HEADER');repeatedHeader=headerCanvas.toDataURL('image/jpeg',0.94);}finally{headerCanvas.width=headerCanvas.height=0;}
         }
         for(const [n,part] of slices.entries()){
+          window.MoitVisual551?.stage('تجهيز صفحة '+(n+1)+' من '+slices.length,n,slices.length);
           if(token!==window.__moitOpsToken||source!==currentPdfHtml||filename!==currentPdfFilename)throw Error('تغيرت المعاينة أو الجلسة');
           const canvas=await html2canvas(host,{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:renderWidth,width,height:part.end-part.start,y:part.start});
           try{
@@ -5764,7 +5812,7 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
           }finally{canvas.width=canvas.height=0;}
         }
         if(token!==window.__moitOpsToken||source!==currentPdfHtml||filename!==currentPdfFilename)throw Error('تغيرت المعاينة أو الجلسة');
-        pdf.save(filename);showToast(`تم تنزيل PDF: ${filename}`,'🖨️');
+        window.MoitVisual551?.stage('إرسال طلب تنزيل الملف إلى المتصفح',slices.length,slices.length);pdf.save(filename);showToast(`تم تنزيل PDF: ${filename}`,'🖨️');
       }catch(_){showToast('تعذر توليد PDF كاملاً — استخدم «طباعة مباشرة» أو قسّم نطاق التقرير','⚠️');}
       finally{if(host)host.remove();btn.disabled=false;btn.textContent='⬇️ تحميل PDF';}
     }
@@ -6394,7 +6442,7 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
       document.getElementById('prFrom').value=todayIso();document.getElementById('prTo').value=todayIso();
       for(const id of ['prMode','prFrom','prTo'])document.getElementById(id).addEventListener('change',renderPriceRegister);
       document.getElementById('prRefresh').addEventListener('click',renderPriceRegister);
-      for(const [id,kind] of [['prExcel','excel'],['prWord','word'],['prPdf','pdf']])document.getElementById(id).addEventListener('click',()=>exportPriceRegister(kind));
+      for(const [id,kind] of [['prExcel','excel'],['prWord','word'],['prPdf','pdf']])moitVisualBind551(document.getElementById(id),kind,()=>exportPriceRegister(kind));
       document.querySelectorAll('.subtab-btn').forEach(b => b.addEventListener('click', () => switchSubReport(b.dataset.subrep)));
 
       // Header
@@ -6422,9 +6470,9 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
       document.getElementById('ovDateTo').addEventListener('change', ()=>{renderOverview();renderExpandedReports();});
       document.getElementById('ovPriceCatFilter').addEventListener('change', renderOverviewPricesTable);
       document.getElementById('ovPriceSearch').addEventListener('input', renderOverviewPricesTable);
-      document.getElementById('ovExportExcelBtn').addEventListener('click', exportOverviewExcel);
-      document.getElementById('ovExportWordBtn').addEventListener('click', () => downloadWordDoc('التقرير التنفيذي الموحد — العاصمة عدن', `التقارير المشمولة: ${filteredOvReports.length}`, buildOverviewDocBody(false), `التقرير_التنفيذي_عدن_${todayIso()}.doc`));
-      document.getElementById('ovExportPdfBtn').addEventListener('click', () => openPdfPreview('الموجز التنفيذي المصوّر — العاصمة عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildOverviewDocBody(true), `الموجز_التنفيذي_عدن_${todayIso()}.pdf`));
+      moitVisualBind551(document.getElementById('ovExportExcelBtn'),'excel', exportOverviewExcel);
+      moitVisualBind551(document.getElementById('ovExportWordBtn'),'word', () => downloadWordDoc('التقرير التنفيذي الموحد — العاصمة عدن', `التقارير المشمولة: ${filteredOvReports.length}`, buildOverviewDocBody(false), `التقرير_التنفيذي_عدن_${todayIso()}.doc`));
+      moitVisualBind551(document.getElementById('ovExportPdfBtn'),'pdf', () => openPdfPreview('الموجز التنفيذي المصوّر — العاصمة عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildOverviewDocBody(true), `الموجز_التنفيذي_عدن_${todayIso()}.pdf`));
 
       // Smart Aggregator Tab Events
       document.querySelectorAll('.agg-period-btn').forEach(btn => {
@@ -6443,34 +6491,34 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
         renderAggregatorTab();
       });
       document.getElementById('aggPriceSearchInput').addEventListener('input', renderAggregatorTab);
-      document.getElementById('aggExportExcelBtn').addEventListener('click', exportAggExcel);
-      document.getElementById('aggExportWordBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('aggExportExcelBtn'),'excel', exportAggExcel);
+      moitVisualBind551(document.getElementById('aggExportWordBtn'),'word', () => {
         downloadWordDoc('التقرير التجميعي الذكي لمديريات العاصمة عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildAggDocBody(false), `التقرير_التجميعي_عدن_${todayIso()}.doc`);
       });
-      document.getElementById('aggExportPdfBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('aggExportPdfBtn'),'pdf', () => {
         openPdfPreview('التقرير التجميعي الموحد للرفع لمدير عام المكتب', `العاصمة عدن — ${todayIso()}`, buildAggDocBody(true), `التقرير_التجميعي_عدن_${todayIso()}.pdf`);
       });
 
       // Tab 2 Expanded Reports
-      document.getElementById('repMasterExcelBtn').addEventListener('click', exportMasterExecutiveExcel);
-      document.getElementById('repMasterWordBtn').addEventListener('click', () => downloadWordDoc('التقرير التحليلي الشامل — غرفة العمليات المركزية', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildMasterAnalyticalBody(false), `التقرير_التحليلي_الشامل_عدن_${todayIso()}.doc`));
-      document.getElementById('repMasterPdfBtn').addEventListener('click', () => openPdfPreview('تقرير القيادة التحليلي المصوّر — العاصمة عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildMasterAnalyticalBody(true), `تقرير_القيادة_المصور_عدن_${todayIso()}.pdf`));
+      moitVisualBind551(document.getElementById('repMasterExcelBtn'),'excel', exportMasterExecutiveExcel);
+      moitVisualBind551(document.getElementById('repMasterWordBtn'),'word', () => downloadWordDoc('التقرير التحليلي الشامل — غرفة العمليات المركزية', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildMasterAnalyticalBody(false), `التقرير_التحليلي_الشامل_عدن_${todayIso()}.doc`));
+      moitVisualBind551(document.getElementById('repMasterPdfBtn'),'pdf', () => openPdfPreview('تقرير القيادة التحليلي المصوّر — العاصمة عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildMasterAnalyticalBody(true), `تقرير_القيادة_المصور_عدن_${todayIso()}.pdf`));
 
       // Sub-report 0: Hybrid Consolidated Executive Report
       document.getElementById('btnGenerateLocalMerged')?.addEventListener('click', () => { generateLocalMergedNarrative(true); showToast('تم توليد التقرير الشامل المدمج بنجاح', '⚡'); });
       document.getElementById('btnGenerateGeminiMerged')?.addEventListener('click', generateGeminiMergedNarrative);
       ['mergedDateFrom', 'mergedDateTo'].forEach(id => document.getElementById(id)?.addEventListener('change', () => generateLocalMergedNarrative(false)));
-      document.getElementById('mergedExportWordBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('mergedExportWordBtn'),'word', () => {
         if (!mergedExportReady()) return;
         const d = computeMergedExecutiveData();
         downloadWordDoc('التقرير الميداني التجميعي الشامل — العاصمة عدن', `الفترة: ${d.f ? fmtDateDMY(d.f) : 'البداية'} إلى ${fmtDateDMY(d.t || todayIso())}`, buildMergedExecutiveDocBody(), `التقرير_الشامل_للمدير_العام_${todayIso()}.doc`);
       });
-      document.getElementById('mergedExportPdfBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('mergedExportPdfBtn'),'pdf', () => {
         if (!mergedExportReady()) return;
         const d = computeMergedExecutiveData();
         openPdfPreview('التقرير الميداني التجميعي الشامل — العاصمة عدن', `الفترة: ${d.f ? fmtDateDMY(d.f) : 'البداية'} إلى ${fmtDateDMY(d.t || todayIso())}`, buildMergedExecutiveDocBody(), `التقرير_الشامل_للمدير_العام_${todayIso()}.pdf`);
       });
-      document.getElementById('mergedExportExcelBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('mergedExportExcelBtn'),'excel', () => {
         if (!mergedExportReady()) return;
         const d = computeMergedExecutiveData();
         const recip = document.getElementById('mergedRecipientInput')?.value || 'الأخ / مدير عام مكتب وزارة الصناعة والتجارة / العاصمة عدن المحترم';
@@ -6536,15 +6584,15 @@ ${txt}`;
       });
       ['gasRepFrom', 'gasRepTo', 'gasRepDirFilter', 'gasRepStatusFilter'].forEach(id => document.getElementById(id)?.addEventListener('change', renderGasAnalyticsPanel));
       document.getElementById('gasRepSearchInput')?.addEventListener('input', renderGasAnalyticsPanel);
-      document.getElementById('gasRepWordBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('gasRepWordBtn'),'word', () => {
         const d = computeGasAnalyticsData();
         downloadWordDoc('تقرير الإشراف المفصل على توزيع الغاز المنزلي والوكلاء — العاصمة عدن', `الفترة: ${d.f ? fmtDateDMY(d.f) : 'البداية'} إلى ${fmtDateDMY(d.t || todayIso())}${d.dirF ? ' | المديرية: ' + d.dirF : ''}`, buildGasReportDocBody(), `تقرير_الغاز_والوكلاء_${todayIso()}.doc`);
       });
-      document.getElementById('gasRepPdfBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('gasRepPdfBtn'),'pdf', () => {
         const d = computeGasAnalyticsData();
         openPdfPreview('تقرير الإشراف المفصل على توزيع الغاز المنزلي والوكلاء — العاصمة عدن', `الفترة: ${d.f ? fmtDateDMY(d.f) : 'البداية'} إلى ${fmtDateDMY(d.t || todayIso())}${d.dirF ? ' | المديرية: ' + d.dirF : ''}`, buildGasReportDocBody(), `تقرير_الغاز_والوكلاء_${todayIso()}.pdf`);
       });
-      document.getElementById('gasRepExcelBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('gasRepExcelBtn'),'excel', () => {
         const d = computeGasAnalyticsData();
         saveStyledWorkbook([
           { name: 'كشف_صرف_الوكلاء', aoa: [['#', 'اسم الوكيل', 'المديرية', 'العنوان', 'الجوال', 'مرات الصرف', 'إجمالي الأسطوانات', 'مرات التوقيف', 'آخر حالة', 'الملاحظات'], ...d.agentLedger.map((a, i) => [i + 1, a.name, a.dir, a.addr || '-', a.phone || '-', a.dispatches, a.totalCyl, a.stopCount, a.lastStatus, a.lastNotes || '-'])], widths: [6, 26, 16, 28, 14, 12, 16, 12, 16, 28] },
@@ -6606,47 +6654,47 @@ ${txt}`;
       });
 
       // Sub-report 1: Performance
-      document.getElementById('perfExcelBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('perfExcelBtn'),'excel', () => {
         const snapshot=v54SelectedSnapshot(filteredOvReports),p=computeDirectoratesPerformance(snapshot.reports,snapshot.evidence);
         saveStyledWorkbook([{ name: 'تقييم_المديريات', aoa: [['المديرية', 'التقارير', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات', 'نسبة المعالجة بين الأدلة المؤهلة المراجعة %'], ...p.map(x => [x.dir, x.reports, x.firms, x.gas, x.viols, x.acts, x.actionRate===null?'غير قابل للاحتساب':fmtNum(x.actionRate,2)+'% ('+x.review.resolved+'/'+x.review.eligible+')'])], widths: [18, 10, 12, 12, 12, 12, 14] }], `تقييم_أداء_المديريات_${todayIso()}.xlsx`);
       });
-      document.getElementById('perfWordBtn').addEventListener('click', () => downloadWordDoc('تقرير تقييم أداء المديريات الثمان', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repRadarChart', 'رادار الأداء التشغيلي') + `<table class="rep">${document.getElementById('repPerfTableBody').parentElement.innerHTML}</table>`, `تقييم_المديريات_${todayIso()}.doc`));
-      document.getElementById('perfPdfBtn').addEventListener('click', () => openPdfPreview('تقرير تقييم أداء المديريات الثمان', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repRadarChart', 'رادار الأداء التشغيلي') + `<table class="rep">${document.getElementById('repPerfTableBody').parentElement.innerHTML}</table>`, `تقييم_المديريات_${todayIso()}.pdf`));
+      moitVisualBind551(document.getElementById('perfWordBtn'),'word', () => downloadWordDoc('تقرير تقييم أداء المديريات الثمان', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repRadarChart', 'رادار الأداء التشغيلي') + `<table class="rep">${document.getElementById('repPerfTableBody').parentElement.innerHTML}</table>`, `تقييم_المديريات_${todayIso()}.doc`));
+      moitVisualBind551(document.getElementById('perfPdfBtn'),'pdf', () => openPdfPreview('تقرير تقييم أداء المديريات الثمان', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repRadarChart', 'رادار الأداء التشغيلي') + `<table class="rep">${document.getElementById('repPerfTableBody').parentElement.innerHTML}</table>`, `تقييم_المديريات_${todayIso()}.pdf`));
 
       // Sub-report 2: Disparity
-      document.getElementById('dispExcelBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('dispExcelBtn'),'excel', () => {
         const disp = v54DisparityRows();
         saveStyledWorkbook([{ name: 'التفاوت_السعري', aoa: [['السلعة', 'العبوة', 'أدنى سعر', 'أدنى مديرية', 'أعلى سعر', 'أعلى مديرية', 'الفارق', 'النسبة %'], ...disp.map(x => [x.name, x.unit, x.min, x.minDir, x.max, x.maxDir, x.spread, fmtNum(x.spreadPct,2) + '%'])], widths: [20, 12, 12, 16, 12, 16, 12, 10] }], `التفاوت_السعري_عدن_${todayIso()}.xlsx`);
       });
-      document.getElementById('dispWordBtn').addEventListener('click', () => downloadWordDoc('تقرير أعلى السلع تفاوتاً سعرياً — عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repDisparityChart', 'أعلى 10 سلع تفاوتاً سعرياً %') + `<table class="rep">${document.getElementById('repDispTableBody').parentElement.innerHTML}</table>`, `التفاوت_السعري_عدن_${todayIso()}.doc`));
-      document.getElementById('dispPdfBtn').addEventListener('click', () => openPdfPreview('تقرير مؤشر الفجوة والتفاوت السعري', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repDisparityChart', 'أعلى 10 سلع تفاوتاً سعرياً %') + `<table class="rep">${document.getElementById('repDispTableBody').parentElement.innerHTML}</table>`, `التفاوت_السعري_عدن_${todayIso()}.pdf`));
+      moitVisualBind551(document.getElementById('dispWordBtn'),'word', () => downloadWordDoc('تقرير أعلى السلع تفاوتاً سعرياً — عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repDisparityChart', 'أعلى 10 سلع تفاوتاً سعرياً %') + `<table class="rep">${document.getElementById('repDispTableBody').parentElement.innerHTML}</table>`, `التفاوت_السعري_عدن_${todayIso()}.doc`));
+      moitVisualBind551(document.getElementById('dispPdfBtn'),'pdf', () => openPdfPreview('تقرير مؤشر الفجوة والتفاوت السعري', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repDisparityChart', 'أعلى 10 سلع تفاوتاً سعرياً %') + `<table class="rep">${document.getElementById('repDispTableBody').parentElement.innerHTML}</table>`, `التفاوت_السعري_عدن_${todayIso()}.pdf`));
 
       // Sub-report 3: FX & Basket
-      document.getElementById('fxExcelBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('fxExcelBtn'),'excel', () => {
         const fx = computeFxBasketSeries(v54SelectedSnapshot(filteredOvReports).reports);
         saveStyledWorkbook([{ name: 'الصرف_والسلة', aoa: [['التاريخ', 'عدد التقارير', 'دولار بيع', 'سعودي بيع', 'مؤشر السلة الأساسية'], ...fx.map(x => [x.date, x.count, x.usdAvg, x.sarAvg, x.basket])], widths: [14, 12, 14, 14, 18] }], `حركة_الصرف_والسلة_${todayIso()}.xlsx`);
       });
-      document.getElementById('fxWordBtn').addEventListener('click', () => downloadWordDoc('تقرير حركة الصرف وتكلفة السلة الغذائية', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repFxBasketChart', 'منحنى الصرف مقابل مؤشر السلة') + `<table class="rep">${document.getElementById('repFxTableBody').parentElement.innerHTML}</table>`, `حركة_الصرف_والسلة_${todayIso()}.doc`));
-      document.getElementById('fxPdfBtn').addEventListener('click', () => openPdfPreview('تقرير حركة الصرف وتكلفة السلة الغذائية', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repFxBasketChart', 'منحنى الصرف مقابل مؤشر السلة') + `<table class="rep">${document.getElementById('repFxTableBody').parentElement.innerHTML}</table>`, `حركة_الصرف_والسلة_${todayIso()}.pdf`));
+      moitVisualBind551(document.getElementById('fxWordBtn'),'word', () => downloadWordDoc('تقرير حركة الصرف وتكلفة السلة الغذائية', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repFxBasketChart', 'منحنى الصرف مقابل مؤشر السلة') + `<table class="rep">${document.getElementById('repFxTableBody').parentElement.innerHTML}</table>`, `حركة_الصرف_والسلة_${todayIso()}.doc`));
+      moitVisualBind551(document.getElementById('fxPdfBtn'),'pdf', () => openPdfPreview('تقرير حركة الصرف وتكلفة السلة الغذائية', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repFxBasketChart', 'منحنى الصرف مقابل مؤشر السلة') + `<table class="rep">${document.getElementById('repFxTableBody').parentElement.innerHTML}</table>`, `حركة_الصرف_والسلة_${todayIso()}.pdf`));
 
       // Sub-report 4: Gas & Supply
-      document.getElementById('gasExcelBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('gasExcelBtn'),'excel', () => {
         const snapshot=v54SelectedSnapshot(filteredOvReports),p=computeDirectoratesPerformance(snapshot.reports,snapshot.evidence);
         saveStyledWorkbook([{ name: 'توزيع_الغاز', aoa: [['المديرية', 'أسطوانات الغاز', 'عدد التقارير'], ...p.map(x => [x.dir, x.gas, x.reports])], widths: [18, 16, 14] }], `تقرير_الغاز_والتموين_${todayIso()}.xlsx`);
       });
-      document.getElementById('gasWordBtn').addEventListener('click', () => downloadWordDoc('تقرير توزيع الغاز والوضع التمويني', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repGasBarChart', 'توزيع أسطوانات الغاز حسب المديرية') + `<table class="rep">${document.getElementById('repGasTableBody').parentElement.innerHTML}</table>`, `تقرير_الغاز_والتموين_${todayIso()}.doc`));
-      document.getElementById('gasPdfBtn').addEventListener('click', () => openPdfPreview('تقرير توزيع الغاز والوضع التمويني', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repGasBarChart', 'توزيع أسطوانات الغاز حسب المديرية') + `<table class="rep">${document.getElementById('repGasTableBody').parentElement.innerHTML}</table>`, `تقرير_الغاز_والتموين_${todayIso()}.pdf`));
+      moitVisualBind551(document.getElementById('gasWordBtn'),'word', () => downloadWordDoc('تقرير توزيع الغاز والوضع التمويني', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repGasBarChart', 'توزيع أسطوانات الغاز حسب المديرية') + `<table class="rep">${document.getElementById('repGasTableBody').parentElement.innerHTML}</table>`, `تقرير_الغاز_والتموين_${todayIso()}.doc`));
+      moitVisualBind551(document.getElementById('gasPdfBtn'),'pdf', () => openPdfPreview('تقرير توزيع الغاز والوضع التمويني', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repGasBarChart', 'توزيع أسطوانات الغاز حسب المديرية') + `<table class="rep">${document.getElementById('repGasTableBody').parentElement.innerHTML}</table>`, `تقرير_الغاز_والتموين_${todayIso()}.pdf`));
 
       // Sub-report 5: Two-Period Comparator
       document.getElementById('pCmpRunBtn').addEventListener('click', renderTwoPeriodComparator);
       ['p1From','p1To','p2From','p2To'].forEach(id=>document.getElementById(id)?.addEventListener('change',renderTwoPeriodComparator));
-      document.getElementById('pCmpExcelBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('pCmpExcelBtn'),'excel', () => {
         const d = computeTwoPeriodData();
         if(d.error){showToast(d.error,'⚠️');return;}
         saveStyledWorkbook([{ name: 'مقارنة_فترتين', aoa: [['المؤشر', `${d.p1f} إلى ${d.p1t} (${d.days1} يوم)`, `${d.p2f} إلى ${d.p2t} (${d.days2} يوم)`, 'الفرق','التغير %'], ...d.metrics.map(m => {const c=MoitAnalytics.change(m.v1,m.v2);return [m.label,m.v1,m.v2,c.difference,c.pct];})], widths: [30, 32, 32, 14, 14] }], `مقارنة_فترتين_${todayIso()}.xlsx`);
       });
-      document.getElementById('pCmpWordBtn').addEventListener('click', () => {const d=computeTwoPeriodData();if(d.error){showToast(d.error,'⚠️');return;}downloadWordDoc('التقرير المقارن بين فترتين زمنيتين', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`,buildTwoPeriodExportBody(d),`مقارنة_فترتين_${todayIso()}.doc`);});
-      document.getElementById('pCmpPdfBtn').addEventListener('click', () => {const d=computeTwoPeriodData();if(d.error){showToast(d.error,'⚠️');return;}openPdfPreview('التقرير المقارن بين فترتين زمنيتين', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`,buildTwoPeriodExportBody(d),`مقارنة_فترتين_${todayIso()}.pdf`);});
+      moitVisualBind551(document.getElementById('pCmpWordBtn'),'word', () => {const d=computeTwoPeriodData();if(d.error){showToast(d.error,'⚠️');return;}downloadWordDoc('التقرير المقارن بين فترتين زمنيتين', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`,buildTwoPeriodExportBody(d),`مقارنة_فترتين_${todayIso()}.doc`);});
+      moitVisualBind551(document.getElementById('pCmpPdfBtn'),'pdf', () => {const d=computeTwoPeriodData();if(d.error){showToast(d.error,'⚠️');return;}openPdfPreview('التقرير المقارن بين فترتين زمنيتين', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`,buildTwoPeriodExportBody(d),`مقارنة_فترتين_${todayIso()}.pdf`);});
 
       // Tab 3 Archive
       ['arcDirFilter', 'arcDateFrom', 'arcDateTo'].forEach(id => document.getElementById(id).addEventListener('change', renderArchive));
@@ -6679,31 +6727,31 @@ ${txt}`;
       arcToggle?.addEventListener('click', () => { if (arcList.classList.contains('hidden')) openArcStaffCombo(); else arcList.classList.add('hidden'); });
       document.addEventListener('click', e => { if (!arcInp.contains(e.target) && !arcList.contains(e.target) && !arcToggle?.contains(e.target)) arcList.classList.add('hidden'); });
       document.getElementById('arcResetFiltersBtn').addEventListener('click', () => { ['arcDateFrom', 'arcDateTo', 'arcSearchInput'].forEach(id => document.getElementById(id).value = ''); document.getElementById('arcDirFilter').value = 'all'; renderArchive(); });
-      document.getElementById('arcBulkExcelBtn').addEventListener('click', exportArchiveBulkExcel);
-      document.getElementById('arcBulkWordBtn').addEventListener('click', exportArchiveBulkWord);
+      moitVisualBind551(document.getElementById('arcBulkExcelBtn'),'excel', exportArchiveBulkExcel);
+      moitVisualBind551(document.getElementById('arcBulkWordBtn'),'word', exportArchiveBulkWord);
 
       // Viewer Modal
       document.getElementById('rvCloseBtn').addEventListener('click', () => document.getElementById('reportViewerModal').classList.add('hidden'));
-      document.getElementById('rvExcelBtn').addEventListener('click', () => { if (currentViewerReport) exportSingleReportExcel(allReports.indexOf(currentViewerReport)); });
-      document.getElementById('rvWordBtn').addEventListener('click', () => { if (currentViewerReport) exportSingleReportWord(allReports.indexOf(currentViewerReport)); });
-      document.getElementById('rvPdfBtn').addEventListener('click', () => { if (currentViewerReport) openPdfPreview(`تقرير مديرية ${currentViewerReport.directorate}`, `تاريخ النزول: ${currentViewerReport.visitDate}`, buildSingleReportHtml(currentViewerReport), `تقرير_${currentViewerReport.directorate}_${currentViewerReport.visitDate || todayIso()}.pdf`); });
+      moitVisualBind551(document.getElementById('rvExcelBtn'),'excel', () => { if (currentViewerReport) exportSingleReportExcel(allReports.indexOf(currentViewerReport)); });
+      moitVisualBind551(document.getElementById('rvWordBtn'),'word', () => { if (currentViewerReport) exportSingleReportWord(allReports.indexOf(currentViewerReport)); });
+      moitVisualBind551(document.getElementById('rvPdfBtn'),'pdf', () => { if (currentViewerReport) openPdfPreview(`تقرير مديرية ${currentViewerReport.directorate}`, `تاريخ النزول: ${currentViewerReport.visitDate}`, buildSingleReportHtml(currentViewerReport), `تقرير_${currentViewerReport.directorate}_${currentViewerReport.visitDate || todayIso()}.pdf`); });
 
       // Tab 4 Comparator
       document.getElementById('cmpCategorySelect').addEventListener('change', () => { populateComparatorItems(); renderComparator(); });
       ['cmpItemSelect', 'cmpModeSelect', 'cmpDateSelect', 'cmpDirSelect', 'cmpDate1Select', 'cmpDate2Select', 'cmpDir1Select', 'cmpDir2Select', 'cmpRangeFrom', 'cmpRangeTo', 'cmpChartStyleSelect'].forEach(id => document.getElementById(id)?.addEventListener('change', renderComparator));
-      document.getElementById('cmpExportExcelBtn').addEventListener('click', exportComparatorExcel);
-      document.getElementById('cmpExportWordBtn').addEventListener('click', () => { const d = computeComparatorData(); downloadWordDoc(`مقارنة سلعة: ${d.item.name} (${d.item.unit})`, d.subtitle, buildComparatorDocBody(d, false), `مقارنة_${d.item.name}_${todayIso()}.doc`); });
-      document.getElementById('cmpExportPdfBtn').addEventListener('click', () => { const d = computeComparatorData(); openPdfPreview(`مقارنة سلعة: ${d.item.name} (${d.item.unit})`, d.subtitle, buildComparatorDocBody(d, true), `مقارنة_${d.item.name}_${todayIso()}.pdf`); });
+      moitVisualBind551(document.getElementById('cmpExportExcelBtn'),'excel', exportComparatorExcel);
+      moitVisualBind551(document.getElementById('cmpExportWordBtn'),'word', () => { const d = computeComparatorData(); downloadWordDoc(`مقارنة سلعة: ${d.item.name} (${d.item.unit})`, d.subtitle, buildComparatorDocBody(d, false), `مقارنة_${d.item.name}_${todayIso()}.doc`); });
+      moitVisualBind551(document.getElementById('cmpExportPdfBtn'),'pdf', () => { const d = computeComparatorData(); openPdfPreview(`مقارنة سلعة: ${d.item.name} (${d.item.unit})`, d.subtitle, buildComparatorDocBody(d, true), `مقارنة_${d.item.name}_${todayIso()}.pdf`); });
 
       // Tab 5 Campaigns
       document.getElementById('btnCreateCampaign').addEventListener('click', createNewCampaign);
       ['campFilterName', 'campFilterDir', 'campFilterPeriod', 'campDateFrom', 'campDateTo'].forEach(id => document.getElementById(id).addEventListener('change', renderCampaignAnalytics));
-      document.getElementById('campExportExcelBtn').addEventListener('click', exportCampaignExcel);
-      document.getElementById('campExportWordBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('campExportExcelBtn'),'excel', exportCampaignExcel);
+      moitVisualBind551(document.getElementById('campExportWordBtn'),'word', () => {
         const dir = document.getElementById('campFilterDir').value, scope = dir === 'all' ? 'العاصمة عدن' : `مديرية ${dir}`;
         downloadWordDoc(`تقرير حملة سحب وتحريز — ${scope}`, `الحملة: ${document.getElementById('campFilterName').selectedOptions[0]?.text || 'الكل'}`, buildCampaignDocBody(false), `تقرير_حملة_${scope}_${todayIso()}.doc`);
       });
-      document.getElementById('campExportPdfBtn').addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('campExportPdfBtn'),'pdf', () => {
         const dir = document.getElementById('campFilterDir').value, scope = dir === 'all' ? 'العاصمة عدن' : `مديرية ${dir}`;
         openPdfPreview(`تقرير حملة سحب وتحريز — ${scope}`, `الحملة: ${document.getElementById('campFilterName').selectedOptions[0]?.text || 'الكل'}`, buildCampaignDocBody(true), `تقرير_حملة_${scope}_${todayIso()}.pdf`);
       });
@@ -6711,12 +6759,12 @@ ${txt}`;
       // Tab 6 Evidence
       ['evDirFilter', 'evTypeFilter', 'evDateFrom', 'evDateTo'].forEach(id => document.getElementById(id).addEventListener('change', renderEvidence));
       document.getElementById('evSearchInput').addEventListener('input', renderEvidence);
-      document.getElementById('evExportExcelBtn').addEventListener('click', exportEvidenceExcel);
-      document.getElementById('evExportWordBtn').addEventListener('click', exportEvidenceWord);
+      moitVisualBind551(document.getElementById('evExportExcelBtn'),'excel', exportEvidenceExcel);
+      moitVisualBind551(document.getElementById('evExportWordBtn'),'word', exportEvidenceWord);
 
       // PDF Modal
       document.getElementById('pdfCloseBtn').addEventListener('click', () => document.getElementById('pdfPreviewModal').classList.add('hidden'));
-      document.getElementById('pdfDownloadBtn').addEventListener('click', downloadCurrentPdf);
+      moitVisualBind551(document.getElementById('pdfDownloadBtn'),'download',downloadCurrentPdf);
       document.getElementById('pdfDirectPrintBtn').addEventListener('click', printCurrentHtmlViaIframe);
 
       // Close modals on Escape key or backdrop click
@@ -7210,13 +7258,13 @@ ${txt}`;
         renderDataAuditorAndBasket();
         showToast('تمت إعادة كافة القيم المستبعدة إلى الاحتساب', '↩️');
       });
-      document.getElementById('auditExportWordBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('auditExportWordBtn'),'word', () => {
         downloadWordDoc('تقرير تدقيق جودة البيانات ومؤشر السلة الغذائية — عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildAuditAndBasketDocBody(), `تقرير_التدقيق_والسلة_${todayIso()}.doc`);
       });
-      document.getElementById('auditExportPdfBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('auditExportPdfBtn'),'pdf', () => {
         openPdfPreview('تقرير تدقيق جودة البيانات ومؤشر السلة الغذائية — عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('adenBasketVsFxChart', 'مسار السلة الغذائية مقابل الدولار') + buildAuditAndBasketDocBody(), `تقرير_التدقيق_والسلة_${todayIso()}.pdf`);
       });
-      document.getElementById('auditExportExcelBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('auditExportExcelBtn'),'excel', () => {
         const a = computeDataQualityAudit();
         const b = computeAdenBasketVsFx();
         saveStyledWorkbook([
@@ -7385,8 +7433,8 @@ ${txt}`;
         const tHtml = hasTable ? `<table class="rep"><tr>${spec.table.headers.map(h => `<th>${escHtml(h)}</th>`).join('')}</tr>${spec.table.rows.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${escHtml(c)}</td>`).join('')}</tr>`).join('')}</table>` : '';
         return `${buildSecTitle('01', spec.title || _lastAiTitle)}<div dir="rtl" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:12px;line-height:1.8;">${escHtml(spec.summary || '').replace(/\n/g, '<br/>')}</div>${cImg}${tHtml}${(spec.recommendations||[]).map(r=>'<p>'+escHtml(r)+'</p>').join('')}`;
       };
-      card.querySelector(`[data-card-word="${cardId}"]`)?.addEventListener('click', () => v541AiExportReady() && downloadWordDoc(spec.title || _lastAiTitle, `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildSingleCardExportHtml(false), `تحليل_تفاعلي_${todayIso()}.doc`));
-      card.querySelector(`[data-card-pdf="${cardId}"]`)?.addEventListener('click', () => v541AiExportReady() && openPdfPreview(spec.title || _lastAiTitle, `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildSingleCardExportHtml(true), `تحليل_تفاعلي_${todayIso()}.pdf`));
+      moitVisualBind551(card.querySelector(`[data-card-word="${cardId}"]`),'word', () => v541AiExportReady() && downloadWordDoc(spec.title || _lastAiTitle, `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildSingleCardExportHtml(false), `تحليل_تفاعلي_${todayIso()}.doc`));
+      moitVisualBind551(card.querySelector(`[data-card-pdf="${cardId}"]`),'pdf', () => v541AiExportReady() && openPdfPreview(spec.title || _lastAiTitle, `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildSingleCardExportHtml(true), `تحليل_تفاعلي_${todayIso()}.pdf`));
     }
 
     function renderAiSessionHistory() {
@@ -7636,12 +7684,12 @@ ${txt}`;
         if (!txt || txt!==v54AiLastText || !v541AiExportReady()) { showToast('ولّد تحليلاً موثقاً أو أعد التوليد بعد تعديل النص', '⚠️'); return; }
         try{if(!navigator.clipboard?.writeText)throw Error('clipboard unavailable');await navigator.clipboard.writeText(`🏛️ *مكتب وزارة الصناعة والتجارة / العاصمة عدن — غرفة العمليات*\n📌 *${_lastAiTitle}*\n━━━━━━━━━━━━━━━━━━━━\n${txt}`);showToast('تم نسخ التحليل جاهزاً للواتساب', '📋');}catch(_){showToast('تعذر النسخ؛ انسخ النص الموثق يدوياً.', '⚠️');}
       });
-      document.getElementById('aiAnalystWordBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('aiAnalystWordBtn'),'word', () => {
         const txt = (document.getElementById('aiAnalystOutputEditor')?.value || '').trim();
         if (!txt || txt!==v54AiLastText || !v541AiExportReady()) { showToast('ولّد تحليلاً موثقاً أو أعد التوليد بعد تعديل النص', '⚠️'); return; }
         downloadWordDoc(_lastAiTitle, `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildAiDocHtml(), `تحليل_ذكي_عدن_${todayIso()}.doc`);
       });
-      document.getElementById('aiAnalystPdfBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('aiAnalystPdfBtn'),'pdf', () => {
         const txt = (document.getElementById('aiAnalystOutputEditor')?.value || '').trim();
         if (!txt || txt!==v54AiLastText || !v541AiExportReady()) { showToast('ولّد تحليلاً موثقاً أو أعد التوليد بعد تعديل النص', '⚠️'); return; }
         openPdfPreview(_lastAiTitle, `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildAiDocHtml(), `تحليل_ذكي_عدن_${todayIso()}.pdf`);
@@ -7843,9 +7891,9 @@ ${txt}`;
             ${d.list.map((x, i) => `<tr><td>${i + 1}</td><td><strong>${escHtml(x.firm)}</strong></td><td>${escHtml(x.dir)}</td><td><strong>${fmtNum(x.count)}</strong></td><td>${escHtml(x.typesArr.join('، '))}</td><td>${escHtml(fmtDateDMY(x.firstDate))} - ${escHtml(fmtDateDMY(x.lastDate))}</td><td>${x.tier === 'urgent' ? 'مراجعة ذات أولوية' : x.tier === 'warning' ? 'مرشح تكرار' : 'دليل مؤهل واحد'}</td></tr>`).join('') || '<tr><td colspan="7">لا توجد حالات مؤهلة للمراجعة؛ قد لا تكون المراجعة مفعلة</td></tr>'}
           </table>`;
       };
-      document.getElementById('repeatWordBtn')?.addEventListener('click', () => downloadWordDoc('تقرير مرشحي تكرار المخالفات — عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildRepeatDocHtml(), `رادار_المخالفين_المتكررين_${todayIso()}.doc`));
-      document.getElementById('repeatPdfBtn')?.addEventListener('click', () => openPdfPreview('تقرير مرشحي تكرار المخالفات — عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildRepeatDocHtml(), `رادار_المخالفين_المتكررين_${todayIso()}.pdf`));
-      document.getElementById('repeatExcelBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('repeatWordBtn'),'word', () => downloadWordDoc('تقرير مرشحي تكرار المخالفات — عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildRepeatDocHtml(), `رادار_المخالفين_المتكررين_${todayIso()}.doc`));
+      moitVisualBind551(document.getElementById('repeatPdfBtn'),'pdf', () => openPdfPreview('تقرير مرشحي تكرار المخالفات — عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildRepeatDocHtml(), `رادار_المخالفين_المتكررين_${todayIso()}.pdf`));
+      moitVisualBind551(document.getElementById('repeatExcelBtn'),'excel', () => {
         const d = computeRepeatOffendersData();
         saveStyledWorkbook([{ name: 'المخالفين_المتكررين', aoa: [['#', 'المنشأة', 'المديرية', 'عدد الأدلة المؤهلة', 'الأنواع', 'أول رصد', 'آخر رصد', 'أولوية المراجعة'], ...d.list.map((x, i) => [i + 1, x.firm, x.dir, x.count, x.typesArr.join('، '), fmtDateDMY(x.firstDate), fmtDateDMY(x.lastDate), x.tier === 'urgent' ? 'مراجعة ذات أولوية' : x.tier === 'warning' ? 'مرشح تكرار' : 'دليل مؤهل واحد'])], widths: [6, 26, 16, 14, 34, 14, 14, 24] }], `رادار_المخالفين_المتكررين_${todayIso()}.xlsx`);
       });
@@ -8455,9 +8503,9 @@ ${txt}`;
         navigator.clipboard?.writeText(msg);
         showToast('تم نسخ جدول التسعيرة العادلة للواتساب', '📋');
       });
-      document.getElementById('fxSimWordBtn')?.addEventListener('click', () => downloadWordDoc('دراسة محاكاة أثر الصرف على السعر العادل — العاصمة عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildFxSimDocHtml(), `محاكاة_السعر_العادل_عدن_${todayIso()}.doc`));
-      document.getElementById('fxSimPdfBtn')?.addEventListener('click', () => openPdfPreview('دراسة محاكاة أثر الصرف على السعر العادل — العاصمة عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildFxSimDocHtml(), `محاكاة_السعر_العادل_عدن_${todayIso()}.pdf`));
-      document.getElementById('fxSimExcelBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('fxSimWordBtn'),'word', () => downloadWordDoc('دراسة محاكاة أثر الصرف على السعر العادل — العاصمة عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildFxSimDocHtml(), `محاكاة_السعر_العادل_عدن_${todayIso()}.doc`));
+      moitVisualBind551(document.getElementById('fxSimPdfBtn'),'pdf', () => openPdfPreview('دراسة محاكاة أثر الصرف على السعر العادل — العاصمة عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildFxSimDocHtml(), `محاكاة_السعر_العادل_عدن_${todayIso()}.pdf`));
+      moitVisualBind551(document.getElementById('fxSimExcelBtn'),'excel', () => {
         const sim = computeFxSimulationRows();
         if(!sim.valid){showToast('أدخل سعر أساس وهدف صالحين','⚠️');return;}
         saveStyledWorkbook([
@@ -9221,7 +9269,7 @@ ${txt}`;
         try { await navigator.clipboard.writeText(txt); showToast('تم نسخ ترتيب التميز للواتساب!', '📲'); }
         catch (_) { showToast('تعذر النسخ التلقائي', '⚠️'); }
       });
-      document.getElementById('scorecardWordBtn')?.addEventListener('click', () => {
+      moitVisualBind551(document.getElementById('scorecardWordBtn'),'word', () => {
         const { period, scored } = computeDirectorateExcellenceScores();
         const pLabel = period === '7' ? 'الأسبوعي (آخر 7 أيام)' : (period === '30' ? 'الشهري (آخر 30 يوماً)' : 'الشامل');
         const rowsHtml = scored.map((x, i) => `<tr><td style="text-align:center;font-weight:bold;">—</td><td style="font-weight:bold;">${escHtml(x.dir)}</td><td style="text-align:center;">${x.days}</td><td style="text-align:center;">${x.avgPricedPct===null?"غير متاح":x.avgPricedPct+"%"}</td><td style="text-align:center;">${fmtNum(x.firms)}</td><td style="text-align:center;">${fmtNum(x.gas)}</td><td style="text-align:center;font-weight:bold;">${x.total===null?"غير مقيم":x.total+" / 100"}</td><td style="text-align:center;font-weight:bold;">${x.tier}</td></tr>`).join('');
