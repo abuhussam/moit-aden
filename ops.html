@@ -1059,6 +1059,36 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
 .pdf-doc table.pr-print small{font-size:9px}
 </style>
 
+
+<style id="ops-gemini-studio-551-css">
+#opsPinsModal[data-ux-view="gemini"]>div{max-width:1040px;width:100%;max-height:94vh;max-height:94dvh}
+#opsPinsModal[data-ux-view="gemini"] #opsPinsManagePane,#opsPinsModal[data-ux-view="gemini"] #opsPinsAuditPane,#opsPinsModal[data-ux-view="gemini"] #opsPinsTabs551{display:none!important}
+#opsPinsModal[data-ux-view="pins"] #opsGeminiPanel551{display:none!important}
+#opsAdminViews551{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#opsAdminViews551 button{flex:1;min-width:110px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:11px;background:#f1f5f9;color:#102a4e;font-weight:800;font-size:13px}
+#opsAdminViews551 button[aria-pressed="true"]{color:#fff;background:#102a4e;border-color:#c89d3c}
+#opsGeminiPanel551{font-size:13px;min-width:0}
+#opsGeminiPanel551 .gx-title{font-size:18px;line-height:1.55;font-weight:900;color:#102a4e}
+#opsGeminiMonitor542{gap:9px}
+#opsGeminiMonitor542>*{min-width:0;overflow-wrap:anywhere}
+#opsGeminiMonitor542 strong{font-variant-numeric:tabular-nums;font-size:14px}
+#opsGeminiMonitor542 .gx-label{font-size:12px;line-height:1.6;color:#475569}
+#opsGeminiMonitor542 .gx-card{border:1px solid #cbd5e1;border-radius:14px;padding:13px;background:#fff;color:#102a4e}
+#opsGeminiMonitor542 .gx-card summary{cursor:pointer;min-height:38px;line-height:1.7;font-size:15px;font-weight:850}
+#opsGeminiMonitor542 .gx-project-id{display:block;font-size:11px;font-weight:500;color:#64748b;direction:ltr;text-align:right;overflow-wrap:anywhere}
+#opsGeminiMonitor542 .gx-project-meta{font-size:12px;line-height:1.8;color:#475569;margin-top:7px}
+#opsGeminiMonitor542 .gx-track{height:9px;border-radius:9px;background:#dce5ee;overflow:hidden;margin-top:4px}
+#opsGeminiMonitor542 .gx-track>div{height:100%;border-radius:inherit}
+#opsGeminiMonitor542 .gx-countdown{padding:13px;background:#102a4e;color:#fff;border-radius:12px;grid-column:1/-1;font-size:14px;line-height:1.8}
+#opsGeminiMonitor542 .gx-outcome{grid-column:1/-1;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#102a4e;padding:12px}
+#opsGeminiMonitor542 .gx-outcome-track{height:12px;display:flex;overflow:hidden;border-radius:8px;background:#e2e8f0;margin-top:10px}
+#opsGeminiMonitor542 .gx-outcome-track span:first-child{background:#15803d}
+#opsGeminiMonitor542 .gx-outcome-track span:last-child{background:#b91c1c}
+#opsGeminiQuotaFreshness542{grid-column:1/-1;font-size:12px}
+body.dark-mode #opsGeminiMonitor542 .gx-card,body.dark-mode #opsGeminiMonitor542 .gx-outcome{background:#131f33;color:#f1f5f9;border-color:#475569}
+body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor542 .gx-project-id,body.dark-mode #opsGeminiMonitor542 .gx-project-meta,body.dark-mode #opsGeminiPanel551 .gx-title{color:#e2e8f0}
+@media(max-width:600px){#opsPinsModal[data-ux-view="gemini"]{padding:8px}#opsPinsModal[data-ux-view="gemini"] #opsPinsUnlockedView{padding:10px}#opsGeminiMonitor542{grid-template-columns:1fr}#opsGeminiMonitor542 .gx-card summary{font-size:15px}}
+</style>
 <style id="moit-visual-experience-551-css">
 #moitBusy551{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:16px;background:rgba(6,18,35,.65);direction:rtl;overscroll-behavior:contain}
 #moitBusy551[hidden]{display:none!important}
@@ -1147,6 +1177,7 @@ body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
           <button id="btnLockOpsNow" type="button" title="قفل لوحة غرفة العمليات فوراً" class="inline-flex items-center justify-center gap-1 bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 border border-rose-300/40 font-extrabold text-xs sm:text-sm px-2.5 py-2 rounded-xl transition">
             <span>🔒</span><span class="hidden lg:inline">قفل</span>
           </button>
+          <button id="btnOpenOpsGemini551" type="button" title="مركز مراقبة Gemini والمشاريع" class="inline-flex items-center justify-center gap-1 bg-amber-400/20 hover:bg-amber-400/35 text-amber-100 border border-amber-300/45 font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl transition"><span aria-hidden="true">✦</span><span>Gemini</span></button>
           <button id="btnOpenOpsPins" type="button" title="إدارة وتغيير رموز قفل المديريات الثمان" class="inline-flex items-center justify-center gap-1 bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-100 border border-emerald-300/40 font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl transition">
             <span>🔐</span><span class="hidden md:inline">الأقفال</span>
           </button>
@@ -8621,6 +8652,7 @@ ${txt}`;
       for(const e of opsAdminEl('opsGeminiKeysList')?.querySelectorAll('button')||[])e.disabled=kb||!opsGeminiReady;
     }
     function opsAdminReset(){
+      opsStopCountdown551();
       opsRevealClear();opsPinRevealSupported=false;
       ++opsAdminEpoch;++opsBuildCheckSeq;for(const job of Object.values(opsAdminJobs))if(job?.read)job.controller?.abort();opsAdminDiagnostics.pins=null;opsAdminDiagnostics.keys=null;opsAdminDiagRender();const buildBtn=opsAdminEl('opsVerifyBuildBtn542'),buildOut=opsAdminEl('opsBuildStatus542'),buildLink=opsAdminEl('opsOpenVerifiedBuild542');if(buildBtn)buildBtn.disabled=false;if(buildOut)buildOut.textContent='لم يتم التحقق من البناء في هذه الجلسة.';buildLink?.classList.add('hidden');opsPinsReady=false;opsGeminiReady=false;opsGeminiSnapshot=null;opsGeminiToggleUnsupported=false;opsCloudDirPins={};opsGeminiKeys542=[];
       for(const id of ['opsPinsTableBody','opsGeminiKeysList','opsGeminiMonitor542','opsAuditTableBody','opsActiveLocksList']){const e=opsAdminEl(id);if(e)e.replaceChildren();}
@@ -8786,12 +8818,16 @@ ${txt}`;
     window.addEventListener('DOMContentLoaded',()=>{
       const modal=opsAdminEl('opsPinsModal');
       const closeModal=()=>{modal?.classList.add('hidden');modal?.classList.remove('flex');opsAdminReset();};
-      opsAdminEl('btnOpenOpsPins')?.addEventListener('click',()=>{
+      const openAdmin551=view=>{
         if(!window.__moitOpsToken){showOpsLockOverlay();return;}
         if(!modal||!modal.classList.contains('hidden'))return;
-        opsAdminReset();modal.classList.remove('hidden');modal.classList.add('flex');
-        unlockAndLoadOpsPins();loadOpsGeminiKeysPool();
-      });
+        opsAdminReset();opsAdminView551(view);modal.classList.remove('hidden');modal.classList.add('flex');
+        unlockAndLoadOpsPins();loadOpsGeminiKeysPool();opsStartCountdown551();
+      };
+      opsAdminEl('btnOpenOpsPins')?.addEventListener('click',()=>openAdmin551('pins'));
+      opsAdminEl('btnOpenOpsGemini551')?.addEventListener('click',()=>openAdmin551('gemini'));
+      opsAdminEl('opsViewGemini551')?.addEventListener('click',()=>{opsRevealClear();opsAdminView551('gemini');});
+      opsAdminEl('opsViewPins551')?.addEventListener('click',()=>{opsRevealClear();opsAdminView551('pins');});
       opsAdminEl('opsAdminUnlockBtn')?.addEventListener('click',unlockAndLoadOpsPins);
       opsAdminEl('opsAdminPinInput')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();unlockAndLoadOpsPins();}});
       opsAdminEl('opsPinsCloseBtn')?.addEventListener('click',closeModal);
@@ -9979,9 +10015,38 @@ ${txt}`;
       el.className='sm:col-span-2 text-[11px] font-bold '+(state==='fresh'?'text-slate-600':'text-amber-800');
     }
     // P3 admin read-only metrics. Never infer remaining provider quota from local counts.
+    function opsNextPacificMidnight551(now){
+      if(!Number.isFinite(now))return null;
+      const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'});
+      const current=fmt.format(now);let lo=now,hi=now+27*3600000;
+      if(fmt.format(hi)===current)return null;
+      while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(fmt.format(mid)===current)lo=mid;else hi=mid;}
+      return Math.ceil(hi/1000)*1000;
+    }
+    function opsProjectLabel551(id,scopeCount){
+      const names={'gemini-project':'غرفة العمليات','gemini-project-2':'صيرة (كريتر)','gemini-project-3':'خور مكسر','gemini-project-4':'المعلا','gemini-project-5':'التواهي','gemini-project-6':'الشيخ عثمان','gemini-project-7':'المنصورة','gemini-project-8':'دار سعد','default-gemini-project':'البريقة'};
+      return scopeCount===1&&Object.prototype.hasOwnProperty.call(names,id)?names[id]:'مشروع '+id;
+    }
+    let opsCountdownTimer551=null;
+    function opsStopCountdown551(){if(opsCountdownTimer551!==null){clearInterval(opsCountdownTimer551);opsCountdownTimer551=null;}}
+    function opsStartCountdown551(){opsStopCountdown551();opsCountdownTimer551=setInterval(()=>{
+      const modal=opsAdminEl('opsPinsModal');if(!modal||modal.classList.contains('hidden')||!window.__moitOpsToken){opsStopCountdown551();return;}
+      if(modal.dataset.uxView!=='gemini')return;
+      const el=opsAdminEl('opsGeminiCountdown551');if(!el)return;
+      const ms=Number(el.dataset.resetAt)-Date.now();if(!Number.isFinite(ms))return;
+      if(ms<=0){el.textContent='حل موعد التجدد المتوقع — حدّث القياسات للتحقق من حالة الخادم';return;}
+      const sec=Math.ceil(ms/1000),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),v=sec%60;
+      el.textContent='موعد تجدد اليوم المتوقع: '+[h,m,v].map(x=>String(x).padStart(2,'0')).join(':')+' • لا يضمن توفر حصة Google';
+    },1000);}
+    function opsAdminView551(view){
+      const modal=opsAdminEl('opsPinsModal');if(!modal)return;modal.dataset.uxView=view==='gemini'?'gemini':'pins';
+      const title=opsAdminEl('opsAdminTitle551');if(title)title.textContent=view==='gemini'?'✦ مركز إدارة Gemini والحصص':'🔐 إدارة رموز قفل المديريات الثمان';
+      opsAdminEl('opsViewGemini551')?.setAttribute('aria-pressed',String(view==='gemini'));
+      opsAdminEl('opsViewPins551')?.setAttribute('aria-pressed',String(view!=='gemini'));
+    }
     function renderOpsGeminiMonitor542(keys,pool,activeModel,receivedAt){
       const root=document.getElementById('opsGeminiMonitor542');if(!root)return;root.replaceChildren();
-      const add=(label,value)=>{const card=document.createElement('div');card.className='rounded-lg border border-indigo-100 bg-white text-slate-800 p-2';const h=document.createElement('div');h.className='text-[11px]';h.textContent=label;const v=document.createElement('strong');v.textContent=String(value??'غير متاح');card.append(h,v);root.append(card);};
+      const add=(label,value)=>{const card=document.createElement('div');card.className='rounded-lg border border-indigo-100 bg-white text-slate-800 p-2';const h=document.createElement('div');h.className='gx-label';h.textContent=label;const v=document.createElement('strong');v.textContent=String(value??'غير متاح');card.append(h,v);root.append(card);};
       const n=x=>Number.isFinite(x)&&x>=0?x:null;
       const status=document.createElement('div');status.id='opsGeminiQuotaFreshness542';status.setAttribute('role','status');root.append(status);opsGeminiMonitorState542('fresh',receivedAt);
       const notice=document.createElement('div');notice.className='sm:col-span-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-indigo-950 text-xs';
@@ -10016,8 +10081,12 @@ ${txt}`;
       add('الحصة المشتركة',pool.quotaVerified===true?'حدود محلية مؤكدة إداريًا':'حدود محلية محافظة غير مؤكدة');
       add('طلبات الدقيقة المرصودة / الحد المحلي',n(pool.observedGenerationRequestsLastMinute)!==null&&n(lim.rpm)!==null?pool.observedGenerationRequestsLastMinute+' / '+lim.rpm:null);
       add('طلبات اليوم المرصودة / الحد المحلي',n(pool.observedGenerationRequestsToday)!==null&&n(lim.rpd)!==null?pool.observedGenerationRequestsToday+' / '+lim.rpd:null);
-      add('العمال النشطون / السقف',n(pool.activeWorkers)!==null&&n(pool.workerLimit)!==null?pool.activeWorkers+' / '+pool.workerLimit:null);
+      add('العمال النشطون',n(pool.activeWorkers));add('السعة التشغيلية الحالية',n(pool.workerLimit));add('السقف الإداري للتزامن',n(lim.max));
       add('حالة الجدولة',opsGeminiScheduleState5493(pool));
+      if(pool.dailyBlocked===true&&Number.isFinite(receivedAt)){
+        const reset=opsNextPacificMidnight551(receivedAt),clock=document.createElement('div');clock.className='gx-countdown';clock.id='opsGeminiCountdown551';
+        if(reset!==null){clock.dataset.resetAt=String(reset);clock.textContent='تجدد اليوم المتوقع: '+new Date(reset).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})+' • حدّث القياسات للتحقق';root.append(clock);}
+      }
       add('وضع الجدولة',pool.schedulerMode==='strict-v54.7'?'مركزي v54.7':pool.schedulerMode==='legacy'?'توافق مع المحرك السابق':'عقد الخادم السابق');
       add('اعتماد الموارد المجانية',pool.freePolicyReady===true?'اعتماد إداري صالح — ليس تحقق فوترة مباشرًا':pool.freePolicyReady===false?'غير معتمد':'غير متاح');
       add('المفاتيح المؤهلة المعتمدة / السقف الإداري',n(pool.eligibleApprovedKeys)!==null?pool.eligibleApprovedKeys+' / 9':null);
@@ -10032,22 +10101,31 @@ ${txt}`;
         if(Array.isArray(registry.projects)&&registry.projects.length<=9){
           for(const p of registry.projects){
             if(!p||typeof p.id!=='string'||!/^[A-Za-z0-9_-]{1,40}$/.test(p.id))continue;
-            const section=document.createElement('section');section.className='sm:col-span-2 rounded-xl border border-indigo-100 bg-white p-3 min-w-0';section.dataset.projectQuota=p.id;
-            const heading=document.createElement('strong');heading.className='block text-sm break-words';heading.textContent='مشروع '+p.id;section.append(heading);
-            const detail=document.createElement('p');detail.className='text-xs text-slate-700 break-words';detail.textContent=(typeof p.model==='string'?p.model:'نموذج غير مؤكد')+' • '+(p.freeApproved===true?'اعتماد إداري مجاني':p.freeApproved===false?'اعتماد غير صالح':'غير مؤكد')+' • '+(p.disabled===true?'معطل':p.authBlocked===true?'خطأ مصادقة':'الحالة حسب آخر قراءة');section.append(detail);
+            const section=document.createElement('details');section.className='gx-card sm:col-span-2';section.dataset.projectQuota=p.id;
+            const heading=document.createElement('summary');heading.textContent=opsProjectLabel551(p.id,p.scopeCount);section.append(heading);
+            const projectId=document.createElement('span');projectId.className='gx-project-id';projectId.textContent=p.id+(p.scopeCount===1?' — تسمية التوزيع المعتمد':'');heading.append(projectId);
+            const detail=document.createElement('p');detail.className='gx-project-meta';detail.textContent=(typeof p.model==='string'?p.model:'نموذج غير مؤكد')+' • '+(p.freeApproved===true?'اعتماد إداري مجاني':p.freeApproved===false?'اعتماد غير صالح':'غير مؤكد')+' • '+(p.disabled===true?'معطل':p.authBlocked===true?'خطأ مصادقة':'الحالة حسب آخر قراءة');section.append(detail);
             for(const [label,used,upper,limit,unit] of [['RPM',p.usedRpm,p.conservativeMinuteUpperBound,p.limits?.rpm,'طلب'],['RPD',p.usedRpd,p.conservativeDailyUpperBound,p.limits?.rpd,'طلب'],['TPM',p.usedTpm,p.conservativeTokenUpperBound,p.limits?.tpm,'رمز']]){
-              const g=opsGeminiQuotaGauge542(used,limit),line=document.createElement('p');line.className='text-xs mt-2 break-words';
+              const g=opsGeminiQuotaGauge542(used,limit),line=document.createElement('p');line.className='gx-project-meta';
               line.textContent=label+' — '+(g.known?g.used+' / '+g.limit+' '+unit:'غير مقاس بالكامل'+(Number.isSafeInteger(upper)&&upper>=0?' • الحد الأعلى المحافظ: '+upper+' '+unit:'')+(Number.isSafeInteger(limit)&&limit>0?' / '+limit:''));section.append(line);
-              const track=document.createElement('div');track.className='h-2 rounded-full bg-slate-200 overflow-hidden mt-1';
+              const track=document.createElement('div');track.className='gx-track';
               if(g.known){const fill=document.createElement('div');fill.className='h-full rounded-full '+({green:'bg-emerald-600',amber:'bg-amber-500',red:'bg-rose-600'}[g.tone]);fill.style.width=g.fill+'%';track.append(fill);track.setAttribute('role','progressbar');track.setAttribute('aria-label',label+' '+p.id);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(g.fill));}else track.setAttribute('aria-hidden','true');section.append(track);
             }
-            const meta=document.createElement('p');meta.className='text-xs mt-2 text-slate-600';meta.textContent='عمال نشطون: '+(n(p.activeWorkers)??'غير مقاس')+' • نجاح/فشل المفتاح الأساسي: '+(n(p.successCount)??'غير مقاس')+' / '+(n(p.failureCount)??'غير مقاس');section.append(meta);
-            const note=document.createElement('p');note.className='text-xs text-slate-600 mt-1';note.textContent='قياسات محلية فقط؛ الاستهلاك التاريخي غير المنسوب يُحتسب تحفظيًا. TPM تقدير للحجز. لا تجمع الحصص.';section.append(note);root.append(section);
+            const meta=document.createElement('p');meta.className='gx-project-meta';meta.textContent='عمال نشطون: '+(n(p.activeWorkers)??'غير مقاس')+' • نجاح/فشل المفتاح الأساسي: '+(n(p.successCount)??'غير مقاس')+' / '+(n(p.failureCount)??'غير مقاس');section.append(meta);
+            const note=document.createElement('p');note.className='gx-project-meta';note.textContent='قياسات محلية فقط؛ الاستهلاك التاريخي غير المنسوب يُحتسب تحفظيًا. TPM تقدير للحجز. لا تجمع الحصص.';section.append(note);
+            if(Number.isFinite(p.expiresAt)&&p.expiresAt>0){const expiry=document.createElement('p');expiry.className='gx-project-meta';expiry.textContent='انتهاء الاعتماد: '+new Date(p.expiresAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'});section.append(expiry);}
+            root.append(section);
           }
         }
       }
       add('الحصة الفعلية المتبقية لدى Google','غير متاحة من هذه اللوحة');
       add('طلبات مكتملة مقبولة اليوم (كل وظائف AI)',n(t.completed));add('ناجحة / فاشلة',n(t.success)!==null&&n(t.failed)!==null?t.success+' / '+t.failed:null);
+      if(quality.consistent&&n(t.completed)>0&&n(t.success)!==null&&n(t.failed)!==null){
+        const outcome=document.createElement('section');outcome.className='gx-outcome';
+        const label=document.createElement('strong');label.textContent='نتائج الطلبات المكتملة اليوم: '+t.success+' ناجحة / '+t.failed+' فاشلة';
+        const track=document.createElement('div');track.className='gx-outcome-track';track.setAttribute('role','img');track.setAttribute('aria-label',label.textContent);
+        const yes=document.createElement('span'),no=document.createElement('span');yes.style.width=(t.success/t.completed*100)+'%';no.style.width=(t.failed/t.completed*100)+'%';track.append(yes,no);outcome.append(label,track);root.append(outcome);
+      }
       add('نتائج حصة/انتظار ضمن الطلبات المقبولة',n(t.quotaErrors));add('إصابات Cache السحابي',n(t.cacheHits));add('استدعاءات التوليد للطلبات المكتملة',n(t.generationCalls));
       add('عينات زمن Gemini الناجحة (آخر 200)',quality.samples);add('P50 — ms (20 عينة فأكثر)',quality.p50Ms);add('P95 — ms (100 عينة فأكثر)',quality.p95Ms);add('متوسط Gemini — ms',quality.meanMs);
       const pct=v=>v===null?'غير مقاس':v.toFixed(1)+'%';
@@ -10673,7 +10751,7 @@ ${txt}`;
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
       <div class="bg-[#102a4e] text-white px-4 py-3 flex items-center justify-between">
         <div>
-          <h3 class="font-black text-sm">🔐 إدارة رموز قفل المديريات الثمان (محمي بالرمز الإداري)</h3>
+          <h3 id="opsAdminTitle551" class="font-black text-sm">🔐 إدارة رموز قفل المديريات الثمان (محمي بالرمز الإداري)</h3>
           <p class="text-[11px] text-slate-300">الرموز محمية؛ إدارة حالة الرموز وتعيينها متاحة للجلسة الإدارية فقط.</p>
         </div>
         <button id="opsPinsCloseBtn" type="button" class="text-white/80 hover:text-white font-bold text-lg">✕</button>
@@ -10694,6 +10772,7 @@ ${txt}`;
 
       <!-- Unlocked PIN Manager View -->
       <div id="opsPinsUnlockedView" class="hidden p-4 overflow-y-auto space-y-3 text-xs">
+          <nav id="opsAdminViews551" aria-label="مراكز الإدارة"><button id="opsViewGemini551" type="button" aria-pressed="false">✦ مركز Gemini</button><button id="opsViewPins551" type="button" aria-pressed="true">🔐 الأقفال والتدقيق</button></nav>
 
         <details class="rounded-xl border border-slate-200 bg-slate-50 p-3">
           <summary class="cursor-pointer font-black text-[#102a4e]">تشخيص الاتصال وسلامة النسخة</summary>
@@ -10704,10 +10783,10 @@ ${txt}`;
           <p id="opsConnectionDiagnostics542" class="mt-2 whitespace-pre-line text-slate-700" aria-live="polite"></p>
         </details>
         <!-- v38: إدارة مجمّع مفاتيح Gemini AI المتعددة -->
-        <div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-2.5">
+        <div id="opsGeminiPanel551" class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 class="font-black text-[#102a4e] text-xs sm:text-sm">🔑 مجمّع مفاتيح Gemini AI المتعددة (للمديريات الثمان)</h4>
+              <h4 class="gx-title">مركز Gemini • إدارة المشاريع والحصص</h4>
               <p class="text-[11px] text-slate-600 font-semibold">إدارة مفاتيح الاتصال المرخّصة. الحصة تتبع مشروع Google والخطة والنموذج، وليست عدد المفاتيح.</p>
             </div>
             <span id="opsGeminiKeysBadge" class="px-2.5 py-1 rounded-full bg-indigo-900 text-amber-300 text-[11px] font-black">لم يتم التحقق</span>
@@ -10725,7 +10804,7 @@ ${txt}`;
           <div id="opsGeminiKeysStatus" class="text-[11px] font-bold text-indigo-900"></div>
         </div>
 
-        <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <div id="opsPinsTabs551" class="flex items-center gap-2 border-b border-slate-200 pb-2">
           <button id="opsPinsTabManage" type="button" class="px-3 py-1.5 rounded-xl bg-[#102a4e] text-white font-black text-xs">🔐 رموز المديريات (8)</button>
           <button id="opsPinsTabAudit" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs">🛡️ سجل التدقيق الأمني المباشر</button>
         </div>
