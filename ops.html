@@ -9919,6 +9919,7 @@ ${txt}`;
     }
     function opsGeminiScheduleState5493(pool,now=Date.now()){
       if(pool?.dailyBlocked===true)return 'متوقفة لحد يومي';
+      if(pool?.schedulerMode==='strict-v54.7'&&pool.freePolicyReady===false)return 'متوقفة — اعتماد المجاني غير صالح';
       if(Number.isFinite(pool?.blockedUntil)&&pool.blockedUntil>now)return 'انتظار مؤقت حتى '+new Date(pool.blockedUntil).toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'});
       if(pool?.dailyBlocked===false&&Number.isFinite(pool.blockedUntil)&&pool.blockedUntil>=0)return 'لا يوجد توقف معلن في آخر قراءة';
       return 'غير متحقق — بيانات الجدولة ناقصة';
@@ -9940,23 +9941,24 @@ ${txt}`;
       const info=document.createElement('p');info.className='mt-1';info.textContent='الهامش الحسابي من حدود النظام فقط؛ لا يضمن توفر طلبات لدى Google. لا تُجمع الحصص حسب عدد المفاتيح.';
       const link=document.createElement('a');link.href='https://aistudio.google.com/rate-limit';link.target='_blank';link.rel='noopener noreferrer';link.className='inline-block mt-2 font-bold underline text-indigo-800';link.textContent='فتح حدود الحصة الفعلية في Google AI Studio';
       notice.append(title,info,link);root.append(notice);
-      const gauge=(code,label,used,limit)=>{
+      const gauge=(code,label,used,limit,unit='طلب')=>{
         const g=opsGeminiQuotaGauge542(used,limit),card=document.createElement('div');card.className='rounded-xl border border-indigo-100 bg-white p-3 min-w-0';card.dataset.quotaGauge=code;
         const h=document.createElement('div');h.className='text-xs font-bold text-slate-800';h.textContent=label;
-        const value=document.createElement('strong');value.className='block text-sm mt-1 text-slate-900';value.textContent=g.known?g.used.toLocaleString('en-US')+' / '+g.limit.toLocaleString('en-US')+' طلب':'غير مقاس — لا توجد قراءة كافية';
+        const value=document.createElement('strong');value.className='block text-sm mt-1 text-slate-900';value.textContent=g.known?g.used.toLocaleString('en-US')+' / '+g.limit.toLocaleString('en-US')+' '+unit:'غير مقاس — لا توجد قراءة كافية';
         const track=document.createElement('div');track.className='h-3 rounded-full bg-slate-200 overflow-hidden mt-2';
         const desc=document.createElement('div');desc.className='text-[11px] font-semibold mt-2 text-slate-700';
         if(g.known){
           const fill=document.createElement('div');fill.className='h-full rounded-full '+({green:'bg-emerald-600',amber:'bg-amber-500',red:'bg-rose-600'}[g.tone]);fill.style.width=g.fill+'%';track.append(fill);
           track.setAttribute('role','progressbar');track.setAttribute('aria-label',label);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(g.fill));track.setAttribute('aria-valuetext',g.pct.toFixed(1)+'% من الحد المحلي');
-          desc.textContent='الاستهلاك '+g.pct.toFixed(1)+'% • الهامش المحلي '+g.remaining.toLocaleString('en-US')+' طلب'+(g.over?' • تجاوز الحد بـ '+g.over.toLocaleString('en-US')+' طلب':'');
+          desc.textContent='الاستهلاك '+g.pct.toFixed(1)+'% • الهامش المحلي '+g.remaining.toLocaleString('en-US')+' '+unit+(g.over?' • تجاوز الحد بـ '+g.over.toLocaleString('en-US')+' '+unit:'');
         }else{track.setAttribute('aria-hidden','true');desc.textContent='الهامش المحلي غير معلوم؛ لا يُفترض أنه صفر أو متاح بالكامل.';}
         card.append(h,value,track,desc);root.append(card);
       };
       const local=pool&&typeof pool==='object'&&!Array.isArray(pool)?pool:{},limits=local.configuredLimits||{};
       gauge('rpm','الدقيقة — RPM (حد محلي)',local.observedGenerationRequestsLastMinute,limits.rpm);
       gauge('rpd','اليوم — RPD (حد محلي)',local.observedGenerationRequestsToday,limits.rpd);
-      add('TPM — استهلاك الرموز في الدقيقة','غير مقاس من الخادم الحالي');
+      gauge('tpm','الدقيقة — TPM (تقدير الحجز المحلي)',local.estimatedReservedTokensLastMinute,limits.tpm,'رمز');
+      add('دقة TPM','تقدير الحجز في خادم النظام، وليس عداد Google الفعلي');
       add('المفاتيح غير المعطلة / الإجمالي',Array.isArray(keys)&&keys.every(k=>typeof k.enabled==='boolean')?keys.filter(k=>k.enabled&&!k.authBlocked).length+' / '+keys.length+' (ليست ضمانًا للحصة)':null);
       add('النموذج المضبوط',activeModel||null);
       const browserMetrics=opsAiLocalSummary542(opsAiLocalMetrics542);add('رحلات المسار المركزي المرصودة في جلسة المتصفح',browserMetrics.count||null);
