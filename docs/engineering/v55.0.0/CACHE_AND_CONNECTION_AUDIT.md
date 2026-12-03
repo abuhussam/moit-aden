@@ -1,0 +1,2 @@
+# Cache and connection audit
+Targeted SW registration race fixed: 8 to 1 calls in mock. ops.html opsCloudRead centralizes manual/radar reads, keeps body timeout, aborts superseded reads, rejects late responses, blocks background dispatch during foreground. Tests/turbocore-cloud-v55.cjs: 8/16/32 background attempts, stale completion, 503, deadline and recovery. Browser abort does not guarantee GAS stopped. No write replay. OCR cache now promotes on hit, removes expired entries and remains bounded to 64 entries; not a memory-byte measurement.
