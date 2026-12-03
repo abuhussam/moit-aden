@@ -9975,6 +9975,29 @@ ${txt}`;
       add('المفاتيح المؤهلة المعتمدة / السقف الإداري',n(pool.eligibleApprovedKeys)!==null?pool.eligibleApprovedKeys+' / 9':null);
       add('طلبات انتظار الجدولة المركزية',n(pool.queuedRequests));
       add('أقدم تذكرة انتظار مرصودة (ث)',n(pool.queueOldestWaitMs)!==null?Math.floor(pool.queueOldestWaitMs/1000):null);
+      // RC4 registry: safe text rendering; per-project counts are local, unknown history stays unknown.
+      const registry=pool.projectRegistry;
+      if(registry&&typeof registry==='object'&&!Array.isArray(registry)){
+        const modes={COMPATIBILITY:'التوافق مع السياسة السابقة',SHADOW_PENDING:'مسودة اعتماد غير مفعلة',PROJECT_AWARE_ACTIVE:'إدارة المشاريع المفعلة',POLICY_INVALID:'سجل المشاريع غير صالح'};
+        add('وضع انتقال RC4',modes[registry.mode]||'غير معروف');
+        add('المشاريع المعتمدة في السجل',n(registry.registeredProjects));
+        if(Array.isArray(registry.projects)&&registry.projects.length<=9){
+          for(const p of registry.projects){
+            if(!p||typeof p.id!=='string'||!/^[A-Za-z0-9_-]{1,40}$/.test(p.id))continue;
+            const section=document.createElement('section');section.className='sm:col-span-2 rounded-xl border border-indigo-100 bg-white p-3 min-w-0';section.dataset.projectQuota=p.id;
+            const heading=document.createElement('strong');heading.className='block text-sm break-words';heading.textContent='مشروع '+p.id;section.append(heading);
+            const detail=document.createElement('p');detail.className='text-xs text-slate-700 break-words';detail.textContent=(typeof p.model==='string'?p.model:'نموذج غير مؤكد')+' • '+(p.freeApproved===true?'اعتماد إداري مجاني':p.freeApproved===false?'اعتماد غير صالح':'غير مؤكد')+' • '+(p.disabled===true?'معطل':p.authBlocked===true?'خطأ مصادقة':'الحالة حسب آخر قراءة');section.append(detail);
+            for(const [label,used,upper,limit,unit] of [['RPM',p.usedRpm,p.conservativeMinuteUpperBound,p.limits?.rpm,'طلب'],['RPD',p.usedRpd,p.conservativeDailyUpperBound,p.limits?.rpd,'طلب'],['TPM',p.usedTpm,p.conservativeTokenUpperBound,p.limits?.tpm,'رمز']]){
+              const g=opsGeminiQuotaGauge542(used,limit),line=document.createElement('p');line.className='text-xs mt-2 break-words';
+              line.textContent=label+' — '+(g.known?g.used+' / '+g.limit+' '+unit:'غير مقاس بالكامل'+(Number.isSafeInteger(upper)&&upper>=0?' • الحد الأعلى المحافظ: '+upper+' '+unit:'')+(Number.isSafeInteger(limit)&&limit>0?' / '+limit:''));section.append(line);
+              const track=document.createElement('div');track.className='h-2 rounded-full bg-slate-200 overflow-hidden mt-1';
+              if(g.known){const fill=document.createElement('div');fill.className='h-full rounded-full '+({green:'bg-emerald-600',amber:'bg-amber-500',red:'bg-rose-600'}[g.tone]);fill.style.width=g.fill+'%';track.append(fill);track.setAttribute('role','progressbar');track.setAttribute('aria-label',label+' '+p.id);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(g.fill));}else track.setAttribute('aria-hidden','true');section.append(track);
+            }
+            const meta=document.createElement('p');meta.className='text-xs mt-2 text-slate-600';meta.textContent='عمال نشطون: '+(n(p.activeWorkers)??'غير مقاس')+' • نجاح/فشل المفتاح الأساسي: '+(n(p.successCount)??'غير مقاس')+' / '+(n(p.failureCount)??'غير مقاس');section.append(meta);
+            const note=document.createElement('p');note.className='text-xs text-slate-600 mt-1';note.textContent='قياسات محلية فقط؛ الاستهلاك التاريخي غير المنسوب يُحتسب تحفظيًا. TPM تقدير للحجز. لا تجمع الحصص.';section.append(note);root.append(section);
+          }
+        }
+      }
       add('الحصة الفعلية المتبقية لدى Google','غير متاحة من هذه اللوحة');
       add('طلبات مكتملة مقبولة اليوم (كل وظائف AI)',n(t.completed));add('ناجحة / فاشلة',n(t.success)!==null&&n(t.failed)!==null?t.success+' / '+t.failed:null);
       add('نتائج حصة/انتظار ضمن الطلبات المقبولة',n(t.quotaErrors));add('إصابات Cache السحابي',n(t.cacheHits));add('استدعاءات التوليد للطلبات المكتملة',n(t.generationCalls));
