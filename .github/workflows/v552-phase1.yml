@@ -1,0 +1,107 @@
+name: v55.2 isolated Smart Excel phase 1
+on:
+  push:
+    branches: [feature/v55.2-gemini-first-intelligence]
+    paths-ignore:
+      - 'docs/**'
+permissions:
+  contents: read
+concurrency:
+  group: v552-phase1-
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Existing mocked regression gates
+        run: |
+          set -euo pipefail
+          node tests/turbocore-cloud-v55.cjs
+          node tests/auto-update-v54.4.1.test.cjs
+          node tests/catalog-v54.9.test.cjs
+          node tests/reliability-v54.9.3.cjs
+          node tests/gemini-reliability-v54.9.3.cjs
+          node tests/ai-client-v54.7.test.cjs
+          node tests/report-import-v54.4.test.cjs
+          node tests/adaptive-pdf-v54.5.test.cjs
+          node tests/layout-v54.6.test.cjs
+          node tests/ai-transport-v54.7.test.cjs
+          node tests/ai-admission-wait-v54.7.test.cjs
+      - name: Install existing pinned XLSX implementation
+        run: npm install --no-save --package-lock=false --ignore-scripts xlsx-js-style@1.2.0
+      - name: Execute real workbook round-trip and malformed-file tests
+        run: node tests/smart-excel-v55.2.cjs
+      - name: Inspect generated OOXML independently
+        run: |
+          python3 - <<'PY'
+          import zipfile, xml.etree.ElementTree as ET
+          n={'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+          for filename, filled in [('template-empty.xlsx', False), ('template-filled.xlsx', True)]:
+              with zipfile.ZipFile('v552-excel-acceptance/'+filename) as z:
+                  assert z.testzip() is None
+                  workbook=ET.fromstring(z.read('xl/workbook.xml'))
+                  assert len(workbook.findall('s:sheets/s:sheet',n))==2
+                  sheet=ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
+                  cells={c.attrib['r']:c for c in sheet.findall('.//s:c',n)}
+                  for r in range(4,93):
+                      assert 'E'+str(r) in cells
+                      c=cells.get('D'+str(r))
+                      v=None if c is None else c.find('s:v',n)
+                      if filled:
+                          assert v is not None and float(v.text)==10000+(r-4)*101+0.25
+                      else:
+                          assert v is None or v.text in (None,'')
+                  assert not sheet.findall('.//s:f',n)
+          print('Independent ZIP/XML validation: PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v552-smart-excel-core
+          path: v552-excel-acceptance/
+          if-no-files-found: warn
+          retention-days: 7
+  browser:
+    needs: regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build verified local hosting assets (no deploy)
+        run: bash prepare-hosting.sh
+      - name: Install pinned browser and export dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 xlsx-js-style@1.2.0 chart.js@4.4.4
+          npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Real district download and import in eight directorates
+        run: node tests/smart-excel-browser-v55.2.cjs
+      - name: Existing worker, catalog, CSS and export regression
+        run: |
+          node tests/turbocore-worker-browser-v55.cjs
+          node tests/catalog-output-contract-v54.9.1.cjs
+          node tests/directorate-price-register.cjs
+          node tests/hosting-css-order-v54.8.test.cjs
+          node tests/directorate-price-register-browser.cjs
+      - name: Preserve browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v552-smart-excel-browser
+          path: |
+            v552-excel-acceptance/
+            price-register-acceptance/
+          if-no-files-found: warn
+          retention-days: 7
