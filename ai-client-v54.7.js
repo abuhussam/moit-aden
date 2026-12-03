@@ -191,3 +191,212 @@ function mergeGasPages(pages){
 
 root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage});
 })(typeof globalThis!=='undefined'?globalThis:window);
+
+
+/* MOIT v54.9.4 — independent source-linked document candidates, LAB shadow.
+ * No network, no Sheets, no automatic approval, no document persistence. */
+(function(root){
+'use strict';
+const norm=v=>String(v??'').normalize('NFKC').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g,'').replace(/[أإآ]/g,'ا').replace(/\s+/g,' ').trim();
+const parseNumber=(v,{zero=false,integer=true}={})=>{
+ if(typeof v!=='string'&&typeof v!=='number')return null;
+ let s=norm(v).replace(/٫/g,'.').replace(/[٬،]/g,',');
+ if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');
+ if(!/^\d+(\.\d+)?$/.test(s))return null;
+ const n=Number(s);
+ return Number.isFinite(n)&&n<=Number.MAX_SAFE_INTEGER&&(zero?n>=0:n>0)&&(!integer||Number.isSafeInteger(n))?n:null;
+};
+const unit=v=>{let s=norm(v).replace(/٫/g,'.').replace(/\s/g,'');if(s==='لترونصف')return '1.5L';if(/^(حبة|حبه|1حبة|1حبه)$/.test(s))return '1piece';
+ const m=/^(\d+(?:\.\d+)?)(كجم|كيلوجرام|كيلوغرام|كيلو|ك|kg|جرام|جم|غرام|غ|g|لتر|[Ll])$/.exec(s);
+ if(!m)return null;const n=Number(m[1]);if(!Number.isFinite(n)||n<=0)return null;
+ return String(n*(/^(كجم|كيلوجرام|كيلوغرام|كيلو|ك|kg)$/.test(m[2])?1000:1))+(/^(لتر|[Ll])$/.test(m[2])?'L':'g');
+};
+const catalogUnit=c=>c.unit||(/^p\d+$/.test(c.id)?'حبة':'1 كجم');
+const labels=c=>{const n=norm(c.name),prefix=/^o\d+$/.test(c.id)?'زيت':/^r\d+$/.test(c.id)?'ارز':/^s\d+$/.test(c.id)?'سكر':/^m\d+$/.test(c.id)?'حليب':'';return c.id==='f1'?[n,'بر مطحون استرالي']:/^p\d+$/.test(c.id)?[n,'دجاج حي '+n,'دجاج '+n]:prefix?[n,prefix+' '+n]:[n];};
+const aliases={name:['الصنف','اسم الصنف','السلعة','اسم السلعة','البيان'],unit:['الوحدة','الوزن','العبوة','الحجم'],cat:['القسم','المجموعة'],current:['السعر الحالي','الحالي','سعر اليوم'],previous:['السعر السابق','السابق'],serial:['م','التسلسل','رقم'],currency:['العملة','نوع العملة'],sell:['بيع','سعر البيع'],buy:['شراء','سعر الشراء'],agent:['اسم الوكيل','اسم المسوق','اسم الوكيل / المسوق','اسم الوكيل/المسوق'],qty:['الكمية','عدد الاسطوانات','عدد الاسطوانات المصروفة'],loc:['العنوان','المربع','المنطقة'],phone:['رقم الجوال','الجوال','الهاتف'],status:['الحالة'],notes:['ملاحظات','الملاحظات']};
+const header=s=>Object.keys(aliases).find(k=>aliases[k].includes(norm(s)))||null;
+const DIRS=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
+const iso=v=>{const s=norm(v);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s?s:null;};
+const sectionFields={'عدد الزيارات':'visits','المنشات المشمولة بالنزول':'firmsCovered','عدد المنشات المشمولة':'firmsCovered','عدد المنشات المخالفة':'violatingFirms','اجمالي المخالفات':'reportedViolations','اجمالي الاجراءات':'reportedActions','مقدمة النزول الميداني':'visitIntro','المناطق المستهدفة':'visitAreas','الانشطة المنفذة':'visitActivities','الملاحظات':'notes','حالة توفر السلع':'supplyStatus'};
+const textFields=new Set(['visitIntro','visitAreas','visitActivities','notes','supplyStatus']);
+const validPage=p=>p&&p.fromPdf===true&&typeof p.fileHash==='string'&&/^[a-f0-9]{64}$/.test(p.fileHash)&&Number.isSafeInteger(p.pageNum)&&p.pageNum>0&&p.pageNum<=30&&Array.isArray(p.textRows)&&p.textRows.length<=800;
+function extractPage(page,catalog,scope){
+ const out={version:'v54.9.4-shadow1',state:'NEEDS_REVIEW',candidates:[],issues:[],meta:{directorate:null,date:null,station:null},rowCount:0,tableCount:0,visualUnverified:true,bulkAllowed:false};
+ if(!validPage(page)){out.state='UNREADABLE';out.issues.push({code:'DOCUMENT_UNREADABLE',row:null});return out;}
+ if(!Array.isArray(catalog)||catalog.length>500||new Set(catalog.map(c=>c.id)).size!==catalog.length){out.state='CONFLICT';out.issues.push({code:'CATALOG_INVALID',row:null});return out;}
+ const issue=(code,row)=>out.issues.push({code,row});
+ const add=(kind,key,value,rawName,rawUnit,row,col,cells)=>out.candidates.push({kind,key,value,rawName,rawUnit,rawValue:cells[col].s,source:{documentHash:page.fileHash,page:page.pageNum,row,column:col,x:cells[col].x},verificationState:value===null?'D':'B',reviewRequired:true});
+ let cols=null,kind=null,gasStart=-1,gasSum=0,gasUnknown=false,gasCount=0,gasTotalSeen=false;
+ const finishGas=row=>{if(kind==='gas'&&gasCount&&!gasTotalSeen)issue('GAS_TOTAL_MISSING',row);};
+ const meta=(k,v,row)=>{if(!v||out.meta[k]&&out.meta[k]!==v)issue('DOCUMENT_SCOPE_CONFLICT',row);else out.meta[k]=v;};
+ for(let i=0;i<page.textRows.length;i++){
+  const row=page.textRows[i],ri=i+1;
+  if(!Array.isArray(row)||row.length>24||row.some(c=>!c||typeof c.s!=='string'||c.s.length>1000||!Number.isFinite(c.x))){issue('PDF_GEOMETRY_INVALID',ri);continue;}
+  if(!row.length)continue;out.rowCount++;
+  const hs=row.map(c=>({x:c.x,k:header(c.s)})),keys=hs.map(c=>c.k);
+  const next=keys.includes('name')&&keys.includes('unit')&&keys.includes('current')?'price':keys.includes('currency')&&keys.includes('sell')&&keys.includes('buy')?'fx':keys.includes('agent')&&keys.includes('qty')?'gas':null;
+  if(next){
+   if(hs.some(c=>!c.k)||new Set(keys).size!==keys.length||hs.some((c,j)=>hs.some((d,k)=>j!==k&&Math.abs(c.x-d.x)<12))){finishGas(ri);cols=null;kind=null;issue('AMBIGUOUS_HEADER',ri);continue;}
+   // Repeated headers retain the previous gas group only for exactly the same geometry.
+   if(next==='gas'&&kind==='gas'&&!gasTotalSeen&&cols&&JSON.stringify(cols)===JSON.stringify(hs))continue;
+   finishGas(ri);cols=hs;kind=next;out.tableCount++;gasStart=out.candidates.length;gasSum=0;gasUnknown=false;gasCount=0;gasTotalSeen=false;continue;
+  }
+  const line=norm(row.map(c=>c.s).join(' '));
+  if(row.length===1){
+   const d=/^مديرية\s*[:：]\s*(.+)$/.exec(line);if(d){meta('directorate',DIRS.find(x=>norm(x)===d[1])||null,ri);continue;}
+   const date=/^التاريخ\s*[:：]\s*(.+)$/.exec(line);if(date){meta('date',iso(date[1]),ri);continue;}
+   const st=/^(?:محطة|منشاة)\s*[:：]?\s*(.+)$/.exec(line);if(st){meta('station',st[1],ri);continue;}
+   if(/^(الجمهورية اليمنية|وزارة الصناعة والتجارة|الشركة اليمنية للغاز|جدول اسعار السلع|جدول اسعار الصرف|كشف توزيع الغاز|كشف صرف الغاز|قائمة الاسعار|تقرير ميداني)$/.test(line))continue;
+  }
+  if(row.length===2){
+   const field=row.find(c=>Object.hasOwn(sectionFields,norm(c.s)));
+   if(field){finishGas(ri);cols=null;kind=null;const k=sectionFields[norm(field.s)],v=row.find(c=>c!==field),value=textFields.has(k)?v.s.trim()||null:parseNumber(v.s,{zero:true});add('report',k,value,field.s,'',ri,'value',{value:v});if(value===null)issue('FIELD_UNREADABLE',ri);continue;}
+  }
+  if(!cols){issue('UNCLASSIFIED_ROW',ri);continue;}
+  if(kind==='gas'&&row.length===2&&row.some(c=>/^(الاجمالي|المجموع)$/.test(norm(c.s)))){
+   const cell=row.find(c=>!/^(الاجمالي|المجموع)$/.test(norm(c.s))),qtyCol=cols.find(c=>c.k==='qty');
+   const n=parseNumber(cell.s,{zero:true});
+   if(gasTotalSeen||!gasCount||!qtyCol||Math.abs(cell.x-qtyCol.x)>Math.min(40,Math.min(...cols.filter(c=>c!==qtyCol).map(c=>Math.abs(c.x-qtyCol.x)))*.24)||n===null||gasUnknown||gasSum!==n){issue('GAS_TOTAL_CONFLICT',ri);for(const c of out.candidates.slice(gasStart))if(c.kind==='gas')c.verificationState='C';}
+   gasTotalSeen=true;continue;
+  }
+  if(kind==='gas'&&gasTotalSeen){issue('ROW_AFTER_GAS_TOTAL',ri);continue;}
+  const cells=Object.create(null);let bad=false;
+  for(const c of row){
+   const ds=cols.map(h=>Math.abs(h.x-c.x)),min=Math.min(...ds),j=ds.indexOf(min),gap=Math.min(...cols.filter((_,k)=>k!==j).map(h=>Math.abs(h.x-cols[j].x)));
+   if(min>Math.min(40,gap*.24)||ds.filter(n=>n===min).length!==1||Object.hasOwn(cells,cols[j].k)){bad=true;break;}
+   cells[cols[j].k]=c;
+  }
+  if(bad||cells.serial&&parseNumber(cells.serial.s,{zero:true})===null){issue('ROW_GEOMETRY_CONFLICT',ri);if(kind==='gas')gasUnknown=true;continue;}
+  if(kind==='price'){
+   if(!cells.name||!cells.unit||!cells.current){issue('PRICE_ROW_INCOMPLETE',ri);continue;}
+   const u=unit(cells.unit.s),matches=catalog.filter(c=>u&&unit(catalogUnit(c))===u&&labels(c).includes(norm(cells.name.s))&&(!cells.cat||norm(c.cat)===norm(cells.cat.s)));
+   if(matches.length!==1){issue('CATALOG_IDENTITY_CONFLICT',ri);continue;}
+   const value=parseNumber(cells.current.s);add('price','price:'+matches[0].id,value,cells.name.s,cells.unit.s,ri,'current',cells);if(value===null)issue('PRICE_UNREADABLE',ri);
+  }else if(kind==='fx'){
+   const n=norm(cells.currency?.s),prefix=/^(دولار|الدولار|دولار امريكي|الدولار الامريكي)$/.test(n)?'usd':/^(سعودي|ريال سعودي|الريال السعودي)$/.test(n)?'sar':null;
+   if(!prefix||!cells.sell||!cells.buy){issue('FX_ROW_INCOMPLETE',ri);continue;}
+   for(const [col,suffix] of [['sell','Sell'],['buy','Buy']]){const value=parseNumber(cells[col].s,{integer:false});add('fx','fx:'+prefix+suffix,value,cells.currency.s,'',ri,col,cells);if(value===null)issue('FX_UNREADABLE',ri);}
+  }else if(kind==='gas'){
+   if(!cells.agent||!cells.qty||!cells.agent.s.trim()){issue('GAS_ROW_INCOMPLETE',ri);gasUnknown=true;continue;}
+   const value=parseNumber(cells.qty.s,{zero:true});add('gas','gas:'+page.pageNum+':'+ri,value,cells.agent.s,'أسطوانة',ri,'qty',cells);
+   const c=out.candidates[out.candidates.length-1];c.agentOriginal=cells.agent.s;c.station=out.meta.station;c.status=cells.status?.s??null;gasCount++;
+   if(value===null||!Number.isSafeInteger(gasSum+value)){gasUnknown=true;issue('GAS_QTY_UNREADABLE',ri);}else gasSum+=value;
+  }
+ }
+ finishGas(page.textRows.length);
+ if(!out.candidates.length)issue('NO_VERIFIABLE_CANDIDATES',null);
+ const mismatch=out.meta.directorate&&norm(out.meta.directorate)!==norm(scope?.dir)||out.meta.date&&out.meta.date!==scope?.date;
+ if(mismatch)issue('DOCUMENT_SCOPE_MISMATCH',null);
+ if(!out.meta.directorate||!out.meta.date)issue('DOCUMENT_SCOPE_UNVERIFIED',null);
+ const blocking=out.issues.some(i=>/SCOPE_(CONFLICT|MISMATCH)|GEOMETRY_CONFLICT|GEOMETRY_INVALID|AMBIGUOUS_HEADER/.test(i.code));
+ const seen=new Map();for(const c of out.candidates){const old=seen.get(c.key);if(old){old.verificationState='C';c.verificationState='C';issue('DUPLICATE_FIELD',c.source.row);}else seen.set(c.key,c);if(blocking)c.verificationState='C';}
+ out.state=blocking?'CONFLICT':out.candidates.length?'NEEDS_REVIEW':'UNREADABLE';
+ return out;
+}
+// Re-read source rows; a model's confidence, source claim or bounding box is not proof.
+function verifyCandidates(page,catalog,scope,proposals){
+ const extracted=extractPage(page,catalog,scope),source=new Map(extracted.candidates.map(c=>[c.source.row+'|'+c.source.column,c]));
+ if(!Array.isArray(proposals)||proposals.length>1000)return {state:'CONFLICT',rows:[],issues:[{code:'PROPOSAL_SCHEMA'}]};
+ const rows=proposals.map(p=>{
+  const s=p?.source&&source.get(p.source.row+'|'+p.source.column);
+  const matches=s&&p.source.documentHash===s.source.documentHash&&p.source.page===s.source.page&&p.key===s.key&&p.value===s.value&&p.rawName===s.rawName&&p.rawUnit===s.rawUnit&&p.rawValue===s.rawValue;
+  return {proposal:p,source:matches?s:null,state:!matches?'C':s.verificationState,bulkAllowed:false,reason:!matches?'OCR_SOURCE_UNVERIFIED':'VISUAL_AND_TEMPLATE_CERTIFICATION_REQUIRED'};
+ });
+ return {state:rows.some(r=>r.state==='C')?'CONFLICT':'NEEDS_REVIEW',rows,issues:extracted.issues};
+}
+function route(page,extracted,publicApproval=false){
+ if(extracted?.candidates?.length&&extracted.state!=='CONFLICT'&&extracted.issues.every(x=>x.code==='DOCUMENT_SCOPE_UNVERIFIED'))return 'LOCAL_REVIEW';
+ // Only an explicit external verified approval permits considering cloud; no dispatch here.
+ return publicApproval===true?'CLOUD_ELIGIBILITY_REVIEW':'MANUAL_REVIEW';
+}
+
+// Convert native PDF.js items using their font-dependent baselines. Uncertain fragment
+// boundaries remain separate cells and cannot become verified values.
+function nativeRows(items,viewport){
+ if(!Array.isArray(items)||items.length>10000||!viewport||!Array.isArray(viewport.transform)||viewport.transform.length!==6)throw Error('PDF_GEOMETRY_INVALID');
+ const v=viewport.transform,rows=[],cells=[];
+ if(!v.every(Number.isFinite))throw Error('PDF_GEOMETRY_INVALID');
+ for(const item of items){
+  const s=typeof item?.str==='string'?item.str.trim():'';if(!s)continue;
+  const t=item.transform;if(s.length>1000||!Array.isArray(t)||t.length!==6||!t.every(Number.isFinite))throw Error('PDF_GEOMETRY_INVALID');
+  const x=v[0]*t[4]+v[2]*t[5]+v[4],y=v[1]*t[4]+v[3]*t[5]+v[5],dx=v[0]*t[0]+v[2]*t[1],dy=v[1]*t[0]+v[3]*t[1];
+  if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(dx)<.001||Math.abs(dy)>Math.abs(dx)*.1)throw Error('PDF_TEXT_ORIENTATION_UNVERIFIED');
+  const font=Math.max(1,Math.min(100,Math.abs(item.height)||Math.hypot(t[2],t[3])||Math.abs(dx)));
+  cells.push({s,x,y,font});
+ }
+ cells.sort((a,b)=>a.y-b.y||b.x-a.x);
+ for(const c of cells){const r=rows[rows.length-1],tol=r?Math.max(1,Math.min(6,Math.min(r.font,c.font)*.22)):0;
+  if(r&&Math.abs(c.y-r.y)<=tol)r.cells.push(c);else rows.push({y:c.y,font:c.font,cells:[c]});
+  if(rows.length>800)throw Error('PDF_ROW_LIMIT');
+ }
+ return rows.map(r=>r.cells.sort((a,b)=>b.x-a.x).map(c=>({x:c.x,s:c.s})));
+}
+// Manifest explicitly accounts for every requested page, including duplicate and unreadable pages.
+function analyzeDocument(pages,catalog,scope){
+ if(!Array.isArray(pages)||!pages.length||pages.length>30)return {state:'UNREADABLE',pages:[],bulkAllowed:false,issues:[{code:'DOCUMENT_PAGE_LIMIT'}]};
+ const seen=new Set(),results=[];
+ for(const p of pages){const k=p?.fileHash&&Number.isSafeInteger(p.pageNum)?p.fileHash+':'+p.pageNum:null;
+  if(k&&seen.has(k)){results.push({page:p.pageNum,state:'DUPLICATE',candidates:[],issues:[{code:'DUPLICATE_PAGE'}],bulkAllowed:false});continue;}
+  if(k)seen.add(k);
+  const v=extractPage(p,catalog,scope);results.push({...v,page:p?.pageNum??null});
+ }
+ const mismatch=results.some(p=>p.issues.some(i=>/DOCUMENT_SCOPE_(CONFLICT|MISMATCH)/.test(i.code)));
+ if(mismatch)for(const p of results)for(const c of p.candidates)c.verificationState='C';
+ return {state:mismatch?'CONFLICT':'NEEDS_REVIEW',pages:results,bulkAllowed:false,issues:mismatch?[{code:'DOCUMENT_SCOPE_MISMATCH'}]:[],pageCount:pages.length,candidateCount:results.reduce((a,p)=>a+p.candidates.length,0)};
+}
+root.MoitVerified5494=Object.freeze({extractPage,verifyCandidates,route,parseNumber,unit,catalogUnit,nativeRows,analyzeDocument});
+
+// Separate, local-only preview attached to the existing field-report importer on explicit
+// LAB opt-in. Never intercepts the existing run/apply controls. No upload or persistence.
+function installLabPreview(){
+ if(!root.document||!root.location||root.__MOIT_V5494_LAB__!==true||!['localhost','127.0.0.1','moit-aden-v54-lab.web.app'].includes(root.location.hostname))return;
+ const d=root.document,$=id=>d.getElementById(id),modal=$('dirFullReportModal'),file=$('dirFullReportFile'),run=$('dirFullReportRun');
+ if(!modal||!file||!run||$('moitV5494ShadowRun'))return;
+ const btn=d.createElement('button'),panel=d.createElement('section');
+ btn.id='moitV5494ShadowRun';btn.type='button';btn.className='rounded-lg border border-teal-700 text-teal-900 px-3 py-2 font-bold';btn.textContent='قراءة PDF محلية تجريبية — دون دمج';
+ panel.id='moitV5494ShadowPanel';panel.className='rounded-lg border p-2 text-xs space-y-1';panel.setAttribute('aria-live','polite');panel.hidden=true;
+ run.insertAdjacentElement('afterend',btn);btn.insertAdjacentElement('afterend',panel);
+ let generation=0,running=false;
+ const scopeNow=()=>({dir:$('directorateSelect')?.value||'',date:$('visitDateInput')?.value||''});
+ const clear=()=>{generation++;panel.replaceChildren();panel.hidden=true;};
+ for(const id of ['dirFullReportFile','directorateSelect','visitDateInput'])$(id)?.addEventListener('change',clear);
+ for(const id of ['dirFullReportClose','dirFullReportCancel','openDirFullReportBtn'])$(id)?.addEventListener('click',clear);
+ const line=t=>{const p=d.createElement('p');p.textContent=t;panel.append(p);};
+ btn.addEventListener('click',async()=>{
+  if(running)return;clear();const g=generation,scope=scopeNow(),files=Array.from(file.files||[]);
+  panel.hidden=false;const valid=()=>g===generation&&!modal.classList.contains('hidden')&&scope.dir===scopeNow().dir&&scope.date===scopeNow().date;
+  if(!scope.dir||!scope.date||!files.length||files.length>4||files.some(f=>f.size<=0||f.size>14*1024*1024)||files.reduce((a,f)=>a+f.size,0)>28*1024*1024){line('اختر مديرية وتاريخاً وملفات ضمن الحد المعتمد.');return;}
+  running=true;btn.disabled=true;line('تجهيز القراءة المحلية — لا إرسال إلى Gemini ولا تعديل للمسودة.');
+  try{
+   if(!root.pdfjsLib&&root.moitOptionalLoad)await root.moitOptionalLoad('pdfjs');
+   if(!valid())return;
+   if(!root.pdfjsLib||!root.crypto?.subtle||typeof root.getFull81PriceCatalog!=='function')throw Error('LOCAL_RESOURCES_UNAVAILABLE');
+   const catalog=root.getFull81PriceCatalog(),pages=[];
+   for(const f of files){
+    if(!valid())return;
+    if(f.type!=='application/pdf'&&!/\.pdf$/i.test(f.name)){pages.push({fromPdf:false,pageNum:1});continue;}
+    const bytes=await f.arrayBuffer(),hash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+    if(!valid())return;
+    const task=root.pdfjsLib.getDocument({data:bytes,disableAutoFetch:true,disableStream:true,isEvalSupported:false});
+    const pdf=await task.promise;
+    try{
+     if(!Number.isSafeInteger(pdf.numPages)||pdf.numPages<1||pages.length+pdf.numPages>30)throw Error('DOCUMENT_PAGE_LIMIT');
+     for(let n=1;n<=pdf.numPages;n++){
+      if(!valid())return;const page=await pdf.getPage(n);
+      try{const tc=await page.getTextContent(),rows=nativeRows(tc.items,page.getViewport({scale:1}));pages.push({fromPdf:true,fileHash:hash,pageNum:n,textRows:rows,rotated:!!page.rotate,hasRaster:null});}
+      catch(_){pages.push({fromPdf:true,fileHash:hash,pageNum:n,textRows:[],rotated:!!page.rotate,hasRaster:null});}
+      finally{page.cleanup?.();}
+      await new Promise(resolve=>setTimeout(resolve,0));
+     }
+    }finally{await pdf.destroy();}
+   }
+   if(!valid())return;const result=analyzeDocument(pages,catalog,scope);
+   panel.replaceChildren();line('تمت مراجعة '+(result.pageCount??0)+' صفحة محلياً؛ '+(result.candidateCount??0)+' مرشحاً. لا توجد نتائج معتمدة للدمج.');
+   for(const p of result.pages){line('الصفحة '+(p.page??'—')+' — '+p.state);for(const c of p.candidates)line([c.rawName,c.rawUnit,c.value===null?'غير مقروء':String(c.value),'صف '+c.source.row,'عمود '+c.source.column,'حالة '+c.verificationState].filter(Boolean).join(' • '));for(const i of p.issues)line('مراجعة: '+i.code+(i.row?' / صف '+i.row:''));}
+   for(const i of result.issues)line('مراجعة: '+i.code);
+  }catch(_){if(valid()){panel.replaceChildren();line('تعذر إتمام القراءة المحلية؛ تحقق من الموارد أو الملف. لم يُرسل المستند ولم تُدمج بيانات.');}}
+  finally{running=false;btn.disabled=false;}
+ });
+}
+if(root.document)root.document.addEventListener('DOMContentLoaded',installLabPreview,{once:true});
+})(typeof globalThis!=='undefined'?globalThis:window);

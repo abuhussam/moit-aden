@@ -1,0 +1,53 @@
+// MOIT_V5494_PHASE2_SCHEDULER — optional, LAB candidate; no automatic activation.
+function ai5494FairEnabled_(){return props_().getProperty('V5494_FAIR_SCHEDULER')==='YES';}
+// Two outstanding waiting tickets per scope leaves room for all nine sources (18/24).
+function ai5494ScopeQueueFull_(q,dir){return Object.values(q).filter(t=>t.dir===dir&&!t.cancelled).length>=2;}
+function ai5494Cost_(tokens){return Math.max(1,Math.min(16,Math.ceil(tokens/8192)));}
+function ai5494FairState_(st){
+ var dirs=DIRS.concat(['ADMIN']),f=st.fairService;
+ if(!dict_(f)||Object.keys(f).some(k=>!dirs.includes(k)||!Number.isSafeInteger(f[k])||f[k]<0||f[k]>1000000))f={};
+ st.fairService=f;return f;
+}
+function ai5494FairHead_(q,active,now,minute,limits,st){
+ var f=ai5494FairState_(st),used=minute.reduce((a,x)=>a+x[1],0),eligible=Object.keys(q).filter(id=>{
+  var t=q[id];return !t.cancelled&&t.until>now&&DIRS.concat(['ADMIN']).includes(t.dir)&&minute.filter(x=>x[2]===t.dir).length<limits.dirRpm&&Number.isSafeInteger(t.tokens)&&t.tokens>0&&used+t.tokens<=limits.tpm;
+ }).sort((a,b)=>q[a].since-q[b].since||a.localeCompare(b));
+ var heads=[],seen=new Set();eligible.forEach(id=>{if(!seen.has(q[id].dir)){seen.add(q[id].dir);heads.push(id);}});
+ if(!heads.length)return null;
+ var floor=Math.min(...heads.map(id=>active.filter(l=>l.dir===q[id].dir).length));
+ heads=heads.filter(id=>active.filter(l=>l.dir===q[id].dir).length===floor);
+ // New scopes start at the minimum service among currently competing scopes.
+ var known=heads.map(id=>f[q[id].dir]).filter(Number.isSafeInteger),base=known.length?Math.min(...known):0;
+ var newcomers=heads.filter(id=>!Number.isSafeInteger(f[q[id].dir]));
+ newcomers.forEach(id=>{f[q[id].dir]=base;});
+ var served=id=>f[q[id].dir];
+ // Aging bounds preference among the least-active eligible scopes.
+ var aged=heads.filter(id=>now-q[id].since>=15000);
+ if(aged.length)return aged[0];
+ // An unseen scope must get an initial opportunity; assigning it the incumbent's
+ // score only for comparison can otherwise starve it on repeated tie breaks.
+ if(newcomers.length)return newcomers[0];
+ return heads.sort((a,b)=>(served(a)+ai5494Cost_(q[a].tokens))-(served(b)+ai5494Cost_(q[b].tokens))||q[a].since-q[b].since||a.localeCompare(b))[0];
+}
+function ai5494ChargeService_(st,q,req){
+ var f=ai5494FairState_(st),dir=q[req].dir,known=Object.values(f);
+ if(known.some(n=>n>=999000)){var min=Math.min(...known);Object.keys(f).forEach(k=>{f[k]=Math.min(500000,f[k]-min);});}
+ var competing=Object.values(q).filter(t=>!t.cancelled&&t.dir!==dir&&Number.isSafeInteger(f[t.dir])).map(t=>f[t.dir]);
+ if(!Number.isSafeInteger(f[dir]))f[dir]=competing.length?Math.min(...competing):0;
+ f[dir]+=ai5494Cost_(q[req].tokens);
+}
+function ai5494Adaptive_(st,code,ms,now,limit,pressure){
+ var a=st.adaptive5494;
+ if(!dict_(a)||!Number.isFinite(a.ewma)||a.ewma<0||!Number.isSafeInteger(a.good)||a.good<0||!Number.isFinite(a.lastChange)||a.lastChange<0)a={ewma:0,good:0,lastChange:0,reason:'initial'};
+ var cap=Math.max(1,Math.min(9,limit)),before=Math.max(1,Math.min(cap,Number(st.parallel)||1));st.parallel=before;
+ if(code==='SUCCESS'){
+  if(Number.isFinite(ms)&&ms>=0){var old=a.ewma;a.ewma=Math.round(old?old*.8+ms*.2:ms);a.good=old&&ms>Math.max(old*2,old+20000)?0:Math.min(12,a.good+1);}
+  else a.good=0;
+  if(pressure&&a.good>=4&&now-a.lastChange>=60000&&st.parallel<cap){st.parallel++;a.good=0;a.lastChange=now;a.reason='stable_success_backlog';}
+ }else{
+  a.good=0;
+  if(code==='QUOTA_EXCEEDED'||code==='QUOTA_DAILY'){st.parallel=1;a.lastChange=now;a.reason='shared_quota';}
+  else if(code==='NETWORK_ERROR'||code==='GEMINI_HTTP_ERROR'||code==='AI_RESULT_UNKNOWN'){st.parallel=Math.max(1,Math.floor(before/2));a.lastChange=now;a.reason='provider_or_transport';}
+ }
+ st.adaptive5494=a;return st.parallel;
+}

@@ -1,20 +1,20 @@
-# Acceptance matrix — phase 1 checkpoint
-| Gate | Status | Scope |
+# v54.9.4 candidate acceptance matrix
+| Gate | Status | Evidence / remaining condition |
 |---|---|---|
-| G0 | BLOCKED | main verified; actual current private raw source and hash missing |
-| G1 | BLOCKED | helper/client/synthetic patch tests pass; full private VM and real GAS LAB not run |
-| G2 | NOT RUN | production data untouched; actual report integrity requires isolated LAB |
-| G3 | BLOCKED | verified administrative evidence required; provider billing not verified |
-| G4 | NOT RUN | fair scheduler phase 2 |
-| G5 | NOT RUN | PDF extraction benchmark phase 2/3 |
-| G6 | NOT RUN | Gemini vision benchmark |
-| G7 | NOT RUN | independent evidence verification |
-| G8 | NOT RUN | gas accuracy |
-| G9 | NOT RUN | catalog source accuracy |
-| G10 | NOT RUN | full report import |
-| G11 | BLOCKED | no production redactor; actual private security integration not run |
-| G12 | BLOCKED | local client uncertainty tests pass; durable recovery needs full LAB |
-| G13 | NOT RUN | browser gate to be executed by protected CI; actual Android pending |
-| G14 | NOT RUN | 72 previous client/Gemini assertions pass; full gate not yet complete |
-| G15 | NOT RUN | no live provider performance samples |
-| G16 | NO-GO | no production activation or merge |
+| G0 source | BLOCKED | Production main verified; current exact private Code.gs raw bytes unavailable |
+| G1 backend | PARTIAL | 38 extra mock checks; exact private source and GAS LAB pending |
+| G2 integrity | PARTIAL | Phase-1 regression passed; current isolated Sheets writes not executed |
+| G3 free policy | BLOCKED | Gates implemented; actual approved billing evidence missing |
+| G4 fairness | PARTIAL | 108 simulated admissions; actual concurrent GAS pending |
+| G5 local PDF | PARTIAL | Geometry fixtures and LAB preview; real template benchmark pending |
+| G6 Gemini vision | NOT RUN | No live provider permission / verified free quota |
+| G7 verification | BLOCKED | 0 approved A; 100-document / 3000-field gate required |
+| G8 gas | PARTIAL | Synthetic same-total swap and null checks; field benchmark pending |
+| G9 catalog | PARTIAL | 89 catalog synthetic checks, not field evidence |
+| G10 report import | PARTIAL | LAB candidate preview; no new merge and not all sections implemented |
+| G11 security | PARTIAL | Mock gates; privacy redaction, real backend tests pending |
+| G12 offline | PARTIAL | Previous regression passed; new durable page/cache recovery not certified |
+| G13 browsers | PENDING | New actual browser test included in CI, real Android pending |
+| G14 regression | PENDING | Phase-1 run passed; phase-2/3 commit requires its own full run |
+| G15 live performance | NOT RUN | no live timings or comparable field benchmark |
+| G16 production | NO-GO | No merge or production deployment |

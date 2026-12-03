@@ -8,7 +8,8 @@ if(!file){console.error('BLOCKED: pass the current private Code.gs');process.exi
 else run();
 function run(){
  const helpers=fs.readFileSync(path.join(__dirname,'../tools/v5494/phase1-helpers.gs.txt'),'utf8');
- const original=fs.readFileSync(file,'utf8'),candidate=applyBackendPhase1(original,helpers);
+ const original=fs.readFileSync(file,'utf8'),first=applyBackendPhase1(original,helpers),phase2=process.argv.includes('--phase2');
+ const candidate=phase2?require('../tools/v5494/patch-backend-phase2.cjs').applySchedulerPhase2(first.code,fs.readFileSync(path.join(__dirname,'../tools/v5494/phase2-scheduler.gs.txt'),'utf8')):first;
  let checks=0,mockCalls=0;
  const ok=(v,m)=>{assert.ok(v,m);checks++};
  function make(mode='success'){
@@ -39,6 +40,7 @@ function run(){
   new vm.Script(candidate.code+'\n;globalThis.__api={doPost,ai542KeyId_,ai542Limits_,ai547Policy_,ai5494PolicyDigest_,ai5494PublicHash_,ai542Read_,ai542Clean_,ai542Write_,authorizeAndTestGemini,preflightV5494ReadOnly,ai542AdminTestKeys_,SPREADSHEET_ID,EVIDENCE_FOLDER_ID};',{filename:'private-candidate.gs'}).runInContext(context,{timeout:10000});
   const a=context.__api;
   Object.assign(properties,{V54_RUNTIME_MODE:'PRODUCTION',MOIT_SPREADSHEET_ID:a.SPREADSHEET_ID,MOIT_EVIDENCE_FOLDER_ID:a.EVIDENCE_FOLDER_ID,V547_AI_ENABLED:'YES',V542_AI_LIMITS_VERIFIED:'YES',V542_AI_RPM:'6',V542_AI_RPD:'100',V542_AI_TPM:'100000',V542_AI_MAX_WORKERS:'3',GEMINI_API_KEYS:key});
+  if(phase2)properties.V5494_FAIR_SCHEDULER='YES';
   properties.V547_AI_POLICY=JSON.stringify({freeOnly:true,expiresAt:now+3600000,approvedKeyRefs:[a.ai542KeyId_(key)],authorizedWorkerLimit:3,model:'gemini-fixture-flash'});
   properties.V5494_FREE_APPROVAL=JSON.stringify({freeTier:true,billingDisabled:true,evidenceRef:'fixture-approval',verifiedAt:now-1000,expiresAt:now+1200000,policyDigest:a.ai5494PolicyDigest_(a.ai547Policy_(),a.ai542Limits_())});
   const payload=(over={})=>({action:'gemini_brief',fastJson:true,prompt:'public synthetic fixture',sessionToken:session,aiRequestId:'AI-'+now+'-fixture-'+String(++seq).padStart(6,'0'),aiJobId:'fixture-job',aiPageId:'p1',aiDeadlineAt:now+65000,aiDataClass:'PUBLIC_REDACTED',aiPrivacyConfirmed:true,...over});
@@ -76,5 +78,5 @@ function run(){
  res=f.post({action:'ai_cancel_v547',aiRequestId:d.aiRequestId,sessionToken:f.session});ok(res.state==='CANCELLED','queued cancellation');ok(f.post(d).code==='AI_CANCELLED'&&f.fetches()===0,'cancelled ticket not dispatched');
  f=make();const before=JSON.stringify(f.properties);const diag=f.a.authorizeAndTestGemini();ok(diag.readOnly&&diag.readyForCloud===false&&f.fetches()===0,'manual diagnostic no provider');ok(JSON.stringify(f.properties)===before,'no diagnostic writes');ok(!JSON.stringify(diag).includes(f.key)&&!f.logs.join('').includes(f.key),'no key disclosure');
  ok(f.a.ai542AdminTestKeys_([f.key]).discoveryCalls===0&&f.fetches()===0,'admin external test disabled by default');
- console.log(JSON.stringify({checks,mockProviderCalls:mockCalls,realProviderCalls:0,protectedNonAi:candidate.protectedNonAi,scope:'actual private Code.gs in Node VM; mocked services; not real Apps Script or Sheets'}));
+ console.log(JSON.stringify({checks,mockProviderCalls:mockCalls,realProviderCalls:0,protectedNonAi:candidate.protectedNonAi,phase2,scope:'supplied private Code.gs in Node VM; mocked services; not real Apps Script or Sheets'}));
 }

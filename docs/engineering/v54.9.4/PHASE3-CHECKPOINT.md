@@ -1,0 +1,7 @@
+# Phase 3 — verification infrastructure and regression candidate; NO-GO
+
+Added offline frozen-set scoring gate, explicit sample minimum 100 distinct documents and 3000 numeric truth fields, per-template accuracy/coverage/verified precision, duplicate hash/fields, page accounting and wrong-A checks. It refuses to certify by abstaining or accepting fabricated sources. PASS_DATASET_SCORE_ONLY never certifies deployment or verifies provenance itself. 13 additional V8 assertions passed, including document manifest and orientation checks. Fixed invalid-page state to UNREADABLE rather than NEEDS_REVIEW. No genuine acceptance corpus or live timing data were supplied in a usable verified form. All new source candidates deliberately grade B/C/D only; zero A is a safety restriction, not evidence of extraction accuracy.
+
+New browser test executes generated two-page PDF in actual Chromium/Firefox via local pinned PDF.js and checks no external POST, no automatic apply, and explicit LAB opt-in; synthetic Arabic geometry is a separate test. Added to existing protected workflow. Full regression for this commit must be confirmed from its own actual run. Phase-1 successful CI is not phase-2/3 CI.
+
+G0/G1/G3/G4/G5-G12/G13-G16 remain BLOCKED/NOT RUN or partial where indicated in matrix. No merge, deployment, Google changes or live provider calls authorized by this checkpoint. Production stays v54.9.3. No claims of 99.5% field accuracy, 30% speed gain, or approved three-worker live capacity.
