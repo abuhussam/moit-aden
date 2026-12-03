@@ -21,6 +21,7 @@ jobs:
       - name: Existing and new mocked acceptance gates
         run: |
           set -euo pipefail
+          node tests/turbocore-cloud-v55.cjs
           node tests/auto-update-v54.4.1.test.cjs
           node tests/catalog-v54.9.test.cjs
           node tests/reliability-v54.9.3.cjs
