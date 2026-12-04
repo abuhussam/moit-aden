@@ -156,6 +156,47 @@ const server=http.createServer((req,res)=>{if(!Object.hasOwn(assets,req.url)){re
      return r.meta.directorate==='صيرة (كريتر)'&&r.meta.date==='2026-12-04'&&r.fields[0].value===0&&r.logs[0].firm==='منشأة اختبار'&&r.seizures[0].qty===2&&r.seizures[0].date==='2026-12-04'&&bad===3;
    });
 
+   await check(p,'local gateway rejects insecure origin before any transport',async()=>{
+     try{MoitAi547.createLocalGateway56({getSession:()=> 'fixture',current:()=>true});return false;}catch(e){return e.code==='LOCAL_GATEWAY_HTTPS_REQUIRED';}
+   });
+   // Test the exact adapter in an isolated HTTPS-origin realm with intercepted transport.
+   const secure=await ctx.newPage();
+   try{
+     await secure.route('https://gateway-fixture.invalid/**',route=>{
+       const u=new URL(route.request().url());
+       if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:assets['/']});
+       if(u.pathname==='/ai-client-v54.7.js'||u.pathname==='/moit-task-journal-v56.js')return route.fulfill({contentType:'application/javascript',body:assets[u.pathname]});
+       return route.abort();
+     });
+     await secure.goto('https://gateway-fixture.invalid/');
+     await check(secure,'local gateway wire: scope derived on server, verified bytes, status-only recovery',async()=>{
+       const contract='moit-hybrid-gateway-v1',model='PaddleOCR-VL-1.8',calls=[];
+       const blob=new Blob(['fixture-page'],{type:'image/png'}),sourceHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
+       const i={scope:'ADMIN',kind:'PUBLIC_GAS',jobId:'j',pageId:'p',requestId:'LOCAL-test',sourceHash};
+       const original=window.fetch;let active=true,mode='ok';
+       window.fetch=async(url,opt)=>{
+         const data=JSON.parse(opt.body);calls.push({url,opt,data});if(mode==='lost')throw Error('network');
+         const action=url.split('/').pop(),reply=action==='capability'?{contract,model,scope:'ADMIN',ready:true}:{contract,model,...i,state:'pending'};
+         if(mode==='foreign')reply.scope='البريقة';
+         const r=new Response(JSON.stringify(reply),{headers:{'Content-Type':'application/json'}});
+         Object.defineProperty(r,'url',{value:url});return r;
+       };
+       try{
+         const g=MoitAi547.createLocalGateway56({getSession:()=> 'fixture-session',current:()=>active});
+         if(!(await g.capability(i)).ready)return false;
+         if((await g.submit({...i,blob})).state!=='pending'||(await g.status(i)).state!=='pending')return false;
+         if(calls.length!==3||Object.keys(calls[0].data).join()!=='kind'||calls[1].data.image!==btoa('fixture-page')||'image' in calls[2].data||calls.some(x=>x.opt.credentials!=='omit'||x.opt.redirect!=='error'||x.opt.headers.Authorization!=='Bearer fixture-session'))return false;
+         let rejects=0;
+         try{await g.submit({...i,blob:new Blob(['changed'],{type:'image/png'})});}catch(e){if(e.code==='LOCAL_GATEWAY_SOURCE')rejects++;}
+         if(calls.length!==3)return false;
+         mode='lost';try{await g.submit({...i,blob});}catch(e){if(e.executionUnknown===true)rejects++;}
+         if(calls.length!==4)return false;
+         mode='foreign';try{await g.status(i);}catch(e){if(e.code==='LOCAL_GATEWAY_BINDING')rejects++;}
+         active=false;try{await g.status(i);}catch(e){if(e.code==='AUTH_REQUIRED')rejects++;}
+         return rejects===4&&calls.length===5;
+       }finally{window.fetch=original;}
+     });
+   }finally{await secure.close();}
    console.log(JSON.stringify({browser:name,passed:checks.length,checks,fixtureOnly:true,realBrowser:true,realProviderCalls:0,productionWrites:0}));
   }finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});}
  }}finally{server.close();}

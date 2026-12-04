@@ -566,6 +566,56 @@ const MoitDocumentTurboRouter=(()=>{
 
 // v56 hybrid pilot. Only an authenticated gateway can supply qualification and
 // readiness. No default endpoint, provider key, or production route is enabled.
+// Opt-in client for the server-side v56 gateway. Mount only on an approved
+// same-origin HTTPS host. No device token, storage, redirects, or automatic retries.
+function createLocalGateway56({getSession,current,timeoutMs=15000}={}){
+  if(typeof getSession!=='function'||typeof current!=='function'||!Number.isFinite(timeoutMs)||timeoutMs<1000||timeoutMs>60000)throw error('LOCAL_GATEWAY_CONFIG');
+  const origin=root.location?.origin;
+  if(root.location?.protocol!=='https:'||!origin||typeof root.fetch!=='function')throw error('LOCAL_GATEWAY_HTTPS_REQUIRED');
+  const contract='moit-hybrid-gateway-v1',model='PaddleOCR-VL-1.8';
+  const kinds=['PUBLIC_PRICES','PUBLIC_GAS','PUBLIC_REPORT'];
+  const scopes=['ADMIN','صيرة (كريتر)','خور مكسر','المعلا','التواهي','المنصورة','الشيخ عثمان','دار سعد','البريقة'];
+  const keys=['scope','kind','jobId','pageId','requestId','sourceHash'];
+  const guard=()=>{if(!current())throw error('AUTH_REQUIRED');};
+  const id=x=>{
+    if(!x||!scopes.includes(x.scope)||!kinds.includes(x.kind)||!['jobId','pageId','requestId'].every(k=>typeof x[k]==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x[k]))||!x.requestId.startsWith('LOCAL-')||typeof x.sourceHash!=='string'||!(/^[a-f0-9]{64}$/.test(x.sourceHash)))throw error('LOCAL_GATEWAY_IDENTITY');
+    return Object.fromEntries(keys.map(k=>[k,x[k]]));
+  };
+  const bound=(r,i)=>r&&r.contract===contract&&r.model===model&&Object.keys(i).every(k=>r[k]===i[k]);
+  async function post(action,data){
+    guard();const session=await getSession();guard();
+    if(typeof session!=='string'||!(/^[!-~]{1,2048}$/.test(session)))throw error('AUTH_REQUIRED');
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+    const unknown=action==='submit';
+    try{
+      const r=await root.fetch(origin+'/v56/'+action,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session},body:JSON.stringify(data),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+      guard();
+      if(r.url!==origin+'/v56/'+action||r.redirected||!r.ok||!/^application\/json(?:\s*;|$)/i.test(r.headers.get('Content-Type')||''))throw error('LOCAL_GATEWAY_RESPONSE',null,unknown);
+      const max=action==='capability'?8192:4*1024*1024+16384;
+      const reader=r.body?.getReader();if(!reader)throw error('LOCAL_GATEWAY_RESPONSE',null,unknown);
+      let n=0,chunks=[];try{while(true){const item=await reader.read();if(item.done)break;n+=item.value.byteLength;if(n>max)throw error('LOCAL_GATEWAY_RESPONSE_LIMIT',null,unknown);chunks.push(item.value);}}finally{try{await reader.cancel();}catch(_){}}
+      const bytes=new Uint8Array(n);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.byteLength;}
+      const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));guard();
+      if(!value||typeof value!=='object'||Array.isArray(value)||value.contract!==contract)throw error('LOCAL_GATEWAY_CONTRACT',null,unknown);
+      return value;
+    }catch(e){guard();throw error(e?.code||'LOCAL_GATEWAY_UNCONFIRMED',null,unknown);}
+    finally{clearTimeout(timer);}
+  }
+  const outcome=(r,i,unknown)=>{if(!bound(r,i)||!['pending','running','complete','failed','unknown'].includes(r.state))throw error('LOCAL_GATEWAY_BINDING',null,unknown);return r;};
+  return Object.freeze({
+    async capability(x){guard();if(!x||!scopes.includes(x.scope)||!kinds.includes(x.kind))throw error('LOCAL_GATEWAY_IDENTITY');const r=await post('capability',{kind:x.kind});if(!bound(r,{scope:x.scope}))throw error('LOCAL_GATEWAY_BINDING');return r;},
+    async submit(x){
+      guard();const i=id(x),blob=x.blob;
+      if(!(blob instanceof Blob)||!['image/png','image/jpeg'].includes(blob.type)||blob.size<1||blob.size>16*1024*1024||!root.crypto?.subtle)throw error('LOCAL_GATEWAY_IMAGE');
+      const bytes=new Uint8Array(await blob.arrayBuffer()),hash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+      guard();if(hash!==i.sourceHash||bytes.byteLength!==blob.size)throw error('LOCAL_GATEWAY_SOURCE');
+      let binary='';for(let p=0;p<bytes.length;p+=8192)binary+=String.fromCharCode(...bytes.subarray(p,p+8192));
+      return outcome(await post('submit',{...i,image:btoa(binary)}),i,true);
+    },
+    async status(x){const i=id(x);return outcome(await post('status',i),i,false);}
+  });
+}
+
 function createHybrid56({journal,gemini,local,context,current,validateResult,clock=Date.now,uuid=()=>root.crypto.randomUUID()}){
   const kinds=['PUBLIC_PRICES','PUBLIC_GAS','PUBLIC_REPORT'];
   const quotaSources=['LOCAL_GLOBAL_DAILY','LOCAL_PROJECT_DAILY','HISTORY_HOLD','PROVIDER_OR_LEGACY_GLOBAL_DAILY','PROVIDER_PROJECT_DAILY'];
@@ -922,5 +972,5 @@ const PaddleDocument56=(()=>{
  return Object.freeze({pages,gas,prices,report,parse,number,verifyImport});
 })();
 
-root.MoitAi547=Object.freeze({PaddleDocument56,createHybrid56,MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,startPreparedDocument56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
+root.MoitAi547=Object.freeze({PaddleDocument56,createLocalGateway56,createHybrid56,MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,startPreparedDocument56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);
