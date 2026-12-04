@@ -6,7 +6,7 @@ const files=new Set(fs.readdirSync(dist));
 const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://localhost').pathname.slice(1);if(req.method!=='GET'||!files.has(n)){res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':n.endsWith('.html')?'text/html; charset=utf-8':n.endsWith('.js')?'application/javascript':n.endsWith('.json')?'application/json':'application/octet-stream'});res.end(fs.readFileSync(path.join(dist,n)));});
 const lib=fs.readFileSync(require.resolve('xlsx-js-style/dist/xlsx.bundle.js'));
 const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
-const makeBytes=w=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true});
+const makeBytes=(w,options={})=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true,...options});
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  const results=[];
@@ -21,6 +21,8 @@ const makeBytes=w=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true}
    // authenticating the fixture so their requests cannot overlap an Excel transaction.
    await page.waitForTimeout(2400);
    assert.deepEqual(posts,[],'startup without a session must not contact GAS');
+   // The new upload path must never use the legacy SheetJS parser, even for valid files.
+   await page.evaluate(()=>{window.XLSX.read=()=>{throw Error('LEGACY_XLSX_READER_FORBIDDEN')};});
    const seed=async dir=>page.evaluate(dir=>{
      const d=document.getElementById('directorateSelect');d.value=dir;document.getElementById('visitDateInput').value='2026-12-04';
      if(d.value!==dir)throw Error('FIXTURE_SCOPE');
@@ -49,7 +51,32 @@ const makeBytes=w=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true}
      assert.deepEqual(posts.slice(preExcelPosts),[],'no server POST during template or import ('+name+' / '+dir+')');
      await choose(filled);assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);
      if(j===dirs.length-1){
-       const wrong=XLSX.read(filled,{type:'buffer'});wrong.Sheets['_MOIT_META'].B2={t:'s',v:dirs[0]};await choose(makeBytes(wrong));const rejected=await get();assert.match(rejected.text,/مديرية أخرى/);assert.deepEqual(rejected.state.prices,actual.state.prices);await ctx.setOffline(false);
+       const stable=actual.state.prices,id=fixture.items[0].id;
+       const clone=()=>XLSX.read(filled,{type:'buffer'}),cell=w=>w.Sheets['أسعار السلع'];
+       const reject=async(w,pattern)=>{await choose(Buffer.isBuffer(w)?w:makeBytes(w));const q=await get();assert.match(q.text,pattern);assert.deepEqual(q.state.prices,stable);};
+       const wrong=clone();wrong.Sheets['_MOIT_META'].B2={t:'s',v:dirs[0]};await reject(wrong,/مديرية أخرى/);
+       const date=clone();date.Sheets['_MOIT_META'].B3={t:'s',v:'2026-12-03'};await reject(date,/تاريخ النموذج مختلف/);
+       const forged=clone();cell(forged).E4={t:'s',v:'forged-id'};await reject(forged,/معرف صنف مجهول/);
+       const dup=clone();for(const col of ['B','C','E'])cell(dup)[col+'5']={...cell(dup)[col+'4']};await reject(dup,/معرف صنف مجهول/);
+       const formula=clone();cell(formula).D4={t:'n',v:2,f:'1+1'};await reject(formula,/صيغ أو روابط أو محتوى غير مسموح/);
+       const malformed=clone();cell(malformed).D4={t:'s',v:'غير رقمي'};await reject(malformed,/لم يُستورد أي سعر/);
+       const decimals=clone();cell(decimals).D4={t:'s',v:'1.234567890123456789'};await reject(decimals,/لم يُستورد أي سعر/);
+       const sparse=clone();delete cell(sparse).D4;cell(sparse).D5={t:'n',v:0};await choose(makeBytes(sparse));assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
+       // Exercise sharedStrings XML used by spreadsheet applications.
+       await choose(makeBytes(clone(),{bookSST:true}));assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
+       // Damage an actual uncompressed entry without recomputing the ZIP CRC.
+       const crc=makeBytes(clone(),{compression:false});const pos=crc.indexOf(Buffer.from(String(stable[id])));assert.ok(pos>=0,'fixture price in uncompressed OOXML');crc[pos]=crc[pos]===57?56:57;
+       await reject(crc,/بيانات الملف تالفة/);
+       // The same document with a different valid price must require explicit conflict review.
+       const conflict=clone();cell(conflict).D4={t:'n',v:43210.25};await choose(makeBytes(conflict));assert.match((await get()).text,/يوجد 1 سعرًا/);assert.deepEqual((await get()).state.prices,stable);
+       await page.evaluate(dir=>moitClearDirSession(dir,moitDirSession(dir)),dir);
+       await page.locator('#v552PriceConfirm').click();assert.match((await get()).text,/جلسة مديرية صالحة/);assert.deepEqual((await get()).state.prices,stable);
+       await page.evaluate(dir=>moitRememberDirSession(dir,{status:'success',valid:true,sessionToken:'synthetic-reauth',directorate:dir,expiresAt:Date.now()+600000}),dir);
+       await choose(makeBytes(conflict));await page.evaluate(id=>{const el=document.querySelector('[data-price-id="'+id+'"]');el.value='54321.25';el.dispatchEvent(new Event('input',{bubbles:true}));},id);
+       await page.locator('#v552PriceConfirm').click();assert.match((await get()).text,/تغيرت الأسعار أثناء قراءة الملف/);assert.equal((await get()).state.prices[id],'54321.25');
+       assert.deepEqual(posts.slice(preExcelPosts),[],'all valid and invalid Excel operations remain local');
+       await ctx.setOffline(false);
+       console.log('PASS '+name+' secure OOXML shared strings, CRC, formulas, scope, conflicts, expired sessions and concurrent edits; legacy XLSX.read disabled');
      }
      results.push({browser:name,directorate:dir,prices:89,status:'PASS',offline:j===dirs.length-1});
    }
@@ -59,5 +86,5 @@ const makeBytes=w=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true}
    await ctx.close();
   }finally{await browser.close();}
  }}finally{await new Promise(r=>server.close(r));}
- fs.writeFileSync(path.join(out,'browser-results.json'),JSON.stringify({status:'PASS',results,scope:'Synthetic authenticated sessions; real UI and file downloads, warm offline only; no actual GAS or Gemini'},null,2));
+ fs.writeFileSync(path.join(out,'browser-results.json'),JSON.stringify({status:'PASS',results,scope:'Synthetic authenticated sessions; real UI and file downloads, warm offline; secure reader tested without legacy XLSX.read; no actual GAS or Gemini'},null,2));
 })().catch(e=>{console.error(e);process.exitCode=1;});
