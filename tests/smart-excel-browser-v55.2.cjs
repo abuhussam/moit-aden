@@ -181,9 +181,13 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      await agentInput.fill('وكيل اختبار ثاني');await agentInput.blur();
      
      assert.equal(await dp.locator('dialog[open]').count(),0);assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'22','not applied before approval');
+     await dp.locator('[data-p2-gas-edit-phone="1"]').fill('770000001');await dp.locator('[data-p2-gas-edit-location="1"]').fill('عنوان اختبار');await dp.locator('[data-p2-gas-edit-notes="1"]').fill('مراجعة اختبار');
      await dp.locator('[data-p2-gas-qty="1"]').fill('80');assert.match(await $('dirGasOcrTotalPill').innerText(),/180/);await $('dirCommitGasOcrBtn').click();await $('dirGasOcrModal').waitFor({state:'hidden'});
      const gas=await dp.evaluate(()=>Array.from(document.querySelectorAll('#gasTbody tr')).map(r=>({name:r.querySelector('.gas-agent')?.value,qty:r.querySelector('.gas-qty')?.value})));
      assert.deepEqual(gas.filter(r=>r.name==='وكيل اختبار أول'),[{name:'وكيل اختبار أول',qty:'100'}]);assert.deepEqual(gas.filter(r=>r.name==='وكيل اختبار ثاني'),[{name:'وكيل اختبار ثاني',qty:'80'}]);
+     assert.equal(await $('gasTbody').locator('tr').filter({has:dp.locator('.gas-agent')}).count()>0,true);
+     const edited=await dp.evaluate(()=>{const tr=[...document.querySelectorAll('#gasTbody tr')].find(r=>r.querySelector('.gas-agent')?.value==='وكيل اختبار ثاني');return {phone:tr.querySelector('.gas-phone').value,loc:tr.querySelector('.gas-loc').value,notes:tr.querySelector('.gas-notes').value};});
+     assert.deepEqual(edited,{phone:'770000001',loc:'عنوان اختبار',notes:'مراجعة اختبار'});
      // Real scanned PDF preparation and review: no writes until explicit approval; cancel preserves draft.
      await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');await preparedGas(pdfUpload);await $('dirRunGasOcrBtn').click();await doneGas();await $('dirCancelGasOcrBtn').click();assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'100');
      await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');await preparedPrice(upload);await $('dirPriceOcrRunBtn').click();await donePrice();
@@ -211,7 +215,7 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      assert.equal(generation().length,before+1);assert.equal(await $('dirCommitGasOcrBtn').isDisabled(),true);assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'100');await $('dirCancelGasOcrBtn').click();
      assert.deepEqual(generation().map(x=>x.kind),['PUBLIC_GAS','PUBLIC_GAS','PUBLIC_PRICES','PUBLIC_PRICES','PUBLIC_GAS']);
      assert.equal(new Set(generation().map(x=>x.request)).size,5);assert.ok(generation().every(x=>x.job&&x.page));
-     assert.deepEqual(wire.filter(x=>x.action==='ai_cancel_v547').map(x=>x.request),[generation().at(-1).request],'quota cleanup only; never regenerate');assert.equal(wire.filter(x=>x.action==='ai_status_v547').length,0,'no status polling for a definite reply');
+     assert.deepEqual(wire.filter(x=>x.action==='ai_cancel_v547').map(x=>x.request),[],'definitive quota refusal requires neither cancellation nor regeneration');assert.equal(wire.filter(x=>x.action==='ai_status_v547').length,0,'no status polling for a definite reply');
      // Real multi-page scanned PDF, verified native capability, partial reply, then enhanced singleton recovery.
      const grid=new (require('pngjs').PNG)({width:600,height:800});grid.data.fill(255);
      for(let y=70;y<=730;y+=55)for(let dy=0;dy<6;dy++)for(let x=20;x<580;x++){const k=((y+dy)*600+x)*4;grid.data[k]=grid.data[k+1]=grid.data[k+2]=0;}

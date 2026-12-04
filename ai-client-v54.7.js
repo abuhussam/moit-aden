@@ -31,6 +31,11 @@ function downloadReview(request){
   a.href=url;a.download='MOIT-OCR-REVIEW-REQUEST.json';document.body.appendChild(a);
   try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}return true;
 }
+// A scope-bound snapshot from the authenticated gateway is advisory; admission remains authoritative.
+function readQuotaAdmission5533(v){
+  if(!v||v.contract!=='moit-quota-admission-1'||v.code!=='QUOTA_DAILY'||!['LOCAL_GLOBAL_DAILY','LOCAL_PROJECT_DAILY','HISTORY_HOLD','PROVIDER_OR_LEGACY_GLOBAL_DAILY','PROVIDER_PROJECT_DAILY'].includes(v.quotaSource))return null;
+  return Object.freeze({code:v.code,quotaSource:v.quotaSource});
+}
 function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}){
   const caps=new Map();
   async function capabilities(session,current,scope=''){
@@ -42,11 +47,18 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
       if(!current())throw error('CANCELLED','تغيرت الجلسة');
       // The exact v54.2 dispatcher rejects unknown directorate actions at its admin-only gate.
       if(r?.code==='UNKNOWN_ACTION'||scope&&scope!=='ADMIN'&&r?.code==='FORBIDDEN'&&r.error==='يتطلب تصريح غرفة العمليات')return false;
-      if(r?.status==='success'&&r.contract==='v54.7'&&typeof r.enabled==='boolean'){entry.meta={documentContract:r.documentContract,publicOcrEnabled:r.publicOcrEnabled,publicWorkflowPolicy:r.publicWorkflowPolicy,gasRedaction:r.gasRedaction,gasDirect:r.gasDirect,turboBatch:MoitDocumentTurboRouter.capability(r.turboBatch)};return r.enabled;}
+      if(r?.status==='success'&&r.contract==='v54.7'&&typeof r.enabled==='boolean'){entry.meta={documentContract:r.documentContract,publicOcrEnabled:r.publicOcrEnabled,publicWorkflowPolicy:r.publicWorkflowPolicy,gasRedaction:r.gasRedaction,gasDirect:r.gasDirect,gasDirectAdmin:r.gasDirectAdmin,quotaAdmission:readQuotaAdmission5533(r.quotaAdmission),turboBatch:MoitDocumentTurboRouter.capability(r.turboBatch)};return r.enabled;}
       throw error(r?.code||'AI_CAPABILITY_UNKNOWN','تعذر التحقق من عقد الجدولة؛ لم يرسل طلب توليد');
     })();
     entry={pending:true,until:0,promise};caps.set(key,entry);for(const [k,v] of caps){if(caps.size<=12)break;if(!v.pending)caps.delete(k);}
     try{const value=await promise;entry.pending=false;entry.until=clock()+10000;return value;}catch(e){if(caps.get(key)===entry)caps.delete(key);throw e;}
+  }
+  async function gasImportMode(session,current,scope){
+    if(!await capabilities(session,current,scope)||!current())return null;
+    const m=caps.get(JSON.stringify([session,scope]))?.meta;
+    if(!m||m.documentContract!=='v55.2.4'||m.publicWorkflowPolicy!=='DIRECT'||m.publicOcrEnabled!==true)return null;
+    if(m.gasDirect==='gas-public-v1'&&(scope!=='ADMIN'||m.gasDirectAdmin===true))return 'direct';
+    return m.gasRedaction==='gas-allowlist-v1'?'redacted':null;
   }
   async function documentBatchCapability(session,current,scope){if(!await capabilities(session,current,scope)||!current())return null;return caps.get(JSON.stringify([session,scope]))?.meta?.turboBatch||null;}
   async function run(payload,opt){
@@ -67,10 +79,12 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     const capStart=clock();let strict;try{strict=await capabilities(session,sameSession,scope);}finally{m.capabilityMs=Math.max(0,clock()-capStart);}
     m.route=strict?'strict':'legacy';
     if(!current())throw error('CANCELLED','ألغيت المهمة');
-    if(payload.ocrWorkflowVersion==='v55.2.4'){const meta=caps.get(JSON.stringify([session,scope]))?.meta;if(!strict||meta?.documentContract!=='v55.2.4')throw error('OCR_BACKEND_UPDATE_REQUIRED','يلزم نشر سكربت الاستيراد v55.2.4');if(meta.publicWorkflowPolicy!=='DIRECT'||meta.publicOcrEnabled!==true)throw error('OCR_PUBLIC_POLICY_DISABLED','الاستيراد المباشر غير مفعل في الخادم');if(payload.ocrDocumentClass==='PUBLIC_GAS'){if(payload.ocrGasRoute==='gas-public-v1'){if(meta.gasDirect!=='gas-public-v1'||payload.ocrPublicSource!==true)throw error('OCR_BACKEND_UPDATE_REQUIRED','يلزم نشر سكربت الاستيراد المباشر للغاز v55.2.6');}else if(meta.gasRedaction!=='gas-allowlist-v1')throw error('OCR_BACKEND_UPDATE_REQUIRED','عقد كشف الغاز غير مطابق');}}
+    if(payload.ocrWorkflowVersion==='v55.2.4'){const meta=caps.get(JSON.stringify([session,scope]))?.meta;if(!strict||meta?.documentContract!=='v55.2.4')throw error('OCR_BACKEND_UPDATE_REQUIRED','يلزم نشر سكربت الاستيراد v55.2.4');if(meta.publicWorkflowPolicy!=='DIRECT'||meta.publicOcrEnabled!==true)throw error('OCR_PUBLIC_POLICY_DISABLED','الاستيراد المباشر غير مفعل في الخادم');if(payload.ocrDocumentClass==='PUBLIC_GAS'){if(payload.ocrGasRoute==='gas-public-v1'){if(meta.gasDirect!=='gas-public-v1'||scope==='ADMIN'&&meta.gasDirectAdmin!==true||payload.ocrPublicSource!==true)throw error('OCR_BACKEND_UPDATE_REQUIRED','يلزم نشر سكربت الاستيراد المباشر للغاز v55.2.6');}else if(meta.gasRedaction!=='gas-allowlist-v1')throw error('OCR_BACKEND_UPDATE_REQUIRED','عقد كشف الغاز غير مطابق');}}
     if(payload.ocrBatchContract!==undefined){const batch=caps.get(JSON.stringify([session,scope]))?.meta?.turboBatch;if(!strict||!batch||payload.ocrBatchContract!==batch.contract||!['gemini_brief','gemini_vision'].includes(payload.action)||payload.action==='gemini_vision'&&(payload.ocrBatchKind==='native-pdf'?batch.nativePdf!==true:batch.visionBatch!==true)||payload.ocrDocumentClass!=='PUBLIC_PRICES'||payload.ocrWorkflowVersion!=='v55.2.4')throw error('OCR_BACKEND_UPDATE_REQUIRED','عقد دفعات الأسعار غير متاح؛ لم يُرسل طلب توليد',false,true);}
     if(!strict)return legacy();
     if(!await attest()||!current())throw error('PRIVACY_REQUIRED','يلزم مصدر عام منقح ومصرح به');
+    const knownBlock=caps.get(JSON.stringify([session,scope]))?.meta?.quotaAdmission;
+    if(knownBlock){m.quotaSource=knownBlock.quotaSource;throw Object.assign(error('QUOTA_DAILY','الحصة اليومية محجوبة؛ لم تُرسل الصورة للتحليل',false,true),{quotaSource:knownBlock.quotaSource});}
     const id='AI-'+clock()+'-'+uuid(),end=clock()+Math.min(115000,Math.max(3000,opt.timeoutMs||65000));
     const envelope={...payload,aiRequestId:id,aiDataClass:'PUBLIC_REDACTED',aiPrivacyConfirmed:true};
     const matches=r=>r&&r.aiRequestId===id&&(r.aiJobId==null||r.aiJobId===envelope.aiJobId)&&(r.aiPageId==null||r.aiPageId===envelope.aiPageId);
@@ -117,13 +131,15 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
           if(typeof hint!=='number'||!Number.isFinite(hint)||hint<0||clock()+Math.max(1000,hint)>=end-500)break;
           onState('QUEUED');await pause(Math.max(1000,hint));continue;
         }
-        if(matchesResult(r))capture(r); // retain measured timings on definitive errors; never copy raw payloads
-        throw error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',/UNKNOWN|NETWORK|HTTP_ERROR/.test(r.code||''));
+        if(matchesResult(r))capture(r); // never expose raw provider body
+        const source=typeof r.quotaSource==='string'&&/^[A-Z_]{3,64}$/.test(r.quotaSource)?r.quotaSource:null;
+        m.quotaSource=source;
+        throw Object.assign(error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',r.executionUnknown===true||/UNKNOWN|NETWORK|HTTP_ERROR/.test(r.code||'')),{quotaSource:source});
       }
       if(!directGas||!statusOnly)await cancel();throw error('AI_RESULT_UNKNOWN','انتهت نافذة الطلب؛ لم يُعَد توليده بهوية جديدة',sent);
-    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&e.code!=='AI_RESULT_UNKNOWN'&&!e.preAdmission)await cancel();throw e;}
+    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&!['AI_RESULT_UNKNOWN','QUOTA_DAILY','QUOTA_EXCEEDED','RATE_LIMIT','GEMINI_BACKOFF','GEMINI_SERVICE_BACKOFF'].includes(e.code)&&!e.preAdmission)await cancel();throw e;}
   }
-  return {capabilities,documentBatchCapability,run};
+  return {capabilities,documentBatchCapability,gasImportMode,run};
 }
 async function pages(items,work,current,capacity){
   let next=0;const active=new Set();
