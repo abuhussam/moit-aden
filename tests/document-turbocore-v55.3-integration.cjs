@@ -88,7 +88,7 @@ async function main(){
  eq(L(samples,'gas').sampleCount,0,'separate document populations');
 
  // Full transformer compiles against a minimal fixture containing the original dispatcher anchors.
- const backendFixture = `
+ const backendFixture = String.raw`
 function v552PublicRouteClass_(d, s, parts) {
  var text=parts[0].text,kind='PUBLIC_PRICES';
  if (d.action === 'gemini_vision') {
