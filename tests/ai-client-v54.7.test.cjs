@@ -56,6 +56,14 @@ function acceptance(ai){
    ok(required?.code==='OCR_APPROVAL_REQUIRED'&&required.preAdmission===true&&required.reviewRequest?.prompt===vision.prompt,'server review code preserves exact local handoff');
    ok(reviewCalls.length===2&&!reviewCalls.some(d=>d.action==='ai_cancel_v547'||d.action==='ai_status_v547'),'review refusal no duplicate request');
    ok(!JSON.stringify(required).includes(vision.imageBase64),'review content not enumerable in error telemetry');
+   const textDoc={action:'gemini_brief',fastJson:true,ocrDocumentVersion:'v54.2-p2',prompt:'exact public PDF text',sessionToken:'secret-session',apiKey:'secret-key'};
+   const tr=ai.reviewRequest(textDoc,'المعلا');
+   ok(tr?.action==='gemini_brief'&&tr.files.length===0&&tr.prompt===textDoc.prompt,'exact PDF text review handoff');
+   ok(!JSON.stringify(tr).includes('secret-')&&!Object.hasOwn(tr,'approvedUse'),'text handoff excludes secrets and approval');
+   ok(ai.reviewRequest({...textDoc,ocrDocumentVersion:undefined},'ADMIN')===null&&ai.reviewRequest({...textDoc,files:[]},'ADMIN')===null&&ai.reviewRequest({...textDoc,fastJson:false},'ADMIN')===null,'text handoff rejects untagged or mixed inputs');
+   reviewCalls=[];let textRequired;try{await approvalClient.run(textDoc,options)}catch(e){textRequired=e;}
+   ok(textRequired?.code==='OCR_APPROVAL_REQUIRED'&&textRequired.preAdmission===true&&textRequired.reviewRequest?.action==='gemini_brief'&&textRequired.reviewRequest.prompt===textDoc.prompt,'text refusal preserves exact review request');
+   ok(reviewCalls.filter(d=>d.action==='gemini_brief').length===1&&!reviewCalls.some(d=>d.action==='ai_cancel_v547'||d.action==='ai_status_v547'),'text review refusal no retry or cancel');
    let active=0,peak=0,done=[];await ai.pages(Array.from({length:30},(_,i)=>i),async i=>{active++;peak=Math.max(peak,active);await Promise.resolve();done[i]=i;active--},()=>true,()=>3);
    ok(peak===3&&done.length===30&&done.every((x,i)=>x===i),'bounded page dispatch and stable output indexing');
    return {passed:checks.length,checks};
