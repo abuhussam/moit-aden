@@ -228,6 +228,28 @@ function gasRects554(rects,w,h){
  return rects.map(r=>{if(!Array.isArray(r)||r.length!==4||!r.every(Number.isFinite)||r[0]<0||r[1]<0||r[2]>1||r[3]>1||r[2]<=r[0]||r[3]<=r[1])throw error('OCR_REDACTION_REQUIRED','منطقة غير صالحة');const x=Math.ceil(r[0]*w),y=Math.ceil(r[1]*h),right=Math.floor(r[2]*w),bottom=Math.floor(r[3]*h);if(right<=x||bottom<=y)throw error('OCR_REDACTION_REQUIRED','منطقة صغيرة جدًا');return [x,y,right-x,bottom-y]});
 }
 function gasTemplate554(){return [[.02,.054,.96,.141],[.889,.145,.959,.847],[.127,.145,.197,.912],[.018,.145,.124,.398],[.018,.400,.124,.436],[.018,.465,.124,.847]];}
+function gasSimpleTemplate555(rgba,w,h){
+ if(!rgba||rgba.length!==w*h*4||w<200||h<250||w/h<.69||w/h>.78)return null;
+ const dark=(x,y)=>{const p=(y*w+x)*4;return rgba[p+3]>200&&(rgba[p]+rgba[p+1]+rgba[p+2])/3<190;};
+ const scan=(ratio,vertical,lo,hi)=>{const n=vertical?w:h,other=vertical?h:w,center=Math.round(ratio*n),radius=Math.max(2,Math.round(n*.009));let best=-1,score=0;for(let k=Math.max(0,center-radius);k<=Math.min(n-1,center+radius);k++){let yes=0,count=0;for(let v=Math.ceil(other*lo);v<Math.floor(other*hi);v+=2){count++;if(vertical?dark(k,v):dark(v,k))yes++;}const z=yes/count;if(z>score){score=z;best=k;}}return score>=.78?best:null;};
+ const xs=[15,118,186,302,568,835,903].map(x=>scan(x/941,true,.15,.84));
+ const ys=[182,264,1085,1167].map(y=>scan(y/1280,false,.025,.95));
+ if(xs.some(x=>x===null)||ys.some(y=>y===null)||xs.some((x,i)=>i&&x<=xs[i-1])||ys.some((y,i)=>i&&y<=ys[i-1]))return null;
+ const gap=Math.max(2,Math.ceil(w*.004));
+ // Only public header, quantity and serial. Notes can contain names: exclude them by default.
+ return [[(xs[0]+gap)/w,.054,(xs[6]-gap)/w,(ys[0]-gap)/h],[(xs[1]+gap)/w,(ys[0]+gap)/h,(xs[2]-gap)/w,(ys[3]-gap)/h],[(xs[5]+gap)/w,(ys[0]+gap)/h,(xs[6]-gap)/w,(ys[2]-gap)/h]];
+}
+function gasBlankNotes555(rgba,w,h,rects){
+ if(!rects||rects.length!==3||rgba.length!==w*h*4)return [];
+ const left=Math.ceil(rects[0][0]*w)+3,right=Math.floor(rects[1][0]*w)-8,top=Math.ceil(rects[1][1]*h),bottom=Math.floor(rects[2][3]*h);
+ if(right-left<12||bottom-top<50)return [];
+ const dark=(x,y)=>{const p=(y*w+x)*4;return rgba[p+3]>200&&(rgba[p]+rgba[p+1]+rgba[p+2])/3<190;};
+ // Horizontal grid lines span the public quantity column as well as the notes column.
+ const xa=Math.ceil(rects[1][0]*w),xb=Math.floor(rects[1][2]*w),lines=[];
+ for(let y=top;y<=bottom;y++){let n=0;for(let x=xa;x<xb;x++)if(dark(x,y))n++;if(n/(xb-x)>.85){if(!lines.length||y-lines.at(-1)>3)lines.push(y);}}
+ const out=[];for(let i=1;i<lines.length;i++){const y1=lines[i-1]+4,y2=lines[i]-4;if(y2-y1<15)continue;let white=true;for(let y=y1;y<y2&&white;y++)for(let x=left;x<right;x++){const p=(y*w+x)*4;if(rgba[p+3]<250||Math.min(rgba[p],rgba[p+1],rgba[p+2])<235){white=false;break;}}if(white)out.push([left,y1,right-left,y2-y1]);}
+ return out;
+}
 function gasIdentity554(row,page,registry){
  const serial=Number(row?.row),norm=s=>String(s??'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim(),digits=s=>norm(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
  if(!Number.isSafeInteger(serial)||serial<1||row.agent!=='ROW-'+serial)return null;
@@ -245,14 +267,15 @@ async function prepareGasView554(page,source,current=()=>true){
  if(!current())throw error('CANCELLED','ألغيت المهمة');
  const d=document.createElement('dialog');d.dir='rtl';d.style.cssText='position:fixed;z-index:2147483647;max-width:min(96vw,960px);width:96vw;max-height:92vh;overflow:auto;border:1px solid #0f766e;border-radius:16px;padding:14px;background:white;color:#142e42';
  const add=(tag,txt)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;d.append(e);return e};
- add('h3','تحديد أعمدة كشف الغاز');add('p','حدد بالسحب رقم المسلسل والكمية ورأس الكشف والملاحظات غير الشخصية فقط. اترك الأسماء والعناوين والجوالات خارج التحديد. راجع المعاينة الناتجة قبل التحليل.');
+ add('h3','معاينة كشف الغاز للتحليل');add('p','تم تجهيز الأعمدة العامة. راجع الصورة المختصرة واضغط تحليل. عند اختلاف تصميم الكشف، استخدم تعديل التحديد.');
  const controls=add('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:8px 0';
  const button=(parent,label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='border:1px solid #0f766e;padding:8px;border-radius:8px;min-height:38px';b.addEventListener('click',fn);parent.append(b);return b};
- const orig=add('canvas');add('h4','معاينة الأعمدة الظاهرة فقط');const out=add('canvas');const factor=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));const ww=Math.round(img.naturalWidth*factor),hh=Math.round(img.naturalHeight*factor);
- for(const cv of [orig,out]){cv.width=ww;cv.height=hh;cv.style.cssText='width:100%;height:auto;display:block;border:1px solid #b7c9cb;margin:8px 0;';}orig.style.touchAction='none';
- const oc=orig.getContext('2d'),pc=out.getContext('2d');let rects=[],anchor=null,closed=false,go=null,previewSeen=false;
+ const advanced=add('details');const advancedTitle=document.createElement('summary');advancedTitle.textContent='تعديل التحديد عند اختلاف القالب';advanced.append(advancedTitle);const orig=document.createElement('canvas');advanced.append(orig);add('h4','الأعمدة المرئية للتحليل');const out=add('canvas');const factor=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));const ww=Math.round(img.naturalWidth*factor),hh=Math.round(img.naturalHeight*factor);
+ for(const cv of [orig,out]){cv.width=ww;cv.height=hh;cv.style.cssText='width:100%;height:auto;display:block;border:1px solid #b7c9cb;margin:8px 0;';}orig.style.touchAction='none';out.style.cssText+='max-height:54vh;width:auto;max-width:100%;margin:8px auto;object-fit:contain;';controls.style.display='none';advanced.append(controls);
+ const oc=orig.getContext('2d'),pc=out.getContext('2d');oc.drawImage(img,0,0,ww,hh);const pixels=oc.getImageData(0,0,ww,hh).data,suggested=gasSimpleTemplate555(pixels,ww,hh),blankNotes=gasBlankNotes555(pixels,ww,hh,suggested);let rects=suggested||[],anchor=null,closed=false,go=null,previewSeen=!!suggested;if(!suggested){advanced.open=true;add('p','لم يتطابق القالب تلقائيًا؛ حدد الأعمدة الرقمية فقط من الصورة الأصلية.');}
  const paint=(candidate=null)=>{oc.drawImage(img,0,0,ww,hh);oc.strokeStyle='#00a78e';oc.lineWidth=Math.max(2,ww/300);pc.fillStyle='#777777';pc.fillRect(0,0,ww,hh);
  for(const r of rects){const [x,y,w,h]=gasRects554([r],ww,hh)[0];oc.strokeRect(x,y,w,h);pc.drawImage(img,x*img.naturalWidth/ww,y*img.naturalHeight/hh,w*img.naturalWidth/ww,h*img.naturalHeight/hh,x,y,w,h);}
+ if(suggested&&rects===suggested){pc.fillStyle='#fff';for(const [x,y,w,h] of blankNotes)pc.fillRect(x,y,w,h);}
  if(candidate){oc.strokeStyle='#f59e0b';oc.strokeRect(candidate[0]*ww,candidate[1]*hh,(candidate[2]-candidate[0])*ww,(candidate[3]-candidate[1])*hh);}
  if(go)go.disabled=!rects.length||!previewSeen;};
  const point=e=>{const b=orig.getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))]};
@@ -260,16 +283,16 @@ async function prepareGasView554(page,source,current=()=>true){
  orig.addEventListener('pointerdown',e=>{anchor=point(e);orig.setPointerCapture(e.pointerId)});
  orig.addEventListener('pointermove',e=>{if(anchor)paint(bounds(anchor,point(e)))});
  orig.addEventListener('pointercancel',()=>{anchor=null;paint()});
- orig.addEventListener('pointerup',e=>{if(!anchor)return;const r=bounds(anchor,point(e));anchor=null;if(rects.length<32&&r[2]-r[0]>.005&&r[3]-r[1]>.005){rects.push(r);previewSeen=false;}paint()});
- button(controls,'اقتراح قالب كشف الشركة',()=>{rects=gasTemplate554();previewSeen=false;paint()});
- button(controls,'تراجع',()=>{rects.pop();previewSeen=false;paint()});button(controls,'مسح التحديد',()=>{rects=[];previewSeen=false;paint()});
- button(controls,'عرض المعاينة الناتجة',()=>{previewSeen=true;paint();out.scrollIntoView({block:'start'})});
+ orig.addEventListener('pointerup',e=>{if(!anchor)return;const r=bounds(anchor,point(e));anchor=null;if(rects.length<32&&r[2]-r[0]>.005&&r[3]-r[1]>.005){rects=[...rects,r];previewSeen=false;}paint()});
+ button(controls,'اقتراح الأعمدة الرقمية',()=>{rects=suggested||[];previewSeen=!!suggested;paint()});controls.style.display='flex';
+ button(controls,'تراجع',()=>{rects=rects.slice(0,-1);previewSeen=false;paint()});button(controls,'مسح التحديد',()=>{rects=[];previewSeen=false;paint()});
+ button(controls,'عرض المعاينة الناتجة',()=>{previewSeen=true;paint();advanced.open=false;out.scrollIntoView({block:'nearest'})});
  const footer=add('div');footer.style.cssText='position:sticky;bottom:0;background:white;padding:10px;display:flex;gap:8px;flex-wrap:wrap';
  return new Promise((resolve,reject)=>{const finish=value=>{if(closed)return;closed=true;d.close();d.remove();if(value)resolve(value);else reject(error('OCR_REDACTION_REQUIRED','لم تجهز الأعمدة؛ المستند محفوظ للمراجعة'))};
- go=button(footer,'تحليل الأعمدة الظاهرة فقط',()=>{if(!current()||!rects.length||!previewSeen){finish(null);return;}const data=out.toDataURL('image/png').split(',')[1];page._gasSafe554=Object.freeze({imageBase64:data,mimeType:'image/png',ocrRedactionVersion:'gas-allowlist-v1'});finish(page._gasSafe554);});
+ go=button(footer,'تحليل الكشف',()=>{if(!current()||!rects.length||!previewSeen){finish(null);return;}const data=out.toDataURL('image/png').split(',')[1];page._gasSafe554=Object.freeze({imageBase64:data,mimeType:'image/png',ocrRedactionVersion:'gas-allowlist-v1'});finish(page._gasSafe554);});
  button(footer,'إلغاء',()=>finish(null));d.addEventListener('cancel',e=>{e.preventDefault();finish(null)});document.body.append(d);d.showModal();paint();
  });
 }
 
-root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasIdentity554,prepareGasView554});
+root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);
