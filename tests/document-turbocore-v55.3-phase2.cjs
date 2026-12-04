@@ -72,4 +72,32 @@ eq(provider('AI_RESULT_UNKNOWN',503,null,null,'PUBLIC_PRICES').code,'AI_RESULT_U
 assert.throws(()=>patch(patched),/ALREADY_PATCHED/);checks++;
 assert.throws(()=>patch('old source'),/INPUT_MUST_BE/);checks++;
 
-console.log('v55.3 phase 2: '+checks+' checks passed; mock plans only, no live provider calls');
+async function integration(){
+ const prepA=html.indexOf('    async function preparePriceOcrFile('),prepB=html.indexOf('    function getFull81PriceCatalog()',prepA);
+ const prepSource=html.slice(prepA,prepB);
+ for(const count of [4,5]){
+  let renders=[],destroyed=0,cleaned=0,t=0;
+  const pdf={numPages:count,getPage:async n=>({rotate:0,getTextContent:async()=>({items:[]}),getOperatorList:async()=>({fnArray:[],argsArray:[]}),cleanup:()=>cleaned++}),destroy:async()=>destroyed++};
+  const w={pdfjsLib:{OPS:{paintImage:1},getDocument:()=>({promise:Promise.resolve(pdf)})}};
+  const prepare=new Function('window','performance','OcrP2','ocrFileDigest542','renderOcrPdfPage542','moitOcrMetric542','moitOcrMemory542','getFull81PriceCatalog','setTimeout',prepSource+';return preparePriceOcrFile')(w,{now:()=>++t},{rowsFromItems:()=>[[{s:'row'}]],local:()=>null,route:()=> 'text'},async()=> 'hash',async(p,max,quality)=>{renders.push([max,quality]);return {dataUrl:'data:image/jpeg;base64,AAAA',renderMs:1,compressMs:1}},()=>{},()=>null,()=>[],fn=>fn());
+  const result=await prepare({type:'application/pdf',name:'mock.pdf',size:100,arrayBuffer:async()=>new ArrayBuffer(100)},'prep','gas',true);
+  eq(result.length,count,'all PDF pages retained');
+  eq(renders.length,count,'one preparatory render per page');
+  eq(result.every(p=>p.lazyReview===(count>4)),true,'bounded eager render');
+  eq(result.every(p=>count>4?p.base64===null:p.base64==='AAAA'),true,'no unnecessary reread on short direct-gas PDF');
+  eq(renders.every(([dim,q])=>count>4?dim===720&&q===.78:dim===2000&&q===.9),true,'same previous image quality');
+  eq(destroyed,1,'PDF released');eq(cleaned,count,'page resources released');
+ }
+ const postA=html.indexOf('    async function moitOcrPost542('),postB=html.indexOf('    async function moitOcrBatches542(',postA);
+ const postSource=html.slice(postA,postB);
+ for(const [raw,valid] of [['{"items":[],"fx":{}}',true],['prefix {"items":[],"fx":{}}',false],['{"items":[',false]]){
+  let runs=0;
+  const post=new Function('MoitAi547','moitDirSession','ai547Client','extractJsonFromGeminiText','moitOcrError542','moitOcrMetric542',postSource+';return moitOcrPost542')({},()=> 'session',()=>({run:async()=>{runs++;return {text:raw}}}),()=>{throw Error('legacy parser must not run')},(code,msg)=>Object.assign(Error(msg),{code}),()=>{});
+  const req=post('mock',{ocrWorkflowVersion:'v55.2.4',ocrPrivacyConfirmed:true},{directorate:'mock',jobId:'j',pageId:'p',current:()=>true});
+  if(valid)eq(await req,{items:[],fx:{}},'strict valid document JSON');
+  else{await assert.rejects(req,e=>e.code==='MALFORMED_JSON');checks++;}
+  eq(runs,1,'no extra generation for parsing');
+ }
+ console.log('v55.3 phase 2: '+checks+' checks passed; mock plans only, no live provider calls');
+}
+integration().catch(e=>{console.error(e);process.exitCode=1});
