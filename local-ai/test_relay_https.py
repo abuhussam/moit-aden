@@ -20,7 +20,9 @@ from test_bridge import TOKEN
 class Quiet(WSGIRequestHandler):
     def get_environ(self):
         env=super().get_environ()
-        env["wsgi.url_scheme"]="https"
+        # WSGI SimpleHandler recomputes url_scheme via guess_scheme from HTTPS.
+        # This handler is used exclusively on the TLS-wrapped loopback socket.
+        env["HTTPS"]="on"
         return env
     def log_message(self,*args):
         pass
