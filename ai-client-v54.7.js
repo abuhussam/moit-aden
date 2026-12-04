@@ -267,6 +267,10 @@ function gasPrintedTotalsMatch56(rows,totals){
 }
 
 // Read-only review of completed pages. Never treat a partial document as committable.
+function startPreparedDocument56(button,current,count){
+  if(!button||button.disabled||!Number.isSafeInteger(count)||count<1||!current())return false;
+  button.click();return true;
+}
 function gasReviewSnapshot56(pages){
   const ready=pages.filter(p=>p.result!=null);
   const complete=pages.length>0&&ready.length===pages.length;
@@ -553,5 +557,5 @@ const MoitDocumentTurboRouter=(()=>{
  }
  return Object.freeze({VERSION,capability,route,plan,decode,recovery,budget,thinking,priceBatchPayload,nativePdfPlan,nativePdfPayload});
 })();
-root.MoitAi547=Object.freeze({MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
+root.MoitAi547=Object.freeze({MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,startPreparedDocument56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);

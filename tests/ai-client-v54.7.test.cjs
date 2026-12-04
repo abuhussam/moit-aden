@@ -32,6 +32,11 @@ function acceptance(ai){
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:null}]),'GAS_INCOMPLETE'),'partial merge forbidden');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{rows:[]}}]),'GAS_INCOMPLETE'),'empty page requires explicit noData');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{station:'العريش',rows:[{agent:'ج',qty:1}]}}]),'GAS_SCOPE_CONFLICT'),'scope conflict forbidden');
+ let starts=0;const button={disabled:false,click(){starts++;}};
+ ok(!ai.startPreparedDocument56(button,()=>false,1)&&starts===0,'stale preparation never starts analysis');
+ ok(!ai.startPreparedDocument56(button,()=>true,0)&&!ai.startPreparedDocument56(null,()=>true,1)&&starts===0,'empty or missing source never starts analysis');
+ button.disabled=true;ok(!ai.startPreparedDocument56(button,()=>true,1)&&starts===0,'busy analysis never duplicates dispatch');button.disabled=false;
+ ok(ai.startPreparedDocument56(button,()=>true,1)&&starts===1,'prepared public document uses existing handler once');
  const dailySources=['LOCAL_GLOBAL_DAILY','LOCAL_PROJECT_DAILY','HISTORY_HOLD','PROVIDER_OR_LEGACY_GLOBAL_DAILY','PROVIDER_PROJECT_DAILY'];
  ok(new Set(dailySources.map(ai.quotaDailyMessage56)).size===5&&dailySources.every(s=>ai.quotaDailyMessage56(s).includes('لم تُرسل الصورة')),'each confirmed daily source has a unique actionable message');
  const partialReview=ai.gasReviewSnapshot56([{id:1,result:good},{id:2,result:null,errorCode:'QUOTA_DAILY'},{id:3,result:null,blocked:true}]);

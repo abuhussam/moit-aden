@@ -10900,7 +10900,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 
       filesInp?.addEventListener('change', async (e) => {
         moitImportStep553('dirPriceOcrModal',1);
-        const preparingGeneration=++ocrGeneration;ocrPreviewGeneration542++;OcrP3Monitor.clear('dirPriceOcrP3Monitor');pricePrepDir=document.getElementById('directorateSelect')?.value||'';pricePrepId='PREP-'+moitUUID();const prepId=pricePrepId,prepStart=performance.now();if(applyBtn)applyBtn.disabled=true;_priceOcrRows=[];priceJob=null;priceReviewCurrent=null;priceP2CanApply=false;document.getElementById('dirPriceOcrResultsWrap')?.classList.add('hidden');
+        const preparingGeneration=++ocrGeneration;ocrPreviewGeneration542++;OcrP3Monitor.clear('dirPriceOcrP3Monitor');pricePrepDir=document.getElementById('directorateSelect')?.value||'';const preparedDate=document.getElementById('visitDateInput')?.value||'';pricePrepId='PREP-'+moitUUID();const prepId=pricePrepId,prepStart=performance.now();if(applyBtn)applyBtn.disabled=true;_priceOcrRows=[];priceJob=null;priceReviewCurrent=null;priceP2CanApply=false;document.getElementById('dirPriceOcrResultsWrap')?.classList.add('hidden');
         const files = Array.from(e.target.files || []);if(files.length>4){showToast('اختر أربعة ملفات على الأكثر في الدفعة؛ لم يتم اقتطاع الاختيار','⚠️');_priceOcrPreparedFiles=[];if(runBtn)runBtn.disabled=false;return;}
         _priceOcrPreparedFiles = [];
         if (thumbsEl) { thumbsEl.innerHTML = ''; thumbsEl.classList.add('hidden'); }
@@ -10954,6 +10954,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           thumbsEl.classList.remove('hidden');
         }
         updatePriceP3();
+        MoitAi547.startPreparedDocument56(runBtn,()=>preparingGeneration===ocrGeneration&&!!pricePrepDir&&pricePrepDir===document.getElementById('directorateSelect')?.value&&!!preparedDate&&preparedDate===(document.getElementById('visitDateInput')?.value||'')&&!modal.classList.contains('hidden'),_priceOcrPreparedFiles.length);
       });
 
       runBtn?.addEventListener('click', async () => {
@@ -11471,7 +11472,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       let _gasDigitalText = '';
       let _gasExtractedRows = [];
       let _gasDetectedStation = '';
-      let gasOcrGeneration=0,gasReviewCurrent=null,gasPrepId=null,gasPrepDir=null;
+      let gasOcrGeneration=0,gasReviewCurrent=null,gasPrepId=null,gasPrepDir=null,gasAuthPending=false;
 
       const normArGasName = (s) => String(s || '')
         .replace(/[\u064B-\u065F\u0670]/g, '')
@@ -11538,7 +11539,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         modal.addEventListener('click', (ev) => { if (ev.target === modal) closeModal(); });
 
         fileInp?.addEventListener('change', async (e) => {
-          moitImportStep553('dirGasOcrModal',1);const preparingGeneration=++gasOcrGeneration;ocrPreviewGeneration542++;OcrP3Monitor.clear('dirGasOcrP3Monitor');gasPrepDir=document.getElementById('directorateSelect')?.value||'';gasPrepId='PREP-'+moitUUID();const prepId=gasPrepId,prepStart=performance.now();if(commitBtn)commitBtn.disabled=true;_gasExtractedRows=[];gasJob=null;gasReviewCurrent=null;
+          moitImportStep553('dirGasOcrModal',1);const preparingGeneration=++gasOcrGeneration;ocrPreviewGeneration542++;OcrP3Monitor.clear('dirGasOcrP3Monitor');gasPrepDir=document.getElementById('directorateSelect')?.value||'';const preparedDate=document.getElementById('visitDateInput')?.value||'';gasPrepId='PREP-'+moitUUID();const prepId=gasPrepId,prepStart=performance.now();if(commitBtn)commitBtn.disabled=true;_gasExtractedRows=[];gasJob=null;gasReviewCurrent=null;
           const files = Array.from(e.target.files || []);
           _gasPreparedPages = [];document.getElementById('dirGasOcrP2Pages')?.replaceChildren();if(files.length>4){if(statusEl)statusEl.textContent="الحد أربعة ملفات؛ لم يتم تجهيز أي منها";if(runBtn)runBtn.disabled=false;return;}
           _gasDigitalText = '';
@@ -11588,14 +11589,15 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           moitOcrMetric542({kind:'prepareJob',prepId,mode:'gas',elapsedMs:Math.round(performance.now()-prepStart),pages:_gasPreparedPages.length,compressedKb:totalKb,sourceBytes:files.reduce((a,f)=>a+f.size,0),heapBytes:moitOcrMemory542()});
           if (statusEl) {
             statusEl.textContent = isPureDigital
-              ? `⚡ ملف PDF رقمي (${_gasPreparedPages.length} صفحات) — جاهز للإرسال إلى Gemini؛ اضغط التحليل.`
-              : `✅ جاهز للتحليل: (${_gasPreparedPages.length}) صفحة مضغوطة (~${totalKb} KB) — اضغط التحليل.`;
+              ? `⚡ ملف PDF رقمي (${_gasPreparedPages.length} صفحات) — جاهز للتحليل.`
+              : `✅ جاهز للتحليل: (${_gasPreparedPages.length}) صفحة مضغوطة (~${totalKb} KB).`;
           }
           updateGasP3();
+          MoitAi547.startPreparedDocument56(runBtn,()=>preparingGeneration===gasOcrGeneration&&!!gasPrepDir&&gasPrepDir===document.getElementById('directorateSelect')?.value&&!!preparedDate&&preparedDate===(document.getElementById('visitDateInput')?.value||'')&&!modal.classList.contains('hidden'),_gasPreparedPages.length);
         });
 
         runBtn?.addEventListener('click', async () => {
-          if(runBtn.disabled)return;
+          if(runBtn.disabled||gasAuthPending)return;
           if (!_gasPreparedPages.length) {
             if (typeof showToast === 'function') showToast('اختر صورة أو ملف PDF لكشف الغاز أولاً', '⚠️');
             return;
@@ -11606,7 +11608,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           const curDir = document.getElementById('directorateSelect')?.value || '';if(curDir!==gasPrepDir){showToast('تغيرت المديرية؛ اختر المستند مجددًا.','⚠️');return;}
           const startGeneration=gasOcrGeneration,analysisDate=document.getElementById('visitDateInput')?.value||'';const needsCloud=!!url&&navigator.onLine&&_gasPreparedPages.length>0;
            const cloudApproved=needsCloud;
-          if(cloudApproved&&!moitDirSession(curDir)){await window.promptCloudPinBeforeSubmit(curDir,'توثيق جلسة قراءة كشف الغاز');}
+          if(cloudApproved&&!moitDirSession(curDir)){gasAuthPending=true;try{await window.promptCloudPinBeforeSubmit(curDir,'توثيق جلسة قراءة كشف الغاز');}catch(err){if(startGeneration===gasOcrGeneration&&statusEl)statusEl.textContent='تعذر توثيق الجلسة؛ الكشف جاهز للمحاولة مجددًا.';return;}finally{gasAuthPending=false;}if(!moitDirSession(curDir))return;}
           if(runBtn.disabled||startGeneration!==gasOcrGeneration||curDir!==document.getElementById('directorateSelect')?.value||analysisDate!==(document.getElementById('visitDateInput')?.value||''))return;
           const jobSession=moitDirSession(curDir),scope=JSON.stringify([url,curDir,jobSession,analysisDate]);if(gasJob&&gasJob.scope!==scope){gasJob=null;_gasPreparedPages=[];showToast('تغيرت الجلسة أو المديرية؛ اختر المستند مجددًا لحماية البيانات.','⚠️');return;}if(!gasJob)gasJob=OcrP2.create(_gasPreparedPages,scope,'gas');
           const jobId=gasJob.jobId,generation=++gasOcrGeneration,jobStart=performance.now();
