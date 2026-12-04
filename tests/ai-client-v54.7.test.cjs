@@ -46,6 +46,16 @@ function acceptance(ai){
    }
    mode='foreign';t+=11000;calls=[];let foreign;try{await client.run(payload,options)}catch(e){foreign=e;}
    ok(foreign?.code==='AI_RESULT_UNKNOWN'&&foreign.executionUnknown===true&&calls.filter(x=>x.action==='gemini_brief').length===1&&!calls.some(x=>x.action==='ai_cancel_v547'),'foreign request ID must stay unknown, not treated as safe refusal');
+   const vision={action:'gemini_vision',prompt:'fixture exact public image',mimeType:'image/png',imageBase64:'iVBORw0KGgo=',sessionToken:'secret-session',apiKey:'secret-key',aiPrivacyConfirmed:true,ocrDocumentVersion:'v54.2-p2'};
+   const safe=ai.reviewRequest(vision,'المعلا');
+   ok(safe?.scope==='المعلا'&&safe.prompt===vision.prompt&&safe.files[0].base64===vision.imageBase64,'exact local review handoff');
+   ok(!JSON.stringify(safe).includes('secret-')&&!JSON.stringify(safe).includes('aiPrivacyConfirmed')&&!Object.hasOwn(safe,'approvedUse'),'review handoff excludes credentials and approval claims');
+   ok(ai.reviewRequest(vision,'unknown')===null&&ai.reviewRequest({...vision,mimeType:'bad'},'ADMIN')===null,'review handoff validates scope and MIME');
+   let reviewCalls=[];const approvalClient=ai.create({clock:()=>t,uuid:()=>('fixture-review'),post:async d=>{reviewCalls.push(d);if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true};return {status:'error',code:'OCR_APPROVAL_REQUIRED',error:'review needed'};}});
+   let required;try{await approvalClient.run(vision,options)}catch(e){required=e;}
+   ok(required?.code==='OCR_APPROVAL_REQUIRED'&&required.preAdmission===true&&required.reviewRequest?.prompt===vision.prompt,'server review code preserves exact local handoff');
+   ok(reviewCalls.length===2&&!reviewCalls.some(d=>d.action==='ai_cancel_v547'||d.action==='ai_status_v547'),'review refusal no duplicate request');
+   ok(!JSON.stringify(required).includes(vision.imageBase64),'review content not enumerable in error telemetry');
    let active=0,peak=0,done=[];await ai.pages(Array.from({length:30},(_,i)=>i),async i=>{active++;peak=Math.max(peak,active);await Promise.resolve();done[i]=i;active--},()=>true,()=>3);
    ok(peak===3&&done.length===30&&done.every((x,i)=>x===i),'bounded page dispatch and stable output indexing');
    return {passed:checks.length,checks};
