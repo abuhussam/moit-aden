@@ -563,5 +563,113 @@ const MoitDocumentTurboRouter=(()=>{
  }
  return Object.freeze({VERSION,capability,route,plan,decode,recovery,budget,thinking,priceBatchPayload,nativePdfPlan,nativePdfPayload});
 })();
-root.MoitAi547=Object.freeze({MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,startPreparedDocument56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
+
+// v56 hybrid pilot. Only an authenticated gateway can supply qualification and
+// readiness. No default endpoint, provider key, or production route is enabled.
+function createHybrid56({journal,gemini,local,context,current,validateResult,clock=Date.now,uuid=()=>root.crypto.randomUUID()}){
+  const kinds=['PUBLIC_PRICES','PUBLIC_GAS','PUBLIC_REPORT'];
+  const quotaSources=['LOCAL_GLOBAL_DAILY','LOCAL_PROJECT_DAILY','HISTORY_HOLD','PROVIDER_OR_LEGACY_GLOBAL_DAILY','PROVIDER_PROJECT_DAILY'];
+  const model='PaddleOCR-VL-1.8',contract='moit-hybrid-gateway-v1';
+  const scope=context?.scope,kind=context?.kind;
+  if(!journal||typeof gemini?.run!=='function'||!kinds.includes(kind)||typeof current!=='function'||typeof validateResult!=='function'||!['ADMIN','صيرة (كريتر)','خور مكسر','المعلا','التواهي','المنصورة','الشيخ عثمان','دار سعد','البريقة'].includes(scope))throw error('HYBRID_CONFIG');
+  const guard=()=>{if(!current())throw error('AUTH_REQUIRED');};
+  const pageOf=(j,id)=>{if(!j||j.scope!==scope||j.kind!==kind||j.commit)throw error('HYBRID_SCOPE');const p=j.pages.find(p=>p.id===id);if(!p)throw error('HYBRID_PAGE');return p;};
+  const identity=(j,p,requestId)=>Object.freeze({scope,kind,jobId:j.id,pageId:p.id,sourceHash:p.sourceHash,requestId});
+  const same=(r,i)=>r&&Object.keys(i).every(k=>r[k]===i[k]);
+  const ready=(cap,p)=>{
+    const now=clock();
+    return !!(local&&typeof local.submit==='function'&&typeof local.status==='function'&&cap&&cap.contract===contract&&cap.scope===scope&&cap.model===model&&cap.enabled===true&&cap.freeOnly===true&&cap.ready===true&&cap.qualificationState==='PASS'&&/^[a-f0-9]{64}$/.test(cap.qualificationHash||'')&&Array.isArray(cap.qualifiedKinds)&&cap.qualifiedKinds.includes(kind)&&Number.isFinite(cap.observedAt)&&Number.isFinite(cap.expiresAt)&&cap.observedAt<=now&&now-cap.observedAt<=30000&&cap.expiresAt>now&&cap.expiresAt-cap.observedAt<=30000&&['image/png','image/jpeg'].includes(p.blob.type)&&p.blob.size<=16*1024*1024);
+  };
+  async function localReady(p){
+    if(typeof local?.capability!=='function')return false;
+    try{const c=await local.capability({scope,kind});guard();return ready(c,p);}catch(e){guard();return false;}
+  }
+  async function persistUnknown(j,p,i,code='HYBRID_OUTCOME_UNKNOWN'){
+    guard();
+    const saved=await journal.outcome(j.id,j.rev,p.id,i,{state:'unknown',code});
+    return {state:'unknown',engine:p.engine,job:saved};
+  }
+  async function finish(j,p,i,engine,raw){
+    guard();
+    // Domain validation is mandatory; raw OCR text is not a result that can be committed.
+    let result;
+    try{result=await validateResult({engine,identity:i,raw});}
+    catch(_){result=null;}
+    guard();
+    if(!result||Object.getPrototypeOf(result)!==Object.prototype||result.valid!==true||!result.value||Object.getPrototypeOf(result.value)!==Object.prototype){
+      const saved=await journal.outcome(j.id,j.rev,p.id,i,{state:'failed',code:'HYBRID_VALIDATION_REQUIRED'});
+      return {state:'failed',engine,job:saved};
+    }
+    const saved=await journal.outcome(j.id,j.rev,p.id,i,{state:'complete',result:result.value});
+    return {state:'complete',engine,job:saved};
+  }
+  async function consumeLocal(j,p,i,r){
+    if(!same(r,i)||r.contract!==contract||r.model!==model)return persistUnknown(j,p,i);
+    if(r.state==='pending'||r.state==='running')return persistUnknown(j,p,i);
+    if(r.state==='failed'){
+      const saved=await journal.outcome(j.id,j.rev,p.id,i,{state:'failed',code:'LOCAL_INFERENCE_FAILED'});
+      return {state:'failed',engine:'local',job:saved};
+    }
+    const raw=r.receipt;
+    if(r.state!=='complete'||!raw||raw.contract!=='moit-local-document-page-v1'||raw.model!==model||raw.scope!==scope||raw.kind!==kind||raw.job!==i.jobId||raw.page!==i.pageId||raw.sourceSha256!==i.sourceHash||raw.reviewRequired!==true||!Array.isArray(raw.blocks)||!raw.blocks.length)return persistUnknown(j,p,i);
+    return finish(j,p,i,'local',raw);
+  }
+  async function runLocal(j,p){
+    guard();const i=identity(j,p,'LOCAL-'+uuid());
+    j=await journal.beforeDispatch(j.id,j.rev,p.id,i.requestId,'local');p=pageOf(j,p.id);guard();
+    let r;try{r=await local.submit({...i,blob:p.blob});}catch(_){return persistUnknown(j,p,i);}
+    guard();return consumeLocal(j,p,i,r);
+  }
+  // The caller provides the existing workflow prompt/options, never the image.
+  // Reconstruct the request from the verified journal page, and bind the source.
+  async function runGemini(j,p,opt){
+    if(!['image/png','image/jpeg','image/webp'].includes(p.blob.type))throw error('HYBRID_IMAGE_REQUIRED');
+    const template=opt?.payload;
+    if(!template||template.action!=='gemini_vision'||template.ocrDocumentClass!==kind||template.ocrWorkflowVersion!=='v55.2.4'||typeof template.prompt!=='string'||!template.prompt||template.prompt.length>200000||template.ocrBatchContract!==undefined)throw error('HYBRID_PAYLOAD');
+    const bytes=new Uint8Array(await p.blob.arrayBuffer());
+    let binary='';for(let k=0;k<bytes.length;k+=8192)binary+=String.fromCharCode(...bytes.subarray(k,k+8192));
+    const payload={action:'gemini_vision',fastJson:true,prompt:template.prompt,ocrDocumentVersion:'v54.2-p2',ocrWorkflowVersion:'v55.2.4',ocrDocumentClass:kind,ocrPrivacyConfirmed:true,files:[{mimeType:p.blob.type,base64:btoa(binary)}],aiJobId:j.id,aiPageId:p.id};
+    if(kind==='PUBLIC_GAS'){
+      if(template.ocrGasRoute!=='gas-public-v1'||template.ocrPublicSource!==true)throw error('HYBRID_GAS_ROUTE');
+      payload.ocrGasRoute='gas-public-v1';payload.ocrPublicSource=true;
+    }
+    let i=null,r;
+    guard();
+    try{
+      r=await gemini.run(payload,{session:opt.session,scope,current,sameSession:opt.sameSession||current,attest:opt.attest,timeoutMs:opt.timeoutMs,legacy:()=>{throw error('HYBRID_LEGACY_DISABLED');},beforeDispatch:async receipt=>{
+        guard();
+        if(i||receipt.jobId!==j.id||receipt.pageId!==p.id)throw error('HYBRID_DISPATCH_IDENTITY');
+        const next=await journal.beforeDispatch(j.id,j.rev,p.id,receipt.requestId,'gemini');
+        i=identity(j,p,receipt.requestId);j=next;p=pageOf(j,p.id);
+      }});
+    }catch(e){
+      guard();
+      // Only the existing capability gate proves this daily refusal occurred BEFORE dispatch.
+      // An unconfirmed network failure, quota reply after send, or privacy denial never switches engines.
+      if(!i&&e?.code==='QUOTA_DAILY'&&e.preAdmission===true&&e.executionUnknown!==true&&quotaSources.includes(e.quotaSource)&&await localReady(p))return runLocal(j,p);
+      if(!i)throw e;
+      return persistUnknown(j,p,i);
+    }
+    guard();
+    if(!i)throw error('HYBRID_UNBOUND_RESPONSE');
+    if(r?.aiRequestId!==i.requestId||r.aiJobId!==i.jobId||r.aiPageId!==i.pageId||r.status!=='success'||typeof r.text!=='string'||!r.text)return persistUnknown(j,p,i);
+    return finish(j,p,i,'gemini',r);
+  }
+  async function run(jobId,pageId,opt){
+    guard();const j=await journal.load(jobId),p=pageOf(j,pageId);
+    if(p.state!=='pending')throw error('HYBRID_DISPATCH_BLOCKED');
+    if(await localReady(p))return runLocal(j,p);
+    return runGemini(j,p,opt);
+  }
+  async function recoverLocal(jobId,pageId){
+    guard();const j=await journal.load(jobId),p=pageOf(j,pageId);
+    if(!['running','unknown'].includes(p.state)||p.engine!=='local'||typeof local?.status!=='function')throw error('HYBRID_RECOVERY_BLOCKED');
+    const i=identity(j,p,p.requestId);
+    let r;try{r=await local.status(i);}catch(_){return {state:'unknown',engine:'local',job:j};}
+    guard();return consumeLocal(j,p,i,r);
+  }
+  return Object.freeze({run,recoverLocal});
+}
+
+root.MoitAi547=Object.freeze({createHybrid56,MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,startPreparedDocument56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);

@@ -42,6 +42,51 @@ const server=http.createServer((req,res)=>{if(!Object.hasOwn(assets,req.url)){re
    await check(p,'matching simulated delayed result can complete',async()=>{const pg=x.pages[1];x=await j.outcome(id,x.rev,pg.id,{requestId:pg.requestId,jobId:id,pageId:pg.id},{state:'complete',result:{qty:100}});return j.view(x).canCommit;});
    await check(p,'commit lock and exact receipt',async()=>{const expected={operationId:'OP-test123456',reportId:'REP-test123456',payloadHash:'a'.repeat(64),directorate:'المعلا',visitDate:'2026-12-04',revision:2};x=await j.markCommit(id,x.rev,expected);if(j.view(x).canCommit)return false;try{await j.confirmCommit(id,x.rev,{...expected,payloadHash:'b'.repeat(64),status:'success',state:'COMMITTED',auditLogged:true,evidenceFailedCount:0});return false;}catch(e){if(e.code!=='DRAFT_RECEIPT_MISMATCH')return false;}await j.confirmCommit(id,x.rev,{...expected,status:'success',state:'COMMITTED',auditLogged:true,evidenceFailedCount:0});return (await j.load(id))===null;});
    await check(p,'original report outbox unchanged',async()=>new Promise((resolve,reject)=>{const r=indexedDB.open('MOIT_Durable_Outbox_v548',1);r.onsuccess=()=>{const db=r.result,t=db.transaction('state'),g=t.objectStore('state').get('queue');g.onsuccess=()=>{const ok=g.result.revision===7&&g.result.raw==='[]';db.close();resolve(ok);};g.onerror=reject;};r.onerror=reject;}));
+
+   await check(p,'hybrid qualified local page uses exact journal source and identity',async()=>{
+    const id2='HYB-local12345',blob=new Blob(['page bytes'],{type:'image/png'});await j.start({id:id2,source:blob,pages:[{id:'page-1',blob}]});
+    let calls=0;const now=Date.now();const cap={contract:'moit-hybrid-gateway-v1',scope:'ADMIN',model:'PaddleOCR-VL-1.8',enabled:true,freeOnly:true,ready:true,qualificationState:'PASS',qualificationHash:'a'.repeat(64),qualifiedKinds:['PUBLIC_GAS'],observedAt:now,expiresAt:now+30000};
+    const reply=i=>({contract:cap.contract,model:cap.model,state:'complete',...i,receipt:{contract:'moit-local-document-page-v1',model:cap.model,scope:i.scope,kind:i.kind,job:i.jobId,page:i.pageId,sourceSha256:i.sourceHash,reviewRequired:true,blocks:[{content:'٩٠'}]}});
+    const local={capability:async()=>cap,status:async()=>{throw Error('unexpected status');},submit:async({blob,...i})=>{calls++;const saved=await j.load(id2);if(saved.pages[0].engine!=='local'||saved.pages[0].requestId!==i.requestId||await blob.text()!=='page bytes')throw Error('not durable');return reply(i);}};
+    const h=MoitAi547.createHybrid56({journal:j,gemini:{run:async()=>{throw Error('unexpected Gemini');}},local,context:cfg,current:()=>authed,validateResult:async x=>({valid:x.raw.blocks[0].content==='٩٠',value:{qty:90}})});
+    const out=await h.run(id2,'page-1',{});return calls===1&&out.state==='complete'&&out.job.pages[0].result.qty===90&&!j.view(out.job).canCommit;
+   });
+   await check(p,'hybrid uncertain local result survives reload without Gemini fallback',async()=>{
+    const id2='HYB-unknown123',blob=new Blob(['page'],{type:'image/png'});await j.start({id:id2,source:blob,pages:[{id:'page-1',blob}]});
+    const now=Date.now(),cap={contract:'moit-hybrid-gateway-v1',scope:'ADMIN',model:'PaddleOCR-VL-1.8',enabled:true,freeOnly:true,ready:true,qualificationState:'PASS',qualificationHash:'a'.repeat(64),qualifiedKinds:['PUBLIC_GAS'],observedAt:now,expiresAt:now+30000};
+    let submissions=0,gem=0;const local={capability:async()=>cap,submit:async()=>{submissions++;throw Error('network');},status:async i=>({...i,contract:cap.contract,model:cap.model,state:'complete',receipt:{contract:'moit-local-document-page-v1',model:cap.model,scope:i.scope,kind:i.kind,job:i.jobId,page:i.pageId,sourceSha256:i.sourceHash,reviewRequired:true,blocks:[{content:'100'}]}})};
+    const opts={journal:j,gemini:{run:async()=>{gem++;}},local,context:cfg,current:()=>authed,validateResult:async()=>({valid:true,value:{qty:100}})};
+    let h=MoitAi547.createHybrid56(opts);let a=await h.run(id2,'page-1',{});if(a.state!=='unknown')return false;
+    const j2=await MoitTaskJournal56.create(cfg);h=MoitAi547.createHybrid56({...opts,journal:j2});try{await h.run(id2,'page-1',{});return false;}catch(e){if(e.code!=='HYBRID_DISPATCH_BLOCKED')return false;}
+    a=await h.recoverLocal(id2,'page-1');return submissions===1&&gem===0&&a.state==='complete'&&a.job.pages[0].result.qty===100;
+   });
+   await check(p,'hybrid unqualified local uses real Gemini client and source hash',async()=>{
+    const id2='HYB-gemini1234',blob=new Blob(['page bytes'],{type:'image/png'});await j.start({id:id2,source:blob,pages:[{id:'page-1',blob}]});
+    let calls=0,localCalls=0;const client=MoitAi547.create({post:async d=>{if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true,documentContract:'v55.2.4',publicOcrEnabled:true,publicWorkflowPolicy:'DIRECT',gasDirect:'gas-public-v1',gasDirectAdmin:true};calls++;const saved=await j.load(id2);if(saved.pages[0].engine!=='gemini'||saved.pages[0].requestId!==d.aiRequestId||atob(d.files[0].base64)!=='page bytes')throw Error('wrong source');return {status:'success',aiRequestId:d.aiRequestId,aiJobId:d.aiJobId,aiPageId:d.aiPageId,text:'{"qty":90}'};}});
+    const h=MoitAi547.createHybrid56({journal:j,gemini:client,local:{capability:async()=>({ready:true}),submit:async()=>{localCalls++;}},context:cfg,current:()=>authed,validateResult:async x=>({valid:true,value:JSON.parse(x.raw.text)})});
+    const a=await h.run(id2,'page-1',{session:'fixture',attest:()=>true,payload:{action:'gemini_vision',ocrWorkflowVersion:'v55.2.4',ocrDocumentClass:'PUBLIC_GAS',ocrGasRoute:'gas-public-v1',ocrPublicSource:true,prompt:'read'}});
+    return a.state==='complete'&&a.job.pages[0].result.qty===90&&calls===1&&localCalls===0;
+   });
+   await check(p,'hybrid pre-admission quota can switch, never after dispatch',async()=>{
+    const id2='HYB-quota12345',blob=new Blob(['page'],{type:'image/png'});await j.start({id:id2,source:blob,pages:[{id:'page-1',blob}]});
+    let capCalls=0,gen=0,localCalls=0;const now=Date.now(),cap={contract:'moit-hybrid-gateway-v1',scope:'ADMIN',model:'PaddleOCR-VL-1.8',enabled:true,freeOnly:true,ready:true,qualificationState:'PASS',qualificationHash:'a'.repeat(64),qualifiedKinds:['PUBLIC_GAS'],observedAt:now,expiresAt:now+30000};
+    const client=MoitAi547.create({post:async d=>{if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true,documentContract:'v55.2.4',publicOcrEnabled:true,publicWorkflowPolicy:'DIRECT',gasDirect:'gas-public-v1',gasDirectAdmin:true,quotaAdmission:{contract:'moit-quota-admission-1',code:'QUOTA_DAILY',quotaSource:'LOCAL_PROJECT_DAILY'}};gen++;throw Error('unexpected');}});
+    const local={capability:async()=>++capCalls===1?null:cap,submit:async({blob,...i})=>{localCalls++;return {...i,contract:cap.contract,model:cap.model,state:'pending'};},status:async()=>null};
+    const opts={journal:j,gemini:client,local,context:cfg,current:()=>authed,validateResult:async()=>null};
+    const req={session:'fixture',attest:()=>true,payload:{action:'gemini_vision',ocrWorkflowVersion:'v55.2.4',ocrDocumentClass:'PUBLIC_GAS',ocrGasRoute:'gas-public-v1',ocrPublicSource:true,prompt:'read'}};
+    let a=await MoitAi547.createHybrid56(opts).run(id2,'page-1',req);if(a.state!=='unknown'||a.job.pages[0].engine!=='local'||gen!==0||localCalls!==1)return false;
+    const id3='HYB-after12345';await j.start({id:id3,source:blob,pages:[{id:'page-1',blob}]});
+    const fakeGem={run:async(d,o)=>{await o.beforeDispatch({requestId:'AI-test12345678',jobId:d.aiJobId,pageId:d.aiPageId});throw Object.assign(Error('quota'),{code:'QUOTA_DAILY',preAdmission:true,quotaSource:'LOCAL_PROJECT_DAILY'});}};
+    a=await MoitAi547.createHybrid56({...opts,gemini:fakeGem,local:{...local,capability:async()=>null}}).run(id3,'page-1',req);return a.state==='unknown'&&a.job.pages[0].engine==='gemini'&&localCalls===1;
+   });
+   await check(p,'hybrid invalid receipt never becomes a completed page',async()=>{
+    const id2='HYB-invalid123',blob=new Blob(['page'],{type:'image/png'});await j.start({id:id2,source:blob,pages:[{id:'page-1',blob}]});
+    const now=Date.now(),cap={contract:'moit-hybrid-gateway-v1',scope:'ADMIN',model:'PaddleOCR-VL-1.8',enabled:true,freeOnly:true,ready:true,qualificationState:'PASS',qualificationHash:'a'.repeat(64),qualifiedKinds:['PUBLIC_GAS'],observedAt:now,expiresAt:now+30000};
+    const local={capability:async()=>cap,submit:async({blob,...i})=>({...i,scope:'البريقة',contract:cap.contract,model:cap.model,state:'complete'}),status:async()=>null};
+    const h=MoitAi547.createHybrid56({journal:j,gemini:{run:async()=>{throw Error('unexpected');}},local,context:cfg,current:()=>authed,validateResult:async()=>{throw Error('unexpected validator');}});
+    const a=await h.run(id2,'page-1',{});return a.state==='unknown'&&!j.view(a.job).canCommit;
+   });
+
    console.log(JSON.stringify({browser:name,passed:checks.length,checks,fixtureOnly:true,realBrowser:true,realProviderCalls:0,productionWrites:0}));
   }finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});}
  }}finally{server.close();}
