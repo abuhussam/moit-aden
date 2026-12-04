@@ -4105,7 +4105,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if(!q.ok||q.value===null||!Number.isFinite(q.value)){issues.push({row:r+1,name,value:String(v).slice(0,80),reason:'قيمة رقمية غير صالحة'});continue;}
       if(q.value===0){if(typeof v==='string'&&normalizedDecimal(v)!=='0'){issues.push({row:r+1,name,value:String(v).slice(0,80),reason:'القيمة أصغر من دقة التخزين'});continue;}zero++;continue;}
       const text=decimalText(q.value);
-      if(typeof v==='string'&&normalizedDecimal(v)!==text||!parse(text,{nonNegative:true}).ok){issues.push({row:r+1,name,value:String(v).slice(0,80),reason:'لا يمكن تمثيل القيمة دون تغيير دقتها'});continue;}
+      const restored=parse(q.value.toLocaleString('en-US',{maximumFractionDigits:15}),{nonNegative:true});
+      if((typeof v==='string'&&normalizedDecimal(v)!==text)||!parse(text,{nonNegative:true}).ok||!restored.ok||restored.value!==q.value){issues.push({row:r+1,name,value:String(v).slice(0,80),reason:'لا يمكن تمثيل القيمة دون تغيير دقتها'});continue;}
       valid++;
       const old=previous[id]??'',prior=parse(old,{nonNegative:true});
       if(prior.ok&&prior.value===q.value){unchanged++;continue;}
