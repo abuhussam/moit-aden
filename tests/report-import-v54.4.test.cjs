@@ -32,7 +32,7 @@ async function acceptance(html){
  const bulk=new Function(bulkSource+";return priceOcrBulkEligible")();
  const rules=new Function(bulkSource+";return {price:priceOcrAutoEligible553,gas:gasOcrAutoEligible553}")();
  ok(rules.price({level:"ok",price:12.5},true,{}),"safe fractional price auto");ok(!rules.price({level:"review",price:12},true,{}),"anomalous price not auto");ok(!rules.price({level:"ok",price:12,conflict:true},true,{}),"conflicting price not auto");ok(!rules.price({level:"ok",price:12},false,{}),"partial price not auto");ok(!rules.price({level:"ok",price:12},true,null),"missing price field not auto");
- const gasSafe={qty:0,status:"موقف"};ok(rules.gas(gasSafe,true),"gas explicit zero auto");for(const bad of [{qty:null},{qty:1.5},{qty:-1},{status:"غير محدد"},{isUpdate:true},{possibleDuplicate:true}])ok(!rules.gas({...gasSafe,...bad},true),"unsafe gas row not auto "+JSON.stringify(bad));ok(!rules.gas(gasSafe,false),"partial gas not auto");
+ const gasSafe={agent:"وكيل تجريبي",qty:0,status:"موقف"};ok(rules.gas(gasSafe,true),"gas explicit zero auto");for(const bad of [{qty:null},{qty:1.5},{qty:-1},{status:"غير محدد"},{isUpdate:true},{possibleDuplicate:true}])ok(!rules.gas({...gasSafe,...bad},true),"unsafe gas row not auto "+JSON.stringify(bad));ok(!rules.gas(gasSafe,false),"partial gas not auto");
  ok(!bulk({price:100,level:"review"}),"review row never bulk-selected");ok(bulk({price:100.25,level:"ok"}),"valid fractional price bulk-selected");ok(!bulk({price:100,level:"unclear"}),"bulk unclear excluded");ok(!bulk({price:100,level:"review",conflict:true}),"bulk conflict excluded");ok(!bulk({price:0,level:"review"}),"bulk zero excluded");
  // Lightweight deterministic DOM simulator. Does not exercise browser layout or live Gemini.
  class Node{
