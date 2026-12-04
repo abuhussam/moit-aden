@@ -1,3 +1,5 @@
+import concurrent.futures
+import threading
 import tempfile
 import time
 import unittest
@@ -22,6 +24,7 @@ class GatewayTests(unittest.TestCase):
         self.tmp.cleanup()
     def poll(self):
         self.relay.exchange(TOKEN,"pull",{"contract":WIRE,"model":MODEL})
+        self.now=int(time.time()*1000)
     def test_default_hold_and_no_heartbeat(self):
         self.assertFalse(self.g.capability(S,K)["ready"])
         self.poll()
@@ -61,6 +64,27 @@ class GatewayTests(unittest.TestCase):
         self.g.submit(S,self.i,PNG)
         with self.assertRaises(ValueError): self.g.status(S,{**self.i,"requestId":"LOCAL-other"})
         self.assertEqual(self.g.status(S,{**self.i,"jobId":"other"})["state"],"unknown")
+    def test_atomic_idle_admission(self):
+        self.poll()
+        barrier=threading.Barrier(2,timeout=5)
+        # Force both requests to observe readiness before either inserts.
+        original=self.g.capability
+        def synchronized(session,kind):
+            value=original(session,kind)
+            barrier.wait()
+            return value
+        self.g.capability=synchronized
+        def submit(index):
+            i={**self.i,"jobId":"job"+str(index),"requestId":"LOCAL-race"+str(index)}
+            try:
+                self.g.submit(S,i,PNG)
+                return "accepted"
+            except RuntimeError:
+                return "held"
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            results=list(pool.map(submit,range(2)))
+        self.assertCountEqual(results,["accepted","held"])
+        self.assertEqual(self.relay.health()["active"],1)
     def test_status_after_disable(self):
         self.poll()
         self.g.submit(S,self.i,PNG)

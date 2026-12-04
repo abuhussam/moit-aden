@@ -90,5 +90,5 @@ class Gateway:
         if not self.capability(session,i["kind"])["ready"]:
             # Fail closed: neither the browser's capability nor user fields authorize admission.
             raise RuntimeError("LOCAL_NOT_QUALIFIED_OR_READY")
-        self.relay.submit(i["scope"],i["jobId"],i["pageId"],i["kind"],data,request_id=i["requestId"])
+        self.relay.submit(i["scope"],i["jobId"],i["pageId"],i["kind"],data,request_id=i["requestId"],require_idle=True)
         return self.status(session,request)

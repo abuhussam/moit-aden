@@ -29,7 +29,7 @@ class Relay(Queue):
                        ON relay_pages(scope,request_id) WHERE request_id IS NOT NULL""")
             db.execute("CREATE TABLE IF NOT EXISTS relay_health(id INTEGER PRIMARY KEY CHECK(id=1),last_pull REAL NOT NULL)")
 
-    def submit(self,scope,job,page,kind,data,request_id=None):
+    def submit(self,scope,job,page,kind,data,request_id=None,*,require_idle=False):
         # Caller MUST be trusted server auth layer deriving scope, not browser input.
         task={"scope":scope,"job":job,"page":page,"kind":kind,"sha":digest(data),
               "delivery":secrets.token_hex(16),"image":base64.b64encode(data).decode("ascii")}
@@ -42,6 +42,12 @@ class Relay(Queue):
                 if (old["kind"],old["sha"],old["request_id"])!=(kind,task["sha"],request_id):
                     raise ValueError("IDENTITY_CONFLICT")
                 return old["state"]
+            if require_idle:
+                # Recheck capacity and heartbeat under the same write lock as admission.
+                # A simultaneous browser cannot claim the same idle worker twice.
+                heartbeat=db.execute("SELECT last_pull FROM relay_health WHERE id=1").fetchone()
+                if not heartbeat or not 0<=time.time()-heartbeat[0]<=30 or db.execute("SELECT 1 FROM relay_pages WHERE state IN ('queued','assigned') LIMIT 1").fetchone():
+                    raise RuntimeError("LOCAL_NOT_IDLE_OR_STALE")
             count,size=db.execute("SELECT count(*),coalesce(sum(length(image)+coalesce(length(result),?)),0) FROM relay_pages",(MAX_RESULT+2048,)).fetchone()
             if count>=MAX_QUEUE or size+len(data)+MAX_RESULT+2048>MAX_BYTES:
                 raise RuntimeError("RELAY_CAPACITY")
