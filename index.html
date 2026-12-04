@@ -10259,10 +10259,16 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     // v54.2 phase 1: one retry policy, measured stages, no sensitive telemetry.
     const moitOcrMetrics542 = [];
     function moitOcrMetric542(entry) {
-      moitOcrMetrics542.push(Object.freeze(entry));
+      moitOcrMetrics542.push(Object.freeze({...entry,at:Date.now()}));
       if (moitOcrMetrics542.length > 100) moitOcrMetrics542.shift();
     }
-    window.MoitOcrPerf = Object.freeze({snapshot: () => JSON.parse(JSON.stringify(moitOcrMetrics542)), clear: () => { moitOcrMetrics542.length = 0; }});
+    function moitOcrLatencySummary553(entries,mode){
+      const samples=entries.filter(e=>e?.kind==='job'&&e.code==='SUCCESS'&&e.mode===mode&&Number.isFinite(e.elapsedMs)&&e.elapsedMs>=0&&Number.isFinite(e.at));
+      const times=samples.map(e=>e.elapsedMs).sort((a,b)=>a-b),n=times.length;
+      const q=p=>n>=20?times[Math.ceil(n*p)-1]:null;
+      return {sampleCount:n,p50:q(.5),p95:q(.95),from:n?Math.min(...samples.map(e=>e.at)):null,to:n?Math.max(...samples.map(e=>e.at)):null,unit:'ms',metric:'successful-analysis-attempt'};
+    }
+    window.MoitOcrPerf = Object.freeze({snapshot: () => JSON.parse(JSON.stringify(moitOcrMetrics542)), summary:mode=>moitOcrLatencySummary553(moitOcrMetrics542,mode), clear: () => { moitOcrMetrics542.length = 0; }});
     function moitOcrMemory542() { const n = performance.memory?.usedJSHeapSize; return Number.isFinite(n) ? n : null; }
     function moitOcrError542(code, message) { const e = new Error(message); e.code = code; return e; }
     // BEGIN V55_ADAPTIVE_RETRY — bounded, terminal-response-only; no quota evasion or ambiguous retries.
@@ -10601,6 +10607,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const gen=measured.generationCalls;
         const tokenTotal=k=>metrics.length&&metrics.every(m=>m.ocrCacheHit!==true&&Number.isSafeInteger(m.usageMetadata?.[k]))?metrics.reduce((n,m)=>n+m.usageMetadata[k],0):null;
         diagnostics.append(el('p',`رموز الإدخال: ${fmt(tokenTotal('promptTokenCount'))} • رموز المخرجات: ${fmt(tokenTotal('candidatesTokenCount'))} • رموز التفكير: ${fmt(tokenTotal('thoughtsTokenCount'))}`));
+        const latency=moitOcrLatencySummary553(moitOcrMetrics542,job?.mode);diagnostics.append(el('p',`محاولات تحليل ناجحة في الجلسة: ${latency.sampleCount} • P50: ${fmt(latency.p50)} ms • P95: ${fmt(latency.p95)} ms${latency.from!==null?' • الفترة: '+new Date(latency.from).toLocaleTimeString('ar-YE')+' — '+new Date(latency.to).toLocaleTimeString('ar-YE'):''}${latency.sampleCount<20?' • يلزم 20 عينة للعرض':''}`));
         diagnostics.append(el('p',`النموذج المستجيب: ${modelNames.join('، ')||'لم يُرصد'} • استدعاءات توليد مرصودة: ${fmt(gen)} • زمن الشبكة الصافي: غير مقاس`));
         const rows=el('div',null,'grid gap-2 sm:grid-cols-2');for(const [i,p] of list.entries()){
           const card=el('div',null,'rounded-lg border border-slate-300 bg-white text-slate-800 p-2 break-words');const title=el('strong',`صفحة ${i+1} — ${states[p.state]||'غير محددة'}`);card.append(title,el('div',p.page.name||'صفحة '+(i+1),'text-xs break-all'),el('div',`${routes[p.route]||'لم يُحدد المسار بعد'}${p.code?' • '+(MoitAdaptive55.reason(p.code)||reasons[p.code]||p.code):''}`,'text-xs'));
@@ -10649,7 +10656,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               // Digital pages receive only a preview now; the original remains available for full-resolution review.
               // Vision input is never a thumbnail. Preserve at least previous size, with higher density for detailed tables.
               const maxD=lazyReview?720:(directGasDigital?2000:extractedText.length>1000?1800:1600),quality=lazyReview?0.78:directGasDigital?0.90:0.86;
-              const render=await renderOcrPdfPage542(page,maxD,quality,directGemini&&mode==='prices'&&!lazyReview),dataUrl=render.dataUrl,b64=dataUrl.split(',')[1];
+              const render=await renderOcrPdfPage542(page,maxD,quality,directGemini&&mode==='prices'&&pdf.numPages>1&&!lazyReview),dataUrl=render.dataUrl,b64=dataUrl.split(',')[1];
               pagesOut.push({...meta,lazyReview,visionStats:render.visionStats||null,dataUrl,previewUrl:dataUrl,base64:lazyReview?null:b64,kb:Math.round(b64.length*0.75/1024),prepMetrics:{textMs:Math.round(textMs),renderMs:Math.round(render.renderMs),compressMs:Math.round(render.compressMs),pageMs:Math.round(performance.now()-pageStart),route:local?'local':route}});
             }finally{page.cleanup?.();}
             await new Promise(r=>setTimeout(r,0));
@@ -10662,7 +10669,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('FILE_READ_ERROR'));reader.onload=ev=>{const img=new Image();img.onerror=()=>reject(Error('IMAGE_DECODE_ERROR'));img.onload=()=>{let c=null,thumb=null;try{
         const w0=img.naturalWidth||img.width,h0=img.naturalHeight||img.height;if(!w0||!h0||w0*h0>50000000)throw Error('IMAGE_PIXEL_LIMIT');const sc=Math.min(1,1800/Math.max(w0,h0)),w=Math.max(1,Math.round(w0*sc)),h=Math.max(1,Math.round(h0*sc));
         c=document.createElement('canvas');c.width=w;c.height=h;const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(img,0,0,w,h);
-        const visionStats=directGemini&&mode==='prices'&&typeof MoitAi547!=='undefined'?MoitAi547.MoitAdaptiveVisionEngine?.inspectCanvas(c)||null:null,ct=performance.now(),dataUrl=c.toDataURL('image/jpeg',0.88),b64=dataUrl.split(',')[1];if(!b64)throw Error('IMAGE_ENCODE_ERROR');
+        const visionStats=null,ct=performance.now(),dataUrl=c.toDataURL('image/jpeg',0.88),b64=dataUrl.split(',')[1];if(!b64)throw Error('IMAGE_ENCODE_ERROR');
         thumb=document.createElement('canvas');const ts=Math.min(1,320/Math.max(w,h));thumb.width=Math.max(1,Math.round(w*ts));thumb.height=Math.max(1,Math.round(h*ts));thumb.getContext('2d').drawImage(c,0,0,thumb.width,thumb.height);const previewUrl=thumb.toDataURL('image/jpeg',0.75);
         moitOcrMetric542({kind:'prepareFile',prepId,type:'image',sourceBytes:file.size,pages:1,fileReadMs:Math.round(fileReadMs),hashMs:Math.round(hashMs),compressedBytes:Math.floor(b64.length*0.75),compressMs:Math.round(performance.now()-ct),elapsedMs:Math.round(performance.now()-prepStart),heapBytes:moitOcrMemory542()});
         resolve([{isPdf:false,mime:'image/jpeg',originalFile:file,fileHash,visionStats,dataUrl,previewUrl,base64:b64,kb:Math.round(b64.length*0.75/1024),name:file.name}]);
