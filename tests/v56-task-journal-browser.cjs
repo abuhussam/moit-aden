@@ -49,15 +49,15 @@ const server=http.createServer((req,res)=>{if(!Object.hasOwn(assets,req.url)){re
     const reply=i=>({contract:cap.contract,model:cap.model,state:'complete',...i,receipt:{contract:'moit-local-document-page-v1',model:cap.model,scope:i.scope,kind:i.kind,job:i.jobId,page:i.pageId,sourceSha256:i.sourceHash,reviewRequired:true,blocks:[{content:'٩٠'}]}});
     const local={capability:async()=>cap,status:async()=>{throw Error('unexpected status');},submit:async({blob,...i})=>{calls++;const saved=await j.load(id2);if(saved.pages[0].engine!=='local'||saved.pages[0].requestId!==i.requestId||await blob.text()!=='page bytes')throw Error('not durable');return reply(i);}};
     const h=MoitAi547.createHybrid56({journal:j,gemini:{run:async()=>{throw Error('unexpected Gemini');}},local,context:cfg,current:()=>authed,validateResult:async x=>({valid:x.raw.blocks[0].content==='٩٠',value:{qty:90}})});
-    const out=await h.run(id2,'page-1',{});return calls===1&&out.state==='complete'&&out.job.pages[0].result.qty===90&&!j.view(out.job).canCommit;
+    const out=await h.run(id2,'page-1',{attest:()=>true});return calls===1&&out.state==='complete'&&out.job.pages[0].result.qty===90&&!j.view(out.job).canCommit;
    });
    await check(p,'hybrid uncertain local result survives reload without Gemini fallback',async()=>{
     const id2='HYB-unknown123',blob=new Blob(['page'],{type:'image/png'});await j.start({id:id2,source:blob,pages:[{id:'page-1',blob}]});
     const now=Date.now(),cap={contract:'moit-hybrid-gateway-v1',scope:'ADMIN',model:'PaddleOCR-VL-1.8',enabled:true,freeOnly:true,ready:true,qualificationState:'PASS',qualificationHash:'a'.repeat(64),qualifiedKinds:['PUBLIC_GAS'],observedAt:now,expiresAt:now+30000};
     let submissions=0,gem=0;const local={capability:async()=>cap,submit:async()=>{submissions++;throw Error('network');},status:async i=>({...i,contract:cap.contract,model:cap.model,state:'complete',receipt:{contract:'moit-local-document-page-v1',model:cap.model,scope:i.scope,kind:i.kind,job:i.jobId,page:i.pageId,sourceSha256:i.sourceHash,reviewRequired:true,blocks:[{content:'100'}]}})};
     const opts={journal:j,gemini:{run:async()=>{gem++;}},local,context:cfg,current:()=>authed,validateResult:async()=>({valid:true,value:{qty:100}})};
-    let h=MoitAi547.createHybrid56(opts);let a=await h.run(id2,'page-1',{});if(a.state!=='unknown')return false;
-    const j2=await MoitTaskJournal56.create(cfg);h=MoitAi547.createHybrid56({...opts,journal:j2});try{await h.run(id2,'page-1',{});return false;}catch(e){if(e.code!=='HYBRID_DISPATCH_BLOCKED')return false;}
+    let h=MoitAi547.createHybrid56(opts);let a=await h.run(id2,'page-1',{attest:()=>true});if(a.state!=='unknown')return false;
+    const j2=await MoitTaskJournal56.create(cfg);h=MoitAi547.createHybrid56({...opts,journal:j2});try{await h.run(id2,'page-1',{attest:()=>true});return false;}catch(e){if(e.code!=='HYBRID_DISPATCH_BLOCKED')return false;}
     a=await h.recoverLocal(id2,'page-1');return submissions===1&&gem===0&&a.state==='complete'&&a.job.pages[0].result.qty===100;
    });
    await check(p,'hybrid unqualified local uses real Gemini client and source hash',async()=>{
@@ -84,7 +84,7 @@ const server=http.createServer((req,res)=>{if(!Object.hasOwn(assets,req.url)){re
     const now=Date.now(),cap={contract:'moit-hybrid-gateway-v1',scope:'ADMIN',model:'PaddleOCR-VL-1.8',enabled:true,freeOnly:true,ready:true,qualificationState:'PASS',qualificationHash:'a'.repeat(64),qualifiedKinds:['PUBLIC_GAS'],observedAt:now,expiresAt:now+30000};
     const local={capability:async()=>cap,submit:async({blob,...i})=>({...i,scope:'البريقة',contract:cap.contract,model:cap.model,state:'complete'}),status:async()=>null};
     const h=MoitAi547.createHybrid56({journal:j,gemini:{run:async()=>{throw Error('unexpected');}},local,context:cfg,current:()=>authed,validateResult:async()=>{throw Error('unexpected validator');}});
-    const a=await h.run(id2,'page-1',{});return a.state==='unknown'&&!j.view(a.job).canCommit;
+    const a=await h.run(id2,'page-1',{attest:()=>true});return a.state==='unknown'&&!j.view(a.job).canCommit;
    });
 
    console.log(JSON.stringify({browser:name,passed:checks.length,checks,fixtureOnly:true,realBrowser:true,realProviderCalls:0,productionWrites:0}));

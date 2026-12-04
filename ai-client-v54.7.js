@@ -623,7 +623,7 @@ function createHybrid56({journal,gemini,local,context,current,validateResult,clo
   // The caller provides the existing workflow prompt/options, never the image.
   // Reconstruct the request from the verified journal page, and bind the source.
   async function runGemini(j,p,opt){
-    if(!['image/png','image/jpeg','image/webp'].includes(p.blob.type))throw error('HYBRID_IMAGE_REQUIRED');
+    if(p.blob.size>16*1024*1024||!['image/png','image/jpeg','image/webp'].includes(p.blob.type))throw error('HYBRID_IMAGE_REQUIRED');
     const template=opt?.payload;
     if(!template||template.action!=='gemini_vision'||template.ocrDocumentClass!==kind||template.ocrWorkflowVersion!=='v55.2.4'||typeof template.prompt!=='string'||!template.prompt||template.prompt.length>200000||template.ocrBatchContract!==undefined)throw error('HYBRID_PAYLOAD');
     const bytes=new Uint8Array(await p.blob.arrayBuffer());
@@ -656,7 +656,7 @@ function createHybrid56({journal,gemini,local,context,current,validateResult,clo
     return finish(j,p,i,'gemini',r);
   }
   async function run(jobId,pageId,opt){
-    guard();const j=await journal.load(jobId),p=pageOf(j,pageId);
+    guard();if(typeof opt?.attest!=='function'||await opt.attest()!==true)throw error('HYBRID_PUBLIC_SOURCE_REQUIRED');guard();const j=await journal.load(jobId),p=pageOf(j,pageId);
     if(p.state!=='pending')throw error('HYBRID_DISPATCH_BLOCKED');
     if(await localReady(p))return runLocal(j,p);
     return runGemini(j,p,opt);
