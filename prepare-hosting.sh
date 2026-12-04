@@ -64,7 +64,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require(
 const p='hosting-dist/index.html',html=fs.readFileSync(p,'utf8');
 const bundle=fs.readFileSync(process.argv[2]),license=fs.readFileSync(process.argv[3],'utf8');
 assert(bundle.length>100000&&bundle.length<3000000,'unexpected XLSX writer bundle size');
-assert(/Apache License/i.test(license)&&!/</script/i.test(license),'XLSX distribution license');
+assert(/Apache License/i.test(license)&&!license.toLowerCase().includes('</script'),'XLSX distribution license');
 const marker='  <script>\n  // BEGIN V548_OPTIONAL_LIBRARIES';
 assert.equal(html.split(marker).length,2,'optional library loader marker');
 const digest=crypto.createHash('sha256').update(bundle).digest('hex');
