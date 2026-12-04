@@ -1,0 +1,5 @@
+# Install the appropriate official PaddlePaddle CPU OR GPU wheel first.
+paddleocr[doc-parser]==3.8.0
+
+# Bounded local PDF rasterization; no cloud calls.
+pypdfium2==5.15.2
