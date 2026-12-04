@@ -86,6 +86,45 @@ async function main(){
  eq(L(samples.slice(0,19),'prices').p95,null,'insufficient sample');eq(L(samples,'prices').p50,1000,'nearest-rank P50');eq(L(samples,'prices').p95,1900,'nearest-rank P95');
  eq(L([...samples,{kind:'job',code:'PARTIAL',mode:'prices',at:1021,elapsedMs:999999}],'prices').sampleCount,20,'partial job excluded');
  eq(L(samples,'gas').sampleCount,0,'separate document populations');
+
+ // Full transformer compiles against a minimal fixture containing the original dispatcher anchors.
+ const backendFixture = `
+function v552PublicRouteClass_(d, s, parts) {
+ var text=parts[0].text,kind='PUBLIC_PRICES';
+ if (d.action === 'gemini_vision') {
+        if (parts.length !== 2 || !/^image\/(jpeg|png|webp)$/.test(parts[1].inline_data.mime_type)) return null;
+ }
+ return kind;
+}
+function v552DocumentSchema_(kind) {return {type:'object'};}
+function gemini_(d,s,parts) {
+ var documentClass,vision=d.action==='gemini_vision',prompt=d.prompt,estimated=1000,json=true,model='gemini-fixture',result,attempt=0,replay=null;
+ if(true){
+        documentClass = v552RequireApprovedVision_(d, s, parts);
+ }
+ var hash=computePayloadHash_(true ? {action:d.action,parts:parts,json:json,dataClass: d.aiDataClass } : { action: d.action, parts: parts, json: json });
+ if(replay){
+ if (!v552DocumentResultOK_(JSON.parse(replay.text), documentClass, s.dir)) return null;
+ }
+ do {
+            var cfg = { temperature: json ? 0.1 : 0.2, maxOutputTokens: 8192 };
+            var providerParts=parts;
+            var t = Date.now(), res, code, body;
+            attempt++;
+            var reason='',parsed={},txt='';
+            if (documentClass && !v552DocumentResultOK_(parsed, documentClass, s.dir))
+                                reason = 'INVALID_DOCUMENT_SCHEMA';
+ }while(false);
+ return {cfg,providerParts};
+}
+function dispatch(a,d){if (a === 'ai_capabilities_v547') {
+        auth_(d);
+ return {gasDirect:'gas-public-v1'};}}
+function preflightV553TurboCoreReadOnly(){var out={};out.batchEnabled = false; out.adaptiveModelSettings = false; return out;}
+`;
+ const patchModule=new Function('module','require',patchSource+';return module.exports.patch')({exports:{}},{});
+ const fullPatched=patchModule(backendFixture);ok(fullPatched.includes("cfg.responseJsonSchema=v553BatchSchema_()"),'transformer structured config installed');ok(fullPatched.includes("PAGE_ID: "), 'server image labels installed');
+ ok(fullPatched.includes("batchContract:'moit-v553-batch-1'"),'batch identity in hash');
  console.log('v55.3 integrated batch acceptance: '+n+' checks passed; intercepted transport only; no Gemini calls');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
