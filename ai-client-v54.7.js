@@ -42,7 +42,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
       if(!current())throw error('CANCELLED','تغيرت الجلسة');
       // The exact v54.2 dispatcher rejects unknown directorate actions at its admin-only gate.
       if(r?.code==='UNKNOWN_ACTION'||scope&&scope!=='ADMIN'&&r?.code==='FORBIDDEN'&&r.error==='يتطلب تصريح غرفة العمليات')return false;
-      if(r?.status==='success'&&r.contract==='v54.7'&&typeof r.enabled==='boolean'){entry.meta={documentContract:r.documentContract,publicOcrEnabled:r.publicOcrEnabled,publicWorkflowPolicy:r.publicWorkflowPolicy,gasRedaction:r.gasRedaction};return r.enabled;}
+      if(r?.status==='success'&&r.contract==='v54.7'&&typeof r.enabled==='boolean'){entry.meta={documentContract:r.documentContract,publicOcrEnabled:r.publicOcrEnabled,publicWorkflowPolicy:r.publicWorkflowPolicy,gasRedaction:r.gasRedaction,gasDirect:r.gasDirect};return r.enabled;}
       throw error(r?.code||'AI_CAPABILITY_UNKNOWN','تعذر التحقق من عقد الجدولة؛ لم يرسل طلب توليد');
     })();
     entry={pending:true,until:0,promise};caps.set(key,entry);for(const [k,v] of caps){if(caps.size<=12)break;if(!v.pending)caps.delete(k);}
@@ -66,7 +66,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     const capStart=clock();let strict;try{strict=await capabilities(session,sameSession,scope);}finally{m.capabilityMs=Math.max(0,clock()-capStart);}
     m.route=strict?'strict':'legacy';
     if(!current())throw error('CANCELLED','ألغيت المهمة');
-    if(payload.ocrWorkflowVersion==='v55.2.4'){const meta=caps.get(JSON.stringify([session,scope]))?.meta;if(!strict||meta?.documentContract!=='v55.2.4')throw error('OCR_BACKEND_UPDATE_REQUIRED','يلزم نشر سكربت الاستيراد v55.2.4');if(meta.publicWorkflowPolicy!=='DIRECT'||meta.publicOcrEnabled!==true)throw error('OCR_PUBLIC_POLICY_DISABLED','الاستيراد المباشر غير مفعل في الخادم');if(payload.ocrDocumentClass==='PUBLIC_GAS'&&meta.gasRedaction!=='gas-allowlist-v1')throw error('OCR_BACKEND_UPDATE_REQUIRED','عقد كشف الغاز غير مطابق');}
+    if(payload.ocrWorkflowVersion==='v55.2.4'){const meta=caps.get(JSON.stringify([session,scope]))?.meta;if(!strict||meta?.documentContract!=='v55.2.4')throw error('OCR_BACKEND_UPDATE_REQUIRED','يلزم نشر سكربت الاستيراد v55.2.4');if(meta.publicWorkflowPolicy!=='DIRECT'||meta.publicOcrEnabled!==true)throw error('OCR_PUBLIC_POLICY_DISABLED','الاستيراد المباشر غير مفعل في الخادم');if(payload.ocrDocumentClass==='PUBLIC_GAS'){if(payload.ocrGasRoute==='gas-public-v1'){if(meta.gasDirect!=='gas-public-v1'||payload.ocrPublicSource!==true)throw error('OCR_BACKEND_UPDATE_REQUIRED','يلزم نشر سكربت الاستيراد المباشر للغاز v55.2.6');}else if(meta.gasRedaction!=='gas-allowlist-v1')throw error('OCR_BACKEND_UPDATE_REQUIRED','عقد كشف الغاز غير مطابق');}}
     if(!strict)return legacy();
     if(!await attest()||!current())throw error('PRIVACY_REQUIRED','يلزم مصدر عام منقح ومصرح به');
     const id='AI-'+clock()+'-'+uuid(),end=clock()+Math.min(115000,Math.max(3000,opt.timeoutMs||65000));
@@ -246,7 +246,7 @@ function gasBlankNotes555(rgba,w,h,rects){
  const dark=(x,y)=>{const p=(y*w+x)*4;return rgba[p+3]>200&&(rgba[p]+rgba[p+1]+rgba[p+2])/3<190;};
  // Horizontal grid lines span the public quantity column as well as the notes column.
  const xa=Math.ceil(rects[1][0]*w),xb=Math.floor(rects[1][2]*w),lines=[];
- for(let y=top;y<=bottom;y++){let n=0;for(let x=xa;x<xb;x++)if(dark(x,y))n++;if(n/(xb-x)>.85){if(!lines.length||y-lines.at(-1)>3)lines.push(y);}}
+ for(let y=top;y<=bottom;y++){let n=0;for(let x=xa;x<xb;x++)if(dark(x,y))n++;if(n/(xb-xa)>.85){if(!lines.length||y-lines.at(-1)>3)lines.push(y);}}
  const out=[];for(let i=1;i<lines.length;i++){const y1=lines[i-1]+4,y2=lines[i]-4;if(y2-y1<15)continue;let white=true;for(let y=y1;y<y2&&white;y++)for(let x=left;x<right;x++){const p=(y*w+x)*4;if(rgba[p+3]<250||Math.min(rgba[p],rgba[p+1],rgba[p+2])<235){white=false;break;}}if(white)out.push([left,y1,right-left,y2-y1]);}
  return out;
 }
@@ -294,5 +294,6 @@ async function prepareGasView554(page,source,current=()=>true){
  });
 }
 
-root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
+function gasDirectIdentity556(row,registry,norm){const name=String(row?.agent||'').trim(),key=norm(name);if(!key||/^ROW-\d+$/i.test(name)||/^(UNREADABLE_AGENT|غير مقروء|غير واضح|غير محدد)$/i.test(name))return {agent:'',loc:'',phone:''};const hits=(registry||[]).filter(a=>a&&norm(a.name)===key);const m=hits.length===1?hits[0]:null;return {agent:m?.name||name,loc:String(row.loc||m?.addr||m?.loc||'').trim(),phone:String(m?.phone||'')};}
+root.MoitAi547=Object.freeze({gasDirectIdentity556,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);

@@ -56,17 +56,21 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      await page.screenshot({path:path.join(out,name+'-ocr-review-'+action+'.png')});
      await page.evaluate(()=>{OcrP3Monitor.clear('dirPriceOcrP3Monitor');const modal=document.getElementById('dirPriceOcrModal');modal.classList.add('hidden');modal.classList.remove('flex');});
    }
+   // Test retained, optional redaction helper in isolation (the public district workflow no longer uses it).
+   const legacyPage=await ctx.newPage();
+   try{await legacyPage.setContent('<!doctype html><html><body></body></html>');await legacyPage.addScriptTag({content:fs.readFileSync(path.join(dist,'ai-client-v54.7.js'),'utf8')});
    // Recognized synthetic form: automatic safe proposal and one-click analysis; no raw transmission.
-   await page.evaluate(()=>{const c=document.createElement('canvas');c.width=941;c.height=1280;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,941,1280);x.fillStyle='#f00';x.fillRect(190,270,640,810);x.fillRect(22,270,86,810);x.fillStyle='#000';for(const a of [15,118,186,302,568,835,903])x.fillRect(a,182,3,985);for(const a of [182,264,1085,1167])x.fillRect(15,a,888,3);window.__safeGasFixture={};window.__safeGasPromise=MoitAi547.prepareGasView554(window.__safeGasFixture,c.toDataURL('image/png'));});
-   const gasDialog=page.getByRole('dialog').filter({hasText:'معاينة كشف الغاز للتحليل'});await gasDialog.waitFor({state:'visible'});
+   await legacyPage.evaluate(()=>{const c=document.createElement('canvas');c.width=941;c.height=1280;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,941,1280);x.fillStyle='#f00';x.fillRect(190,270,640,810);x.fillRect(22,270,86,810);x.fillStyle='#000';for(const a of [15,118,186,302,568,835,903])x.fillRect(a,182,3,985);for(const a of [182,264,1085,1167])x.fillRect(15,a,888,3);window.__safeGasFixture={};window.__safeGasPromise=MoitAi547.prepareGasView554(window.__safeGasFixture,c.toDataURL('image/png')).catch(e=>{window.__legacyError=String(e.stack||e);return null;});});
+   const gasDialog=legacyPage.locator('dialog[open]').filter({hasText:'معاينة كشف الغاز للتحليل'});await Promise.race([gasDialog.waitFor({state:'visible'}),legacyPage.waitForFunction(()=>window.__legacyError).then(async()=>{throw Error(await legacyPage.evaluate(()=>window.__legacyError));})]);
    const analyze=gasDialog.getByRole('button',{name:'تحليل الكشف'});assert.equal(await analyze.isEnabled(),true);assert.equal(await gasDialog.locator('details').evaluate(e=>e.open),false);
-   await page.screenshot({path:path.join(out,name+'-gas-redaction.png')});await analyze.click();
-   const pixels=await page.evaluate(async()=>{const safe=await window.__safeGasPromise;const img=new Image();img.src='data:image/png;base64,'+safe.imageBase64;await img.decode();const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const x=cv.getContext('2d');x.drawImage(img,0,0);return {masked:Array.from(x.getImageData(400,500,1,1).data),notes:Array.from(x.getImageData(50,300,1,1).data),qty:Array.from(x.getImageData(150,300,1,1).data),keys:Object.keys(safe).sort()};});
+   await legacyPage.screenshot({path:path.join(out,name+'-gas-redaction.png')});await analyze.click();
+   const pixels=await legacyPage.evaluate(async()=>{const safe=await window.__safeGasPromise;const img=new Image();img.src='data:image/png;base64,'+safe.imageBase64;await img.decode();const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const x=cv.getContext('2d');x.drawImage(img,0,0);return {masked:Array.from(x.getImageData(400,500,1,1).data),notes:Array.from(x.getImageData(50,300,1,1).data),qty:Array.from(x.getImageData(150,300,1,1).data),keys:Object.keys(safe).sort()};});
    assert.deepEqual(pixels.masked,[119,119,119,255]);assert.deepEqual(pixels.notes,[119,119,119,255]);assert.deepEqual(pixels.qty,[255,255,255,255]);assert.deepEqual(pixels.keys,['imageBase64','mimeType','ocrRedactionVersion']);assert.deepEqual(posts,[]);
-   await page.evaluate(()=>{delete window.__safeGasFixture;delete window.__safeGasPromise;});
+   await legacyPage.evaluate(()=>{delete window.__safeGasFixture;delete window.__safeGasPromise;});
    // Unrecognized image: no automatic authorization or proposal.
-   await page.evaluate(()=>{const c=document.createElement('canvas');c.width=941;c.height=1280;c.getContext('2d').fillRect(0,0,100,100);window.__unknownGas=MoitAi547.prepareGasView554({},c.toDataURL('image/png')).catch(e=>e.code);});
-   await gasDialog.waitFor({state:'visible'});assert.equal(await analyze.isDisabled(),true);await gasDialog.getByRole('button',{name:'إلغاء',exact:true}).click();assert.equal(await page.evaluate(()=>window.__unknownGas),'OCR_REDACTION_REQUIRED');assert.deepEqual(posts,[]);
+   await legacyPage.evaluate(()=>{const c=document.createElement('canvas');c.width=941;c.height=1280;c.getContext('2d').fillRect(0,0,100,100);window.__unknownGas=MoitAi547.prepareGasView554({},c.toDataURL('image/png')).catch(e=>e.code);});
+   await gasDialog.waitFor({state:'visible'});assert.equal(await analyze.isDisabled(),true);await gasDialog.getByRole('button',{name:'إلغاء',exact:true}).click();assert.equal(await legacyPage.evaluate(()=>window.__unknownGas),'OCR_REDACTION_REQUIRED');assert.deepEqual(posts,[]);
+   }finally{await legacyPage.close();}
    // The new upload path must never use the legacy SheetJS parser, even for valid files.
    await page.evaluate(()=>{window.XLSX.read=()=>{throw Error('LEGACY_XLSX_READER_FORBIDDEN')};});
    const seed=async dir=>page.evaluate(dir=>{
@@ -85,6 +89,96 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      if(modal==='dirGasOcrModal'){assert.equal(await shell.locator('#dirGasOcrLocal553').count(),0);assert.equal(await shell.locator('#dirGasOcrFileInput').evaluate(e=>e.multiple),true);}
      await page.screenshot({path:path.join(out,name+'-unified-'+modal+'.png')});await page.locator('#'+close).click();await shell.waitFor({state:'hidden'});assert.equal(posts.length,before,'open/close must not call GAS');
    }
+
+
+   // Actual file upload -> real district transport and scheduler client -> intercepted GAS responses.
+   // Never bypass the production client, auth adapter or the review handlers.
+   const directCtx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+   try{
+     const wire=[],dialogMessages=[],errors=[],receipts=new Map();let responseMode='ok';
+     const testDir=dirs[2],token='direct-fixture';
+     let item=null;
+     await directCtx.route('**/*',async route=>{
+       const req=route.request(),u=new URL(req.url());
+       if(req.method()==='GET'){
+         if(u.origin===origin)return route.continue();
+         if(u.pathname.endsWith('/pdf.min.js'))return route.fulfill({path:require.resolve('pdfjs-dist/build/pdf.min.js'),contentType:'application/javascript'});
+         if(u.pathname.endsWith('/pdf.worker.min.js'))return route.fulfill({path:require.resolve('pdfjs-dist/build/pdf.worker.min.js'),contentType:'application/javascript'});
+         return route.abort();
+       }
+       if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'}});
+       if(req.method()!=='POST'||u.hostname!=='script.google.com')return route.abort();
+       const d=JSON.parse(req.postData()||'{}');
+       if(!['ai_capabilities_v547','gemini_vision','gemini_brief','ai_status_v547','ai_cancel_v547'].includes(d.action))return route.abort();
+       assert.equal(d.sessionToken,token,'real authenticated transport');assert.equal(d.directorate,testDir);
+       wire.push({action:d.action,kind:d.ocrDocumentClass,route:d.ocrGasRoute,request:d.aiRequestId,page:d.aiPageId,job:d.aiJobId});
+       let r;
+       if(d.action==='ai_capabilities_v547')r={status:'success',contract:'v54.7',enabled:true,documentContract:'v55.2.4',publicOcrEnabled:true,publicWorkflowPolicy:'DIRECT',gasRedaction:'gas-allowlist-v1',gasDirect:'gas-public-v1'};
+       else if(d.action==='ai_cancel_v547'||d.action==='ai_status_v547'){
+         assert.ok(receipts.has(d.aiRequestId),'control request must refer to an existing generation');
+         assert.ok(!d.imageBase64&&!d.files&&!d.prompt,'control request must not resend document');
+         r=d.action==='ai_cancel_v547'?{status:'success',aiRequestId:d.aiRequestId,state:'NOT_CANCELLED',executionUnknown:true}:{status:'success',aiRequestId:d.aiRequestId,state:'COMPLETED',result:receipts.get(d.aiRequestId)};
+       }else{
+         assert.equal(d.action,'gemini_vision');assert.match(d.imageBase64,/^[A-Za-z0-9+/]+={0,2}$/);assert.ok(d.imageBase64.length>100);
+         assert.equal(d.mimeType,'image/jpeg');assert.equal(d.ocrPrivacyConfirmed,true);assert.equal(d.aiPrivacyConfirmed,true);assert.equal(d.aiDataClass,'PUBLIC_REDACTED');assert.match(d.aiRequestId,/^AI-\d{13}-/);
+         if(d.ocrDocumentClass==='PUBLIC_GAS'){assert.equal(d.ocrGasRoute,'gas-public-v1');assert.equal(d.ocrPublicSource,true);}
+         else assert.equal(d.ocrDocumentClass,'PUBLIC_PRICES');
+         const data=d.ocrDocumentClass==='PUBLIC_GAS'?{directorate:testDir,visitDate:'2026-12-04',station:'محطة جعولة',rows:[{agent:'وكيل اختبار أول',qty:100,status:'صرف طبيعي',row:1},{agent:'وكيل اختبار ثاني',qty:70,status:'صرف طبيعي',row:2}]}:{items:[{id:item.id,price:37000,conf:'medium',sourceName:item.name,sourceUnit:item.unit,row:1}],fx:{}};
+         r={status:'success',aiRequestId:d.aiRequestId,aiJobId:d.aiJobId,aiPageId:d.aiPageId,text:JSON.stringify(data),providerCalls:0,model:'gemini-test',ocrQuotaVerified:true,ocrWorkerLimit:3};
+         if(responseMode==='quota')r={...r,status:'error',code:'QUOTA_DAILY',error:'بلغ حد الحصة اليومية',retrySafe:false,text:undefined};
+         receipts.set(d.aiRequestId,r);
+       }
+       return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(r)});
+     });
+     const dp=await directCtx.newPage();dp.on('pageerror',e=>errors.push(String(e)));
+     dp.on('dialog',d=>{dialogMessages.push(d.message());return d.dismiss()});
+     await dp.goto(origin+'/index.html',{waitUntil:'load',timeout:90000});
+     await dp.waitForFunction(()=>document.querySelectorAll('.price-input').length===89&&typeof MoitAi547!=='undefined');
+     await dp.waitForTimeout(2400);
+     item=await dp.evaluate(({dir,token})=>{
+       document.getElementById('directorateSelect').value=dir;document.getElementById('visitDateInput').value='2026-12-04';
+       moitRememberDirSession(dir,{status:'success',valid:true,sessionToken:token,directorate:dir,expiresAt:Date.now()+600000});
+       let tr=document.querySelector('#gasTbody tr');if(!tr){appendGasRow(1);tr=document.querySelector('#gasTbody tr')}
+       tr.querySelector('.gas-agent').value='وكيل اختبار أول';tr.querySelector('.gas-qty').value='22';
+       const item=getFull81PriceCatalog()[0];document.querySelector('[data-price-id="'+item.id+'"]').value='12000';
+       return {id:item.id,name:item.name,unit:OcrP2.catalogUnit(item)};
+     },{dir:testDir,token});
+     const png=new (require('pngjs').PNG)({width:320,height:420});png.data.fill(255);
+     const pngBytes=require('pngjs').PNG.sync.write(png),upload={name:'public-fixture.png',mimeType:'image/png',buffer:pngBytes};
+     const {PDFDocument}=require('pdf-lib'),pdf=await PDFDocument.create(),embed=await pdf.embedPng(pngBytes),pg=pdf.addPage([320,420]);pg.drawImage(embed,{x:0,y:0,width:320,height:420});
+     const pdfUpload={name:'public-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())};
+     const $=id=>dp.locator('#'+id);
+     const clickOpen=async(id,modal)=>{await dp.evaluate(id=>document.getElementById(id).click(),id);await $(modal).waitFor({state:'visible'})};
+     const preparedGas=async file=>{await $('dirGasOcrFileInput').setInputFiles(file);await $('dirGasOcrP2Pages').getByRole('button',{name:'معاينة صفحة 1'}).waitFor();assert.ok(await $('dirRunGasOcrBtn').isEnabled());};
+     const preparedPrice=async file=>{await $('dirPriceOcrFilesInput').setInputFiles(file);await dp.waitForFunction(()=>document.getElementById('dirPriceOcrFileCount').textContent.includes('جاهز')&&!document.getElementById('dirPriceOcrRunBtn').disabled,null,{timeout:30000});};
+     const doneGas=()=>dp.waitForFunction(()=>document.querySelectorAll('#dirGasOcrBody [data-p2-gas-qty]').length===2&&!document.getElementById('dirCommitGasOcrBtn').disabled,null,{timeout:30000});
+     const donePrice=()=>dp.waitForFunction(()=>document.querySelectorAll('#dirPriceOcrTbody [data-v54-ocr-price]').length===1&&!document.getElementById('dirPriceOcrApplyBtn').disabled,null,{timeout:30000});
+     const generation=()=>wire.filter(x=>x.action==='gemini_vision'||x.action==='gemini_brief');
+     await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');await preparedGas(upload);assert.equal(generation().length,0);
+     await $('dirRunGasOcrBtn').click();await doneGas();
+     assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-select]:checked').count(),2);
+     assert.equal(await dp.locator('dialog[open]').count(),0);assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'22','not applied before approval');
+     await dp.locator('[data-p2-gas-qty="1"]').fill('80');await $('dirCommitGasOcrBtn').click();await $('dirGasOcrModal').waitFor({state:'hidden'});
+     const gas=await dp.evaluate(()=>Array.from(document.querySelectorAll('#gasTbody tr')).map(r=>({name:r.querySelector('.gas-agent')?.value,qty:r.querySelector('.gas-qty')?.value})));
+     assert.deepEqual(gas.filter(r=>r.name==='وكيل اختبار أول'),[{name:'وكيل اختبار أول',qty:'100'}]);assert.deepEqual(gas.filter(r=>r.name==='وكيل اختبار ثاني'),[{name:'وكيل اختبار ثاني',qty:'80'}]);
+     // Real scanned PDF preparation and review: no writes until explicit approval; cancel preserves draft.
+     await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');await preparedGas(pdfUpload);await $('dirRunGasOcrBtn').click();await doneGas();await $('dirCancelGasOcrBtn').click();assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'100');
+     await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');await preparedPrice(upload);await $('dirPriceOcrRunBtn').click();await donePrice();
+     const target=dp.locator('[data-price-id="'+item.id+'"]');assert.equal(await target.inputValue(),'12000','price unchanged before approval');
+     await $('dirPriceOcrTbody').locator('[data-v54-ocr-price]').fill('39000');assert.equal(await $('dirPriceOcrTbody').locator('[data-v54-ocr-check]').isChecked(),true);
+     await $('dirPriceOcrApplyBtn').click();await $('dirPriceOcrModal').waitFor({state:'hidden'});assert.equal(await target.inputValue(),'39000');
+     await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');await preparedPrice(pdfUpload);await $('dirPriceOcrRunBtn').click();await donePrice();await $('dirPriceOcrCancelBtn').click();assert.equal(await target.inputValue(),'39000');
+     // Explicit provider refusal: no auto re-generation, no approval, clear terminal state.
+     responseMode='quota';await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');await preparedGas(upload);
+     const before=generation().length;await $('dirRunGasOcrBtn').click();await dp.waitForFunction(()=>!document.getElementById('dirRunGasOcrBtn').disabled&&document.getElementById('dirGasOcrStatus').textContent.includes('QUOTA_DAILY'));
+     assert.equal(generation().length,before+1);assert.equal(await $('dirCommitGasOcrBtn').isDisabled(),true);assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'100');await $('dirCancelGasOcrBtn').click();
+     assert.deepEqual(generation().map(x=>x.kind),['PUBLIC_GAS','PUBLIC_GAS','PUBLIC_PRICES','PUBLIC_PRICES','PUBLIC_GAS']);
+     assert.equal(new Set(generation().map(x=>x.request)).size,5);assert.ok(generation().every(x=>x.job&&x.page));
+     assert.deepEqual(wire.filter(x=>x.action==='ai_cancel_v547').map(x=>x.request),[generation().at(-1).request],'quota cleanup only; never regenerate');assert.equal(wire.filter(x=>x.action==='ai_status_v547').length,0,'no status polling for a definite reply');
+     assert.deepEqual(dialogMessages,[]);assert.deepEqual(errors,[]);
+     console.log(name+' real transport gas/price image/PDF upload/edit/approve/quota: PASS (intercepted GAS only, zero provider calls)');
+   }finally{await directCtx.close();}
+
    // Real report-review controls on a narrow mobile viewport, no GAS or Gemini.
    // Only document preparation is injected; the production handlers and local parser are unmodified.
    await seed(dirs[0]);await page.waitForTimeout(900);
