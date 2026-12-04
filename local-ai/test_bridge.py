@@ -129,6 +129,21 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.bridge().tick(),"complete")
         self.assertEqual(self.bridge().tick(),"complete")
         self.assertEqual(self.calls,2)
+    def test_corrupt_persisted_result_is_never_returned(self):
+        self.submit()
+        self.bridge().tick()
+        with self.r.tx() as db:
+            db.execute("UPDATE relay_pages SET result_hash=?",("0"*64,))
+        with self.assertRaisesRegex(ValueError,"STORED_RESULT_INTEGRITY"):
+            self.r.status(S,"j1","p1")
+        self.assertEqual(self.calls,1)
+    def test_terminal_missing_result_is_rejected(self):
+        self.submit()
+        self.bridge().tick()
+        with self.r.tx() as db:
+            db.execute("UPDATE relay_pages SET result=NULL")
+        with self.assertRaisesRegex(ValueError,"STORED_RESULT_INTEGRITY"):
+            self.r.status(S,"j1","p1")
     def test_origin_and_token_policy(self):
         for endpoint in ("http://example.org","https://user@example.org","https://example.org/path","https://example.org?x=1"):
             with self.assertRaises(ValueError): HTTPS(endpoint,TOKEN)

@@ -20,7 +20,8 @@ class Gateway:
     def scope(self,session,kind):
         # Resolver must be the existing server's authenticated session registry.
         actor=self.resolve_session(session)
-        if not isinstance(actor,dict) or actor.get("scope") not in SCOPES or actor.get("authenticated") is not True or kind not in KINDS or kind not in actor.get("publicKinds",()):
+        allowed=actor.get("publicKinds") if isinstance(actor,dict) else None
+        if not isinstance(actor,dict) or actor.get("scope") not in SCOPES or actor.get("authenticated") is not True or kind not in KINDS or not isinstance(allowed,(tuple,list)) or kind not in allowed:
             raise PermissionError("AUTH_OR_PUBLIC_ROUTE_REQUIRED")
         return actor["scope"]
 

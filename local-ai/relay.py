@@ -60,12 +60,22 @@ class Relay(Queue):
     def status(self,scope,job,page):
         # Caller MUST derive scope from current authenticated session.
         with self.tx() as db:
-            r=db.execute("SELECT scope,job,page,kind,sha,state,result,result_hash,request_id FROM relay_pages WHERE scope=? AND job=? AND page=?",(scope,job,page)).fetchone()
+            r=db.execute("SELECT scope,job,page,kind,sha,delivery,state,result,result_hash,request_id FROM relay_pages WHERE scope=? AND job=? AND page=?",(scope,job,page)).fetchone()
             if not r:
                 return None
             obj=dict(r)
-            if obj["result"] is not None:
-                obj["result"]=decode(obj["result"])
+            terminal=obj["state"] in ("complete","failed")
+            if obj["state"] not in ("queued","assigned","complete","failed") or terminal!=(obj["result"] is not None) or terminal!=(obj["result_hash"] is not None):
+                raise ValueError("STORED_RESULT_INTEGRITY")
+            if terminal:
+                try:
+                    result=decode(obj["result"])
+                    i=validate_result(result)
+                    if any(obj[k]!=i[k] for k in i) or result["outcomeSha256"]!=obj["result_hash"] or result["outcome"]["state"]!=obj["state"]:
+                        raise ValueError("RESULT_BINDING")
+                except (ValueError,TypeError,KeyError,UnicodeError,RecursionError) as e:
+                    raise ValueError("STORED_RESULT_INTEGRITY") from e
+                obj["result"]=result
             return obj
 
     def health(self):
