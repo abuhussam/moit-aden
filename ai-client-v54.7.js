@@ -165,7 +165,7 @@ function localGasPage(p){
   const aliases={agent:['اسم الوكيل','اسم المسوق','اسم المعرض'],qty:['الكميه','عدد الاسطوانات','كميه الغاز'],loc:['العنوان','الموقع','المنطقه'],phone:['رقم الجوال','الهاتف','رقم الهاتف'],status:['الحاله','حاله الصرف'],notes:['ملاحظات','الملاحظات'],serial:['م','مسلسل','الرقم']};
   const header=s=>Object.keys(aliases).find(k=>aliases[k].includes(norm(s)))||'';
   const integer=s=>{let t=digits(s).trim().replace(/[٬،]/g,',');if(/^\d{1,3}(,\d{3})+$/.test(t))t=t.replace(/,/g,'');if(!/^\d+$/.test(t))return null;const n=Number(t);return Number.isSafeInteger(n)&&n>=0?n:null;};
-  const result={directorate:'',visitDate:'',station:'',rows:[],declaredTotal:null};let declared=0,allDeclared=true;let cols=null,declaredTotal=null,sum=0;
+  const result={directorate:'',visitDate:'',station:'',rows:[]};let cols=null,declaredTotal=null,sum=0;
   const dirNames=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
   for(const row of p.textRows){
     if(!row.length)continue;
@@ -200,7 +200,7 @@ function localGasPage(p){
 }
 
 function mergeGasPages(pages){
-  const result={directorate:'',visitDate:'',station:'',rows:[]};
+  const result={directorate:'',visitDate:'',station:'',rows:[],declaredTotal:null};let declared=0,allDeclared=true;
   if(!pages.length)throw error('GAS_INCOMPLETE','لا صفحات');
   for(const p of pages){
     const v=p.result;
@@ -240,8 +240,8 @@ function gasIdentity554(row,page,registry){
 async function prepareGasView554(page,source,current=()=>true){
  if(!current())throw error('CANCELLED','ألغيت المهمة');
  if(page._gasSafe554)return page._gasSafe554;
- const img=new Image();img.src=source;
- await new Promise((resolve,reject)=>{if(img.complete&&img.naturalWidth)resolve();else{img.onload=resolve;img.onerror=()=>reject(error('OCR_REDACTION_REQUIRED','تعذر عرض الصفحة'));}});
+ const img=new Image();
+ await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(error('OCR_REDACTION_REQUIRED','تعذر عرض الصفحة'));img.src=source;});
  if(!current())throw error('CANCELLED','ألغيت المهمة');
  const d=document.createElement('dialog');d.dir='rtl';d.style.cssText='position:fixed;z-index:2147483647;max-width:min(96vw,960px);width:96vw;max-height:92vh;overflow:auto;border:1px solid #0f766e;border-radius:16px;padding:14px;background:white;color:#142e42';
  const add=(tag,txt)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;d.append(e);return e};

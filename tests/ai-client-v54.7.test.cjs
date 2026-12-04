@@ -4,6 +4,14 @@ function acceptance(ai){
  const row=(...xs)=>xs.map((s,i)=>({s,x:500-i*100}));
  const fixture={route:'text',textRows:[row('مديرية: المعلا'),row('التاريخ: ٢٠٢٦-١٢-٠١'),row('محطة: جعولة'),row('اسم الوكيل','الكمية','الحالة','رقم الجوال'),row('وكيل أ','٠','موقف','٧٧١٢٣٤٥٦٧'),row('وكيل ب','۱۰۰','صرف طبيعي',''),row('الإجمالي','100')]};
  const changed=(index,replacement)=>({...fixture,textRows:fixture.textRows.map((r,i)=>i===index?replacement:r)});
+ const rects=ai.gasRects554(ai.gasTemplate554(),941,1280);ok(rects.length===6&&rects.every(r=>r[2]>0&&r[3]>0),'template bounds');
+ ok(rects.every(([x,y,w,h])=>y+h<=180||x+w<=185||x>=837),'template excludes name address phone columns');
+ for(const bad of [[],[[0,0,2,1]],[[.1,.1,.1,.2]],[[0,0,NaN,1]]]){let refused=false;try{ai.gasRects554(bad,941,1280)}catch(e){refused=e.code==='OCR_REDACTION_REQUIRED'}ok(refused,'invalid selection refused')}
+ const rg=[{name:'وكيل تجريبي',addr:'موقع',phone:'123'}],ident={agent:'ROW-19',row:19},pdf={textRows:[row('١٩','وكيل تجريبي','100')]};
+ ok(ai.gasIdentity554(ident,pdf,rg)?.phone==='123','exact local registry match');
+ ok(ai.gasIdentity554(ident,{},rg)===null,'raster serial never guessed as roster index');
+ ok(ai.gasIdentity554(ident,pdf,[...rg,...rg])===null,'ambiguous identity not guessed');
+ ok(ai.gasIdentity554({...ident,row:20},pdf,rg)===null,'wrong row token refused');
  const good=ai.localGasPage(fixture);
  ok(good?.rows.length===2&&good.rows[0].qty===0&&good.rows[1].qty===100,'local complete coordinate table, Arabic/Persian digits and zero');
  ok(good.directorate==='المعلا'&&good.visitDate==='2026-12-01'&&good.station==='جعولة','explicit metadata');
@@ -64,6 +72,13 @@ function acceptance(ai){
    reviewCalls=[];let textRequired;try{await approvalClient.run(textDoc,options)}catch(e){textRequired=e;}
    ok(textRequired?.code==='OCR_APPROVAL_REQUIRED'&&textRequired.preAdmission===true&&textRequired.reviewRequest?.action==='gemini_brief'&&textRequired.reviewRequest.prompt===textDoc.prompt,'text refusal preserves exact review request');
    ok(reviewCalls.filter(d=>d.action==='gemini_brief').length===1&&!reviewCalls.some(d=>d.action==='ai_cancel_v547'||d.action==='ai_status_v547'),'text review refusal no retry or cancel');
+   const newDoc={...vision,ocrWorkflowVersion:'v55.2.4',ocrDocumentClass:'PUBLIC_GAS',ocrRedactionVersion:'gas-allowlist-v1'};
+   for(const [meta,code] of [[{},'OCR_BACKEND_UPDATE_REQUIRED'],[{documentContract:'v55.2.4',publicWorkflowPolicy:'DISABLED',publicOcrEnabled:true},'OCR_PUBLIC_POLICY_DISABLED'],[{documentContract:'v55.2.4',publicWorkflowPolicy:'DIRECT',publicOcrEnabled:true},'OCR_BACKEND_UPDATE_REQUIRED']]){
+     let dispatched=0;const cl=ai.create({clock:()=>t,uuid:()=>('fixture-guard'),post:async d=>{if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true,...meta};dispatched++;throw Error('unexpected dispatch')}});
+     let e;try{await cl.run(newDoc,options)}catch(x){e=x}ok(e?.code===code&&dispatched===0,'version/policy gate before dispatch '+code);
+   }
+   let dispatched=0;const direct=ai.create({clock:()=>t,uuid:()=>('fixture-direct'),post:async d=>{if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true,documentContract:'v55.2.4',publicWorkflowPolicy:'DIRECT',publicOcrEnabled:true,gasRedaction:'gas-allowlist-v1'};dispatched++;return {status:'error',code:'OCR_APPROVAL_REQUIRED',error:'unexpected old approval'};}});
+   let de;try{await direct.run(newDoc,options)}catch(e){de=e}ok(dispatched===1&&de?.code==='OCR_APPROVAL_REQUIRED'&&!de.reviewRequest,'no routine review handoff on explicit route');
    let active=0,peak=0,done=[];await ai.pages(Array.from({length:30},(_,i)=>i),async i=>{active++;peak=Math.max(peak,active);await Promise.resolve();done[i]=i;active--},()=>true,()=>3);
    ok(peak===3&&done.length===30&&done.every((x,i)=>x===i),'bounded page dispatch and stable output indexing');
    // Real asynchronous dispatch with deferred completions, not a sequential loop.
