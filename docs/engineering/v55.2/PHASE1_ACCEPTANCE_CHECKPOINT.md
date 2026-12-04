@@ -32,3 +32,9 @@
 | Cold offline after verified installation, physical phones and Microsoft Excel | NOT_TESTED |
 | Stage 2/3 | BLOCKED by phase 1 |
 No real Gemini calls; no changes to GAS, Sheets or Firebase settings; no main merge or deployment. No private server source or credentials in GitHub. No final ZIP claimed. Do not promote until the required private source is supplied and all relevant gates pass.
+
+## Follow-up 2026-12-04 (06:40 Asia/Aden)
+- User provided the previous private **patch candidate ZIP**, not the original full RC4 source. Its six listed SHA-256 checks and all 158 original synthetic assertions were independently rerun locally and passed.
+- Private Rev2 candidate (not in GitHub): 187 synthetic assertions, including file-type header sanity checks on both approval producer and backend guard, exact authenticated session role, explicit enablement blocked without active RC4, and safe patch CLI SHA/source preservation/BOM/CRLF/no overwrite. The legacy compatibility path stays unchanged only while the new feature is disabled. No proof of complete file safety from signatures alone; human review and exact digest remain required. No actual provider or property writes, no integrated RC4 source.
+- Client commit `c4867c7317c4aca81df8c14560ac85b16e81daf2`: do not send redundant cancellation after explicit unbound pre-admission rejection; mismatched request identities remain unknown. Tests commit `2cdb5720d82773d2e50a614c3c98a8d23c48a2fa`. [Run 47261165777](https://github.com/abuhussam/moit-aden/actions/runs/47261165777): regression PASS, all six refusal tests and foreign-ID test passed; 415 Excel assertions and independent XML validation PASS. Browser result pending at this checkpoint.
+- Overall phase gate remains BLOCKED. No merge, deploy, or production configuration changes. Exact original `MOIT_Aden_v55_FreeGuard_RC4_Code.txt` or matching complete GS required, not another copy of the patch bundle.
