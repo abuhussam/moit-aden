@@ -35,6 +35,7 @@ jobs:
           node tests/document-turbocore-v55.3-phase2.cjs
           node tests/document-turbocore-v55.3-integration.cjs
           node docs/V553_PRODUCTION_ACCEPTANCE.cjs --self-test
+          node docs/V56_PRODUCTION_ACCEPTANCE.cjs --self-test
           node tests/report-import-v54.4.test.cjs
           node tests/adaptive-pdf-v54.5.test.cjs
           node tests/layout-v54.6.test.cjs
