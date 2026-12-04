@@ -201,6 +201,26 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      assert.equal(generation().length,0);
      await $('dirFullReportCancel').click();
 
+     // Real district gas JSON: exact source cells and zero retained, no cloud or automatic selection.
+     await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');
+     await $('dirGasPaddleMode56').check();
+     await $('dirGasOcrFileInput').setInputFiles(upload);
+     await dp.waitForFunction(()=>!document.getElementById('dirGasPaddleJson56').disabled);
+     const paddleGas={res:{parsing_res_list:[{block_label:'text',block_content:'محطة (روان)'},{block_label:'table',block_content:'<table><tr><td>اسم الوكيل</td><td>العنوان</td><td>الجوال</td><td>الكمية</td><td>الحالة</td></tr><tr><td>وكيل اختبار مستقل</td><td>موقع اختبار</td><td>٧٠٠٠٠٠٠٠٠</td><td>٠</td><td>موقف</td></tr><tr><td colspan="3">الإجمالي</td><td>٠</td><td></td></tr></table>'}]}};
+     await $('dirGasPaddleJson56').setInputFiles({name:'paddle-gas.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(paddleGas))});
+     await $('dirGasOcrBody').locator('[data-p2-gas-qty]').waitFor();
+     assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-qty]').inputValue(),'0');
+     assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-edit-phone]').inputValue(),'٧٠٠٠٠٠٠٠٠');
+     assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-select]').isChecked(),false);
+     assert.equal(await $('dirCommitGasOcrBtn').isDisabled(),true);
+     await $('dirGasOcrBody').locator('[data-p2-gas-select]').check();
+     assert.equal(await $('dirCommitGasOcrBtn').isEnabled(),true);
+     assert.equal(generation().length,0);
+     await $('dirCancelGasOcrBtn').click();
+     await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');
+     await $('dirGasPaddleMode56').uncheck();
+     await $('dirCancelGasOcrBtn').click();
+
      await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');assert.equal(generation().length,0);await preparedGas(upload);await doneGas();assert.equal(generation().length,1,'selection automatically starts exactly one gas request');
      assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-select]:checked').count(),2);
      // At narrow phone widths every field is in the same scroll surface, with a wrapped full-name mirror.

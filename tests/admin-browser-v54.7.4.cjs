@@ -19,7 +19,7 @@ async function main(){
  for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
   const browser=await engine.launch({headless:true});
   try{
-  for(const [width,height] of [[360,800],[390,844],[768,1024],[1440,900]]){
+  for(const [width,height] of (process.env.MOIT_PADDLE_ONLY==='1'?[[390,844]]:[[360,800],[390,844],[768,1024],[1440,900]])){
    const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
    let dirs=[],mode='legacy',keys=[{idx:0,masked:'••••ABCD'}],hold=null,pinSaved=false,added=false,removed=false,toggled=false,unsupported=false;
    const actions=[],errors=[];
@@ -66,6 +66,24 @@ async function main(){
     await click('btnOpenOpsPins');check(await page.locator('#opsPinsModal').evaluate(e=>e.classList.contains('hidden')),'unauthenticated modal denied');
     await page.locator('#opsEntryPinInput').fill('2468');await click('opsEntryUnlockBtn');
     await page.waitForFunction(()=>window.__moitOpsToken==='fixture-session');
+    if(process.env.MOIT_PADDLE_ONLY==='1'){
+      const png=new (require('pngjs').PNG)({width:320,height:420});png.data.fill(255);
+      await click('opsOpenGasOcrBtn');
+      await page.locator('#gasPaddleMode56').check();
+      await page.locator('#gasOcrFileInput').setInputFiles({name:'test.png',mimeType:'image/png',buffer:require('pngjs').PNG.sync.write(png)});
+      await page.waitForFunction(()=>!document.getElementById('gasPaddleJson56').disabled);
+      const raw={res:{parsing_res_list:[{block_label:'text',block_content:'مديرية المعلا\nالتاريخ 2026-12-04\nمحطة (روان)'},{block_label:'table',block_content:'<table><tr><td>اسم الوكيل</td><td>الكمية</td><td>الحالة</td></tr><tr><td>وكيل اختبار</td><td>٠</td><td>موقف</td></tr><tr><td>الإجمالي</td><td>٠</td><td></td></tr></table>'}]}};
+      await page.locator('#gasPaddleJson56').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(raw))});
+      await page.waitForFunction(()=>document.querySelectorAll('#gasOcrRowsBody [data-ocr-f="qty"]').length===1);
+      check(await page.locator('#gasOcrRowsBody [data-ocr-f="qty"]').inputValue()==='0','zero quantity preserved '+name);
+      check(await page.locator('#gasOcrDirSelect').inputValue()==='المعلا','scope extracted '+name);
+      check(await page.locator('#gasOcrDateInput').inputValue()==='2026-12-04','date extracted '+name);
+      check(!actions.some(x=>/gemini|gas_patch/.test(x)),'no cloud or patch '+name);
+      await click('cancelGasOcrBtn');
+      check(errors.length===0,'no uncaught errors '+name+': '+errors.join('; '));
+      console.log('Ops Paddle JSON browser PASS',name);
+      continue;
+    }
     const pending=arm();await click('btnOpenOpsPins');await bounded(pending.entered);
     await waitText('opsGeminiKeysBadge','جارٍ التحقق');
     const before=n('admin_get_gemini_keys');

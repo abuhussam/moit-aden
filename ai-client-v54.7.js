@@ -789,7 +789,7 @@ const PaddleDocument56=(()=>{
  }
  function prices(b,catalog){
    if(!Array.isArray(catalog)||!catalog.length)fail('PADDLE_CATALOG_REQUIRED');
-   const priceBlocks=[],fxBlocks=[],other=b.filter(x=>x.label!=='table'),items=[],unmatched=[],fx={};
+   const priceBlocks=[],fxBlocks=[],other=b.filter(x=>x.label!=='table'),items=[],unmatched=[],fx={},fxSources={};
    for(const block of b.filter(x=>x.label==='table')){
      const grid=table(block.content);
      const isPrice=grid.some(r=>{const h=r.map(c=>header(c.text,priceHeaders));return h.includes('name')&&h.includes('price');});
@@ -812,7 +812,7 @@ const PaddleDocument56=(()=>{
        for(const [field,key] of [['sell',prefix+'Sell'],['buy',prefix+'Buy']]){
          const n=number(r[field]);
          if(n===null||n<=0)fail('PADDLE_FX_UNREADABLE');
-         fx[key]=n;
+         fx[key]=n;fxSources[key]=[r.currency,field==='sell'?'بيع':'شراء',r[field]].join(' | ');
        }
      }
    }
@@ -823,9 +823,9 @@ const PaddleDocument56=(()=>{
      const price=number(r.price);
      const row={name:txt(r.name,200),unit:txt(r.unit||'',100),price:price>0?price:null,row:number(r.row,true),note:txt(r.notes||'',500)};
      if(candidates.length!==1){unmatched.push(row);continue;}
-     items.push({...row,id:String(candidates[0].id),conf:row.price===null?'unclear':'medium',sourceName:row.name,sourceUnit:row.unit,note:row.note||'نتيجة PaddleOCR خارجية؛ طابق السعر مع المصدر'});
+     items.push({...row,sourceText:[r.name,r.unit,r.price].join(' | '),id:String(candidates[0].id),conf:row.price===null?'unclear':'medium',sourceName:row.name,sourceUnit:row.unit,note:row.note||'نتيجة PaddleOCR خارجية؛ طابق السعر مع المصدر'});
    }
-   return {items,unmatched,metadata:metadata(x.texts),fx,reviewRequired:true};
+   return {items,unmatched,metadata:metadata(x.texts),fx,fxSources,sourceTexts:x.texts,reviewRequired:true};
  }
 
  // Strict explicit report tables. Never convert unsupported narrative into noData.
@@ -879,9 +879,9 @@ const PaddleDocument56=(()=>{
    if(groups.prices.length){
      const x=prices(groups.prices,catalog);
      if(x.unmatched.length)fail('PADDLE_REPORT_CATALOG_MISMATCH');
-     if(x.metadata.directorate||x.metadata.visitDate||x.metadata.station)fail('PADDLE_REPORT_TABLE_METADATA');
-     for(const it of x.items)fields.push({key:'price:'+it.id,value:it.price,source:[it.sourceName,it.sourceUnit,it.price??''].join(' | ').slice(0,300),sourceName:it.sourceName,sourceUnit:it.sourceUnit});
-     for(const [key,value] of Object.entries(x.fx))fields.push({key:'fx:'+key,value,source:key+' | '+value});
+     texts.push(...x.sourceTexts);
+     for(const it of x.items)fields.push({key:'price:'+it.id,value:it.price,source:it.sourceText.slice(0,300),sourceName:it.sourceName,sourceUnit:it.sourceUnit});
+     for(const [key,value] of Object.entries(x.fx))fields.push({key:'fx:'+key,value,source:x.fxSources[key].slice(0,300)});
    }
    // Unknown text can contain a violation/quantity. Do not silently discard it.
    const knownHead=/^(?:الجمهوريه اليمنيه|وزاره الصناعه والتجاره|مكتب الصناعه والتجاره|التقرير الميداني|التقرير الميداني اليومي|التقرير اليومي|جدول المخالفات|جدول الاجراءات|سجل المخالفات|جدول الضبطيات|جدول اسعار السلع|جدول اسعار الصرف)$/;
@@ -890,7 +890,7 @@ const PaddleDocument56=(()=>{
        const n=norm(line);
        if(knownHead.test(n))continue;
        const m=metadata([line]);
-       if(!/^(?:المديريه|مديريه|التاريخ|تاريخ التقرير|تاريخ النزول)\b|\u0000/.test(n)&&! /^(?:المديريه|مديريه|التاريخ|تاريخ التقرير|تاريخ النزول)(?:\s|[:：])/.test(n))fail('PADDLE_REPORT_UNMAPPED_TEXT');
+       if(!/^(?:المديريه|مديريه|التاريخ|تاريخ التقرير|تاريخ النزول)(?:\s|[:：])/.test(n))fail('PADDLE_REPORT_UNMAPPED_TEXT');
        if(!m.directorate&&!m.visitDate||m.station)fail('PADDLE_REPORT_METADATA');
      }
    }

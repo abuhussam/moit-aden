@@ -2275,6 +2275,8 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
               <label class="block font-extrabold text-[#0f2942]">اختر صورة أو عدة صور أو ملف PDF:</label>
               <input id="dirGasOcrFileInput" type="file" multiple accept="image/*,application/pdf,.pdf" class="w-full text-xs bg-white border border-slate-300 rounded-xl p-2 font-bold" />
 
+              <label class="flex items-center gap-2 text-xs font-bold"><input id="dirGasPaddleMode56" type="checkbox"> استيراد نتيجة PaddleOCR JSON دون Gemini</label>
+              <div id="dirGasPaddlePanel56" hidden><label for="dirGasPaddleJson56" class="block text-xs font-bold">اختر الكشف الأصلي ثم JSON المطابق.</label><input id="dirGasPaddleJson56" type="file" accept=".json,application/json" disabled class="w-full rounded border p-1"></div>
               <button id="dirRunGasOcrBtn" type="button" class="w-full rounded-xl bg-gradient-to-l from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-[#0f2942] font-black py-2.5 px-4 shadow transition">✨ قراءة وتحليل الكشف بالذكاء الاصطناعي</button>
               <div id="dirGasOcrStatus" role="status" aria-live="polite" class="text-[11px] font-bold text-indigo-900">اختر صورة أو ملف PDF لكشف الشركة اليمنية للغاز ثم اضغط التحليل.</div>
           <section id="dirGasOcrP3Monitor" dir="rtl" hidden class="rounded-xl border border-indigo-200 bg-slate-50 text-slate-800 p-3 space-y-2 text-xs" aria-label="متابعة صفحات المستند"></section>
@@ -11529,6 +11531,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const closeBtn = document.getElementById('dirCloseGasOcrBtn');
         const cancelBtn = document.getElementById('dirCancelGasOcrBtn');
         const fileInp = document.getElementById('dirGasOcrFileInput');
+        const paddleMode=document.getElementById('dirGasPaddleMode56'),paddleJson=document.getElementById('dirGasPaddleJson56'),paddlePanel=document.getElementById('dirGasPaddlePanel56');let paddleCtx=null;
         const runBtn = document.getElementById('dirRunGasOcrBtn');
         const commitBtn = document.getElementById('dirCommitGasOcrBtn');
         const statusEl = document.getElementById('dirGasOcrStatus');
@@ -11543,13 +11546,14 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 
         if (fileInp) fileInp.setAttribute('multiple', 'multiple');
 
-        const closeModal = () => {
+        const clearPaddle=()=>{paddleCtx=null;if(paddleJson){paddleJson.value='';paddleJson.disabled=true;}};
+        const closeModal = () => { clearPaddle();gasReviewCurrent=null;
           moitImportStep553('dirGasOcrModal',1);gasOcrGeneration++;ocrPreviewGeneration542++;if(runBtn)runBtn.textContent='✨ قراءة وتحليل الكشف';OcrP3Monitor.clear('dirGasOcrP3Monitor');if(fileInp)fileInp.disabled=false;if(runBtn)runBtn.disabled=false;gasJob=null;_gasPreparedPages=[];_gasExtractedRows=[];_gasDigitalText='';if(prevImg)prevImg.removeAttribute('src');if(tbody)tbody.replaceChildren();if(fileInp)fileInp.value='';document.getElementById('dirGasOcrP2Pages')?.replaceChildren();document.getElementById('dirPriceOcrLightbox')?.classList.add('hidden');document.getElementById('dirPriceOcrLightboxImg')?.removeAttribute('src');if(commitBtn)commitBtn.disabled=true;
           modal.classList.add('hidden');
           modal.classList.remove('flex');
         };
 
-        openBtn.addEventListener('click', () => {
+        openBtn.addEventListener('click', () => { clearPaddle();gasReviewCurrent=null;
           moitImportStep553('dirGasOcrModal',1);gasOcrGeneration++;OcrP3Monitor.clear('dirGasOcrP3Monitor');gasJob=null;
           _gasPreparedPages = [];
           _gasDigitalText = '';
@@ -11575,9 +11579,29 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(runBtn){const b=document.createElement('button');b.type='button';b.className='rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold';b.textContent='إعادة تحليل صفحة محددة';b.addEventListener('click',()=>{if(runBtn.disabled||!gasJob)return;const n=promptPage542(gasJob);if(n&&OcrP2.resetPage(gasJob,n))runBtn.click();});runBtn.insertAdjacentElement('afterend',b);}
         modal.addEventListener('click', (ev) => { if (ev.target === modal) closeModal(); });
 
-        fileInp?.addEventListener('change', async (e) => {
+        paddleMode?.addEventListener('change',()=>{closeModal();modal.classList.remove('hidden');modal.classList.add('flex');resWrap?.classList.add('hidden');if(paddlePanel)paddlePanel.hidden=!paddleMode.checked;if(statusEl)statusEl.textContent=paddleMode.checked?'اختر أصل الكشف ثم JSON المطابق.':'اختر كشف الغاز للتحليل.';});
+        paddleJson?.addEventListener('change',async e=>{
+          const f=e.target.files?.[0],ctx=paddleCtx,generation=gasOcrGeneration;
+          const current=()=>ctx&&ctx===paddleCtx&&generation===gasOcrGeneration&&paddleMode.checked&&!modal.classList.contains('hidden')&&ctx.dir===document.getElementById('directorateSelect')?.value&&ctx.date===document.getElementById('visitDateInput')?.value&&ctx.session===moitDirSession(ctx.dir);
+          if(!f||!current()||!_gasPreparedPages.length||gasJob)return;
+          paddleJson.disabled=true;
+          try{
+            if(f.size>8*1024*1024)throw Error('PADDLE_JSON_LIMIT');
+            const raw=JSON.parse(await f.text());if(!current())return;
+            const verified=await MoitAi547.PaddleDocument56.verifyImport(raw,ctx.source,_gasPreparedPages.length,'PUBLIC_GAS',ctx.dir);if(!current())return;
+            const mapped=MoitAi547.PaddleDocument56.parse(verified,_gasPreparedPages.length,'PUBLIC_GAS');
+            const values=mapped.map(p=>OcrP2.validate(p.result,'gas',[]));
+            if(values.some(v=>v.directorate&&OcrP2.norm(v.directorate)!==OcrP2.norm(ctx.dir)||v.visitDate&&v.visitDate!==ctx.date))throw Error('PADDLE_GAS_SCOPE_MISMATCH');
+            const job=OcrP2.create(_gasPreparedPages,JSON.stringify([getDirPinGsUrl(),ctx.dir,ctx.session,ctx.date]),'gas');
+            job.externalPaddle56=true;job.pages.forEach((p,i)=>{p.state='done';p.result=values[i];p.route='paddle-json';});
+            if(!current())return;
+            gasJob=job;runBtn.disabled=false;runBtn.click();
+          }catch(err){if(current()){if(statusEl)statusEl.textContent='تعذر استيراد JSON: '+String(err.code||err.message||'PADDLE_ERROR').slice(0,150);paddleJson.value='';paddleJson.disabled=false;}}
+        });
+        fileInp?.addEventListener('change', async (e) => { clearPaddle();
           moitImportStep553('dirGasOcrModal',1);const preparingGeneration=++gasOcrGeneration;ocrPreviewGeneration542++;OcrP3Monitor.clear('dirGasOcrP3Monitor');gasPrepDir=document.getElementById('directorateSelect')?.value||'';const preparedDate=document.getElementById('visitDateInput')?.value||'';gasPrepId='PREP-'+moitUUID();const prepId=gasPrepId,prepStart=performance.now();if(commitBtn)commitBtn.disabled=true;_gasExtractedRows=[];gasJob=null;gasReviewCurrent=null;
           const files = Array.from(e.target.files || []);
+          if(paddleMode?.checked&&files.length!==1){_gasPreparedPages=[];if(runBtn)runBtn.disabled=true;if(statusEl)statusEl.textContent='اختر كشف مصدر واحدًا مطابقًا لنتيجة JSON.';return;}
           _gasPreparedPages = [];document.getElementById('dirGasOcrP2Pages')?.replaceChildren();if(files.length>4){if(statusEl)statusEl.textContent="الحد أربعة ملفات؛ لم يتم تجهيز أي منها";if(runBtn)runBtn.disabled=false;return;}
           _gasDigitalText = '';
           if (!files.length) {if(runBtn)runBtn.disabled=false;return;}
@@ -11630,11 +11654,17 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               : `✅ جاهز للتحليل: (${_gasPreparedPages.length}) صفحة مضغوطة (~${totalKb} KB).`;
           }
           updateGasP3();
+          if(paddleMode?.checked){
+            runBtn.disabled=true;const session=moitDirSession(gasPrepDir);
+            if(!session||!preparedDate||gasPrepDir!==document.getElementById('directorateSelect')?.value||preparedDate!==document.getElementById('visitDateInput')?.value){if(statusEl)statusEl.textContent='يلزم جلسة مديرية صالحة وتاريخ التقرير؛ اختر الكشف مجددًا.';return;}
+            paddleCtx={dir:gasPrepDir,date:preparedDate,session,source:files[0]};paddleJson.disabled=false;if(statusEl)statusEl.textContent='المصدر جاهز؛ اختر JSON المطابق دون Gemini.';return;
+          }
           MoitAi547.startPreparedDocument56(runBtn,()=>preparingGeneration===gasOcrGeneration&&!!gasPrepDir&&gasPrepDir===document.getElementById('directorateSelect')?.value&&!!preparedDate&&preparedDate===(document.getElementById('visitDateInput')?.value||'')&&!modal.classList.contains('hidden'),_gasPreparedPages.length);
         });
 
         runBtn?.addEventListener('click', async () => {
           if(runBtn.disabled||gasAuthPending)return;
+          if(paddleMode?.checked&&(!gasJob?.externalPaddle56||gasJob.pages.some(p=>p.state!=='done')||gasReviewCurrent))return;
           if (!_gasPreparedPages.length) {
             if (typeof showToast === 'function') showToast('اختر صورة أو ملف PDF لكشف الغاز أولاً', '⚠️');
             return;
@@ -11643,7 +11673,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             ? getDirPinGsUrl()
             : (document.getElementById('gsWebhookUrlInput')?.value || document.getElementById('bakedGsUrlMeta')?.getAttribute('content') || '').trim();
           const curDir = document.getElementById('directorateSelect')?.value || '';if(curDir!==gasPrepDir){showToast('تغيرت المديرية؛ اختر المستند مجددًا.','⚠️');return;}
-          const startGeneration=gasOcrGeneration,analysisDate=document.getElementById('visitDateInput')?.value||'';const needsCloud=!!url&&navigator.onLine&&_gasPreparedPages.length>0;
+          const startGeneration=gasOcrGeneration,analysisDate=document.getElementById('visitDateInput')?.value||'';const needsCloud=!gasJob?.externalPaddle56&&!!url&&navigator.onLine&&_gasPreparedPages.length>0;
            const cloudApproved=needsCloud;
           if(cloudApproved&&!moitDirSession(curDir)){gasAuthPending=true;try{await window.promptCloudPinBeforeSubmit(curDir,'توثيق جلسة قراءة كشف الغاز');}catch(err){if(startGeneration===gasOcrGeneration&&statusEl)statusEl.textContent='تعذر توثيق الجلسة؛ الكشف جاهز للمحاولة مجددًا.';return;}finally{gasAuthPending=false;}if(!moitDirSession(curDir))return;}
           if(runBtn.disabled||startGeneration!==gasOcrGeneration||curDir!==document.getElementById('directorateSelect')?.value||analysisDate!==(document.getElementById('visitDateInput')?.value||''))return;
@@ -11667,7 +11697,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           try {
             const pending=gasJob.pages.some(p=>p.state!=='done'&&OcrP2.retryable(p.code||'PRIVACY_REQUIRED'));
             const allowCloud=pending&&!!url&&!!jobSession&&navigator.onLine&&cloudApproved;
-            updateGasP3(true,0);const progress=await OcrP2.run(gasJob,{catalog:[],current,geminiOnly:true,preferCloud:()=>cloudApproved&&navigator.onLine&&!!url,cloud:()=>!navigator.onLine?'OFFLINE':!jobSession||!url?'AI_SESSION_REQUIRED':allowCloud?true:'PRIVACY_REQUIRED',send:async p=>postGasWithRetry(await OcrP2.payload(p,gasPrompt,'gas'),p.id),onProgress:v=>{updateGasP3(true,performance.now()-jobStart);if(statusEl)statusEl.textContent=`الصفحات المكتملة ${v.complete}/${v.total} • نشطة ${v.active} • معلقة/فاشلة ${v.failed}`;},onWait:(sec,count)=>{if(statusEl)statusEl.textContent=`انتظار آمن ${sec} ثانية لاستئناف ${count} صفحة تلقائيًا (محاولة إضافية واحدة)؛ يمكنك إلغاء المهمة.`;}});
+            updateGasP3(true,0);const progress=gasJob.externalPaddle56?OcrP2.summary(gasJob):await OcrP2.run(gasJob,{catalog:[],current,geminiOnly:true,preferCloud:()=>cloudApproved&&navigator.onLine&&!!url,cloud:()=>!navigator.onLine?'OFFLINE':!jobSession||!url?'AI_SESSION_REQUIRED':allowCloud?true:'PRIVACY_REQUIRED',send:async p=>postGasWithRetry(await OcrP2.payload(p,gasPrompt,'gas'),p.id),onProgress:v=>{updateGasP3(true,performance.now()-jobStart);if(statusEl)statusEl.textContent=`الصفحات المكتملة ${v.complete}/${v.total} • نشطة ${v.active} • معلقة/فاشلة ${v.failed}`;},onWait:(sec,count)=>{if(statusEl)statusEl.textContent=`انتظار آمن ${sec} ثانية لاستئناف ${count} صفحة تلقائيًا (محاولة إضافية واحدة)؛ يمكنك إلغاء المهمة.`;}});
             const parsed=OcrP2.merge(gasJob),complete=progress.complete===progress.total&&!parsed.stationConflict&&!parsed.scopeMismatch.length;
             const stationOut=parsed.station,allRowsMap=new Map(parsed.rows.map((r,i)=>[i,r]));
             if(!current())throw moitOcrError542('CANCELLED','تم إلغاء مهمة التحليل');
@@ -11688,7 +11718,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               return;
             }
 
-            const duplicateCounts=new Map();_gasExtractedRows.forEach(r=>{const key=normArGasName(r.agent);if(key)duplicateCounts.set(key,(duplicateCounts.get(key)||0)+1);r.duplicateKey=key;});_gasExtractedRows.forEach(r=>{r.possibleDuplicate=!!r.agent&&duplicateCounts.get(r.duplicateKey)>1;r.selected=gasOcrReviewEligible556(r,complete);});
+            const duplicateCounts=new Map();_gasExtractedRows.forEach(r=>{const key=normArGasName(r.agent);if(key)duplicateCounts.set(key,(duplicateCounts.get(key)||0)+1);r.duplicateKey=key;});_gasExtractedRows.forEach(r=>{r.possibleDuplicate=!!r.agent&&duplicateCounts.get(r.duplicateKey)>1;r.selected=!gasJob.externalPaddle56&&gasOcrReviewEligible556(r,complete);});
             const totalQty = _gasExtractedRows.reduce((s, r) => s + (r.qty===null?0:r.qty), 0);
             const updCnt = _gasExtractedRows.filter(r => r.isUpdate).length;
             const newCnt = _gasExtractedRows.length - updCnt;
@@ -11725,7 +11755,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             if (resWrap) resWrap.classList.remove('hidden');
             updateGasReview();
             renderMs=performance.now()-renderStart;jobCode=complete?'SUCCESS':'PARTIAL';gasReviewCurrent=complete?current:null;
-            if (statusEl) statusEl.textContent = `${complete?'اكتملت معالجة الصفحات؛ راجع الجدول':'نتيجة جزئية أو تعارض المحطة أو نطاق التقرير؛ الاعتماد معطل'} (${progress.complete}/${progress.total})`+(!complete?' • '+gasJob.pages.filter(p=>p.state!=='done').map(p=>p.id+': '+(p.code==='OCR_PRIVACY_REQUIRED'?'تعذر تحليل الصفحة':p.code)).join(' | '):'');
+            if (statusEl) statusEl.textContent = `${gasJob.externalPaddle56?'JSON خارجي — طابق الأصل ثم حدد الصفوف. ':''}${complete?'اكتملت معالجة الصفحات؛ راجع الجدول':'نتيجة جزئية أو تعارض المحطة أو نطاق التقرير؛ الاعتماد معطل'} (${progress.complete}/${progress.total})`+(!complete?' • '+gasJob.pages.filter(p=>p.state!=='done').map(p=>p.id+': '+(p.code==='OCR_PRIVACY_REQUIRED'?'تعذر تحليل الصفحة':p.code)).join(' | '):'');
           } catch (err) {
             jobCode=err.code||'FAILED';if(commitBtn)commitBtn.disabled=true;
             if(current()){const code=/^[A-Z_]{3,60}$/.test(err?.code||err?.message||'')?(err.code||err.message):'OCR_CLIENT_ERROR';for(const p of gasJob.pages)if(p.state==='queued'||p.state==='active'){p.state='failed';p.code=code;}if(statusEl)statusEl.textContent='⚠️ '+explainDirErrorSmart(err,'تعذر إكمال التحليل؛ راجع التشخيص الفني')+' ('+code+')';}
