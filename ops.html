@@ -8024,19 +8024,17 @@ ${txt}`;
 
         try {
           const pages=gasOcrPages;
-          for(const p of pages){if(p.result||p.blocked)continue;const local=MoitAi547.localGasPage(p);if(local){p.result=local;p.localVerified=true;}}
+          const preferCloud=navigator.onLine&&pages.some(p=>!p.result&&!p.blocked&&opsGasCloudTextAllowed(p.text))&&confirm('تحليل Gemini أولًا للصفحات العامة المنقحة فقط، بعد اعتماد الخادم. موافق = Gemini، إلغاء = محلي فقط.');
+          for(const p of pages){if(p.result||p.blocked||preferCloud&&opsGasCloudTextAllowed(p.text))continue;const local=MoitAi547.localGasPage(p);if(local){p.result=local;p.localVerified=true;}}
           if(pages.some(p=>p.blocked))throw Error('توجد صفحة ذات نتيجة غير مؤكدة؛ لم يُعد إرسالها. راجع المصدر قبل بدء مهمة جديدة.');
           if(!navigator.onLine){
             // The old heuristic is a review aid, not proof that all cells were read.
             if(pages.some(p=>!p.result&&(p.route!=='text'||!p.text)))throw Error('يتطلب هذا الكشف اتصالًا أو إدخالًا محليًا يدويًا؛ لم تُقتطع الصفحات.');
             for(const p of pages){if(p.result)continue;const v=parseDigitalGasPdfLocally(p.text);if(!v||!Array.isArray(v.rows)||v.rows.length<2)throw Error('استخراج محلي غير مكتمل في الصفحة '+p.id);p.result=v;p.localProvisional=true;}
           }else if(pages.some(p=>!p.result)){
+            if(!preferCloud){if(current())stEl.textContent='لم يُرسل أي طلب Gemini؛ الاستخراج المحلي غير مكتمل. احتفظ بالكشف وأعد المراجعة.';return;}
             const rawText=pages.filter(p=>!p.result).map(p=>p.text).join('\n');
             if(!opsGasCloudTextAllowed(rawText))throw Error('رُصدت بيانات شخصية أو حساسة؛ استخدم نسخة منقحة أو الإدخال المحلي.');
-            if(!confirm('Gemini المجاني: أؤكد أن الكشف منقح، وأنني عاينت جميع الصفحات المطلوب إرسالها، وهي خالية من البيانات الشخصية والسرية ومصرح بإرسالها. إلغاء = عدم الإرسال.')){
-              if(current())stEl.textContent='لم يُرسل أي طلب Gemini؛ يلزم كشف منقح.';
-              return;
-            }
             if(!current())return;
             const client=ai547Client(getBakedUrl(),'ADMIN',session,()=>session===window.__moitOpsToken);
             const strict=await client.capabilities(session,current,'ADMIN');let capacity=1,stopped=false,firstError=null;
