@@ -66,6 +66,64 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      document.getElementById('notesTextarea').value='حقل غير سعري ثابت';
      return {items:getAllCommoditiesCatalog().map(x=>({id:x.id,name:x.name,unit:x.unit})),report:collectFullFormState()};
    },dir);
+   // Real report-review controls on a narrow mobile viewport, no GAS or Gemini.
+   // Only document preparation is injected; the production handlers and local parser are unmodified.
+   await seed(dirs[0]);await page.waitForTimeout(900);
+   const reportPosts=posts.length;
+   const reportId=await page.evaluate(()=>{
+     const item=getFull81PriceCatalog()[0];const cells=(...a)=>a.map((s,i)=>({s,x:600-i*100}));
+     const png='data:image/png;base64,iVBORw0KGgo=';
+     const common={dataUrl:png,previewUrl:png,mime:'image/png',base64:'iVBORw0KGgo='};
+     window.__reportPrepTestOriginal=preparePriceOcrFile;
+     preparePriceOcrFile=async()=>[{...common,fromPdf:true,hasRaster:false,rotated:false,textRows:[cells('اسم الصنف','الوزن','السعر الحالي'),cells(item.name,item.unit||'1 كجم','37000')]},{...common,fromPdf:false,hasRaster:true}];
+     return item.id;
+   });
+   const dialogHandler=d=>d.accept();page.on('dialog',dialogHandler);
+   try{
+     await page.locator('#openDirFullReportBtn').click();
+     await page.locator('#dirFullReportFile').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from('synthetic')});
+     await page.locator('#dirFullReportRun').click();
+     await page.waitForFunction(()=>document.getElementById('dirFullReportGateReason').textContent.includes('بقي 1 صفحة'));
+     assert.equal(await page.locator('#dirFullReportApply').isDisabled(),true);
+     assert.equal(await page.locator('#dirFullReportProgress').getAttribute('max'),'2');
+     assert.equal(await page.locator('#dirFullReportProgress').getAttribute('value'),'1');
+     await page.locator('#dirFullReportPartial').check();
+     const review=page.locator('[data-report-review-row="n:price:'+reportId+'"]');
+     await review.locator('input[type="text"]').fill('37000.25');
+     await review.getByRole('button',{name:'تثبيت التصحيح'}).click();
+     assert.match(await review.innerText(),/تصحيح يدوي/);
+     assert.equal(await page.locator('#dirFullReportSelectAll').isDisabled(),true);
+     await review.locator('input[type="checkbox"]').check();
+     await page.locator('#dirFullReportScopeConfirm').check();
+     assert.equal(await page.locator('#dirFullReportApply').isEnabled(),true);
+     await page.screenshot({path:path.join(out,name+'-report-partial-review.png')});
+     await page.locator('#dirFullReportApply').click();
+     await page.waitForFunction(()=>document.getElementById('dirFullReportStatus').textContent.includes('الدمج جزئي'));
+     assert.equal(await page.evaluate(id=>parseNumStrict(document.querySelector('[data-price-id="'+id+'"]').value).value,reportId),37000.25);
+     assert.equal(await page.locator('#dirFullReportApply').isDisabled(),true);
+     assert.equal(await page.locator('#dirFullReportRun').isEnabled(),true);
+     assert.equal(await page.evaluate(id=>parseNumStrict(JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')).prices[id]).value,reportId),37000.25,'partial corrected price persisted');
+     const manual=page.locator('#dirFullReportPages > div').nth(1).locator('details').filter({hasText:'إدخال بنود من الصفحة يدويًا'});
+     await manual.locator('summary').click();
+     await manual.getByLabel('مديرية المصدر').fill('كريتر');
+     await manual.getByLabel('تاريخ المصدر').fill('2026-12-04');
+     await manual.getByLabel('البند من الصفحة').selectOption('firmsCovered');
+     await manual.getByLabel('قيمة البند').fill('9');
+     await manual.getByRole('button',{name:'حفظ البنود اليدوية للمراجعة'}).click();
+     const mr=page.locator('[data-report-review-row="n:firmsCovered"]');
+     await mr.locator('input[type="checkbox"]').check();
+     await page.locator('#dirFullReportScopeConfirm').check();
+     assert.equal(await page.locator('#dirFullReportApply').isEnabled(),true);
+     await page.screenshot({path:path.join(out,name+'-report-manual-fallback.png')});
+     await page.locator('#dirFullReportApply').click();
+     await page.waitForFunction(()=>document.getElementById('dirFullReportStatus').textContent.includes('الدمج جزئي'));
+     assert.equal(await page.locator('#summaryFirmsCovered').inputValue(),'9');
+     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')).firmsCovered),'9','manual fallback persists in actual draft');
+     assert.equal(await page.locator('#dirFullReportRun').isEnabled(),true);
+     assert.equal(posts.length,reportPosts,'report partial local review must not contact GAS');
+     await page.locator('#dirFullReportCancel').click();
+     console.log('PASS '+name+' real report partial review, manual correction, no cloud calls');
+   }finally{page.off('dialog',dialogHandler);await page.evaluate(()=>{preparePriceOcrFile=window.__reportPrepTestOriginal;delete window.__reportPrepTestOriginal;});}
    const download=async()=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),page.locator('#v552PriceTemplateBtn').click()]);assert.equal(await d.failure(),null);const b=fs.readFileSync(await d.path());await page.waitForFunction(()=>!MoitVisual551.busy());return b;};
    const choose=async (b,duringPicker)=>{await page.evaluate(()=>{document.getElementById('v552PriceStatus').textContent='';});const [f]=await Promise.all([page.waitForEvent('filechooser',{timeout:30000}),page.locator('#v552PriceImportBtn').click()]);if(duringPicker)await duringPicker();await f.setFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:b});await page.waitForFunction(()=>!MoitVisual551.busy()&&document.getElementById('v552PriceStatus').textContent.length>0);};
    const get=()=>page.evaluate(()=>({state:collectFullFormState(),count:document.getElementById('kpiPricedCount').textContent,draft:JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')||'null'),text:document.getElementById('v552PriceStatus').textContent}));
