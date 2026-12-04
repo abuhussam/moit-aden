@@ -3613,7 +3613,7 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
     }
 
     // Single lexical bridge: history viewer is outside initApp; PDF state stays private.
-    let districtHistoryPdfExport=null;
+    let districtHistoryPdfExport=null, districtReportReviewSave=null;
     function initApp() {
       if (!window.__PRISTINE_HTML__) {
         window.__PRISTINE_HTML__ = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
@@ -3925,6 +3925,8 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
         }
         return true;
       }
+
+      districtReportReviewSave=()=>saveReportInternally(false,false);
 
       function loadLastSavedReportOnStartup() {
         try {
@@ -12437,7 +12439,7 @@ function makeReportCore(catalog,violations,actions){
   const labelNorm=v=>norm(v).replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d));
   const aliases=new Map();
   const alias=(name,key)=>{const k=labelNorm(name);if(aliases.has(k)&&aliases.get(k)!==key)aliases.set(k,null);else aliases.set(k,key)};
-  for(const x of fields.values())if(!x.key.startsWith("price:")&&x.kind==="count")alias(x.label,x.key);
+  for(const x of fields.values())if(!x.key.startsWith("price:")&&["count","fx"].includes(x.kind))alias(x.label,x.key);
   for(const [name,key] of [["عدد المنشآت المشمولة بالنزول","firmsCovered"],["عدد المنشآت المخالفة","violatingFirms"],["إجمالي المخالفات","reportedViolations"],["إجمالي الإجراءات","reportedActions"],["عدد الزيارات","visits"]])alias(name,key);
   function digitalRows(page){
     if(!page.fromPdf||page.hasRaster!==false||page.rotated||!Array.isArray(page.textRows)||!page.textRows.length||page.textRows.length>800)return null;
@@ -12445,25 +12447,27 @@ function makeReportCore(catalog,violations,actions){
     return page.textRows;
   }
   function pair(row){const cells=row.map(c=>norm(c.s)).filter(Boolean);if(cells.length===2)return [cells[0].replace(/[:：]$/,"").trim(),cells[1]];if(cells.length!==1)return null;const m=cells[0].match(/^([^:：]+)[:：]\s*(.+)$/);return m?[m[1].trim(),m[2].trim()]:null}
+  const normDir=v=>{const n=labelNorm(v).replace(/^مديرية\s+/,"").replace(/[()]/g," ").replace(/\s+/g," ").trim();return ["صيرة","كريتر","صيرة كريتر"].includes(n)?"صيرة (كريتر)":n};
+  const sourceDate=v=>{const n=labelNorm(v);let m=n.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);if(m)return iso(m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0"));m=n.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);return m?iso(m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0")):null};
   function sourceScope(page){
-    const rows=digitalRows(page),meta={directorate:"",date:""};let invalid=false;
-    for(const row of rows||[]){const p=pair(row);if(!p)continue;const key=labelNorm(p[0]),v=p[1];let field=null,value=v;
-      if(["المديرية","مديرية"].includes(key))field="directorate";
-      if(["تاريخ التقرير","تاريخ النزول","التاريخ"].includes(key)){field="date";try{value=iso(labelNorm(v))}catch(_){invalid=true;continue}}
-      if(field){if(!value||meta[field]&&meta[field]!==value)invalid=true;else meta[field]=value}
+    const rows=digitalRows(page),meta={directorate:"",date:""},consumed=[];let invalid=false;
+    for(const [i,row] of (rows||[]).entries()){const p=pair(row);if(!p)continue;const key=labelNorm(p[0]),v=p[1];let field=null,value=v;
+      if(["المديرية","مديرية"].includes(key)){if(["التاريخ","تاريخ التقرير","تاريخ النزول","البيان","العدد","المديرية"].includes(labelNorm(v)))continue;field="directorate"}
+      if(["تاريخ التقرير","تاريخ النزول","التاريخ"].includes(key)){if(!/\d/.test(labelNorm(v)))continue;field="date";try{value=sourceDate(v);if(!value)continue}catch(_){invalid=true;continue}}
+      if(field){const comparable=field==="directorate"?normDir:value=>value;if(!value||meta[field]&&comparable(meta[field])!==comparable(value))invalid=true;else{meta[field]=value;consumed.push(i)}}
     }
-    return {meta,invalid};
+    return {meta,invalid,consumed};
   }
   function localReport(page,parse,priceReader){
     const rows=digitalRows(page),known=sourceScope(page);if(known.invalid)return null;
-    const vals=[],rest=[];for(const row of rows||[]){
+    const vals=[],rest=[],rowNumbers=[];for(const [i,row] of (rows||[]).entries()){
       if(!row.length)continue;const p=pair(row),label=p?labelNorm(p[0]):"",key=aliases.get(label);
-      if(p&&["المديرية","مديرية","تاريخ التقرير","تاريخ النزول","التاريخ"].includes(label))continue;
+      if(known.consumed.includes(i))continue;
       if(row.length===1&&/^(التقرير الميداني|التقرير الميداني اليومي|التقرير اليومي|الجمهورية اليمنية|وزارة الصناعة والتجارة)$/.test(labelNorm(row[0].s)))continue;
-      if(key){const q=parse(p[1],{nonNegative:true,integer:true});if(!q.ok||q.value===null)return null;vals.push({key,value:q.value,source:p.join(": ").slice(0,300)});continue}
-      rest.push(row);
+      if(key){const q=parse(p[1],{nonNegative:true,integer:fields.get(key).kind==="count"});if(!q.ok||q.value===null)return null;vals.push({key,value:q.value,source:p.join(": ").slice(0,300)});continue}
+      rest.push(row);rowNumbers.push(i+1);
     }
-    if(rest.length||!rows){const local=priceReader(rows?{...page,textRows:rest}:page);if(!local)return null;vals.push(...local.items.map(x=>({key:"price:"+x.id,value:x.price,source:"استخراج محلي، صف "+x.row})),...Object.entries(local.fx).map(([k,value])=>({key:"fx:"+k,value,source:"استخراج محلي من جدول الصرف"})));if(!vals.length&&local.noData!==true&&!local.local)return null;}
+    if(rest.length||!rows){const local=priceReader(rows?{...page,textRows:rest}:page);if(!local)return null;vals.push(...local.items.map(x=>({key:"price:"+x.id,value:x.price,source:"استخراج محلي، صف "+(rowNumbers[x.row-1]||x.row)})),...Object.entries(local.fx).map(([k,value])=>({key:"fx:"+k,value,source:"استخراج محلي من جدول الصرف"})));if(!vals.length&&local.noData!==true&&!local.local)return null;}
     if(!vals.length)return null;
     return validate({kind:"data",meta:known.meta,fields:vals,logs:[],seizures:[]});
   }
@@ -12471,7 +12475,7 @@ function makeReportCore(catalog,violations,actions){
     const nums=new Map(),logs=new Map(),seiz=new Map(),mismatch=[];
     const put=(m,k,x,p)=>{const a=m.get(k)||[];a.push({...x,page:p});m.set(k,a)};
     for(const p of pages){if(p.state==="excluded")continue;const r=p.state==="done"?p.result:p.manualResult;
-      const badMeta=meta=>!!meta&&(meta.directorate&&norm(meta.directorate)!==norm(scope.dir)||meta.date&&meta.date!==scope.date);
+      const badMeta=meta=>!!meta&&(meta.directorate&&normDir(meta.directorate)!==normDir(scope.dir)||meta.date&&meta.date!==scope.date);
       if(p.sourceScope?.invalid||badMeta(p.sourceScope?.meta)||badMeta(r?.meta))mismatch.push(p.id);
       if(!r)continue;const manual=p.state!=="done";
       for(const x of r.fields)put(nums,x.key,{...x,...(manual?{manualSource:true}:{})},p.id);for(const x of r.logs)put(logs,logKey(x),x,p.id);for(const x of r.seizures)put(seiz,seizKey(x),x,p.id);
@@ -12490,7 +12494,7 @@ function makeReportCore(catalog,violations,actions){
   const correctNumber=(key,value)=>{if(!fields.has(key)||!fields.get(key).target)fail("KEY");return num(value,fields.get(key).kind)};
   const selectable=x=>!x.conflict&&!x.incomplete&&!x.missing&&!x.duplicate&&x.value!==null&&x.target!==null&&(!x.existingConflict||x.kind==="number");
   const bulk=x=>selectable(x)&&!x.existingConflict&&!x.manual;
-  return {fields,validate,merge,ready,partialReady,correctNumber,localReport,sourceScope,selectable,bulk,logKey,seizKey,norm};
+  return {fields,validate,merge,ready,partialReady,correctNumber,localReport,sourceScope,normDir,selectable,bulk,logKey,seizKey,norm};
 }
 (function installReportImporter(){
  window.addEventListener("DOMContentLoaded",()=>{
@@ -12520,10 +12524,10 @@ function makeReportCore(catalog,violations,actions){
     apply.textContent=remaining?"اعتماد ودمج المحدد جزئيًا":"اعتماد ودمج المحدد في المسودة";
   }
   function reset(){generation++;pages=[];scope=null;busy=false;applied=false;autoRetryUsed=false;reviewSession=null;corrections.clear();mergedCount=0;partial.checked=false;selected.clear();review=[];merged=null;file.value="";cloud.checked=false;if($("dirFullReportPreferGemini"))$("dirFullReportPreferGemini").checked=false;ack.checked=false;file.disabled=false;cloud.disabled=false;if($("dirFullReportPreferGemini"))$("dirFullReportPreferGemini").disabled=false;pagesEl.replaceChildren();rowsEl.replaceChildren();$("dirFullReportScopeText").textContent="";buttons()}
-  function close(){reset();modal.classList.add("hidden");modal.classList.remove("flex")}
+  function close(){if(mergedCount&&merged&&!core.ready(pages,merged)&&!confirm("سبق حفظ بنود جزئية في المسودة، وتوجد صفحات لم تكتمل أو تعارضات. إغلاق المستورد لا يلغي البنود المحفوظة. هل تريد الإغلاق؟"))return;reset();modal.classList.add("hidden");modal.classList.remove("flex")}
   $("openDirFullReportBtn").addEventListener("click",()=>{reset();modal.classList.remove("hidden");modal.classList.add("flex");msg("اختر ملف التقرير أو الصور. المراجعة قبل الدمج إلزامية.")});
   $("dirFullReportClose").addEventListener("click",close);$("dirFullReportCancel").addEventListener("click",close);
-  for(const id of ["directorateSelect","visitDateInput"])$(id)?.addEventListener("change",()=>{if(!modal.classList.contains("hidden")){close();showToast("تغير نطاق التقرير؛ أُلغيت عملية الاستيراد دون دمج.","⚠️")}});
+  for(const id of ["directorateSelect","visitDateInput"])$(id)?.addEventListener("change",()=>{if(!modal.classList.contains("hidden")){reset();modal.classList.add("hidden");modal.classList.remove("flex");showToast("تغير نطاق التقرير؛ أُلغيت المراجعة الحالية دون دمج جديد.","⚠️")}});
   const readRows=(id,prefix,keys)=>Array.from(document.querySelectorAll("#"+id+" tr")).filter(tr=>prefix!=="log"||!isUntouchedViolationSuggestion(tr)).map(tr=>Object.fromEntries(keys.map(k=>[k,tr.querySelector("."+prefix+"-"+k)?.value||""])));
   function buildReview(){
     merged=core.merge(pages,scope||scopeNow());const logs=readRows("logTbody","log",["firm","type","proc","status"]).filter(x=>x.firm||x.type),seiz=readRows("seizTbody","seiz",["item","size","qty","action","date","firm"]).filter(x=>x.item);
@@ -12564,7 +12568,7 @@ function makeReportCore(catalog,violations,actions){
       const list=el("div",null,"space-y-1"),entries=[];
       const addEntry=(key="",value="")=>{if(entries.length>=100)return;const line=el("div",null,"flex flex-wrap gap-1"),select=el("select",null,"flex-1 min-w-0 rounded border p-1"),empty=el("option","اختر البند");empty.value="";select.append(empty);for(const f of core.fields.values()){const o=el("option",f.label);o.value=f.key;select.append(o)}select.value=key;select.setAttribute?.("aria-label","البند من الصفحة");const input=el("input",null,"w-24 rounded border p-1");input.type="text";input.inputMode="decimal";input.placeholder="القيمة";input.value=String(value);input.setAttribute?.("aria-label","قيمة البند");const record={line,select,input};entries.push(record);line.append(select,input,btn("حذف",()=>{entries.splice(entries.indexOf(record),1);line.remove()}));list.append(line)};
       for(const f of p.manualResult?.fields||[])addEntry(f.key,f.value);if(!entries.length)addEntry();
-      manual.append(list,btn("إضافة بند",()=>addEntry()),btn("حفظ البنود اليدوية للمراجعة",()=>{if(!current(generation)||busy||!sessionCurrent())return;try{const seen=new Set(),fields=entries.map(({select,input})=>{const key=select.value,field=core.fields.get(key),q=parseNumStrict(input.value,{nonNegative:true,integer:field?.kind==="count"});if(!field||seen.has(key)||!q.ok||q.value===null)throw Error("FIELD");seen.add(key);return {key,value:q.value,source:"إدخال يدوي من أصل الصفحة "+p.id}});if(!fields.length)throw Error("EMPTY");const result=core.validate({kind:"data",meta:{directorate:metaDir.value,date:metaDate.value},fields,logs:[],seizures:[]});if(result.meta.directorate&&core.norm(result.meta.directorate)!==core.norm(scope.dir)||result.meta.date&&result.meta.date!==scope.date||p.sourceScope?.invalid||p.sourceScope?.meta.directorate&&core.norm(p.sourceScope.meta.directorate)!==core.norm(scope.dir)||p.sourceScope?.meta.date&&p.sourceScope.meta.date!==scope.date){msg("مديرية أو تاريخ المصدر غير مطابق؛ لم تحفظ البنود اليدوية.");return}if(!confirm("هل راجعت الصفحة الأصلية وتأكدت من المديرية والتاريخ والقيم؟ هذا إدخال جزئي وليس اكتمالًا للصفحة."))return;p.manualResult=result;partial.checked=true;selected.clear();ack.checked=false;corrections.clear();renderPages();renderReview();msg("أضيفت البنود اليدوية للمراجعة؛ حددها صراحة ثم أكد الدمج الجزئي.")}catch(_){msg("تحقق من اختيار البنود وعدم تكرارها وصحة الأرقام والتاريخ. لم تُحفظ البنود.")}}));
+      manual.append(list,btn("إضافة بند",()=>addEntry()),btn("حفظ البنود اليدوية للمراجعة",()=>{if(!current(generation)||busy||!sessionCurrent())return;try{const seen=new Set(),fields=entries.map(({select,input})=>{const key=select.value,field=core.fields.get(key),q=parseNumStrict(input.value,{nonNegative:true,integer:field?.kind==="count"});if(!field||seen.has(key)||!q.ok||q.value===null)throw Error("FIELD");seen.add(key);return {key,value:q.value,source:"إدخال يدوي من أصل الصفحة "+p.id}});if(!fields.length)throw Error("EMPTY");const result=core.validate({kind:"data",meta:{directorate:metaDir.value,date:metaDate.value},fields,logs:[],seizures:[]});if(result.meta.directorate&&core.normDir(result.meta.directorate)!==core.normDir(scope.dir)||result.meta.date&&result.meta.date!==scope.date||p.sourceScope?.invalid||p.sourceScope?.meta.directorate&&core.normDir(p.sourceScope.meta.directorate)!==core.normDir(scope.dir)||p.sourceScope?.meta.date&&p.sourceScope.meta.date!==scope.date){msg("مديرية أو تاريخ المصدر غير مطابق؛ لم تحفظ البنود اليدوية.");return}if(!confirm("هل راجعت الصفحة الأصلية وتأكدت من المديرية والتاريخ والقيم؟ هذا إدخال جزئي وليس اكتمالًا للصفحة."))return;p.manualResult=result;partial.checked=true;selected.clear();ack.checked=false;corrections.clear();renderPages();renderReview();msg("أضيفت البنود اليدوية للمراجعة؛ حددها صراحة ثم أكد الدمج الجزئي.")}catch(_){msg("تحقق من اختيار البنود وعدم تكرارها وصحة الأرقام والتاريخ. لم تُحفظ البنود.")}}));
       if(p.manualResult)manual.append(btn("مسح البنود اليدوية",()=>{if(!confirm("مسح البنود اليدوية من المراجعة؟ لا يغيّر ما سبق دمجه في المسودة."))return;delete p.manualResult;selected.clear();ack.checked=false;corrections.clear();renderPages();renderReview()}));card.append(manual);
     }
     if(!busy&&!applied&&["queued","waiting","failed","excluded"].includes(p.state))card.append(btn(p.state==="excluded"?"إعادة الصفحة للتحليل":"استبعاد من التحليل / دليل فقط",()=>{if(p.state==="excluded"){p.state=p.previousState||"queued";p.code=p.previousCode||null;delete p.previousState;delete p.previousCode}else{if(!confirm("هل راجعت الصفحة وتأكدت أنها ليست مطلوبة لاستخراج البيانات؟"))return;p.previousState=p.state;p.previousCode=p.code;p.state="excluded";p.code=null}ack.checked=false;selected.clear();renderPages();renderReview()}));
@@ -12649,8 +12653,8 @@ function makeReportCore(catalog,violations,actions){
       for(const x of before)if(x.kind==="log"){appendLogRow();const tr=$("logTbody").lastElementChild;created.push(tr);for(const [k,v] of Object.entries({firm:x.firm,type:x.type,proc:x.proc,status:x.status}))tr.querySelector(".log-"+k).value=v}
       else if(x.kind==="seiz"){appendSeizRow();const tr=$("seizTbody").lastElementChild;created.push(tr);for(const [k,v] of Object.entries({item:x.item,size:x.size,qty:x.qty,action:x.action,date:x.date,firm:x.firm}))tr.querySelector(".seiz-"+k).value=String(v??"")}
       recalculateKPIs();if(typeof updatePriceChangeRadar==="function")updatePriceChangeRadar();if(typeof evaluateAllPriceGuards==="function")evaluateAllPriceGuards();if(typeof updateModernReadinessProgress==="function")updateModernReadinessProgress();
-      if(saveReportInternally(false,false)!==true)throw Error("SAVE_FAILED");
-    }catch(_){for(const tr of created)tr?.remove();for(const c of changes){c.input.value=c.old;c.input.setCustomValidity(c.validity)}let restored=false;try{recalculateKPIs();if(typeof updatePriceChangeRadar==="function")updatePriceChangeRadar();if(typeof evaluateAllPriceGuards==="function")evaluateAllPriceGuards();if(typeof updateModernReadinessProgress==="function")updateModernReadinessProgress();restored=saveReportInternally(false,false)===true}catch(_){}msg("تعذر الدمج أو الحفظ؛ أُعيدت القيم السابقة في النموذج."+(restored?"":" تعذر تأكيد الحفظ المحلي؛ لا تغلق الصفحة."));renderReview();return}
+      if(typeof districtReportReviewSave!=="function"||districtReportReviewSave()!==true)throw Error("SAVE_FAILED");
+    }catch(_){for(const tr of created)tr?.remove();for(const c of changes){c.input.value=c.old;c.input.setCustomValidity(c.validity)}let restored=false;try{recalculateKPIs();if(typeof updatePriceChangeRadar==="function")updatePriceChangeRadar();if(typeof evaluateAllPriceGuards==="function")evaluateAllPriceGuards();if(typeof updateModernReadinessProgress==="function")updateModernReadinessProgress();restored=typeof districtReportReviewSave==="function"&&districtReportReviewSave()===true}catch(_){}msg("تعذر الدمج أو الحفظ؛ أُعيدت القيم السابقة في النموذج."+(restored?"":" تعذر تأكيد الحفظ المحلي؛ لا تغلق الصفحة."));renderReview();return}
     mergedCount+=before.length;selected.clear();ack.checked=false;applied=!wasPartial&&!buildReview().some(x=>core.selectable(x)||x.kind==="number"&&x.target&&!x.duplicate&&!x.missing);
     msg("تم دمج "+before.length+" بندًا وحفظها محليًا في المسودة دون رفع تلقائي. "+(wasPartial?"الدمج جزئي؛ يمكنك استكمال الصفحات المعلقة دون إعادة المكتملة.":"راجع باقي البنود أو اربط الأدلة."));renderPages();renderReview()
   });
