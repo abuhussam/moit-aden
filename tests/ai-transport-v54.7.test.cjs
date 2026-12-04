@@ -1,6 +1,6 @@
 // Conservative transport and report draft regression; no external requests.
 const fs=require('node:fs'),path=require('node:path');
-function safetyAcceptance(html,ops){
+function safetyAcceptance(html,ops,shared){
  const checks=[],ok=(v,k)=>{if(!v)throw Error('FAIL '+k);checks.push(k)};
  const slice=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);if(i<0||j<0)throw Error(a);return s.slice(i,j)};
  const makeOcr=(f)=>new Function('fetch','performance','TextEncoder','AbortController','setTimeout','clearTimeout','moitUUID','moitOcrError542','moitOcrMetric542','extractJsonFromGeminiText',slice(html,'    async function moitOcrPost542(','    async function moitOcrBatches542(')+';return moitOcrPost542')(f,{now:()=>0},class{encode(s){return{byteLength:s.length}}},class{constructor(){this.signal={}}abort(){}},()=>1,()=>{},()=> 'req',(code,message)=>Object.assign(Error(message),{code}),()=>{},JSON.parse);
@@ -41,14 +41,14 @@ function safetyAcceptance(html,ops){
   // Keep the structural fail-closed boundary and exercise the actual registered handler.
   ok(ops.includes('MoitAi547.prepareGasView554(p,')&&ops.includes('if(!navigator.onLine)throw Error(')&&ops.includes('if(!current())return;\n          const dir = cleanDirName(parsed.directorate'), 'gas cloud consent and stale response gates');
   const gasHandler=slice(ops,"document.getElementById('runGasOcrBtn')?.addEventListener('click', async () => {","document.getElementById('commitGasOcrBtn')?.addEventListener");
-  async function gasCase({consent=true,text='كشف عام | 100',late=false,local=null,online=true,blocked=false,gasMode='redacted'}={}){
+  async function gasCase({consent=true,text='كشف عام | 100',late=false,local=null,online=true,blocked=false,gasMode='redacted',partial=false}={}){
     let handler,calls=0,confirmations=0,rendered=0,capabilities=0,preparations=0;
     const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{disabled:false,value:'',textContent:'',classList:{add(){},remove(){}},addEventListener:(event,fn)=>{if(id==='runGasOcrBtn'&&event==='click')handler=fn}});return nodes.get(id)};
     const win={__moitOpsToken:'session'},pg={id:1,text,route:'text',base64:'ORIGINAL',mime:'image/jpeg',result:null,blocked};
     const result={directorate:'المعلا',visitDate:'2026-12-04',station:'جعولة',rows:[{agent:'منشأة تجريبية',loc:'عنوان تجريبي',phone:gasMode==='direct'?'770000001':null,qty:100,status:'صرف طبيعي'}]};
-    const params={document:{getElementById:node},window:win,navigator:{onLine:online},confirm:()=>{confirmations++;return consent},gasOcrPages:[pg],gasOcrGeneration:1,gasOcrJobId:'job',gasOcrDeclaredTotal554:null,_gasOcrExtractedRows:[],opsGasCloudTextAllowed:gas.opsGasCloudTextAllowed,parseDigitalGasPdfLocally:gas.parseDigitalGasPdfLocally,
-      MoitAi547:{prepareGasView554:async p=>{preparations++;if(p.text.includes('رقم'))throw Error('redaction cancelled');p._gasSafe554={imageBase64:'SAFE',mimeType:'image/png',ocrRedactionVersion:'gas-allowlist-v1'};return p._gasSafe554},gasIdentity554:()=>({agent:'منشأة تجريبية'}),gasDirectIdentity556:r=>({agent:r.agent,loc:r.loc,phone:r.phone}),gasPrintedTotalsMatch56:()=>true,localGasPage:()=>local,pages:async(ps,work,current)=>{for(const p of ps)if(current())await work(p)},mergeGasPages:ps=>{if(ps.some(p=>!p.result))throw Error('incomplete');return ps[0].result}},
-      ai547Client:()=>({gasImportMode:async()=>{capabilities++;return gasMode}}),getBakedUrl:()=>'mock',renderGasApprovalRequests:()=>{},callAppsScriptGemini:async payload=>{if(payload.ocrDocumentClass!=='PUBLIC_GAS'||(gasMode==='direct'?payload.imageBase64!=='ORIGINAL'||payload.ocrGasRoute!=='gas-public-v1'||payload.ocrPublicSource!==true:payload.imageBase64!=='SAFE'||payload.ocrRedactionVersion!=='gas-allowlist-v1'))throw Error('incorrect gas route');calls++;if(late)win.__moitOpsToken='changed';return JSON.stringify(result)},cleanDirName:v=>v,ADEN_8_DIRS:['المعلا'],cleanIsoDate:v=>v,getAllOpsGasAgentsFlat:()=>[],normalizeFirmKey:v=>v,toNumStrict:v=>({ok:true,value:v}),renderGasOcrEditableTable:()=>{rendered++},showToast:()=>{},explainOpsErrorSmart:e=>e.message};
+    const params={document:{getElementById:node},window:win,navigator:{onLine:online},confirm:()=>{confirmations++;return consent},gasOcrPages:partial?[{...pg,id:1,result,directGas5533:gasMode==='direct'},{...pg,id:2,result:null}]:[pg],gasOcrGeneration:1,gasOcrJobId:'job',gasOcrDeclaredTotal554:null,_gasOcrExtractedRows:[],opsGasCloudTextAllowed:gas.opsGasCloudTextAllowed,parseDigitalGasPdfLocally:gas.parseDigitalGasPdfLocally,
+      MoitAi547:{prepareGasView554:async p=>{preparations++;if(p.text.includes('رقم'))throw Error('redaction cancelled');p._gasSafe554={imageBase64:'SAFE',mimeType:'image/png',ocrRedactionVersion:'gas-allowlist-v1'};return p._gasSafe554},gasIdentity554:()=>({agent:'منشأة تجريبية'}),gasDirectIdentity556:r=>({agent:r.agent,loc:r.loc,phone:r.phone}),gasPrintedTotalsMatch56:shared.gasPrintedTotalsMatch56,gasReviewSnapshot56:shared.gasReviewSnapshot56,localGasPage:()=>local,pages:async(ps,work,current)=>{for(const p of ps)if(current())await work(p)},mergeGasPages:shared.mergeGasPages},
+      ai547Client:()=>({gasImportMode:async()=>{capabilities++;return gasMode}}),getBakedUrl:()=>'mock',renderGasApprovalRequests:()=>{},callAppsScriptGemini:async payload=>{if(payload.ocrDocumentClass!=='PUBLIC_GAS'||(gasMode==='direct'?payload.imageBase64!=='ORIGINAL'||payload.ocrGasRoute!=='gas-public-v1'||payload.ocrPublicSource!==true:payload.imageBase64!=='SAFE'||payload.ocrRedactionVersion!=='gas-allowlist-v1'))throw Error('incorrect gas route');calls++;if(partial)throw Object.assign(Error('quota fixture'),{code:'QUOTA_DAILY'});if(late)win.__moitOpsToken='changed';return JSON.stringify(result)},cleanDirName:v=>v,ADEN_8_DIRS:['المعلا'],cleanIsoDate:v=>v,getAllOpsGasAgentsFlat:()=>[],normalizeFirmKey:v=>v,toNumStrict:v=>({ok:true,value:v}),renderGasOcrEditableTable:()=>{rendered++},showToast:()=>{},explainOpsErrorSmart:e=>e.message};
     const getRows=new Function(...Object.keys(params),gasHandler+'\nreturn ()=>_gasOcrExtractedRows;')(...Object.values(params));
     if(!handler)throw Error('gas handler missing');await handler();
     return {calls,confirmations,capabilities,preparations,rows:getRows(),rendered,pg,commit:node('commitGasOcrBtn'),run:node('runGasOcrBtn'),dir:node('gasOcrDirSelect')};
@@ -59,6 +59,7 @@ function safetyAcceptance(html,ops){
   gc=await gasCase({gasMode:null});ok(gc.calls===0&&gc.preparations===0&&gc.commit.disabled,'unknown server capability prevents document upload');
   gc=await gasCase({late:true});ok(gc.calls===1&&gc.pg.result===null&&gc.rendered===0&&gc.commit.disabled&&gc.dir.value==='','late gas result never applied');
   gc=await gasCase();ok(gc.calls===1&&gc.rendered===1&&!gc.commit.disabled&&gc.dir.value==='المعلا','consented public gas reaches reviewed results');
+  gc=await gasCase({partial:true,gasMode:'direct'});ok(gc.calls===1&&gc.rendered===1&&gc.rows.length===1&&gc.commit.disabled,'actual gas handler renders completed page and refuses partial approval');
   gc=await gasCase({blocked:true});ok(gc.calls===0&&gc.commit.disabled,'unknown prior gas outcome not replayed');
   gc=await gasCase({online:false,local:{rows:[{agent:'منشأة',qty:0,status:'موقف'}]}});ok(gc.confirmations===0&&gc.calls===0&&gc.rendered===0&&gc.commit.disabled,'offline gas remains pending without local substitute');
   ok(ops.includes("if(generation!==gasOcrGeneration)return;\n            gasOcrPages=prepared;")&&ops.includes("resetGasOcrSource();\n          document.getElementById('gasOcrStatusText')"),'gas failed preparation clears previous payload');
@@ -67,4 +68,5 @@ function safetyAcceptance(html,ops){
  })();
 }
 const read=n=>fs.readFileSync(path.join(__dirname,'..',n),'utf8');
-safetyAcceptance(read('index.html'),read('ops.html')).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e);process.exitCode=1});
+const sandbox={};new Function('globalThis',read('ai-client-v54.7.js'))(sandbox);
+safetyAcceptance(read('index.html'),read('ops.html'),sandbox.MoitAi547).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e);process.exitCode=1});
