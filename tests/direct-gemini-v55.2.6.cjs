@@ -32,3 +32,35 @@ for(const enabled of [false,true]){
 }
 console.log('Direct Gemini contract and identity: PASS (mock only, zero provider calls)');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Isolated route patch: exercise both the new public gas route and previous gate.
+const {patch}=require('../tools/patch-v55.2.6-gas.cjs');
+const fixture=`var release='v55.2.5-json-mode', responseMimeType='application/json';
+function check_(v,code){if(!v)throw Error(code)}
+function props_(){return {getProperty:()=> 'YES'}}
+function v552PublicRouteClass_(d,s,parts){
+ var kind='PUBLIC_GAS';
+ check_(props_().getProperty('V552_PUBLIC_AUTO_POLICY')!=='NO','OCR_PUBLIC_POLICY_DISABLED');
+ if (kind === 'PUBLIC_GAS') {
+ check_(d.ocrRedactionVersion==='gas-allowlist-v1','OCR_REDACTION_REQUIRED');
+ return 'PUBLIC_GAS_REDACTED';
+ }
+}
+function v554GasPrompt_(){return ''}
+function schema(kind){if (kind === 'PUBLIC_GAS') return obj({},[]);}
+function preflightV555DocumentRoutesReadOnly(){return {status:'success'}}
+function dispatch(a){if (a === 'ai_capabilities_v547') {return out_({documentContract:'v55.2.4',gasRedaction:'gas-allowlist-v1'});}}
+function out_(o){return o}
+`;
+const patched=patch(fixture),core=new Function(patched+';return {route:v552PublicRouteClass_,caps:dispatch};')();
+const documentParts=()=>[{text:'public fixture'},{inline_data:{mime_type:'image/jpeg',data:'synthetic'}}];
+const direct={ocrGasRoute:'gas-public-v1',ocrPublicSource:true,ocrWorkflowVersion:'v55.2.4',action:'gemini_vision'};
+const sample=documentParts();
+assert.equal(core.route(direct,{role:'directorate'},sample),'PUBLIC_GAS');
+assert.match(sample[0].text,/UNREADABLE_AGENT/);assert.match(sample[0].text,/phone:null/);
+assert.equal(core.caps('ai_capabilities_v547').gasDirect,'gas-public-v1');
+assert.equal(core.route({ocrRedactionVersion:'gas-allowlist-v1'},{role:'admin'},documentParts()),'PUBLIC_GAS_REDACTED');
+for(const bad of [{...direct,ocrPublicSource:false},{...direct,action:'gemini_brief'}])assert.throws(()=>core.route(bad,{role:'directorate'},documentParts()),/OCR_ROUTE_MISMATCH/);
+assert.throws(()=>core.route(direct,{role:'admin'},documentParts()),/OCR_ROUTE_MISMATCH/);
+assert.throws(()=>patch(patched),/ALREADY_PATCHED/);assert.throws(()=>patch('old'),/INPUT_MUST/);
+console.log('Backend patch contract: PASS (synthetic source only, no provider calls)');
