@@ -68,7 +68,10 @@ async function main(){
     await page.waitForFunction(()=>window.__moitOpsToken==='fixture-session');
     if(process.env.MOIT_PADDLE_ONLY==='1'){
       const png=new (require('pngjs').PNG)({width:320,height:420});png.data.fill(255);
-      await click('opsOpenGasOcrBtn');
+      await page.locator('.tab-btn[data-tab="reports"]').click();
+      await page.locator('.subtab-btn[data-subrep="gas_analytics"]').click();
+      await page.locator('#opsOpenGasOcrBtn').click();
+      await page.locator('#gasOcrModal').waitFor({state:'visible'});
       await page.locator('#gasPaddleMode56').check();
       await page.locator('#gasOcrFileInput').setInputFiles({name:'test.png',mimeType:'image/png',buffer:require('pngjs').PNG.sync.write(png)});
       await page.waitForFunction(()=>!document.getElementById('gasPaddleJson56').disabled);
