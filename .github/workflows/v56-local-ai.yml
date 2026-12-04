@@ -23,5 +23,5 @@ jobs:
           python-version: '3.11'
       - name: Compile and fixture-only SQLite tests (zero AI calls)
         run: |
-          python -m py_compile worker.py test_worker.py bridge.py relay.py test_bridge.py
-          python -m unittest -v test_worker test_bridge
+          python -m py_compile worker.py test_worker.py bridge.py relay.py test_bridge.py relay_http.py test_relay_https.py
+          python -m unittest -v test_worker test_bridge test_relay_https

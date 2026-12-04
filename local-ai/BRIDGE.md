@@ -29,3 +29,5 @@ CI runs stdlib fixture-only tests: two durable DBs, lost requests and acknowledg
 scope and delivery binding, corruption, rejected credentials, and single inference.
 Real HTTPS endpoint, actual PDF/image samples, production authentication, UI integration,
 device/model warmup, performance and Arabic accuracy remain separate acceptance gates.
+
+Worker-only WSGI adapter is provided in relay_http.py. It checks authenticated POST, HTTPS scheme, route, content type, encoding and length before reading. CI uses an actual loopback TLS server with an ephemeral OpenSSL test certificate and validates trust/hostname failures. This is not a production web server; the hosting adapter must set wsgi.url_scheme based on trusted TLS termination, not user-provided forwarding headers. No public endpoint or user-facing route is exposed by this code.

@@ -7,6 +7,7 @@ import binascii
 import json
 import os
 import re
+import ssl
 import time
 import urllib.request
 from urllib.parse import urlsplit
@@ -103,7 +104,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 class HTTPS:
-    def __init__(self, endpoint, token):
+    def __init__(self, endpoint, token, *, cafile=None):
         u=urlsplit(endpoint)
         if (u.scheme!="https" or not u.hostname or u.username or u.password
                 or u.query or u.fragment or u.path not in ("","/")):
@@ -113,7 +114,10 @@ class HTTPS:
         self.endpoint=endpoint.rstrip("/")
         self.token=token
         # Disable ambient proxy routing and credential forwarding on redirects.
-        self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+        context=ssl.create_default_context(cafile=cafile)
+        context.minimum_version=ssl.TLSVersion.TLSv1_2
+        self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),
+                                                urllib.request.HTTPSHandler(context=context))
     def __call__(self, action, body):
         if action not in ("pull","result"):
             raise ValueError("INVALID_ACTION")
