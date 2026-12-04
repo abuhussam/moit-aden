@@ -59,6 +59,7 @@ async function main(){
  }}));eq(wire.length,1,'one original document request');eq(E.summary(j).complete,3,'three preserved from native PDF');await E.run(j,options(j,send,{cap:nativeCap,prompt,send:async()=>{throw Error('NATIVE_REPLAY_FORBIDDEN')}}));eq(singles,['page-3'],'partial native result recovered via single page only');
  const sourceMeta=[1,2].map(i=>({id:'page-'+i,sourcePageNumber:i,sourcePageCount:2,scope:'fixture',fileHash:'a'.repeat(64),mode:'prices',state:'queued',fromPdf:true,rotated:false,hasRaster:true,publicSource:true,visionVerified:true,rows:10,text:''}));
  eq(R.nativePdfPlan(sourceMeta,prompt,{...nativeCap,nativePdf:false},rawPdf.length),null,'native disabled by default');
+ for(const change of [{executionUnknown:true},{dailyBlocked:true}])eq(R.nativePdfPlan([sourceMeta[0],{...sourceMeta[1],...change}],prompt,nativeCap,rawPdf.length),null,'native refuses ambiguous or quota-blocked page');
  const rpage={...page(1),hasRaster:true,base64:'AAAA',originalFile:file};
  const rjob=E.create([rpage],JSON.stringify(['url','المعلا','session','2026-12-04']),'prices');
  await E.run(rjob,options(rjob,async()=>{throw Object.assign(Error('incomplete'),{code:'MAX_TOKENS'})},null));
@@ -92,9 +93,12 @@ async function main(){
  const B=new Function('props_','ai547Enabled_','ai542Limits_','v55ActiveRegistry_','v55ProjectForDir_','v552DocumentResultOK_','v552DocumentSchema_',helper+';return {cap:v553BatchCapability_,manifest:v553BatchManifest_,normalize:v553BatchNormalize_}')(()=>({getProperty:k=>k==='V553_TEXT_BATCH_POLICY'?(policy?JSON.stringify(policy):null):k==='V552_PUBLIC_OCR_ENABLED'?'YES':null}),()=>true,()=>({verified:true,tpm:250000}),()=>({}),()=>project,v=>v&&Array.isArray(v.items)&&v.fx,()=>({type:'object'}));
  eq(B.cap('المعلا'),null,'default off');policy={enabled:true,freeOnly:true,schemaMode:'JSON_MODE_STRICT_VALIDATION',model:cap.model,expiresAt:now+300000,maxPages:4,maxInputTokens:50000,maxWireBytes:100000,maxOutputTokens:8192};
  eq(B.cap('المعلا').contract,R.VERSION,'server capability after explicit policy');eq(B.cap('ADMIN'),null,'admin not eligible');policy.model='gemini-other';eq(B.cap('المعلا'),null,'wrong model');policy.model=cap.model;
- const group=[1,2].map(i=>({id:'page-'+i,publicSource:true,fromPdf:true,hasRaster:false,rotated:false,coordinateRowsVerified:true,mode:'prices',rows:2,text:'[x=600] اسم الصنف | [x=400] الوزن | [x=100] السعر الحالي\n[x=600] قمح | [x=400] 50 كجم | [x=100] 37000'}));
+ const group=[1,2].map(i=>({id:'page-'+i,scope:'fixture',fileHash:'a'.repeat(64),state:'queued',publicSource:true,fromPdf:true,hasRaster:false,rotated:false,coordinateRowsVerified:true,mode:'prices',rows:2,text:'[x=600] اسم الصنف | [x=400] الوزن | [x=100] السعر الحالي\n[x=600] قمح | [x=400] 50 كجم | [x=100] 37000'}));
  const payload=R.priceBatchPayload(group,prompt,cap),pages=B.manifest(payload.prompt);eq(pages.map(p=>p.pageId),['page-1','page-2'],'client/server manifest contract');
  eq(B.manifest(payload.prompt.replace('"rows":2','"rows":1')),null,'manifest row count mismatch');
+ for(const change of [{scope:'other'},{fileHash:'b'.repeat(64)},{id:'page-1'},{state:'done'},{state:'active'},{executionUnknown:true},{dailyBlocked:true}]){
+   assert.throws(()=>R.priceBatchPayload([group[0],{...group[1],...change}],prompt,cap),/INVALID_BATCH_PAGES/);checks++;
+ }
  const good={pageId:'page-1',state:'complete',result:result('page-1')};
  eq(B.normalize({pages:[good]},pages,'المعلا').pages[1],{pageId:'page-2',state:'incomplete',result:null},'server missing page explicit');
  eq(B.normalize({pages:[good,good]},pages,'المعلا'),null,'duplicate result rejected');
