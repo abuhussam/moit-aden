@@ -12,6 +12,7 @@ function patch(source){
     function replace(label,a,b){if(s.split(a).length!==2)throw Error('ANCHOR_MISMATCH:'+label);s=s.replace(a,()=>b);count++;}
     function region(label,begin,end,fn){const a=s.indexOf(begin),b=s.indexOf(end,a+begin.length);if(a<0||b<=a)throw Error('REGION_MISMATCH:'+label);let r=s.slice(a,b);fn((old,next)=>{if(r.split(old).length!==2)throw Error('ANCHOR_MISMATCH:'+label);r=r.replace(old,()=>next);count++;});s=s.slice(0,a)+r+s.slice(b);}
     replace('commercial gas prompt','لا تستخرج أرقام الهواتف أو بيانات خاصة؛ phone:null.','استخرج رقم التواصل التجاري المنشور في عمود الجوال أو الهاتف من الصف نفسه كسلسلة نصية في phone، محافظاً على الأرقام والبادئة؛ null إذا غاب أو تعذر قراءته. لا تخمّن أي رقم ولا تقرأ بيانات شخصية غير مرتبطة بالتواصل التجاري.');
+    replace('admin direct gas route',"s.role === 'directorate' && d.ocrPublicSource === true","(s.role === 'directorate' || s.role === 'admin' && s.dir === 'ADMIN') && d.ocrPublicSource === true");
     replace('commercial gas schema',"loc: str(240, true), phone: { type: 'null' }, qty: num(true, 0)","loc: str(240, true), phone: str(80, true), qty: num(true, 0)");
     replace('validate ledger','v55ValidateAttribution_(st);\n    return st;','v55ValidateAttribution_(st);\n    v5533CheckBlocks_(st);\n    return st;');
     replace('clean ledger','v55CleanAttribution_(st); st.parallel','v55CleanAttribution_(st); v5533CleanBlocks_(st,now); st.parallel');
@@ -38,7 +39,7 @@ function patch(source){
     });
     s=diagnostics.patch(s);
     s=batches.patch(s);
-    replace('scope quota capability','turboBatch:v553BatchCapability_(batchSession.dir)','turboBatch:v553BatchCapability_(batchSession.dir), quotaAdmission:v5533QuotaAdmission_(batchSession.dir)');
+    replace('scope quota capability','turboBatch:v553BatchCapability_(batchSession.dir)','turboBatch:v553BatchCapability_(batchSession.dir), gasDirectAdmin:true, quotaAdmission:v5533QuotaAdmission_(batchSession.dir)');
     replace('authenticated release',"documentRelease:'v55.2.6-direct-gemini-import'","documentRelease:'v55.3.3-clean-document-core'");
     // The public release marker and protected capability are separate contracts.
     replace('public release',"release:'v55.2.6-direct-gemini-import',documentContract:","release:'v55.3.3-clean-document-core',documentContract:");
