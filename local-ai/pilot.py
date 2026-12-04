@@ -10,6 +10,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from worker import Queue, SCOPES, KINDS, MODEL, CONTRACT, canonical, digest, ident
 from bridge import result_envelope, validate_result
+from document import submit_document
 
 MAX_EXPORT = 8 * 1024 * 1024
 
@@ -58,6 +59,14 @@ def export_job(queue, scope, job, kind, count):
             envelope = result_envelope(task,status)
             validate_result(envelope)
             result.append(receipt)
+        manifest = db.execute("SELECT * FROM pilot_documents WHERE scope=? AND job=?", (scope,job)).fetchone()
+        if manifest:
+            hashes = json.loads(manifest["page_hashes"])
+            if manifest["kind"] != kind or manifest["page_count"] != count or hashes != [r["sourceSha256"] for r in result]:
+                raise ValueError("EXPORT_MANIFEST_MISMATCH")
+            result = {"contract":"moit-local-document-export-v1","scope":scope,"job":job,
+                      "kind":kind,"originalSha256":manifest["original_sha"],"pageCount":count,
+                      "pages":result}
         raw = canonical(result)
         if len(raw) > MAX_EXPORT:
             raise ValueError("EXPORT_SIZE_LIMIT")
@@ -82,6 +91,12 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     d = sub.add_parser("diagnose")
     d.add_argument("--mode", choices=("CPU","CUDA126"), default="CPU")
+    submit = sub.add_parser("submit-document")
+    submit.add_argument("--db", type=Path, required=True)
+    submit.add_argument("--scope", choices=SCOPES, required=True)
+    submit.add_argument("--job", required=True)
+    submit.add_argument("--kind", choices=KINDS, required=True)
+    submit.add_argument("--file", type=Path, required=True)
     x = sub.add_parser("export")
     x.add_argument("--db", type=Path, required=True)
     x.add_argument("--scope", choices=SCOPES, required=True)
@@ -94,6 +109,10 @@ def main():
         report = diagnose(a.mode)
         print(json.dumps(report,ensure_ascii=False))
         return 0 if report["packageReady"] else 2
+    if a.cmd == "submit-document":
+        result = submit_document(Queue(a.db), a.scope, a.job, a.kind, a.file)
+        print(json.dumps(result,ensure_ascii=False))
+        return 0
     if not a.db.is_file() or a.out.suffix.lower() != ".json":
         raise ValueError("EXPORT_PATH_INVALID")
     raw = export_job(Queue(a.db), a.scope, a.job, a.kind, a.pages)

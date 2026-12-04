@@ -58,6 +58,10 @@ class Queue:
             scope TEXT NOT NULL, job TEXT NOT NULL, page TEXT NOT NULL,
             kind TEXT NOT NULL, sha TEXT NOT NULL, receipt_sha TEXT NOT NULL,
             PRIMARY KEY(scope,job,page))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS pilot_documents(
+            scope TEXT NOT NULL, job TEXT NOT NULL, kind TEXT NOT NULL,
+            original_sha TEXT NOT NULL, page_count INTEGER NOT NULL,
+            page_hashes TEXT NOT NULL, PRIMARY KEY(scope,job))""")
             db.execute("CREATE INDEX IF NOT EXISTS page_queue ON pages(state,created)")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_running ON pages(state) WHERE state='running'")
 
@@ -86,6 +90,8 @@ class Queue:
             raise ValueError("SOURCE_HASH_MISMATCH")
         now = time.time()
         with self.tx() as db:
+            if db.execute("SELECT 1 FROM pilot_documents WHERE scope=? AND job=?", (scope,job)).fetchone():
+                raise ValueError("DOCUMENT_JOB_RESERVED")
             old = db.execute("SELECT kind,sha,state FROM pages WHERE scope=? AND job=? AND page=?",
                              (scope,job,page)).fetchone()
             if old:
