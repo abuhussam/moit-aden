@@ -4,7 +4,7 @@
 const targets={price:99.5,qty:99.5,catalog:99.5,arabic:99,phone:100};
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/i.test(x);
 const id=x=>typeof x==='string'&&x.length>0;
-const groups=(kind,k)=>k==='phone'?'phone':kind==='prices'&&k==='price'?'price':kind==='gas'&&k==='qty'?'qty':kind==='prices'&&['itemId','brand','weight','size','unit'].includes(k)?'catalog':['agent','loc','notes','sourceName','firm','type','proc','station','directorate','status','item'].includes(k)?'arabic':'other';
+const groups=(kind,k)=>k==='phone'?'phone':(kind==='prices'&&k==='price'||['usdBuy','usdSell','sarBuy','sarSell'].includes(k)||k.startsWith('price:')||k.startsWith('fx:'))?'price':(['gas','report'].includes(kind)&&['qty','declaredTotal'].includes(k))?'qty':kind==='prices'&&['itemId','brand','weight','size','unit'].includes(k)?'catalog':['agent','loc','notes','sourceName','firm','type','proc','station','directorate','status','item'].includes(k)?'arabic':'other';
 function rowMap(a,pages){
  if(!Array.isArray(a))return null;
  const m=new Map();for(const row of a){
@@ -43,6 +43,7 @@ function evaluate(e){
  for(const s of Object.values(metrics)){s.recall=pct(s.matched,s.rows);s.precision=pct(s.matched,s.matched+s.extraRows);s.coverage=pct(s.completed,s.pages);s.failureClassification=pct(s.classified,s.pages);s.p50=quantile(s.times,.5,20);s.p95=quantile(s.times,.95,100);s.timed=s.times.length;delete s.times;for(const f of Object.values(s.fields))f.exactPercent=pct(f.correct,f.expected);}
  const c=metrics.candidate,b=metrics.baseline,reduction=b.p50!==null&&c.p50!==null?100*(b.p50-c.p50)/b.p50:null;
  for(const [g,min] of Object.entries(targets))if(c.fields[g]?.exactPercent==null||c.fields[g].exactPercent<min)fail('FIELD_TARGET',g);
+ if(c.fields.other&&c.fields.other.exactPercent<99.5)fail('FIELD_TARGET','other');
  if(c.recall==null||c.recall<99.5||c.precision==null||c.precision<99.5)fail('ROW_TARGET');
  if(c.extraRows||c.extraFields)fail('UNEXPECTED_DATA');
  if(c.coverage!==100||c.failureClassification!==100)fail('PAGE_TARGET');
@@ -67,6 +68,8 @@ function selfTest(){
  test(v=>{v.documents[0].candidate.measurementSource='mock';},r=>r.failures.some(f=>f.code==='UNVERIFIED_ARM'),'mock not acceptance');
  test(v=>{v.documents[0].candidate.receiptHash=v.documents[0].baseline.receiptHash;},r=>r.failures.some(f=>f.code==='UNVERIFIED_ARM'),'duplicate receipt rejected');
  test(v=>{v.documents.pop();},r=>r.failures.some(f=>f.code==='INSUFFICIENT_CORPUS'),'199 docs insufficient');
+ test(v=>{v.documents[2].expected[0].fields.date='2026-12-04';v.documents[2].baseline.rows[0].fields.date='2026-12-04';v.documents[2].candidate.rows[0].fields.date='2026-12-03';},r=>r.failures.some(f=>f.code==='FIELD_TARGET'&&f.id==='other'),'wrong report date blocks acceptance');
+ ok(groups('report','qty')==='qty'&&groups('prices','sarBuy')==='price'&&groups('gas','declaredTotal')==='qty','financial and quantity fields classified');
  return {passed:checks.length,checks,fixtureOnly:true,providerCalls:0};
 }
 module.exports={evaluate,selfTest};
