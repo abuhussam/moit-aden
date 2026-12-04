@@ -36,6 +36,26 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
    // authenticating the fixture so their requests cannot overlap an Excel transaction.
    await page.waitForTimeout(2400);
    assert.deepEqual(posts,[],'startup without a session must not contact GAS');
+   // Review button acceptance with real DOM, Blob and browser download; synthetic document state only.
+   for(const action of ['gemini_vision','gemini_brief']){
+     const before=posts.length;
+     await page.evaluate(action=>{
+       const payload={action,prompt:'synthetic public document',sessionToken:'SECRET_FIXTURE',...(action==='gemini_vision'?{mimeType:'image/png',imageBase64:'iVBORw0KGgo='}:{fastJson:true,ocrDocumentVersion:'v54.2-p2'})};
+       const approvalRequest=MoitAi547.reviewRequest(payload,'المعلا');if(!approvalRequest)throw Error('REVIEW_FIXTURE');
+       const pg={name:'synthetic-review.pdf',kb:1};
+       const modal=document.getElementById('dirPriceOcrModal');modal.classList.remove('hidden');modal.classList.add('flex');
+       OcrP3Monitor.render('dirPriceOcrP3Monitor',{jobId:'review-test',workerLimit:1,pages:[{page:pg,id:'page-1',state:'waiting',code:'OCR_APPROVAL_REQUIRED',approvalRequest}]},[pg],'review-test');
+     },action);
+     const reviewButton=page.locator('#dirPriceOcrP3Monitor').getByRole('button',{name:'تنزيل طلب المراجعة المحلي'});
+     await reviewButton.waitFor({state:'visible'});
+     const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),reviewButton.click()]);
+     assert.equal(await d.failure(),null);const record=JSON.parse(fs.readFileSync(await d.path(),'utf8'));
+     assert.equal(record.contract,'MOIT_V552_PUBLIC_OCR_1');assert.equal(record.scope,'المعلا');assert.equal(record.prompt,'synthetic public document');
+     assert.equal(record.action||'gemini_vision',action);assert.equal(record.files.length,action==='gemini_vision'?1:0);assert.ok(!JSON.stringify(record).includes('SECRET_FIXTURE'));assert.ok(!Object.hasOwn(record,'approvedUse'));
+     assert.equal(posts.length,before,'review download must not contact GAS');
+     await page.screenshot({path:path.join(out,name+'-ocr-review-'+action+'.png')});
+     await page.evaluate(()=>{OcrP3Monitor.clear('dirPriceOcrP3Monitor');const modal=document.getElementById('dirPriceOcrModal');modal.classList.add('hidden');modal.classList.remove('flex');});
+   }
    // The new upload path must never use the legacy SheetJS parser, even for valid files.
    await page.evaluate(()=>{window.XLSX.read=()=>{throw Error('LEGACY_XLSX_READER_FORBIDDEN')};});
    const seed=async dir=>page.evaluate(dir=>{
