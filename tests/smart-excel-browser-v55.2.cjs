@@ -215,7 +215,7 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      assert.equal(generation().length,before+1);assert.equal(await $('dirCommitGasOcrBtn').isDisabled(),true);assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'100');await $('dirCancelGasOcrBtn').click();
      assert.deepEqual(generation().map(x=>x.kind),['PUBLIC_GAS','PUBLIC_GAS','PUBLIC_PRICES','PUBLIC_PRICES','PUBLIC_GAS']);
      assert.equal(new Set(generation().map(x=>x.request)).size,5);assert.ok(generation().every(x=>x.job&&x.page));
-     assert.deepEqual(wire.filter(x=>x.action==='ai_cancel_v547').map(x=>x.request),[generation().at(-1).request],'quota cleanup only; never regenerate');assert.equal(wire.filter(x=>x.action==='ai_status_v547').length,0,'no status polling for a definite reply');
+     assert.deepEqual(wire.filter(x=>x.action==='ai_cancel_v547').map(x=>x.request),[],'definitive quota refusal requires neither cancellation nor regeneration');assert.equal(wire.filter(x=>x.action==='ai_status_v547').length,0,'no status polling for a definite reply');
      // Real multi-page scanned PDF, verified native capability, partial reply, then enhanced singleton recovery.
      const grid=new (require('pngjs').PNG)({width:600,height:800});grid.data.fill(255);
      for(let y=70;y<=730;y+=55)for(let dy=0;dy<6;dy++)for(let x=20;x<580;x++){const k=((y+dy)*600+x)*4;grid.data[k]=grid.data[k+1]=grid.data[k+2]=0;}
