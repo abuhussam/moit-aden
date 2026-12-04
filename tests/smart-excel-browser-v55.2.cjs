@@ -87,7 +87,12 @@ const makeBytes=(w,options={})=>XLSX.write(w,{bookType:'xlsx',type:'buffer',comp
    for(const [w,h] of [[360,640],[390,844],[768,1024],[1440,900]]){await page.setViewportSize({width:w,height:h});const g=await page.evaluate(()=>{const x=document.getElementById('v552PriceTemplateBtn').getBoundingClientRect(),y=document.getElementById('v552PriceImportBtn').getBoundingClientRect();return {x:x.left,y:y.left,right:Math.max(x.right,y.right),width:document.documentElement.clientWidth};});assert.ok(g.x>=0&&g.y>=0&&g.right<=g.width+2,JSON.stringify(g));}
    await page.setViewportSize({width:390,height:844});await page.locator('#v552PriceTemplateBtn').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,name+'-editor.png')});
    assert.deepEqual(xlsxCdn,[],'verified editor never requests XLSX writer CDN');
-   const saved=await get();await page.reload({waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);assert.deepEqual((await get()).state.prices,saved.state.prices,'draft restored after actual reload');
+   const saved=await get();await page.reload({waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+   const restored=await get();assert.equal(restored.state.directorate,saved.state.directorate);assert.equal(restored.state.visitDate,saved.state.visitDate);assert.equal(restored.count,'89');
+   // Existing form intentionally formats restored prices with thousands separators.
+   // Compare strict parsed numbers (and every stable ID), not presentation strings.
+   const roundTrip=await page.evaluate(prices=>{const current=collectFullFormState().prices;return Object.keys(current).length===Object.keys(prices).length&&Object.entries(prices).every(([id,v])=>{const a=parseNumStrict(v,{nonNegative:true}),b=parseNumStrict(current[id],{nonNegative:true});return a.ok&&b.ok&&a.value!==null&&a.value===b.value;});},saved.state.prices);
+   assert.equal(roundTrip,true,'all 89 numeric values restored exactly after actual reload');
    assert.deepEqual(pageErrors,[]);console.log('PASS '+name+' actual district UI 8 scopes, 712 unique-price checks, repeat import and warm offline import');
    await ctx.close();
   }finally{await browser.close();}
