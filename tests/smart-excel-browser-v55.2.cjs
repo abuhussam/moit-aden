@@ -13,10 +13,14 @@ const makeBytes=w=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true}
  try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
   const browser=await engine.launch();try{
    const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true,serviceWorkers:'block'});
-   const posts=[];await ctx.route('**/*',r=>{const q=r.request(),u=new URL(q.url());if(q.method()!=='GET'){posts.push(q.method());return r.abort();}if(u.origin===origin)return r.continue();if(u.pathname.endsWith('/xlsx.bundle.js'))return r.fulfill({contentType:'application/javascript',body:lib});return r.abort();});
+   const posts=[];await ctx.route('**/*',r=>{const q=r.request(),u=new URL(q.url());if(q.method()!=='GET'){let action='unknown';try{action=JSON.parse(q.postData()||'{}').action||'unknown';}catch(_){}posts.push(action);return r.abort();}if(u.origin===origin)return r.continue();if(u.pathname.endsWith('/xlsx.bundle.js'))return r.fulfill({contentType:'application/javascript',body:lib});return r.abort();});
    const page=await ctx.newPage(),pageErrors=[];page.on('pageerror',e=>pageErrors.push(String(e)));
    await page.goto(origin+'/index.html',{waitUntil:'load',timeout:90000});
    await page.waitForFunction(()=>window.MoitSmartExcelPriceEngine&&document.querySelectorAll('.price-input').length===89&&window.XLSX);
+   // Existing startup read_data timers are scheduled at 1200/1800 ms. Drain them before
+   // authenticating the fixture so their requests cannot overlap an Excel transaction.
+   await page.waitForTimeout(2400);
+   assert.deepEqual(posts,[],'startup without a session must not contact GAS');
    const seed=async dir=>page.evaluate(dir=>{
      const d=document.getElementById('directorateSelect');d.value=dir;document.getElementById('visitDateInput').value='2026-12-04';
      if(d.value!==dir)throw Error('FIXTURE_SCOPE');
@@ -26,12 +30,12 @@ const makeBytes=w=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true}
      return {items:getAllCommoditiesCatalog().map(x=>({id:x.id,name:x.name,unit:x.unit})),report:collectFullFormState()};
    },dir);
    const download=async()=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),page.locator('#v552PriceTemplateBtn').click()]);assert.equal(await d.failure(),null);const b=fs.readFileSync(await d.path());await page.waitForFunction(()=>!MoitVisual551.busy());return b;};
-   const choose=async b=>{const [f]=await Promise.all([page.waitForEvent('filechooser',{timeout:30000}),page.locator('#v552PriceImportBtn').click()]);await f.setFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:b});await page.waitForFunction(()=>!MoitVisual551.busy()&&document.getElementById('v552PriceStatus').textContent.length>0);};
+   const choose=async b=>{await page.evaluate(()=>{document.getElementById('v552PriceStatus').textContent='';});const [f]=await Promise.all([page.waitForEvent('filechooser',{timeout:30000}),page.locator('#v552PriceImportBtn').click()]);await f.setFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:b});await page.waitForFunction(()=>!MoitVisual551.busy()&&document.getElementById('v552PriceStatus').textContent.length>0);};
    const get=()=>page.evaluate(()=>({state:collectFullFormState(),count:document.getElementById('kpiPricedCount').textContent,draft:JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')||'null'),text:document.getElementById('v552PriceStatus').textContent}));
    for(const [j,dir] of dirs.entries()){
-     const fixture=await seed(dir),beforePosts=posts.length;
-     // Synthetic session setup may independently refresh the agent registry; no network is allowed during the Excel actions.
-     await page.waitForTimeout(150);
+     const fixture=await seed(dir);
+     // Session-ready schedules the existing outbox check; the test has no pending reports.
+     await page.waitForTimeout(900);
      const preExcelPosts=posts.length,b=await download(),w=XLSX.read(b,{type:'buffer'}),ws=w.Sheets['أسعار السلع'];
      assert.equal(w.SheetNames.length,2);assert.equal(XLSX.utils.decode_range(ws['!ref']).e.r,91);
      for(const [i,p] of fixture.items.entries()){const row=i+4;assert.equal(ws['E'+row].v,p.id);assert.equal(ws['B'+row].v,p.name);assert.equal(ws['C'+row].v,p.unit);assert.ok(ws['D'+row]?.v==null||ws['D'+row].v==='');ws['D'+row]={t:'n',v:20000+j*10000+i*7+0.25};}
@@ -42,7 +46,7 @@ const makeBytes=w=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true}
      assert.equal(actual.count,'89');assert.equal(actual.state.directorate,dir);assert.equal(actual.state.visitDate,'2026-12-04');
      for(const [i,p] of fixture.items.entries()){const v=20000+j*10000+i*7+0.25;assert.equal(Number(actual.state.prices[p.id]),v,p.id);assert.equal(Number(actual.draft.prices[p.id]),v,p.id+' draft');}
      for(const k of ['gasRows','violations','actions','logRows','seizRows','poultryWeights','poultryStatus','notes','usdSell','usdBuy','sarSell','sarBuy'])assert.deepEqual(actual.state[k],fixture.report[k],k+' unchanged');
-     assert.equal(posts.length,preExcelPosts,'no server POST during template or import');
+     assert.deepEqual(posts.slice(preExcelPosts),[],'no server POST during template or import ('+name+' / '+dir+')');
      await choose(filled);assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);
      if(j===dirs.length-1){
        const wrong=XLSX.read(filled,{type:'buffer'});wrong.Sheets['_MOIT_META'].B2={t:'s',v:dirs[0]};await choose(makeBytes(wrong));const rejected=await get();assert.match(rejected.text,/مديرية أخرى/);assert.deepEqual(rejected.state.prices,actual.state.prices);await ctx.setOffline(false);
