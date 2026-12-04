@@ -38,7 +38,27 @@ function safetyAcceptance(html,ops){
   ok(zero.rows[0]?.qty===0,'explicit zero preserved');
   const ambiguous=gas.parseDigitalGasPdfLocally('وكيل تجريبي | 100 | 200');
   ok(ambiguous.rows[0]?.qty===null,'ambiguous numeric cells not accepted');
-  ok(ops.includes('if(!opsGasCloudTextAllowed(rawText))')&&ops.includes('if(!confirm(\'Gemini المجاني:')&&ops.includes('if(!current())return;\n          const dir = cleanDirName(parsed.directorate'), 'gas cloud consent and stale response gates');
+  // Keep the structural fail-closed boundary and exercise the actual registered handler.
+  ok(ops.includes('if(!opsGasCloudTextAllowed(rawText))')&&ops.includes('if(!preferCloud)')&&ops.includes('if(!current())return;\n          const dir = cleanDirName(parsed.directorate'), 'gas cloud consent and stale response gates');
+  const gasHandler=slice(ops,"document.getElementById('runGasOcrBtn')?.addEventListener('click', async () => {","document.getElementById('commitGasOcrBtn')?.addEventListener");
+  async function gasCase({consent=true,text='كشف عام | 100',late=false,local=null,online=true,blocked=false}={}){
+    let handler,calls=0,confirmations=0,rendered=0,capabilities=0;
+    const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{disabled:false,value:'',textContent:'',classList:{add(){},remove(){}},addEventListener:(event,fn)=>{if(id==='runGasOcrBtn'&&event==='click')handler=fn}});return nodes.get(id)};
+    const win={__moitOpsToken:'session'},pg={id:1,text,route:'text',result:null,blocked};
+    const result={directorate:'المعلا',visitDate:'2026-12-04',station:'جعولة',rows:[{agent:'منشأة تجريبية',qty:100,status:'صرف طبيعي'}]};
+    const params={document:{getElementById:node},window:win,navigator:{onLine:online},confirm:()=>{confirmations++;return consent},gasOcrPages:[pg],gasOcrGeneration:1,gasOcrJobId:'job',_gasOcrExtractedRows:[],opsGasCloudTextAllowed:gas.opsGasCloudTextAllowed,parseDigitalGasPdfLocally:gas.parseDigitalGasPdfLocally,
+      MoitAi547:{localGasPage:()=>local,pages:async(ps,work,current)=>{for(const p of ps)if(current())await work(p)},mergeGasPages:ps=>{if(ps.some(p=>!p.result))throw Error('incomplete');return ps[0].result}},
+      ai547Client:()=>({capabilities:async()=>{capabilities++;return true}}),getBakedUrl:()=>'mock',renderGasApprovalRequests:()=>{},callAppsScriptGemini:async()=>{calls++;if(late)win.__moitOpsToken='changed';return JSON.stringify(result)},cleanDirName:v=>v,ADEN_8_DIRS:['المعلا'],cleanIsoDate:v=>v,getAllOpsGasAgentsFlat:()=>[],normalizeFirmKey:v=>v,toNumStrict:v=>({ok:true,value:v}),renderGasOcrEditableTable:()=>{rendered++},showToast:()=>{},explainOpsErrorSmart:e=>e.message};
+    new Function(...Object.keys(params),gasHandler)(...Object.values(params));
+    if(!handler)throw Error('gas handler missing');await handler();
+    return {calls,confirmations,capabilities,rendered,pg,commit:node('commitGasOcrBtn'),run:node('runGasOcrBtn'),dir:node('gasOcrDirSelect')};
+  }
+  let gc=await gasCase({consent:false});ok(gc.confirmations===1&&gc.calls===0&&gc.capabilities===0&&gc.commit.disabled&&!gc.run.disabled,'declined gas cloud no admission or generation');
+  gc=await gasCase({text:'رقم ٧٧١٢٣٤٥٦٧'});ok(gc.calls===0&&gc.capabilities===0&&gc.commit.disabled,'private gas text no cloud');
+  gc=await gasCase({late:true});ok(gc.calls===1&&gc.pg.result===null&&gc.rendered===0&&gc.commit.disabled&&gc.dir.value==='','late gas result never applied');
+  gc=await gasCase();ok(gc.calls===1&&gc.rendered===1&&!gc.commit.disabled&&gc.dir.value==='المعلا','consented public gas reaches reviewed results');
+  gc=await gasCase({blocked:true});ok(gc.calls===0&&gc.commit.disabled,'unknown prior gas outcome not replayed');
+  gc=await gasCase({consent:false,local:{rows:[{agent:'منشأة',qty:0,status:'موقف'}]}});ok(gc.calls===0&&gc.rendered===1&&!gc.commit.disabled,'explicit local gas option retained');
   ok(ops.includes("if(generation!==gasOcrGeneration)return;\n            gasOcrPages=prepared;")&&ops.includes("resetGasOcrSource();\n          document.getElementById('gasOcrStatusText')"),'gas failed preparation clears previous payload');
   for(const h of [html,ops])for(const m of h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);ok(true,'inline scripts compile');
   return {passed:checks.length,checks};

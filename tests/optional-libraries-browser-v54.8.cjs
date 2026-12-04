@@ -24,7 +24,7 @@ async function main(){
       const dep=deps.find(([re])=>re.test(u.pathname));
       return route.fulfill({path:require.resolve(dep[1]),contentType:'application/javascript'});
     }
-    if(['cdn.tailwindcss.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))return route.continue();
+    if(['cdn.tailwindcss.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))return route.abort();
     return route.abort();
    });
    await p.goto(origin+'/index.html',{waitUntil:'load',timeout:30000});
@@ -40,14 +40,21 @@ async function main(){
    // the page; do not leave an unobserved cross-process evaluate promise.
    const dl=p.waitForEvent('download',{timeout:30000}).then(value=>({value}),error=>({error}));
    try{
-    await p.evaluate(()=>{window.__xlsxJoined=null;void window.moitOptionalLoad('xlsx').then(x=>{window.__xlsxJoined=x;});document.getElementById('exportExcelBtn').click();});
-    await p.waitForFunction(()=>document.querySelectorAll('script[data-moit-optional="xlsx"]').length===1);
-    unblock();
+    await p.evaluate(()=>{
+      window.__xlsxJoined=null;window.__xlsxExecutions=0;
+      const orig=document.head.appendChild.bind(document.head);
+      document.head.appendChild=function(el){if(el.tagName==='SCRIPT'&&!el.src&&el.textContent.length>100000)window.__xlsxExecutions++;return orig(el);};
+      void Promise.all(Array.from({length:8},()=>window.moitOptionalLoad('xlsx'))).then(values=>{window.__xlsxJoined=values.every(x=>x===true);});
+      document.getElementById('exportExcelBtn').click();
+    });
+    // The verified local writer must finish without releasing any blocked CDN requests.
     await p.waitForFunction(()=>window.__xlsxJoined===true,null,{timeout:25000});
+    assert.equal(await p.evaluate(()=>window.__xlsxExecutions),1,'one execution for concurrent local Excel callers');
    }catch(e){console.error('LIBRARY_NAV_DIAGNOSTIC',JSON.stringify({name,nav,requested,errors,url:p.url()}));throw e;}
-   const outcome=await dl;if(outcome.error)throw outcome.error;const downloaded=outcome.value;assert.match(downloaded.suggestedFilename(),/\.xlsx$/);assert.equal(await downloaded.failure(),null);
+   const outcome=await dl;if(outcome.error)throw outcome.error;const downloaded=outcome.value;assert.match(downloaded.suggestedFilename(),/\.xlsx$/);assert.equal(await downloaded.failure(),null);unblock();
    await p.waitForFunction(()=>!!window.XLSX&&typeof window.html2canvas==='function'&&!!window.jspdf?.jsPDF&&!!window.pdfjsLib&&typeof window.html2pdf==='function',null,{timeout:30000});
-   assert.equal(requested.filter(x=>x.includes('xlsx.bundle')).length,1,'only one Excel request');
+   assert.equal(requested.filter(x=>x.includes('xlsx.bundle')).length,0,'no Excel CDN request');
+   for(const token of ['html2canvas.min','jspdf.umd','pdf.min','html2pdf.bundle'])assert.equal(requested.filter(x=>x.includes(token)).length,1,'one optional request '+token);
    assert.deepEqual(nav,[origin+'/index.html'],'no navigation during dependency load and export');assert.deepEqual(errors,[]);console.log('OPTIONAL_LIBRARY_BROWSER_PASS '+name);
    await c.close();
   }finally{unblock?.();await b.close();}

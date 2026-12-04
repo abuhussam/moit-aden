@@ -1,0 +1,139 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const {chromium,firefox}=require('playwright'),XLSX=require('xlsx-js-style');
+const dist=path.resolve('hosting-dist'),out=path.resolve('v552-excel-acceptance');fs.mkdirSync(out,{recursive:true});
+const files=new Set(fs.readdirSync(dist));
+const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://localhost').pathname.slice(1);if(req.method!=='GET'||!files.has(n)){res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':n.endsWith('.html')?'text/html; charset=utf-8':n.endsWith('.js')?'application/javascript':n.endsWith('.json')?'application/json':'application/octet-stream'});res.end(fs.readFileSync(path.join(dist,n)));});
+const crypto=require('node:crypto');
+const built=fs.readFileSync(path.join(dist,'index.html'),'utf8');
+const embedded=built.match(/<script id="moit-xlsx-writer-verified" type="application\/x-moit-library" data-version="1\.2\.0" data-sha256="([a-f0-9]{64})">([A-Za-z0-9+/=]+)<\/script>/);
+assert.ok(embedded,'verified embedded writer');assert.equal(crypto.createHash('sha256').update(Buffer.from(embedded[2],'base64')).digest('hex'),embedded[1]);
+assert.equal(crypto.createHash('sha256').update(built).digest('hex'),JSON.parse(fs.readFileSync(path.join(dist,'moit-build.json'),'utf8')).files['index.html']);
+const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
+const makeBytes=(w,options={})=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true,...options});
+const independentResave=(b,districtIndex)=>{const p=require('node:child_process').spawnSync('python3',['-c',`import sys,io,openpyxl
+w=openpyxl.load_workbook(io.BytesIO(sys.stdin.buffer.read()))
+assert w.sheetnames == ['أسعار السلع','_MOIT_META'], 'original workbook sheet names'
+assert w['_MOIT_META'].sheet_state == 'hidden', 'original metadata sheet hidden'
+s=w['أسعار السلع']
+assert s.column_dimensions['E'].hidden, 'original stable-ID column hidden'
+for row in range(4,93):
+    assert s.cell(row,4).value in (None,''), 'original price cells must be blank'
+    assert s.cell(row,5).value, 'original stable ID missing'
+    s.cell(row,4).value=20000+int(sys.argv[1])*10000+(row-4)*7+0.25
+out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(districtIndex)],{input:b,maxBuffer:4*1024*1024});assert.equal(p.status,0,String(p.stderr||p.error));return p.stdout;};
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ const results=[];
+ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
+  const browser=await engine.launch();try{
+   const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true,serviceWorkers:'block'});
+   const posts=[],xlsxCdn=[];await ctx.route('**/*',r=>{const q=r.request(),u=new URL(q.url());if(q.method()!=='GET'){let action='unknown';try{action=JSON.parse(q.postData()||'{}').action||'unknown';}catch(_){}posts.push(action);return r.abort();}if(u.origin===origin)return r.continue();if(u.pathname.endsWith('/xlsx.bundle.js')){xlsxCdn.push(u.pathname);return r.abort();}return r.abort();});
+   const page=await ctx.newPage(),pageErrors=[];page.on('pageerror',e=>pageErrors.push(String(e)));
+   await page.goto(origin+'/index.html',{waitUntil:'load',timeout:90000});
+   await page.waitForFunction(()=>window.MoitSmartExcelPriceEngine&&document.querySelectorAll('.price-input').length===89&&window.XLSX);
+   // Existing startup read_data timers are scheduled at 1200/1800 ms. Drain them before
+   // authenticating the fixture so their requests cannot overlap an Excel transaction.
+   await page.waitForTimeout(2400);
+   assert.deepEqual(posts,[],'startup without a session must not contact GAS');
+   // Review button acceptance with real DOM, Blob and browser download; synthetic document state only.
+   for(const action of ['gemini_vision','gemini_brief']){
+     const before=posts.length;
+     await page.evaluate(action=>{
+       const payload={action,prompt:'synthetic public document',sessionToken:'SECRET_FIXTURE',...(action==='gemini_vision'?{mimeType:'image/png',imageBase64:'iVBORw0KGgo='}:{fastJson:true,ocrDocumentVersion:'v54.2-p2'})};
+       const approvalRequest=MoitAi547.reviewRequest(payload,'المعلا');if(!approvalRequest)throw Error('REVIEW_FIXTURE');
+       const pg={name:'synthetic-review.pdf',kb:1};
+       const modal=document.getElementById('dirPriceOcrModal');modal.classList.remove('hidden');modal.classList.add('flex');
+       OcrP3Monitor.render('dirPriceOcrP3Monitor',{jobId:'review-test',workerLimit:1,pages:[{page:pg,id:'page-1',state:'waiting',code:'OCR_APPROVAL_REQUIRED',approvalRequest}]},[pg],'review-test');
+     },action);
+     const reviewButton=page.locator('#dirPriceOcrP3Monitor').getByRole('button',{name:'تنزيل طلب المراجعة المحلي'});
+     await reviewButton.waitFor({state:'visible'});
+     const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),reviewButton.click()]);
+     assert.equal(await d.failure(),null);const record=JSON.parse(fs.readFileSync(await d.path(),'utf8'));
+     assert.equal(record.contract,'MOIT_V552_PUBLIC_OCR_1');assert.equal(record.scope,'المعلا');assert.equal(record.prompt,'synthetic public document');
+     assert.equal(record.action||'gemini_vision',action);assert.equal(record.files.length,action==='gemini_vision'?1:0);assert.ok(!JSON.stringify(record).includes('SECRET_FIXTURE'));assert.ok(!Object.hasOwn(record,'approvedUse'));
+     assert.equal(posts.length,before,'review download must not contact GAS');
+     await page.screenshot({path:path.join(out,name+'-ocr-review-'+action+'.png')});
+     await page.evaluate(()=>{OcrP3Monitor.clear('dirPriceOcrP3Monitor');const modal=document.getElementById('dirPriceOcrModal');modal.classList.add('hidden');modal.classList.remove('flex');});
+   }
+   // The new upload path must never use the legacy SheetJS parser, even for valid files.
+   await page.evaluate(()=>{window.XLSX.read=()=>{throw Error('LEGACY_XLSX_READER_FORBIDDEN')};});
+   const seed=async dir=>page.evaluate(dir=>{
+     const d=document.getElementById('directorateSelect');d.value=dir;document.getElementById('visitDateInput').value='2026-12-04';
+     if(d.value!==dir)throw Error('FIXTURE_SCOPE');
+     moitRememberDirSession(dir,{status:'success',valid:true,sessionToken:'synthetic-'+dir,directorate:dir,expiresAt:Date.now()+600000});
+     for(const p of document.querySelectorAll('.price-input'))p.value='';
+     document.getElementById('notesTextarea').value='حقل غير سعري ثابت';
+     return {items:getAllCommoditiesCatalog().map(x=>({id:x.id,name:x.name,unit:x.unit})),report:collectFullFormState()};
+   },dir);
+   const download=async()=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),page.locator('#v552PriceTemplateBtn').click()]);assert.equal(await d.failure(),null);const b=fs.readFileSync(await d.path());await page.waitForFunction(()=>!MoitVisual551.busy());return b;};
+   const choose=async (b,duringPicker)=>{await page.evaluate(()=>{document.getElementById('v552PriceStatus').textContent='';});const [f]=await Promise.all([page.waitForEvent('filechooser',{timeout:30000}),page.locator('#v552PriceImportBtn').click()]);if(duringPicker)await duringPicker();await f.setFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:b});await page.waitForFunction(()=>!MoitVisual551.busy()&&document.getElementById('v552PriceStatus').textContent.length>0);};
+   const get=()=>page.evaluate(()=>({state:collectFullFormState(),count:document.getElementById('kpiPricedCount').textContent,draft:JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')||'null'),text:document.getElementById('v552PriceStatus').textContent}));
+   for(const [j,dir] of dirs.entries()){
+     const fixture=await seed(dir);
+     // Session-ready schedules the existing outbox check; the test has no pending reports.
+     await page.waitForTimeout(900);
+     const preExcelPosts=posts.length,b=await download(),w=XLSX.read(b,{type:'buffer'}),ws=w.Sheets['أسعار السلع'];
+     assert.equal(w.SheetNames.length,2);assert.equal(XLSX.utils.decode_range(ws['!ref']).e.r,91);
+     for(const [i,p] of fixture.items.entries()){const row=i+4;assert.equal(ws['E'+row].v,p.id);assert.equal(ws['B'+row].v,p.name);assert.equal(ws['C'+row].v,p.unit);assert.ok(ws['D'+row]?.v==null||ws['D'+row].v==='');ws['D'+row]={t:'n',v:20000+j*10000+i*7+0.25};}
+     const filled=makeBytes(w);if(j===0){fs.writeFileSync(path.join(out,name+'-ui-empty.xlsx'),b);fs.writeFileSync(path.join(out,name+'-ui-filled.xlsx'),filled);}
+     if(j===dirs.length-1){await ctx.setOffline(true);await page.evaluate(()=>{window.XLSX=undefined;});const local=await download();const localWb=XLSX.read(local,{type:'buffer'});assert.equal(localWb.Sheets['_MOIT_META'].B2.v,dir,'writer can be loaded entirely offline from verified HTML');await page.evaluate(()=>{window.XLSX.read=()=>{throw Error('LEGACY_XLSX_READER_FORBIDDEN')};});}
+     await choose(filled);const actual=await get();
+     assert.match(actual.text,/تم استيراد أسعار 89 صنفًا/);
+     assert.equal(actual.count,'89');assert.equal(actual.state.directorate,dir);assert.equal(actual.state.visitDate,'2026-12-04');
+     for(const [i,p] of fixture.items.entries()){const v=20000+j*10000+i*7+0.25;assert.equal(Number(actual.state.prices[p.id]),v,p.id);assert.equal(Number(actual.draft.prices[p.id]),v,p.id+' draft');}
+     for(const k of ['gasRows','violations','actions','logRows','seizRows','poultryWeights','poultryStatus','notes','usdSell','usdBuy','sarSell','sarBuy'])assert.deepEqual(actual.state[k],fixture.report[k],k+' unchanged');
+     assert.deepEqual(posts.slice(preExcelPosts),[],'no server POST during template or import ('+name+' / '+dir+')');
+     await choose(filled);assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);
+     if(j===dirs.length-1){
+       const stable=actual.state.prices,id=fixture.items[0].id;
+       const clone=()=>XLSX.read(filled,{type:'buffer'}),cell=w=>w.Sheets['أسعار السلع'];
+       const reject=async(w,pattern)=>{await choose(Buffer.isBuffer(w)?w:makeBytes(w));const q=await get();assert.match(q.text,pattern);assert.deepEqual(q.state.prices,stable);};
+       const wrong=clone();wrong.Sheets['_MOIT_META'].B2={t:'s',v:dirs[0]};await reject(wrong,/مديرية أخرى/);
+       const date=clone();date.Sheets['_MOIT_META'].B3={t:'s',v:'2026-12-03'};await reject(date,/تاريخ النموذج مختلف/);
+       const forged=clone();cell(forged).E4={t:'s',v:'forged-id'};await reject(forged,/معرف صنف مجهول/);
+       const dup=clone();for(const col of ['B','C','E'])cell(dup)[col+'5']={...cell(dup)[col+'4']};await reject(dup,/معرف صنف مجهول/);
+       const formula=clone();cell(formula).D4={t:'n',v:2,f:'1+1'};await reject(formula,/صيغ أو روابط أو محتوى غير مسموح/);
+       const malformed=clone();cell(malformed).D4={t:'s',v:'غير رقمي'};await reject(malformed,/لم يُستورد أي سعر/);
+       const decimals=clone();cell(decimals).D4={t:'s',v:'1.234567890123456789'};await reject(decimals,/لم يُستورد أي سعر/);
+       const sparse=clone();delete cell(sparse).D4;cell(sparse).D5={t:'n',v:0};await choose(makeBytes(sparse));assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
+       // Exercise an independent spreadsheet writer, including inline strings and absolute worksheet relationships.
+       const independent=independentResave(b,j);fs.writeFileSync(path.join(out,name+'-independent-resaved.xlsx'),independent);
+       await choose(independent);assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
+       // Exercise sharedStrings XML used by spreadsheet applications.
+       await choose(makeBytes(clone(),{bookSST:true}));assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
+       // Damage an actual uncompressed entry without recomputing the ZIP CRC.
+       const crc=makeBytes(clone(),{compression:false});const pos=crc.indexOf(Buffer.from(String(stable[id])));assert.ok(pos>=0,'fixture price in uncompressed OOXML');crc[pos]=crc[pos]===57?56:57;
+       await reject(crc,/بيانات الملف تالفة/);
+       // The same document with a different valid price must require explicit conflict review.
+       const conflict=clone();cell(conflict).D4={t:'n',v:43210.25};
+       await choose(makeBytes(conflict),()=>page.evaluate(()=>{document.getElementById('visitDateInput').value='2026-12-05';}));
+       assert.match((await get()).text,/تغيرت المديرية أو التاريخ/);assert.deepEqual((await get()).state.prices,stable);
+       await page.evaluate(()=>{document.getElementById('visitDateInput').value='2026-12-04';});
+       await choose(makeBytes(conflict));assert.match((await get()).text,/يوجد 1 سعرًا/);assert.deepEqual((await get()).state.prices,stable);
+       await page.evaluate(dir=>moitClearDirSession(dir,moitDirSession(dir)),dir);
+       await page.locator('#v552PriceConfirm').click();assert.match((await get()).text,/جلسة مديرية صالحة/);assert.deepEqual((await get()).state.prices,stable);
+       await page.evaluate(dir=>moitRememberDirSession(dir,{status:'success',valid:true,sessionToken:'synthetic-reauth',directorate:dir,expiresAt:Date.now()+600000}),dir);
+       await choose(makeBytes(conflict));await page.evaluate(id=>{const el=document.querySelector('[data-price-id="'+id+'"]');el.value='54321.25';el.dispatchEvent(new Event('input',{bubbles:true}));},id);
+       await page.locator('#v552PriceConfirm').click();assert.match((await get()).text,/تغيرت الأسعار أثناء قراءة الملف/);assert.equal((await get()).state.prices[id],'54321.25');
+       assert.deepEqual(posts.slice(preExcelPosts),[],'all valid and invalid Excel operations remain local');
+       await ctx.setOffline(false);
+       console.log('PASS '+name+' secure OOXML shared strings, CRC, formulas, scope, conflicts, expired sessions and concurrent edits; legacy XLSX.read disabled');
+     }
+     results.push({browser:name,directorate:dir,prices:89,status:'PASS',offline:j===dirs.length-1});
+   }
+   for(const [w,h] of [[360,640],[390,844],[768,1024],[1440,900]]){await page.setViewportSize({width:w,height:h});const g=await page.evaluate(()=>{const x=document.getElementById('v552PriceTemplateBtn').getBoundingClientRect(),y=document.getElementById('v552PriceImportBtn').getBoundingClientRect();return {x:x.left,y:y.left,right:Math.max(x.right,y.right),width:document.documentElement.clientWidth};});assert.ok(g.x>=0&&g.y>=0&&g.right<=g.width+2,JSON.stringify(g));}
+   await page.setViewportSize({width:390,height:844});await page.locator('#v552PriceTemplateBtn').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,name+'-editor.png')});
+   assert.deepEqual(xlsxCdn,[],'verified editor never requests XLSX writer CDN');
+   const saved=await get();await page.reload({waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+   const restored=await get();assert.equal(restored.state.directorate,saved.state.directorate);assert.equal(restored.state.visitDate,saved.state.visitDate);assert.equal(restored.count,'89');
+   // Existing form intentionally formats restored prices with thousands separators.
+   // Compare strict parsed numbers (and every stable ID), not presentation strings.
+   const roundTrip=await page.evaluate(prices=>{const current=collectFullFormState().prices;return Object.keys(current).length===Object.keys(prices).length&&Object.entries(prices).every(([id,v])=>{const a=parseNumStrict(v,{nonNegative:true}),b=parseNumStrict(current[id],{nonNegative:true});return a.ok&&b.ok&&a.value!==null&&a.value===b.value;});},saved.state.prices);
+   assert.equal(roundTrip,true,'all 89 numeric values restored exactly after actual reload');
+   assert.deepEqual(pageErrors,[]);console.log('PASS '+name+' actual district UI 8 scopes, 712 unique-price checks, repeat import and warm offline import');
+   await ctx.close();
+  }finally{await browser.close();}
+ }}finally{await new Promise(r=>server.close(r));}
+ fs.writeFileSync(path.join(out,'browser-results.json'),JSON.stringify({status:'PASS',results,scope:'Synthetic authenticated sessions; real UI and file downloads, warm offline; secure reader tested without legacy XLSX.read; no actual GAS or Gemini'},null,2));
+})().catch(e=>{console.error(e);process.exitCode=1;});

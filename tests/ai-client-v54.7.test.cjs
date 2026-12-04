@@ -23,12 +23,14 @@ function acceptance(ai){
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{rows:[]}}]),'GAS_INCOMPLETE'),'empty page requires explicit noData');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{station:'العريش',rows:[{agent:'ج',qty:1}]}}]),'GAS_SCOPE_CONFLICT'),'scope conflict forbidden');
  return (async()=>{
-   let t=1796120000000,calls=[],legacy=0,mode='legacy',session='fixture',seq=0;
+   let t=1796120000000,calls=[],legacy=0,mode='legacy',session='fixture',seq=0,refusal='OCR_PRIVACY_REQUIRED';
    const client=ai.create({clock:()=>t,uuid:()=>('fixture-'+(++seq)),sleep:async n=>{t+=n},post:async d=>{calls.push(d);if(d.action==='ai_capabilities_v547'){if(mode==='legacy')return {status:'error',code:'FORBIDDEN',error:'يتطلب تصريح غرفة العمليات'};return {status:'success',contract:'v54.7',enabled:true};}
      if(d.action==='ai_cancel_v547')return {status:'success',aiRequestId:d.aiRequestId,state:'CANCELLED'};
      const g=calls.filter(x=>x.action==='gemini_brief'),id=d.aiRequestId;
      if(mode==='queue'&&g.length===1)return {status:'error',aiRequestId:id,code:'AI_QUEUE_BUSY',retrySafe:true,retryAfterMs:2000};
      if(mode==='lost'&&d.action==='gemini_brief')throw Error('transport lost');
+     if(mode==='refused'&&d.action==='gemini_brief')return {status:'error',code:refusal,error:'refused before admission'};
+     if(mode==='foreign'&&d.action==='gemini_brief')return {status:'error',aiRequestId:'foreign-request',code:refusal,error:'untrusted mismatched reply'};
      if(d.action==='ai_status_v547')return {status:'success',aiRequestId:id,state:'COMPLETED',result:{status:'success',aiRequestId:id,aiJobId:'job-fixture',aiPageId:'p1',text:'{}'}};
      return {status:'success',aiRequestId:id,aiJobId:'job-fixture',aiPageId:'p1',text:'{}'};
    }});
@@ -38,8 +40,41 @@ function acceptance(ai){
    mode='queue';t+=11000;calls=[];await client.run(payload,options);let g=calls.filter(x=>x.action==='gemini_brief');ok(g.length===2&&g[0].aiRequestId===g[1].aiRequestId,'same queue identity');
    mode='lost';t+=11000;calls=[];await client.run(payload,options);ok(calls.filter(x=>x.action==='gemini_brief').length===1&&calls.some(x=>x.action==='ai_status_v547'&&!x.prompt),'lost response status recovery no regeneration');
    mode='strict';t+=11000;calls=[];let denied=false;try{await client.run(payload,{...options,attest:()=>false})}catch(e){denied=e.code==='PRIVACY_REQUIRED'}ok(denied&&calls.length===1,'privacy refusal sends no payload');
+   for(const code of ['OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY']){
+     mode='refused';refusal=code;t+=11000;calls=[];let e;try{await client.run(payload,options)}catch(err){e=err}
+     ok(e?.code===code&&e.preAdmission===true&&e.executionUnknown===false&&calls.filter(x=>x.action==='gemini_brief').length===1&&!calls.some(x=>x.action==='ai_cancel_v547'||x.action==='ai_status_v547'),'explicit refusal before admission, no redundant cancel/status: '+code);
+   }
+   mode='foreign';t+=11000;calls=[];let foreign;try{await client.run(payload,options)}catch(e){foreign=e;}
+   ok(foreign?.code==='AI_RESULT_UNKNOWN'&&foreign.executionUnknown===true&&calls.filter(x=>x.action==='gemini_brief').length===1&&!calls.some(x=>x.action==='ai_cancel_v547'),'foreign request ID must stay unknown, not treated as safe refusal');
+   const vision={action:'gemini_vision',prompt:'fixture exact public image',mimeType:'image/png',imageBase64:'iVBORw0KGgo=',sessionToken:'secret-session',apiKey:'secret-key',aiPrivacyConfirmed:true,ocrDocumentVersion:'v54.2-p2'};
+   const safe=ai.reviewRequest(vision,'المعلا');
+   ok(safe?.scope==='المعلا'&&safe.prompt===vision.prompt&&safe.files[0].base64===vision.imageBase64,'exact local review handoff');
+   ok(!JSON.stringify(safe).includes('secret-')&&!JSON.stringify(safe).includes('aiPrivacyConfirmed')&&!Object.hasOwn(safe,'approvedUse'),'review handoff excludes credentials and approval claims');
+   ok(ai.reviewRequest(vision,'unknown')===null&&ai.reviewRequest({...vision,mimeType:'bad'},'ADMIN')===null,'review handoff validates scope and MIME');
+   let reviewCalls=[];const approvalClient=ai.create({clock:()=>t,uuid:()=>('fixture-review'),post:async d=>{reviewCalls.push(d);if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true};return {status:'error',code:'OCR_APPROVAL_REQUIRED',error:'review needed'};}});
+   let required;try{await approvalClient.run(vision,options)}catch(e){required=e;}
+   ok(required?.code==='OCR_APPROVAL_REQUIRED'&&required.preAdmission===true&&required.reviewRequest?.prompt===vision.prompt,'server review code preserves exact local handoff');
+   ok(reviewCalls.length===2&&!reviewCalls.some(d=>d.action==='ai_cancel_v547'||d.action==='ai_status_v547'),'review refusal no duplicate request');
+   ok(!JSON.stringify(required).includes(vision.imageBase64),'review content not enumerable in error telemetry');
+   const textDoc={action:'gemini_brief',fastJson:true,ocrDocumentVersion:'v54.2-p2',prompt:'exact public PDF text',sessionToken:'secret-session',apiKey:'secret-key'};
+   const tr=ai.reviewRequest(textDoc,'المعلا');
+   ok(tr?.action==='gemini_brief'&&tr.files.length===0&&tr.prompt===textDoc.prompt,'exact PDF text review handoff');
+   ok(!JSON.stringify(tr).includes('secret-')&&!Object.hasOwn(tr,'approvedUse'),'text handoff excludes secrets and approval');
+   ok(ai.reviewRequest({...textDoc,ocrDocumentVersion:undefined},'ADMIN')===null&&ai.reviewRequest({...textDoc,files:[]},'ADMIN')===null&&ai.reviewRequest({...textDoc,fastJson:false},'ADMIN')===null,'text handoff rejects untagged or mixed inputs');
+   reviewCalls=[];let textRequired;try{await approvalClient.run(textDoc,options)}catch(e){textRequired=e;}
+   ok(textRequired?.code==='OCR_APPROVAL_REQUIRED'&&textRequired.preAdmission===true&&textRequired.reviewRequest?.action==='gemini_brief'&&textRequired.reviewRequest.prompt===textDoc.prompt,'text refusal preserves exact review request');
+   ok(reviewCalls.filter(d=>d.action==='gemini_brief').length===1&&!reviewCalls.some(d=>d.action==='ai_cancel_v547'||d.action==='ai_status_v547'),'text review refusal no retry or cancel');
    let active=0,peak=0,done=[];await ai.pages(Array.from({length:30},(_,i)=>i),async i=>{active++;peak=Math.max(peak,active);await Promise.resolve();done[i]=i;active--},()=>true,()=>3);
    ok(peak===3&&done.length===30&&done.every((x,i)=>x===i),'bounded page dispatch and stable output indexing');
+   // Real asynchronous dispatch with deferred completions, not a sequential loop.
+   for(const n of [8,16,32]){
+     let inFlight=0,maxActive=0;const finished=new Set();
+     await ai.pages(Array.from({length:n},(_,i)=>i),async i=>{inFlight++;maxActive=Math.max(maxActive,inFlight);await new Promise(resolve=>setImmediate(resolve));finished.add(i);inFlight--;},()=>true,()=>3);
+     ok(maxActive===3&&inFlight===0&&finished.size===n,'async page stress '+n+' bounded by 3');
+   }
+   let pending=0,started=0,stillCurrent=true;
+   await ai.pages(Array.from({length:32},(_,i)=>i),async i=>{started++;pending++;await new Promise(resolve=>setImmediate(resolve));stillCurrent=false;pending--;},()=>stillCurrent,()=>3);
+   ok(started===3&&pending===0,'cancelled dispatch drains only active work');
    return {passed:checks.length,checks};
  })();
 }

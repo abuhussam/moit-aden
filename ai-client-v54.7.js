@@ -1,8 +1,36 @@
 /* MOIT v54.7 client admission adapter. No provider credentials or direct provider calls. */
 (function(root){
 'use strict';
-const error=(code,message,unknown=false)=>Object.assign(new Error(message||code),{code,executionUnknown:unknown});
+const error=(code,message,unknown=false,preAdmission=false)=>Object.assign(new Error(message||code),{code,executionUnknown:unknown,preAdmission});
+// Only explicit unbound refusals from the authenticated gateway prove that admission did not occur.
+const preAdmissionCodes=new Set(['OCR_APPROVAL_REQUIRED','OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY']);
 const privateText=value=>/(?:\+?967[\s-]*)?7[01378](?:[\s-]*\d){7}(?!\d)|رقم الهوية|الرقم الوطني|سري للغاية|بيانات شخصية/.test(String(value||'').normalize('NFKC').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا'));
+// Local review handoff: exact vision or tagged document text, never credentials or attestation.
+function reviewRequest(payload,scope){
+  const textDocument=payload?.action==='gemini_brief'&&payload.fastJson===true&&payload.ocrDocumentVersion==='v54.2-p2';
+  if((payload?.action!=='gemini_vision'&&!textDocument)||!['ADMIN','صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'].includes(scope)||typeof payload.prompt!=='string'||!payload.prompt.length||payload.prompt.length>200000)return null;
+  if(textDocument){
+    if(['files','imageBase64','mimeType'].some(k=>Object.hasOwn(payload,k)))return null;
+    return Object.freeze({contract:'MOIT_V552_PUBLIC_OCR_1',scope,prompt:payload.prompt,files:Object.freeze([]),action:'gemini_brief'});
+  }
+  const input=payload.files||[{mimeType:payload.mimeType,base64:payload.imageBase64}];
+  if(!Array.isArray(input)||input.length<1||input.length>6)return null;
+  let chars=0;const files=[];
+  for(const f of input){
+    if(typeof f?.mimeType!=='string'||! /^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.mimeType)||typeof f.base64!=='string'||!f.base64.length||f.base64.length%4||! /^[A-Za-z0-9+/]+={0,2}$/.test(f.base64)||(chars+=f.base64.length)>18*1024*1024)return null;
+    files.push(Object.freeze({mimeType:f.mimeType,base64:f.base64}));
+  }
+  return Object.freeze({contract:'MOIT_V552_PUBLIC_OCR_1',scope,prompt:payload.prompt,files:Object.freeze(files)});
+}
+function downloadReview(request){
+  if(!request||request.contract!=='MOIT_V552_PUBLIC_OCR_1')return false;
+  const checked=request.action==='gemini_brief'&&Array.isArray(request.files)&&request.files.length===0
+    ?reviewRequest({action:'gemini_brief',fastJson:true,ocrDocumentVersion:'v54.2-p2',prompt:request.prompt},request.scope)
+    :reviewRequest({...request,action:'gemini_vision'},request.scope);if(!checked)return false;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(checked)],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download='MOIT-OCR-REVIEW-REQUEST.json';document.body.appendChild(a);
+  try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}return true;
+}
 function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}){
   const caps=new Map();
   async function capabilities(session,current,scope=''){
@@ -62,7 +90,11 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
           else throw error('AI_RESULT_UNKNOWN','نتيجة الطلب غير مؤكدة أو غير متاحة؛ لا تعِد الإرسال',true);
         }
         if(!matches(r)){
-          if(r?.status==='error'&&['OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY'].includes(r.code))throw error(r.code,r.error);
+          if(r?.status==='error'&&r.aiRequestId==null&&preAdmissionCodes.has(r.code)){
+            const e=error(r.code,r.error,false,true);
+            if(r.code==='OCR_APPROVAL_REQUIRED'){const request=reviewRequest(envelope,scope);if(request)Object.defineProperty(e,'reviewRequest',{value:request,enumerable:false});}
+            throw e;
+          }
           throw error('AI_RESULT_UNKNOWN','هوية الرد غير مطابقة؛ لا تعِد التوليد',true);
         }
         if(r.ocrQuotaVerified===true&&Number.isSafeInteger(r.ocrWorkerLimit)&&r.ocrWorkerLimit>=1&&r.ocrWorkerLimit<=9)onCapacity(r.ocrWorkerLimit);
@@ -76,7 +108,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
         throw error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',/UNKNOWN|NETWORK|HTTP_ERROR/.test(r.code||''));
       }
       await cancel();throw error('AI_RESULT_UNKNOWN','انتهت نافذة الطلب؛ لم يُعَد توليده بهوية جديدة',sent);
-    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&e.code!=='AI_RESULT_UNKNOWN')await cancel();throw e;}
+    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&e.code!=='AI_RESULT_UNKNOWN'&&!e.preAdmission)await cancel();throw e;}
   }
   return {capabilities,run};
 }
@@ -187,5 +219,5 @@ function mergeGasPages(pages){
   return result;
 }
 
-root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage});
+root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview});
 })(typeof globalThis!=='undefined'?globalThis:window);
