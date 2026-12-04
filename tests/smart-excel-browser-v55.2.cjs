@@ -56,16 +56,17 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      await page.screenshot({path:path.join(out,name+'-ocr-review-'+action+'.png')});
      await page.evaluate(()=>{OcrP3Monitor.clear('dirPriceOcrP3Monitor');const modal=document.getElementById('dirPriceOcrModal');modal.classList.add('hidden');modal.classList.remove('flex');});
    }
-   // Real allowlist canvas: no original image bytes are retained in the transmitted derivative.
-   await page.evaluate(()=>{const c=document.createElement('canvas');c.width=941;c.height=1280;const x=c.getContext('2d');x.fillStyle='#ff0000';x.fillRect(0,0,941,1280);x.fillStyle='#ffffff';for(const [a,b,w,h] of MoitAi547.gasRects554(MoitAi547.gasTemplate554(),941,1280))x.fillRect(a,b,w,h);window.__safeGasFixture={};window.__safeGasPromise=MoitAi547.prepareGasView554(window.__safeGasFixture,c.toDataURL('image/png'));});
-   const gasDialog=page.getByRole('dialog').filter({hasText:'تحديد أعمدة كشف الغاز'});await gasDialog.waitFor({state:'visible'});
-   const analyze=gasDialog.getByRole('button',{name:'تحليل الأعمدة الظاهرة فقط'});assert.equal(await analyze.isDisabled(),true);
-   await gasDialog.getByRole('button',{name:'اقتراح قالب كشف الشركة'}).click();assert.equal(await analyze.isDisabled(),true);
-   await gasDialog.getByRole('button',{name:'عرض المعاينة الناتجة'}).click();assert.equal(await analyze.isEnabled(),true);
+   // Recognized synthetic form: automatic safe proposal and one-click analysis; no raw transmission.
+   await page.evaluate(()=>{const c=document.createElement('canvas');c.width=941;c.height=1280;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,941,1280);x.fillStyle='#f00';x.fillRect(190,270,640,810);x.fillStyle='#000';for(const a of [15,118,186,302,568,835,903])x.fillRect(a,182,3,985);for(const a of [182,264,1085,1167])x.fillRect(15,a,888,3);window.__safeGasFixture={};window.__safeGasPromise=MoitAi547.prepareGasView554(window.__safeGasFixture,c.toDataURL('image/png'));});
+   const gasDialog=page.getByRole('dialog').filter({hasText:'معاينة كشف الغاز للتحليل'});await gasDialog.waitFor({state:'visible'});
+   const analyze=gasDialog.getByRole('button',{name:'تحليل الكشف'});assert.equal(await analyze.isEnabled(),true);assert.equal(await gasDialog.locator('details').evaluate(e=>e.open),false);
    await page.screenshot({path:path.join(out,name+'-gas-redaction.png')});await analyze.click();
-   const pixels=await page.evaluate(async()=>{const safe=await window.__safeGasPromise;const img=new Image();img.src='data:image/png;base64,'+safe.imageBase64;await img.decode();const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const x=cv.getContext('2d');x.drawImage(img,0,0);return {masked:Array.from(x.getImageData(400,500,1,1).data),qty:Array.from(x.getImageData(150,300,1,1).data),keys:Object.keys(safe).sort()};});
-   assert.deepEqual(pixels.masked,[119,119,119,255]);assert.deepEqual(pixels.qty,[255,255,255,255]);assert.deepEqual(pixels.keys,['imageBase64','mimeType','ocrRedactionVersion']);assert.deepEqual(posts,[]);
+   const pixels=await page.evaluate(async()=>{const safe=await window.__safeGasPromise;const img=new Image();img.src='data:image/png;base64,'+safe.imageBase64;await img.decode();const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const x=cv.getContext('2d');x.drawImage(img,0,0);return {masked:Array.from(x.getImageData(400,500,1,1).data),notes:Array.from(x.getImageData(50,300,1,1).data),qty:Array.from(x.getImageData(150,300,1,1).data),keys:Object.keys(safe).sort()};});
+   assert.deepEqual(pixels.masked,[119,119,119,255]);assert.deepEqual(pixels.notes,[119,119,119,255]);assert.deepEqual(pixels.qty,[255,255,255,255]);assert.deepEqual(pixels.keys,['imageBase64','mimeType','ocrRedactionVersion']);assert.deepEqual(posts,[]);
    await page.evaluate(()=>{delete window.__safeGasFixture;delete window.__safeGasPromise;});
+   // Unrecognized image: no automatic authorization or proposal.
+   await page.evaluate(()=>{const c=document.createElement('canvas');c.width=941;c.height=1280;c.getContext('2d').fillRect(0,0,100,100);window.__unknownGas=MoitAi547.prepareGasView554({},c.toDataURL('image/png')).catch(e=>e.code);});
+   await gasDialog.waitFor({state:'visible'});assert.equal(await analyze.isDisabled(),true);await gasDialog.getByRole('button',{name:'إلغاء',exact:true}).click();assert.equal(await page.evaluate(()=>window.__unknownGas),'OCR_REDACTION_REQUIRED');assert.deepEqual(posts,[]);
    // The new upload path must never use the legacy SheetJS parser, even for valid files.
    await page.evaluate(()=>{window.XLSX.read=()=>{throw Error('LEGACY_XLSX_READER_FORBIDDEN')};});
    const seed=async dir=>page.evaluate(dir=>{
