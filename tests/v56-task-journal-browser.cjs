@@ -143,6 +143,19 @@ const server=http.createServer((req,res)=>{if(!Object.hasOwn(assets,req.url)){re
      return n===5&&api.parse(verified,1,'PUBLIC_GAS')[0].result.rows[0].qty===0;
    });
 
+
+   await check(p,'Paddle explicit report counts, logs and seizures preserve source and reject unknown content',async()=>{
+     const api=MoitAi547.PaddleDocument56,block=(content,label='table')=>({block_label:label,block_content:content});
+     const a=block('<table><tr><td>البيان</td><td>العدد</td></tr><tr><td>عدد المنشآت المخالفة</td><td>٠</td></tr></table>');
+     const l=block('<table><tr><td>اسم المنشأة</td><td>نوع المخالفة</td><td>الإجراء</td><td>الحالة</td></tr><tr><td>منشأة اختبار</td><td>سعر</td><td>محضر</td><td>قيد المتابعة</td></tr></table>');
+     const z=block('<table><tr><td>الصنف</td><td>الكمية</td><td>الإجراء</td><td>التاريخ</td></tr><tr><td>زيت</td><td>٢</td><td>إتلاف</td><td>2026-12-04</td></tr></table>');
+     const m=block('مديرية (صيرة)\nالتاريخ 2026-12-04','text');
+     const fields=[{key:'violatingFirms',label:'المنشآت المخالفة',kind:'count'}],raw=blocks=>({res:{parsing_res_list:blocks}});
+     const r=api.parse(raw([m,a,l,z]),1,'PUBLIC_REPORT',[],fields)[0].result;
+     let bad=0;for(const blocks of [[a,block('بيانات أخرى غير معروفة','text')],[block(a.block_content.replace('عدد المنشآت المخالفة','حقل مجهول'))],[block(a.block_content.replace('٠',''))]])try{api.parse(raw(blocks),1,'PUBLIC_REPORT',[],fields)}catch(e){if(e.code.startsWith('PADDLE_'))bad++;}
+     return r.meta.directorate==='صيرة (كريتر)'&&r.meta.date==='2026-12-04'&&r.fields[0].value===0&&r.logs[0].firm==='منشأة اختبار'&&r.seizures[0].qty===2&&r.seizures[0].date==='2026-12-04'&&bad===3;
+   });
+
    console.log(JSON.stringify({browser:name,passed:checks.length,checks,fixtureOnly:true,realBrowser:true,realProviderCalls:0,productionWrites:0}));
   }finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});}
  }}finally{server.close();}

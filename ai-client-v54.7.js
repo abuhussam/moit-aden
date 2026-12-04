@@ -827,6 +827,79 @@ const PaddleDocument56=(()=>{
    }
    return {items,unmatched,metadata:metadata(x.texts),fx,reviewRequired:true};
  }
+
+ // Strict explicit report tables. Never convert unsupported narrative into noData.
+ function report(b,catalog,reportFields){
+   if(!Array.isArray(reportFields)||!reportFields.length)fail('PADDLE_REPORT_FIELDS_REQUIRED');
+   const aliases=new Map(),add=(label,key,kind)=>{const n=norm(label),old=aliases.get(n);if(old===null||old&&old.key!==key)aliases.set(n,null);else aliases.set(n,{key,kind});};
+   for(const f of reportFields)if(f&&typeof f.key==='string'&&typeof f.label==='string'&&['count','fx'].includes(f.kind))add(f.label,f.key,f.kind);
+   for(const [label,key] of [['عدد المنشآت المشمولة بالنزول','firmsCovered'],['عدد المنشآت المخالفة','violatingFirms'],['إجمالي المخالفات','reportedViolations'],['إجمالي الإجراءات','reportedActions'],['عدد الزيارات','visits']])if(reportFields.some(f=>f.key===key))add(label,key,'count');
+   const countHeader={name:['البيان','البند','نوع المخالفه','نوع الاجراء'],value:['العدد','القيمه'],row:['م','مسلسل','الرقم']};
+   const logsHeader={firm:['اسم المنشاه','المنشاه','المنشات'],type:['نوع المخالفه','المخالفه'],proc:['الاجراء','الاجراء المتخذ','رقم المحضر'],status:['الحاله','حاله المتابعه'],row:['م','مسلسل','الرقم']};
+   const seizeHeader={item:['الصنف','اسم الصنف','الماده'],size:['الوحده','الحجم','العبوه','الوزن'],qty:['الكميه','العدد'],action:['الاجراء','نوع الاجراء'],date:['التاريخ','تاريخ الضبط','تاريخ الاتلاف'],firm:['المنشاه','اسم المنشاه'],row:['م','مسلسل','الرقم']};
+   const groups={count:[],logs:[],seizures:[],prices:[]},texts=[],fields=[],logs=[],seizures=[];
+   const matches=(grid,map,keys)=>grid.some(row=>{const h=row.map(c=>header(c.text,map));return keys.every(k=>h.includes(k));});
+   for(const block of b){
+     if(block.label!=='table'){if(block.content.trim())texts.push(block.content);continue;}
+     const grid=table(block.content);
+     const hits=[];
+     if(matches(grid,countHeader,['name','value']))hits.push('count');
+     if(matches(grid,logsHeader,['firm','type','status']))hits.push('logs');
+     if(matches(grid,seizeHeader,['item','qty','action']))hits.push('seizures');
+     if(matches(grid,priceHeaders,['name','price'])||matches(grid,fxHeaders,['currency','sell','buy']))hits.push('prices');
+     if(hits.length!==1)fail('PADDLE_REPORT_UNKNOWN_TABLE');
+     groups[hits[0]].push(block);
+   }
+   const source=r=>Object.values(r).filter(Boolean).join(' | ').slice(0,300);
+   const consume=(key,map,required)=>{
+     if(!groups[key].length)return [];
+     const x=extract(groups[key],map,required);
+     if(x.total!==null)fail('PADDLE_REPORT_UNMAPPED_TOTAL');
+     texts.push(...x.texts);
+     return x.data;
+   };
+   for(const r of consume('count',countHeader,['name','value'])){
+     const f=aliases.get(norm(r.name));if(!f)fail('PADDLE_REPORT_UNKNOWN_FIELD');
+     const v=number(r.value,f.kind==='count');
+     if(v===null||f.kind==='fx'&&v===0)fail('PADDLE_REPORT_UNREADABLE_FIELD');
+     fields.push({key:f.key,value:v,source:source(r)});
+   }
+   for(const r of consume('logs',logsHeader,['firm','type','status'])){
+     const status=['قيد المتابعة','أُنجز','أُحيل للنيابة'].find(x=>norm(x)===norm(r.status));
+     if(r.status&&!status||!r.firm||!r.type)fail('PADDLE_REPORT_LOG_FIELD');
+     logs.push({firm:txt(r.firm,240),type:txt(r.type,240),proc:txt(r.proc||'',240),status:status||'',source:source(r)});
+   }
+   for(const r of consume('seizures',seizeHeader,['item','qty','action'])){
+     const action=['تحريز','إتلاف'].find(x=>norm(x)===norm(r.action));
+     if(!r.item||!action)fail('PADDLE_REPORT_SEIZURE_FIELD');
+     const date=r.date?metadata(['التاريخ '+r.date]).visitDate:null;
+     if(r.date&&!date)fail('PADDLE_REPORT_SEIZURE_DATE');
+     seizures.push({item:txt(r.item,240),size:txt(r.size||'',120),qty:number(r.qty),action,date,firm:txt(r.firm||'',240),source:source(r)});
+   }
+   if(groups.prices.length){
+     const x=prices(groups.prices,catalog);
+     if(x.unmatched.length)fail('PADDLE_REPORT_CATALOG_MISMATCH');
+     if(x.metadata.directorate||x.metadata.visitDate||x.metadata.station)fail('PADDLE_REPORT_TABLE_METADATA');
+     for(const it of x.items)fields.push({key:'price:'+it.id,value:it.price,source:[it.sourceName,it.sourceUnit,it.price??''].join(' | ').slice(0,300),sourceName:it.sourceName,sourceUnit:it.sourceUnit});
+     for(const [key,value] of Object.entries(x.fx))fields.push({key:'fx:'+key,value,source:key+' | '+value});
+   }
+   // Unknown text can contain a violation/quantity. Do not silently discard it.
+   const knownHead=/^(?:الجمهوريه اليمنيه|وزاره الصناعه والتجاره|مكتب الصناعه والتجاره|التقرير الميداني|التقرير الميداني اليومي|التقرير اليومي|جدول المخالفات|جدول الاجراءات|سجل المخالفات|جدول الضبطيات|جدول اسعار السلع|جدول اسعار الصرف)$/;
+   for(const raw of texts){
+     for(const line of raw.split(/\r?\n/).filter(x=>x.trim())){
+       const n=norm(line);
+       if(knownHead.test(n))continue;
+       const m=metadata([line]);
+       if(!/^(?:المديريه|مديريه|التاريخ|تاريخ التقرير|تاريخ النزول)\b|\u0000/.test(n)&&! /^(?:المديريه|مديريه|التاريخ|تاريخ التقرير|تاريخ النزول)(?:\s|[:：])/.test(n))fail('PADDLE_REPORT_UNMAPPED_TEXT');
+       if(!m.directorate&&!m.visitDate||m.station)fail('PADDLE_REPORT_METADATA');
+     }
+   }
+   const meta=metadata(texts);
+   if(!fields.length&&!logs.length&&!seizures.length)fail('PADDLE_REPORT_EMPTY');
+   if(fields.length>200||logs.length>100||seizures.length>100)fail('PADDLE_REPORT_LIMIT');
+   return {kind:'data',meta:{directorate:meta.directorate,date:meta.visitDate},fields,logs,seizures};
+ }
+
  async function verifyImport(data,source,expected,kind,scope){
    if(!source||typeof source.arrayBuffer!=='function'||!Number.isSafeInteger(expected)||expected<1||expected>30)fail('PADDLE_SOURCE_REQUIRED');
    if(data?.contract==='moit-local-document-export-v1'){
@@ -842,11 +915,11 @@ const PaddleDocument56=(()=>{
    if(input.some(x=>x?.contract==='moit-local-document-page-v1'&&x.scope!==scope))fail('PADDLE_RECEIPT_SCOPE');
    return data; // legacy/site JSON has no cryptographic source evidence; manual comparison only
  }
- function parse(data,expected,kind,catalog){
+ function parse(data,expected,kind,catalog,reportFields){
    const input=Array.isArray(data)?data:[data];if(input.some(x=>x?.contract==='moit-local-document-page-v1'&&x.kind!==kind))fail('PADDLE_RECEIPT_KIND');
-   return pages(data,expected).map(p=>({id:p.id,result:kind==='PUBLIC_GAS'?gas(p.blocks):kind==='PUBLIC_PRICES'?prices(p.blocks,catalog):fail('PADDLE_KIND_NOT_MAPPED')}));
+   return pages(data,expected).map(p=>({id:p.id,result:kind==='PUBLIC_GAS'?gas(p.blocks):kind==='PUBLIC_PRICES'?prices(p.blocks,catalog):kind==='PUBLIC_REPORT'?report(p.blocks,catalog,reportFields):fail('PADDLE_KIND_NOT_MAPPED')}));
  }
- return Object.freeze({pages,gas,prices,parse,number,verifyImport});
+ return Object.freeze({pages,gas,prices,report,parse,number,verifyImport});
 })();
 
 root.MoitAi547=Object.freeze({PaddleDocument56,createHybrid56,MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,startPreparedDocument56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});

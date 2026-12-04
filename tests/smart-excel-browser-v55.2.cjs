@@ -186,6 +186,21 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      await $('pricePaddleMode56').uncheck();
      await $('dirPriceOcrCancelBtn').click();
 
+     // Real report JSON path: explicit field, no cloud, no auto-selection.
+     await clickOpen('openDirFullReportBtn','dirFullReportModal');
+     await $('reportPaddleMode56').check();
+     await $('dirFullReportFile').setInputFiles(upload);
+     await dp.waitForFunction(()=>!document.getElementById('reportPaddleJson56').disabled);
+     const reportRaw={res:{parsing_res_list:[{block_label:'table',block_content:'<table><tr><td>البيان</td><td>العدد</td></tr><tr><td>عدد المنشآت المخالفة</td><td>٧</td></tr></table>'}]}};
+     await $('reportPaddleJson56').setInputFiles({name:'paddle-report.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(reportRaw))});
+     const reportRow=dp.locator('[data-report-review-row="n:violatingFirms"]');
+     await reportRow.waitFor({state:'visible'});
+     assert.equal(await reportRow.locator('input[type=checkbox]').isChecked(),false);
+     assert.equal(await $('dirFullReportApply').isDisabled(),true);
+     assert.equal(await $('dirFullReportRun').isDisabled(),true);
+     assert.equal(generation().length,0);
+     await $('dirFullReportCancel').click();
+
      await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');assert.equal(generation().length,0);await preparedGas(upload);await doneGas();assert.equal(generation().length,1,'selection automatically starts exactly one gas request');
      assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-select]:checked').count(),2);
      // At narrow phone widths every field is in the same scroll surface, with a wrapped full-name mirror.
