@@ -1,0 +1,6 @@
+# Deployment and rollback — HOLD
+1. Export exact deployed full Apps Script code and previous deployment version privately; preserve Script Properties, URL, state, sheets and drafts. Never commit keys or full private backend.
+2. In private local checkout run `node tools/patch-v55.3-diagnostics.cjs FULL_V556.txt V553_DIAGNOSTICS.txt`, then `node tools/patch-v55.3-text-batch.cjs V553_DIAGNOSTICS.txt V553_CANDIDATE.txt`. Each creates a complete new file without overwriting input. Stop on any anchor error, compare exact source and review all differences.
+3. Keep V553_TEXT_BATCH_POLICY absent. Validate private test deployment and read-only preflightV553TurboCoreReadOnly (providerCalls=0). Check nine projects/keys and actual free quotas/model support. Any text/vision/optional settings activation requires explicit independently reviewed configuration and authorized trial.
+4. Verify final CI 47343468610 and screenshots, paired real performance and ground truth. No main merge without owner authorization.
+5. Rollback by disabling only the new flag after authorized change, allowing existing requests to settle and preserving receipts. Restore previous deployment version and hosting build if necessary. Never clear quotas, drafts, reports or caches indiscriminately.
