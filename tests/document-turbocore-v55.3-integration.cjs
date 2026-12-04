@@ -34,6 +34,13 @@ async function main(){
  for(let y=80;y<=710;y+=45)draw(y);
  const original=rgba.slice(),stats=vision.inspect(rgba,w,h);
  eq(stats.gridConfidence,true,'clear regular table grid');ok(stats.rowEstimate>=14,'conservative estimated rows');eq(rgba.every((v,i)=>v===original[i]),true,'source pixels unchanged');
+
+ const skewed=angle=>{const pixels=new Uint8ClampedArray(w*h*4);pixels.fill(255);const slope=Math.tan(angle*Math.PI/180);for(let y=80;y<=710;y+=45)for(let x=0;x<w;x++)for(let d=0;d<5;d++){const yy=Math.round(y+slope*(x-w/2))+d,k=(yy*w+x)*4;pixels[k]=pixels[k+1]=pixels[k+2]=0;}return pixels;};
+ for(const angle of [1.5,-1.75]){const pixels=skewed(angle),before=pixels.slice();eq(vision.recommendRecovery(pixels,w,h).correctionDegrees,-angle,'bounded skew correction');eq(pixels.every((v,i)=>v===before[i]),true,'skew assessment never mutates original');}
+ eq(vision.recommendRecovery(skewed(0),w,h).correctionDegrees,0,'straight table unchanged');
+ eq(vision.recommendRecovery(skewed(5),w,h).correctionDegrees,0,'uncertain large skew unchanged');
+ const faded=new Uint8ClampedArray(w*h*4);for(let k=0;k<faded.length;k+=4){faded[k]=faded[k+1]=faded[k+2]=(k/4)%20<4?120:190;faded[k+3]=255;}
+ eq(vision.recommendRecovery(faded,w,h).contrastGain,1.3,'bounded faded scan gain');
  const empty=new Uint8ClampedArray(w*h*4);empty.fill(255);eq(vision.inspect(empty,w,h).rowEstimate,null,'blank image is uncertain, not noData');
  const dark=new Uint8ClampedArray(w*h*4);eq(vision.inspect(dark,w,h).gridConfidence,false,'dark/uncertain image fallback');
  const scanCap={...cap,visionBatch:true,maxWireBytes:4*1024*1024};
@@ -52,6 +59,15 @@ async function main(){
  }}));eq(wire.length,1,'one original document request');eq(E.summary(j).complete,3,'three preserved from native PDF');await E.run(j,options(j,send,{cap:nativeCap,prompt,send:async()=>{throw Error('NATIVE_REPLAY_FORBIDDEN')}}));eq(singles,['page-3'],'partial native result recovered via single page only');
  const sourceMeta=[1,2].map(i=>({id:'page-'+i,sourcePageNumber:i,sourcePageCount:2,scope:'fixture',fileHash:'a'.repeat(64),mode:'prices',state:'queued',fromPdf:true,rotated:false,hasRaster:true,publicSource:true,visionVerified:true,rows:10,text:''}));
  eq(R.nativePdfPlan(sourceMeta,prompt,{...nativeCap,nativePdf:false},rawPdf.length),null,'native disabled by default');
+ const rpage={...page(1),hasRaster:true,base64:'AAAA',originalFile:file};
+ const rjob=E.create([rpage],JSON.stringify(['url','المعلا','session','2026-12-04']),'prices');
+ await E.run(rjob,options(rjob,async()=>{throw Object.assign(Error('incomplete'),{code:'MAX_TOKENS'})},null));
+ eq(rjob.pages[0].recoveryQuality,true,'terminal truncation uses high-quality retry');
+ eq(rjob.pages[0].force,true,'retry remains single page');
+ const prep=seg('    function parseNumStrict(','    function parseNum(val)')+seg('    const OcrP2 = (() => {','    function promptPage542');
+ const RE=new Function('MoitAi547','MoitAdaptive55','moitUUID','moitOcrError542','ensureOcrRecoveryImage553',prep+';return OcrP2')(AI,adaptive,()=> 'r',(code,msg)=>Object.assign(Error(msg||code),{code}),async f=>{eq(f.originalFile,file,'recovery uses original file');return 'data:image/jpeg;base64,RECO';});
+ const recoveryPayload=await RE.payload(rjob.pages[0],prompt,'prices');eq(recoveryPayload.action,'gemini_vision','retry visual');eq(recoveryPayload.imageBase64,'RECO','never reuses compressed preview');
+
  eq(R.nativePdfPlan(sourceMeta,prompt,nativeCap,2*1024*1024),null,'large PDF uses safer alternate route');
  eq(R.nativePdfPlan(sourceMeta,prompt,{...nativeCap,maxInputTokens:8192},rawPdf.length),null,'quota estimate never bypassed');
  eq(R.nativePdfPlan(sourceMeta.map((p,i)=>({...p,state:i?'queued':'done'})),prompt,nativeCap,rawPdf.length),null,'no whole document replay');
