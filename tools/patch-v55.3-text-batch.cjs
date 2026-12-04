@@ -10,19 +10,21 @@ function v553BatchCapability_(scope) {
         var p=props_(), raw=p.getProperty('V553_TEXT_BATCH_POLICY');
         if (!raw || p.getProperty('V552_PUBLIC_AUTO_POLICY')==='NO' || p.getProperty('V552_PUBLIC_OCR_ENABLED')!=='YES' || !ai547Enabled_() || !ai542Limits_().verified || scope==='ADMIN') return null;
         var c=JSON.parse(raw), registry=v55ActiveRegistry_(), project=registry && v55ProjectForDir_(scope,registry), now=Date.now();
-        if (!project || c.enabled!==true || c.freeOnly!==true || c.schemaMode!=='JSON_MODE_STRICT_VALIDATION' || c.model!==project.model || !Number.isSafeInteger(c.expiresAt) || c.expiresAt<=now || c.expiresAt>project.expiresAt || !Number.isSafeInteger(c.maxPages)||c.maxPages<2||c.maxPages>4 || !Number.isSafeInteger(c.maxInputTokens)||c.maxInputTokens<8192||c.maxInputTokens>Math.min(project.tpm,ai542Limits_().tpm) || !Number.isSafeInteger(c.maxWireBytes)||c.maxWireBytes<1024||c.maxWireBytes>160000 || !Number.isSafeInteger(c.maxOutputTokens)||c.maxOutputTokens<512||c.maxOutputTokens>8192) return null;
-        return {contract:'moit-v553-batch-1',enabled:true,freeOnly:true,quotaVerified:true,structuredOutput:false,schemaMode:c.schemaMode,model:c.model,maxPages:c.maxPages,maxWireBytes:c.maxWireBytes,maxInputTokens:c.maxInputTokens,maxOutputTokens:c.maxOutputTokens,textBatch:true};
+        if (!project || c.enabled!==true || c.freeOnly!==true || c.schemaMode!=='JSON_MODE_STRICT_VALIDATION' || c.model!==project.model || !Number.isSafeInteger(c.expiresAt) || c.expiresAt<=now || c.expiresAt>project.expiresAt || !Number.isSafeInteger(c.maxPages)||c.maxPages<2||c.maxPages>4 || !Number.isSafeInteger(c.maxInputTokens)||c.maxInputTokens<8192||c.maxInputTokens>Math.min(project.tpm,ai542Limits_().tpm) || !Number.isSafeInteger(c.maxWireBytes)||c.maxWireBytes<1024||c.maxWireBytes>(c.visionBatch===true?4*1024*1024:160000) || !Number.isSafeInteger(c.maxOutputTokens)||c.maxOutputTokens<512||c.maxOutputTokens>8192) return null;
+        return {contract:'moit-v553-batch-1',enabled:true,freeOnly:true,quotaVerified:true,structuredOutput:false,schemaMode:c.schemaMode,model:c.model,maxPages:c.maxPages,maxWireBytes:c.maxWireBytes,maxInputTokens:c.maxInputTokens,maxOutputTokens:c.maxOutputTokens,textBatch:true,visionBatch:c.visionBatch===true};
     } catch (_) { return null; }
 }
-function v553BatchManifest_(prompt) {
-    var marker='\\n=== خلايا الصفحة V553_BATCH ===\\n', at=prompt.indexOf(marker);
+function v553BatchManifest_(prompt,vision) {
+    var marker=vision?'\\n=== صفحات مصورة V553_BATCH ===\\n':'\\n=== خلايا الصفحة V553_BATCH ===\\n', at=prompt.indexOf(marker);
     if(at<0||at!==prompt.lastIndexOf(marker)) return null;
     try {
         var pages=JSON.parse(prompt.slice(at+marker.length));
-        if(!Array.isArray(pages)||pages.length<2||pages.length>4)return null;
+        if(!Array.isArray(pages)||pages.length<2||pages.length>(vision?2:4))return null;
         var seen=new Set();
         for(var page of pages){
-            if(!page||Object.keys(page).length!==3||!/^page-[1-9][0-9]?$/.test(page.pageId)||seen.has(page.pageId)||typeof page.text!=='string'||page.text.length<60||page.text.length>40000||!Number.isSafeInteger(page.rows)||page.rows<1||page.rows>500||page.rows!==page.text.split('\\n').length)return null;
+            if(!page||Object.keys(page).length!==(vision?2:3)||!/^page-[1-9][0-9]?$/.test(page.pageId)||seen.has(page.pageId)||!Number.isSafeInteger(page.rows)||page.rows<1||page.rows>(vision?75:500))return null;
+            if(vision){if(Object.keys(page).some(k=>!['pageId','rows'].includes(k)))return null;}
+            else if(typeof page.text!=='string'||page.text.length<60||page.text.length>40000||page.rows!==page.text.split('\\n').length)return null;
             seen.add(page.pageId);
         }
         return pages;
@@ -46,7 +48,10 @@ function v553BatchSchema_(){
 `;
  replace("function v552PublicRouteClass_(d, s, parts) {",helpers+"\nfunction v552PublicRouteClass_(d, s, parts) {");
  // Existing public classifier/privacy check runs first. Batch class cannot bypass it.
- replace("        documentClass = v552RequireApprovedVision_(d, s, parts);","        documentClass = v552RequireApprovedVision_(d, s, parts);\n        if(d.ocrBatchContract!==undefined){\n            var batchCap=v553BatchCapability_(s.dir), batchPages=v553BatchManifest_(prompt);\n            check_(d.ocrBatchContract==='moit-v553-batch-1' && batchCap && batchPages && documentClass==='PUBLIC_PRICES' && d.action==='gemini_brief' && batchPages.length<=batchCap.maxPages && prompt.length*3<=batchCap.maxWireBytes, 'OCR_ROUTE_MISMATCH','عقد دفعات الأسعار غير مؤهل');\n            var batchOutput=Math.max(512,256+batchPages.length*192+batchPages.reduce((n,p)=>n+p.rows,0)*100);\n            check_(batchOutput<=batchCap.maxOutputTokens && estimated+JSON.stringify(v553BatchSchema_()).length+256<=batchCap.maxInputTokens,'OCR_ROUTE_MISMATCH','تتجاوز الدفعة السعة الموثقة');\n            documentClass='PUBLIC_PRICES_BATCH';\n        }");
+ replace("        documentClass = v552RequireApprovedVision_(d, s, parts);","        documentClass = v552RequireApprovedVision_(d, s, parts);\n        if(d.ocrBatchContract!==undefined){\n            var batchCap=v553BatchCapability_(s.dir), batchPages=v553BatchManifest_(prompt,vision), batchWire=prompt.length*3+parts.slice(1).reduce((n,p)=>n+p.inline_data.data.length+64,0);\n            check_(d.ocrBatchContract==='moit-v553-batch-1' && batchCap && batchPages && documentClass==='PUBLIC_PRICES' && (vision?batchCap.visionBatch===true&&parts.length===batchPages.length+1&&parts.slice(1).every(p=>/^image\\/(jpeg|png|webp)$/.test(p.inline_data.mime_type)):d.action==='gemini_brief') && batchPages.length<=batchCap.maxPages && batchWire<=batchCap.maxWireBytes, 'OCR_ROUTE_MISMATCH','عقد دفعات الأسعار غير مؤهل');\n            var batchOutput=Math.max(512,256+batchPages.length*192+batchPages.reduce((n,p)=>n+p.rows,0)*100);\n            check_(batchOutput<=batchCap.maxOutputTokens && estimated+JSON.stringify(v553BatchSchema_()).length+256<=batchCap.maxInputTokens,'OCR_ROUTE_MISMATCH','تتجاوز الدفعة السعة الموثقة');\n            documentClass='PUBLIC_PRICES_BATCH';\n        }");
+ // Only broaden the known public-price vision route; legacy gas, admin and report routes are unchanged.
+ replace("if (d.action === 'gemini_vision') {\n        if (parts.length !== 2 || !/^image\\/(jpeg|png|webp)$/.test(parts[1].inline_data.mime_type)) return null;","if (d.action === 'gemini_vision') {\n        if(kind==='PUBLIC_PRICES'&&d.ocrBatchContract==='moit-v553-batch-1'){\n            var vc=v553BatchCapability_(s.dir), vp=v553BatchManifest_(text,true);\n            if(!vc||vc.visionBatch!==true||!vp||parts.length!==vp.length+1||!parts.slice(1).every(p=>/^image\\/(jpeg|png|webp)$/.test(p.inline_data.mime_type)))return null;\n        }else if (parts.length !== 2 || !/^image\\/(jpeg|png|webp)$/.test(parts[1].inline_data.mime_type)) return null;");
+ replace("var t = Date.now(), res, code, body;\n            attempt++;","if(documentClass==='PUBLIC_PRICES_BATCH'&&vision)providerParts=[providerParts[0]].concat(batchPages.flatMap((p,i)=>[{text:'PAGE_ID: '+p.pageId},parts[i+1]]));\n            var t = Date.now(), res, code, body;\n            attempt++;");
  replace("dataClass: d.aiDataClass } : { action: d.action, parts: parts, json: json }","dataClass: d.aiDataClass, ...(documentClass==='PUBLIC_PRICES_BATCH'?{batchContract:'moit-v553-batch-1'}:{}) } : { action: d.action, parts: parts, json: json }");
  replace("function v552DocumentSchema_(kind) {","function v552DocumentSchema_(kind) {\n    if(kind==='PUBLIC_PRICES_BATCH')return v553BatchSchema_();");
  replace("if (!v552DocumentResultOK_(JSON.parse(replay.text), documentClass, s.dir))","if (documentClass==='PUBLIC_PRICES_BATCH' ? !v553BatchNormalize_(JSON.parse(replay.text),batchPages,s.dir) : !v552DocumentResultOK_(JSON.parse(replay.text), documentClass, s.dir))");
