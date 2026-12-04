@@ -10507,7 +10507,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               const text=(p.page.textRows||[]).map(row=>row.map(c=>'[x='+Math.round(c.x)+'] '+c.s).join(' | ')).join('\n');
               const isText=route(p.page,'prices')==='text',visionVerified=!isText&&p.page.visionStats?.gridConfidence===true&&Number.isSafeInteger(p.page.visionStats.rowEstimate)&&!p.page.rotated&&!!p.page.base64;
               const rows=isText?p.page.textRows?.length||0:visionVerified?p.page.visionStats.rowEstimate:0,encoded=JSON.stringify({pageId:p.id,text:isText?text:'',rows});
-              return {id:p.id,state:p.state,force:!!p.force,publicSource:!privateText(p.page),private:privateText(p.page),mode:job.mode,scope:job.scope,fileHash:p.page.fileHash,fromPdf:!!p.page.fromPdf,hasRaster:p.page.hasRaster,rotated:!!p.page.rotated,coordinateRowsVerified:isText,text,rows,visionVerified,base64:p.page.base64,mime:p.page.mime,inputTokens:isText?encoded.length+32:8192+encoded.length+32,wireBytes:encoded.length*3+32+(visionVerified?p.page.base64.length+64:0)};
+              return {id:p.id,state:p.state,force:!!p.force,publicSource:!privateText(p.page),private:privateText(p.page),mode:job.mode,scope:job.scope,fileHash:p.page.fileHash,sourcePageNumber:p.page.pageNum,sourcePageCount:p.page.sourcePageCount,fromPdf:!!p.page.fromPdf,hasRaster:p.page.hasRaster,rotated:!!p.page.rotated,coordinateRowsVerified:isText,text,rows,visionVerified,base64:p.page.base64,mime:p.page.mime,inputTokens:isText?encoded.length+32:8192+encoded.length+32,wireBytes:encoded.length*3+32+(visionVerified?p.page.base64.length+64:0)};
             });
             const planned=turbo.plan(meta,cap,{promptTokens:batch.prompt.length+8192+4000,promptWireBytes:(batch.prompt.length+600)*3+1024});
             const byId=new Map(pending.map(p=>[p.id,p])),byMeta=new Map(meta.map(p=>[p.id,p]));
@@ -10520,6 +10520,15 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               units.push(...ps.map(p=>({pages:[p]})));
             }
             for(const id of planned.blocked)units.push({pages:[byId.get(id)]});
+            const file=pending[0].page.originalFile;
+            // Whole native PDF is optional and never includes completed or foreign-source pages.
+            if(file&&pending.every(p=>p.page.originalFile===file)&&turbo.nativePdfPlan(meta,batch.prompt,cap,file.size)){
+              try{const bytes=await file.arrayBuffer();if(bytes.byteLength!==file.size||await ocrFileDigest542(bytes)!==meta[0].fileHash)throw Error('SOURCE_CHANGED');
+                if(!current())throw moitOcrError542('CANCELLED','تم إلغاء المهمة');
+                const a=new Uint8Array(bytes);let binary='';for(let i=0;i<a.length;i+=8192)binary+=String.fromCharCode(...a.subarray(i,i+8192));
+                const payload=turbo.nativePdfPayload(meta,batch.prompt,cap,file.size,btoa(binary));units=[{pages:pending,payload}];
+              }catch(_){if(!current())throw moitOcrError542('CANCELLED','تم إلغاء المهمة');/* no generation: retain original plan */}
+            }
           }
         }
         async function work(p){const permit=geminiOnly&&job.mode==='gas'?cloud(p):privateText(p.page)?'PRIVACY_REQUIRED':cloud(p);if(permit!==true){p.state='waiting';p.code=typeof permit==='string'?permit:'PRIVACY_REQUIRED';notify();return;}
@@ -10528,7 +10537,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         async function workUnit(unit){
           if(!unit.payload||unit.pages.length===1){await work(unit.pages[0]);return;}
           if(unit.pages.some(p=>privateText(p.page)||cloud(p)!==true)){for(const p of unit.pages){if(!current()||paused)break;await work(p);}return;}
-          for(const p of unit.pages){p.state='active';p.route=unit.payload.action==='gemini_vision'?'visionBatch':'textBatch';p.attempts++;p.cloudCacheHit=false;}notify();
+          for(const p of unit.pages){p.state='active';p.route=unit.payload.ocrBatchKind==='native-pdf'?'nativePdf':unit.payload.action==='gemini_vision'?'visionBatch':'textBatch';p.attempts++;p.cloudCacheHit=false;}notify();
           try{const raw=await batch.send(unit.payload,'batch-'+unit.pages.map(p=>p.id.replace('page-','')).join('-'));if(!current())return;
             const result=MoitAi547.MoitDocumentTurboRouter.decode(raw,unit.pages.map(p=>p.id),v=>validate(v,'prices',catalog,true));
             for(const p of unit.pages){if(result.complete.has(p.id)){p.result=result.complete.get(p.id);p.state='done';p.force=false;}else{p.state='waiting';p.code=result.failed.get(p.id);p.force=true;p.autoRetryMs=null;}}
@@ -10583,7 +10592,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     }
     const OcrP3Monitor=(()=>{
       const states={queued:'بانتظار المعالجة',active:'قيد التحليل',done:'مكتملة — راجع القراءة',waiting:'معلقة',failed:'فشلت'};
-      const routes={local:'استخراج محلي',cache:'ذاكرة محلية',text:'Gemini نصي',textBatch:'Gemini — دفعة نصية',visionBatch:'Gemini — دفعة صور',vision:'Gemini صور',cloudCache:'ذاكرة سحابية'};
+      const routes={local:'استخراج محلي',cache:'ذاكرة محلية',text:'Gemini نصي',textBatch:'Gemini — دفعة نصية',visionBatch:'Gemini — دفعة صور',nativePdf:'Gemini — PDF أصلي',vision:'Gemini صور',cloudCache:'ذاكرة سحابية'};
       const reasons={INVALID_PAYLOAD:'رفض Gemini صيغة الطلب. تحقق من تحديث السكربت ثم أعد تحليل الصفحة.',OCR_BACKEND_UPDATE_REQUIRED:'يلزم تحديث سكربت الاستيراد لدى المسؤول.',OCR_PUBLIC_POLICY_DISABLED:'مسار الاستيراد غير مفعل لدى المسؤول.',OCR_REDACTION_REQUIRED:'حدد أعمدة الكشف قبل التحليل.',OCR_ROUTE_MISMATCH:'مسار الاستيراد غير مطابق لإصدار الخادم.',INVALID_DOCUMENT_SCHEMA:'نتيجة التحليل غير مطابقة لعقد البيانات؛ لم تُعتمد أي قيمة من الصفحة. راجع المصدر ثم أعد الصفحة يدويًا عند الحاجة.',MISSING_PAGE:'لم ترجع هذه الصفحة في الدفعة؛ أعد هذه الصفحة وحدها.',INCOMPLETE_PAGE:'قراءة الصفحة غير مكتملة؛ أعد هذه الصفحة وحدها.',BATCH_PAGE_MISMATCH:'رد الدفعة يتضمن معرفات صفحات غير مطابقة؛ لم تعتمد الدفعة.',OCR_APPROVAL_REQUIRED:'تعذر قبول مسار المستند؛ تحقق من إصدار الخادم.',OCR_PRIVACY_REQUIRED:'رفض الخادم إرسال الصفحة؛ يلزم مستند عام مؤهل وسياسة خادم معتمدة. احتفظ بالملف ولا تكرر الطلب قبل مراجعة السبب.',PRIVACY_REQUIRED:'يلزم التحقق من الخصوصية',OFFLINE:'الاتصال غير متاح',AI_SESSION_REQUIRED:'يلزم تسجيل الدخول',QUOTA_DAILY:'بلغ الحد اليومي',QUOTA_EXCEEDED:'بلغت الحصة',RATE_LIMIT:'بلغ حد الطلبات',GEMINI_BACKOFF:'انتظار الحصة',AI_QUEUE_BUSY:'الطابور مشغول',OCR_TIMEOUT:'انتهت مهلة الانتظار؛ قد يستمر الطلب',NETWORK_OR_RESPONSE_ERROR:'نتيجة الاتصال غير مؤكدة',NO_HEALTHY_KEY:'لا يوجد مفتاح متاح',AUTH_ERROR:'تعذر التفويض'};
       const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
       const fmt=n=>Number.isFinite(n)?Math.round(n).toLocaleString('en-US'):'غير مقاس';
@@ -10651,7 +10660,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               try{const tc=await page.getTextContent();textRows=OcrP2.rowsFromItems(tc.items);extractedText=textRows.map(r=>r.map(c=>c.s).join(' | ')).join('\n');
                 const ops=window.pdfjsLib.OPS,list=await page.getOperatorList();const risky=ops&&Object.keys(ops).filter(k=>/paintImage|paintInlineImage|paintJpeg|paintForm|paintXObject|shadingFill|paintSolidColorImageMask/i.test(k)).map(k=>ops[k]);hasRaster=risky?.length&&list.fnArray&&typeof list.fnArray.some==='function'?list.fnArray.some((n,i)=>risky.includes(n)||n===ops.setTextRenderingMode&&[3,7].includes(list.argsArray?.[i]?.[0])):null;
               }catch(_){textRows=[];extractedText='';hasRaster=null;}
-              const textMs=performance.now()-textStart,meta={isPdf:false,fromPdf:true,pageNum:p,originalFile:file,fileHash,textRows,extractedText,hasRaster,rotated:!!page.rotate,mime:'image/jpeg',name:`${file.name} (ص${p})`};
+              const textMs=performance.now()-textStart,meta={isPdf:false,fromPdf:true,pageNum:p,sourcePageCount:pdf.numPages,originalFile:file,fileHash,textRows,extractedText,hasRaster,rotated:!!page.rotate,mime:'image/jpeg',name:`${file.name} (ص${p})`};
               const local=!directGemini&&!!OcrP2.local(meta,mode,catalog),detectedRoute=OcrP2.route(meta,mode),directGasDigital=directGemini&&mode==='gas'&&detectedRoute==='text'&&pdf.numPages<=4,route=directGasDigital?'vision':detectedRoute,lazyReview=local||route==='text';
               // Digital pages receive only a preview now; the original remains available for full-resolution review.
               // Vision input is never a thumbnail. Preserve at least previous size, with higher density for detailed tables.
