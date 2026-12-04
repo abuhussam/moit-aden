@@ -32,6 +32,9 @@ function downloadReview(request){
   try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}return true;
 }
 // A scope-bound snapshot from the authenticated gateway is advisory; admission remains authoritative.
+function quotaDailyMessage56(source){
+  return ({LOCAL_GLOBAL_DAILY:'بلغ النظام الحد اليومي الداخلي العام؛ لم تُرسل الصورة',LOCAL_PROJECT_DAILY:'بلغت المديرية حدها اليومي المحلي؛ لم تُرسل الصورة',HISTORY_HOLD:'سجل الحصة السابق غير مكتمل؛ لم تُرسل الصورة',PROVIDER_OR_LEGACY_GLOBAL_DAILY:'يوجد حجب يومي عام مسجل؛ لم تُرسل الصورة',PROVIDER_PROJECT_DAILY:'نفدت حصة Gemini اليومية للمشروع المخصص؛ لم تُرسل الصورة'})[source]||'الحصة اليومية محجوبة؛ لم تُرسل الصورة للتحليل';
+}
 function readQuotaAdmission5533(v){
   if(!v||v.contract!=='moit-quota-admission-1'||v.code!=='QUOTA_DAILY'||!['LOCAL_GLOBAL_DAILY','LOCAL_PROJECT_DAILY','HISTORY_HOLD','PROVIDER_OR_LEGACY_GLOBAL_DAILY','PROVIDER_PROJECT_DAILY'].includes(v.quotaSource))return null;
   return Object.freeze({code:v.code,quotaSource:v.quotaSource});
@@ -84,7 +87,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     if(!strict)return legacy();
     if(!await attest()||!current())throw error('PRIVACY_REQUIRED','يلزم مصدر عام منقح ومصرح به');
     const knownBlock=caps.get(JSON.stringify([session,scope]))?.meta?.quotaAdmission;
-    if(knownBlock){m.quotaSource=knownBlock.quotaSource;throw Object.assign(error('QUOTA_DAILY','الحصة اليومية محجوبة؛ لم تُرسل الصورة للتحليل',false,true),{quotaSource:knownBlock.quotaSource});}
+    if(knownBlock){m.quotaSource=knownBlock.quotaSource;throw Object.assign(error('QUOTA_DAILY',quotaDailyMessage56(knownBlock.quotaSource),false,true),{quotaSource:knownBlock.quotaSource});}
     const id='AI-'+clock()+'-'+uuid(),end=clock()+Math.min(115000,Math.max(3000,opt.timeoutMs||65000));
     const envelope={...payload,aiRequestId:id,aiDataClass:'PUBLIC_REDACTED',aiPrivacyConfirmed:true};
     const matches=r=>r&&r.aiRequestId===id&&(r.aiJobId==null||r.aiJobId===envelope.aiJobId)&&(r.aiPageId==null||r.aiPageId===envelope.aiPageId);
@@ -537,5 +540,5 @@ const MoitDocumentTurboRouter=(()=>{
  }
  return Object.freeze({VERSION,capability,route,plan,decode,recovery,budget,thinking,priceBatchPayload,nativePdfPlan,nativePdfPayload});
 })();
-root.MoitAi547=Object.freeze({MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
+root.MoitAi547=Object.freeze({MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);

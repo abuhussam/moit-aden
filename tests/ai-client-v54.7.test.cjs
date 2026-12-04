@@ -32,6 +32,8 @@ function acceptance(ai){
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:null}]),'GAS_INCOMPLETE'),'partial merge forbidden');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{rows:[]}}]),'GAS_INCOMPLETE'),'empty page requires explicit noData');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{station:'العريش',rows:[{agent:'ج',qty:1}]}}]),'GAS_SCOPE_CONFLICT'),'scope conflict forbidden');
+ const dailySources=['LOCAL_GLOBAL_DAILY','LOCAL_PROJECT_DAILY','HISTORY_HOLD','PROVIDER_OR_LEGACY_GLOBAL_DAILY','PROVIDER_PROJECT_DAILY'];
+ ok(new Set(dailySources.map(ai.quotaDailyMessage56)).size===5&&dailySources.every(s=>ai.quotaDailyMessage56(s).includes('لم تُرسل الصورة')),'each confirmed daily source has a unique actionable message');
  const partialReview=ai.gasReviewSnapshot56([{id:1,result:good},{id:2,result:null,errorCode:'QUOTA_DAILY'},{id:3,result:null,blocked:true}]);
  ok(!partialReview.complete&&partialReview.completed===1&&partialReview.total===3&&partialReview.data.rows.length===2,'partial review shows successful rows without approval');
  ok(partialReview.pending[0].code==='QUOTA_DAILY'&&partialReview.pending[1].unknown===true,'pending reason and unknown state retained');
