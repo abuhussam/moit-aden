@@ -5,9 +5,14 @@ const error=(code,message,unknown=false,preAdmission=false)=>Object.assign(new E
 // Only explicit unbound refusals from the authenticated gateway prove that admission did not occur.
 const preAdmissionCodes=new Set(['OCR_APPROVAL_REQUIRED','OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY']);
 const privateText=value=>/(?:\+?967[\s-]*)?7[01378](?:[\s-]*\d){7}(?!\d)|رقم الهوية|الرقم الوطني|سري للغاية|بيانات شخصية/.test(String(value||'').normalize('NFKC').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا'));
-// Local review handoff: only the exact vision prompt and ordered attachments, never credentials or attestation.
+// Local review handoff: exact vision or tagged document text, never credentials or attestation.
 function reviewRequest(payload,scope){
-  if(payload?.action!=='gemini_vision'||!['ADMIN','صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'].includes(scope)||typeof payload.prompt!=='string'||!payload.prompt.length||payload.prompt.length>200000)return null;
+  const textDocument=payload?.action==='gemini_brief'&&payload.fastJson===true&&payload.ocrDocumentVersion==='v54.2-p2';
+  if((payload?.action!=='gemini_vision'&&!textDocument)||!['ADMIN','صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'].includes(scope)||typeof payload.prompt!=='string'||!payload.prompt.length||payload.prompt.length>200000)return null;
+  if(textDocument){
+    if(['files','imageBase64','mimeType'].some(k=>Object.hasOwn(payload,k)))return null;
+    return Object.freeze({contract:'MOIT_V552_PUBLIC_OCR_1',scope,prompt:payload.prompt,files:Object.freeze([]),action:'gemini_brief'});
+  }
   const input=payload.files||[{mimeType:payload.mimeType,base64:payload.imageBase64}];
   if(!Array.isArray(input)||input.length<1||input.length>6)return null;
   let chars=0;const files=[];
@@ -19,7 +24,9 @@ function reviewRequest(payload,scope){
 }
 function downloadReview(request){
   if(!request||request.contract!=='MOIT_V552_PUBLIC_OCR_1')return false;
-  const checked=reviewRequest({...request,action:'gemini_vision'},request.scope);if(!checked)return false;
+  const checked=request.action==='gemini_brief'&&Array.isArray(request.files)&&request.files.length===0
+    ?reviewRequest({action:'gemini_brief',fastJson:true,ocrDocumentVersion:'v54.2-p2',prompt:request.prompt},request.scope)
+    :reviewRequest({...request,action:'gemini_vision'},request.scope);if(!checked)return false;
   const url=URL.createObjectURL(new Blob([JSON.stringify(checked)],{type:'application/json'})),a=document.createElement('a');
   a.href=url;a.download='MOIT-OCR-REVIEW-REQUEST.json';document.body.appendChild(a);
   try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}return true;
