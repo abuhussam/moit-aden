@@ -16,3 +16,8 @@ production_native_pdf,,,requests,not_implemented,UNMEASURED
 production_accuracy_99,,,percent,ground_truth_unavailable,UNMEASURED
 production_P50_reduction,,,percent,no_comparable_live_samples,UNMEASURED
 production_P95_reduction,,,percent,no_comparable_live_samples,UNMEASURED
+
+
+eligible_small_native_pdf,4,1,logical_mock_requests,scheduler_mock_only,MOCK_ONLY
+source_retry_pdf_longest_dimension,1600,2400,pixels,configured_max_not_accuracy,IMPLEMENTED
+retry_jpeg_quality,0.86,0.94,quality_setting,configured_not_accuracy,IMPLEMENTED
