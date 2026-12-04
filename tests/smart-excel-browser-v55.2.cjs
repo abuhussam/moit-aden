@@ -181,9 +181,13 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      await agentInput.fill('وكيل اختبار ثاني');await agentInput.blur();
      
      assert.equal(await dp.locator('dialog[open]').count(),0);assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'22','not applied before approval');
+     await dp.locator('[data-p2-gas-edit-phone="1"]').fill('770000001');await dp.locator('[data-p2-gas-edit-location="1"]').fill('عنوان اختبار');await dp.locator('[data-p2-gas-edit-notes="1"]').fill('مراجعة اختبار');
      await dp.locator('[data-p2-gas-qty="1"]').fill('80');assert.match(await $('dirGasOcrTotalPill').innerText(),/180/);await $('dirCommitGasOcrBtn').click();await $('dirGasOcrModal').waitFor({state:'hidden'});
      const gas=await dp.evaluate(()=>Array.from(document.querySelectorAll('#gasTbody tr')).map(r=>({name:r.querySelector('.gas-agent')?.value,qty:r.querySelector('.gas-qty')?.value})));
      assert.deepEqual(gas.filter(r=>r.name==='وكيل اختبار أول'),[{name:'وكيل اختبار أول',qty:'100'}]);assert.deepEqual(gas.filter(r=>r.name==='وكيل اختبار ثاني'),[{name:'وكيل اختبار ثاني',qty:'80'}]);
+     assert.equal(await $('gasTbody').locator('tr').filter({has:dp.locator('.gas-agent')}).count()>0,true);
+     const edited=await dp.evaluate(()=>{const tr=[...document.querySelectorAll('#gasTbody tr')].find(r=>r.querySelector('.gas-agent')?.value==='وكيل اختبار ثاني');return {phone:tr.querySelector('.gas-phone').value,loc:tr.querySelector('.gas-loc').value,notes:tr.querySelector('.gas-notes').value};});
+     assert.deepEqual(edited,{phone:'770000001',loc:'عنوان اختبار',notes:'مراجعة اختبار'});
      // Real scanned PDF preparation and review: no writes until explicit approval; cancel preserves draft.
      await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');await preparedGas(pdfUpload);await $('dirRunGasOcrBtn').click();await doneGas();await $('dirCancelGasOcrBtn').click();assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'100');
      await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');await preparedPrice(upload);await $('dirPriceOcrRunBtn').click();await donePrice();
