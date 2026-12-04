@@ -1,7 +1,9 @@
 /* MOIT v54.7 client admission adapter. No provider credentials or direct provider calls. */
 (function(root){
 'use strict';
-const error=(code,message,unknown=false)=>Object.assign(new Error(message||code),{code,executionUnknown:unknown});
+const error=(code,message,unknown=false,preAdmission=false)=>Object.assign(new Error(message||code),{code,executionUnknown:unknown,preAdmission});
+// Only explicit unbound refusals from the authenticated gateway prove that admission did not occur.
+const preAdmissionCodes=new Set(['OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY']);
 const privateText=value=>/(?:\+?967[\s-]*)?7[01378](?:[\s-]*\d){7}(?!\d)|رقم الهوية|الرقم الوطني|سري للغاية|بيانات شخصية/.test(String(value||'').normalize('NFKC').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا'));
 function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}){
   const caps=new Map();
@@ -62,7 +64,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
           else throw error('AI_RESULT_UNKNOWN','نتيجة الطلب غير مؤكدة أو غير متاحة؛ لا تعِد الإرسال',true);
         }
         if(!matches(r)){
-          if(r?.status==='error'&&['OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY'].includes(r.code))throw error(r.code,r.error);
+          if(r?.status==='error'&&r.aiRequestId==null&&preAdmissionCodes.has(r.code))throw error(r.code,r.error,false,true);
           throw error('AI_RESULT_UNKNOWN','هوية الرد غير مطابقة؛ لا تعِد التوليد',true);
         }
         if(r.ocrQuotaVerified===true&&Number.isSafeInteger(r.ocrWorkerLimit)&&r.ocrWorkerLimit>=1&&r.ocrWorkerLimit<=9)onCapacity(r.ocrWorkerLimit);
@@ -76,7 +78,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
         throw error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',/UNKNOWN|NETWORK|HTTP_ERROR/.test(r.code||''));
       }
       await cancel();throw error('AI_RESULT_UNKNOWN','انتهت نافذة الطلب؛ لم يُعَد توليده بهوية جديدة',sent);
-    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&e.code!=='AI_RESULT_UNKNOWN')await cancel();throw e;}
+    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&e.code!=='AI_RESULT_UNKNOWN'&&!e.preAdmission)await cancel();throw e;}
   }
   return {capabilities,run};
 }
