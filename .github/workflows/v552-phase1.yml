@@ -1,7 +1,7 @@
 name: v55.2 isolated Smart Excel phase 1
 on:
   push:
-    branches: [feature/v55.2-gemini-first-intelligence, fix/v55.2.1-report-review, fix/v55.2.2-public-workflows, fix/v55.2.3-unified-smart-import, fix/v55.2.4-document-routes, fix/v55.2.5-simple-document-import, fix/v55.2.6-direct-gemini-import]
+    branches: [feature/v55.2-gemini-first-intelligence, fix/v55.2.1-report-review, fix/v55.2.2-public-workflows, fix/v55.2.3-unified-smart-import, fix/v55.2.4-document-routes, fix/v55.2.5-simple-document-import, fix/v55.2.6-direct-gemini-import, fix/v55.2.7-gas-review-turbo-diagnostics, feature/v55.3-gemini-document-turbocore]
     paths-ignore:
       - 'docs/**'
 permissions:
@@ -30,6 +30,10 @@ jobs:
           node tests/gemini-reliability-v54.9.3.cjs
           node tests/ai-client-v54.7.test.cjs
           node tests/direct-gemini-v55.2.6.cjs
+          node tests/document-turbocore-v55.3-phase1.cjs
+          node tests/document-turbocore-v55.3-phase2.cjs
+          node tests/document-turbocore-v55.3-integration.cjs
+          node docs/V553_PRODUCTION_ACCEPTANCE.cjs --self-test
           node tests/report-import-v54.4.test.cjs
           node tests/adaptive-pdf-v54.5.test.cjs
           node tests/layout-v54.6.test.cjs
