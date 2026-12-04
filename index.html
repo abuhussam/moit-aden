@@ -2197,8 +2197,9 @@ function moitImportStep553(id,step){const modal=document.getElementById(id);if(!
             <div class="md:col-span-6 space-y-2">
               <label class="block font-extrabold text-[#0f2942]">اختر صورة أو عدة صور أو ملف PDF:</label>
               <input id="dirGasOcrFileInput" type="file" multiple accept="image/*,application/pdf,.pdf" class="w-full text-xs bg-white border border-slate-300 rounded-xl p-2 font-bold" />
+              <label class="flex items-center gap-2 text-xs font-bold"><input id="dirGasOcrLocal553" type="checkbox" class="h-4 w-4 accent-teal-700"/>استخراج محلي فقط (اختياري؛ الافتراضي Gemini)</label>
               <button id="dirRunGasOcrBtn" type="button" class="w-full rounded-xl bg-gradient-to-l from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-[#0f2942] font-black py-2.5 px-4 shadow transition">✨ قراءة وتحليل الكشف بالذكاء الاصطناعي</button>
-              <div id="dirGasOcrStatus" class="text-[11px] font-bold text-indigo-900">اختر صورة أو ملف PDF لكشف الشركة اليمنية للغاز ثم اضغط التحليل.</div>
+              <div id="dirGasOcrStatus" role="status" aria-live="polite" class="text-[11px] font-bold text-indigo-900">اختر صورة أو ملف PDF لكشف الشركة اليمنية للغاز ثم اضغط التحليل.</div>
           <section id="dirGasOcrP3Monitor" dir="rtl" hidden class="rounded-xl border border-indigo-200 bg-slate-50 text-slate-800 p-3 space-y-2 text-xs" aria-label="متابعة صفحات المستند"></section>
             </div>
             <div class="md:col-span-6 flex items-center justify-center bg-white border border-dashed border-slate-300 rounded-xl p-2 min-h-[130px]">
@@ -10582,7 +10583,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       });
     }
 
-    function priceOcrBulkEligible(r){return r.level!=='unclear'&&!r.conflict&&Number.isSafeInteger(r.price)&&r.price>0;}
+    function priceOcrBulkEligible(r){return r.level==='ok'&&!r.conflict&&Number.isFinite(r.price)&&r.price>0&&r.price<=Number.MAX_SAFE_INTEGER;}
+    function priceOcrAutoEligible553(r,complete,input){return complete&&!!input&&priceOcrBulkEligible(r);}
+    function gasOcrAutoEligible553(r,complete){return complete&&!r.possibleDuplicate&&!r.isUpdate&&Number.isSafeInteger(r.qty)&&r.qty>=0&&['صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة'].includes(r.status);}
     function syncPriceOcrBulk(){
       const a=document.getElementById('dirPriceOcrSelectAll'),b=document.getElementById('dirPriceOcrClearAll'),c=document.getElementById('dirPriceOcrSelectedCount');
       const n=_priceOcrRows.filter(r=>r.checked&&r.price>0).length, eligible=_priceOcrRows.filter(priceOcrBulkEligible);
@@ -10710,9 +10713,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       const applyBtn = document.getElementById('dirPriceOcrApplyBtn');
 
       let ocrGeneration=0,priceReviewCurrent=null,pricePrepId=null,priceJob=null,pricePrepDir=null,priceAuthPending=false;
-      const closeModal = () => { if(cloudConsent){cloudConsent.checked=false;cloudConsent.disabled=false;} ocrGeneration++;ocrPreviewGeneration542++;document.getElementById('dirPriceOcrScannerFx')?.classList.add('hidden');if(runBtn)runBtn.textContent='✨ قراءة وتحليل الأسعار'; OcrP3Monitor.clear('dirPriceOcrP3Monitor');if(filesInp)filesInp.disabled=false;if(runBtn)runBtn.disabled=false; priceJob=null;priceP2CanApply=false;_priceOcrPreparedFiles=[];_priceOcrRows=[];_priceOcrDigitalText='';if(filesInp)filesInp.value='';thumbsEl?.replaceChildren();if(countEl)countEl.textContent='لم يتم اختيار ملفات بعد';statusEl?.classList.add('hidden');document.getElementById('dirPriceOcrResultsWrap')?.classList.add('hidden');document.getElementById('dirPriceOcrLightbox')?.classList.add('hidden');document.getElementById('dirPriceOcrLightboxImg')?.removeAttribute('src'); if(applyBtn)applyBtn.disabled=true; if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } };
+      const closeModal = () => { moitImportStep553('dirPriceOcrModal',1);if(cloudConsent){cloudConsent.checked=false;cloudConsent.disabled=false;} ocrGeneration++;ocrPreviewGeneration542++;document.getElementById('dirPriceOcrScannerFx')?.classList.add('hidden');if(runBtn)runBtn.textContent='✨ قراءة وتحليل الأسعار'; OcrP3Monitor.clear('dirPriceOcrP3Monitor');if(filesInp)filesInp.disabled=false;if(runBtn)runBtn.disabled=false; priceJob=null;priceP2CanApply=false;_priceOcrPreparedFiles=[];_priceOcrRows=[];_priceOcrDigitalText='';if(filesInp)filesInp.value='';thumbsEl?.replaceChildren();if(countEl)countEl.textContent='لم يتم اختيار ملفات بعد';statusEl?.classList.add('hidden');document.getElementById('dirPriceOcrResultsWrap')?.classList.add('hidden');document.getElementById('dirPriceOcrLightbox')?.classList.add('hidden');document.getElementById('dirPriceOcrLightboxImg')?.removeAttribute('src'); if(applyBtn)applyBtn.disabled=true; if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } };
       openBtn?.addEventListener('click', () => {
-        if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+        if (modal) { moitImportStep553('dirPriceOcrModal',1);modal.classList.remove('hidden'); modal.classList.add('flex'); }
         // No warmup GET: the authenticated fetch adapter turns it into a read_data POST.
       });
       
@@ -10722,7 +10725,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if(runBtn){const b=document.createElement('button');b.type='button';b.className='rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold';b.textContent='إعادة تحليل صفحة محددة';b.addEventListener('click',()=>{if(runBtn.disabled||!priceJob)return;const n=promptPage542(priceJob);if(n&&OcrP2.resetPage(priceJob,n))runBtn.click();});runBtn.insertAdjacentElement('afterend',b);}
 
       filesInp?.addEventListener('change', async (e) => {
-        if(cloudConsent)cloudConsent.checked=false;
+        moitImportStep553('dirPriceOcrModal',1);if(cloudConsent)cloudConsent.checked=false;
         const preparingGeneration=++ocrGeneration;ocrPreviewGeneration542++;OcrP3Monitor.clear('dirPriceOcrP3Monitor');pricePrepDir=document.getElementById('directorateSelect')?.value||'';pricePrepId='PREP-'+moitUUID();const prepId=pricePrepId,prepStart=performance.now();if(applyBtn)applyBtn.disabled=true;_priceOcrRows=[];priceJob=null;priceReviewCurrent=null;priceP2CanApply=false;document.getElementById('dirPriceOcrResultsWrap')?.classList.add('hidden');
         const files = Array.from(e.target.files || []);if(files.length>4){showToast('اختر أربعة ملفات على الأكثر في الدفعة؛ لم يتم اقتطاع الاختيار','⚠️');_priceOcrPreparedFiles=[];if(runBtn)runBtn.disabled=false;return;}
         _priceOcrPreparedFiles = [];
@@ -10922,7 +10925,7 @@ ${catalogText}`;
 
           // Apply Layer 3: Pack size / weight monotonicity check
           applyPackSizeMonotonicityChecks(_priceOcrRows);
-          for(const r of _priceOcrRows){const input=document.querySelector(`[data-price-id="${r.id}"]`),old=OcrP2.num(input?.value,false,false);if(old!==null&&old>0&&old!==r.price){if(r.level==='ok')r.level='review';r.reasons.push('يختلف عن السعر الحالي في النموذج');}r.checked=complete&&!!input&&r.level==='ok'&&priceOcrBulkEligible(r);}
+          for(const r of _priceOcrRows){const input=document.querySelector(`[data-price-id="${r.id}"]`),old=OcrP2.num(input?.value,false,false);if(old!==null&&old>0&&old!==r.price){if(r.level==='ok')r.level='review';r.reasons.push('يختلف عن السعر الحالي في النموذج');}r.checked=priceOcrAutoEligible553(r,complete,input);}
 
           document.getElementById('dirPriceOcrResultsWrap')?.classList.remove('hidden');
           mergeMs=performance.now()-mergeStart;const renderStart=performance.now();
@@ -11324,6 +11327,7 @@ ${catalogText}`;
         const closeBtn = document.getElementById('dirCloseGasOcrBtn');
         const cancelBtn = document.getElementById('dirCancelGasOcrBtn');
         const fileInp = document.getElementById('dirGasOcrFileInput');
+        const gasLocal=document.getElementById('dirGasOcrLocal553');
         const runBtn = document.getElementById('dirRunGasOcrBtn');
         const commitBtn = document.getElementById('dirCommitGasOcrBtn');
         const statusEl = document.getElementById('dirGasOcrStatus');
@@ -11339,13 +11343,13 @@ ${catalogText}`;
         if (fileInp) fileInp.setAttribute('multiple', 'multiple');
 
         const closeModal = () => {
-          gasOcrGeneration++;ocrPreviewGeneration542++;if(runBtn)runBtn.textContent='✨ قراءة وتحليل الكشف';OcrP3Monitor.clear('dirGasOcrP3Monitor');if(fileInp)fileInp.disabled=false;if(runBtn)runBtn.disabled=false;gasJob=null;_gasPreparedPages=[];_gasExtractedRows=[];_gasDigitalText='';if(prevImg)prevImg.removeAttribute('src');if(tbody)tbody.replaceChildren();if(fileInp)fileInp.value='';document.getElementById('dirGasOcrP2Pages')?.replaceChildren();document.getElementById('dirPriceOcrLightbox')?.classList.add('hidden');document.getElementById('dirPriceOcrLightboxImg')?.removeAttribute('src');if(commitBtn)commitBtn.disabled=true;
+          moitImportStep553('dirGasOcrModal',1);if(gasLocal){gasLocal.checked=false;gasLocal.disabled=false;}gasOcrGeneration++;ocrPreviewGeneration542++;if(runBtn)runBtn.textContent='✨ قراءة وتحليل الكشف';OcrP3Monitor.clear('dirGasOcrP3Monitor');if(fileInp)fileInp.disabled=false;if(runBtn)runBtn.disabled=false;gasJob=null;_gasPreparedPages=[];_gasExtractedRows=[];_gasDigitalText='';if(prevImg)prevImg.removeAttribute('src');if(tbody)tbody.replaceChildren();if(fileInp)fileInp.value='';document.getElementById('dirGasOcrP2Pages')?.replaceChildren();document.getElementById('dirPriceOcrLightbox')?.classList.add('hidden');document.getElementById('dirPriceOcrLightboxImg')?.removeAttribute('src');if(commitBtn)commitBtn.disabled=true;
           modal.classList.add('hidden');
           modal.classList.remove('flex');
         };
 
         openBtn.addEventListener('click', () => {
-          gasOcrGeneration++;OcrP3Monitor.clear('dirGasOcrP3Monitor');gasJob=null;
+          moitImportStep553('dirGasOcrModal',1);if(gasLocal){gasLocal.checked=false;gasLocal.disabled=false;}gasOcrGeneration++;OcrP3Monitor.clear('dirGasOcrP3Monitor');gasJob=null;
           _gasPreparedPages = [];
           _gasDigitalText = '';
           _gasExtractedRows = [];
@@ -11371,7 +11375,7 @@ ${catalogText}`;
         modal.addEventListener('click', (ev) => { if (ev.target === modal) closeModal(); });
 
         fileInp?.addEventListener('change', async (e) => {
-          const preparingGeneration=++gasOcrGeneration;ocrPreviewGeneration542++;OcrP3Monitor.clear('dirGasOcrP3Monitor');gasPrepDir=document.getElementById('directorateSelect')?.value||'';gasPrepId='PREP-'+moitUUID();const prepId=gasPrepId,prepStart=performance.now();if(commitBtn)commitBtn.disabled=true;_gasExtractedRows=[];gasJob=null;gasReviewCurrent=null;
+          moitImportStep553('dirGasOcrModal',1);const preparingGeneration=++gasOcrGeneration;ocrPreviewGeneration542++;OcrP3Monitor.clear('dirGasOcrP3Monitor');gasPrepDir=document.getElementById('directorateSelect')?.value||'';gasPrepId='PREP-'+moitUUID();const prepId=gasPrepId,prepStart=performance.now();if(commitBtn)commitBtn.disabled=true;_gasExtractedRows=[];gasJob=null;gasReviewCurrent=null;
           const files = Array.from(e.target.files || []);
           _gasPreparedPages = [];document.getElementById('dirGasOcrP2Pages')?.replaceChildren();if(files.length>4){if(statusEl)statusEl.textContent="الحد أربعة ملفات؛ لم يتم تجهيز أي منها";if(runBtn)runBtn.disabled=false;return;}
           _gasDigitalText = '';
@@ -11437,7 +11441,7 @@ ${catalogText}`;
             ? getDirPinGsUrl()
             : (document.getElementById('gsWebhookUrlInput')?.value || document.getElementById('bakedGsUrlMeta')?.getAttribute('content') || '').trim();
           const curDir = document.getElementById('directorateSelect')?.value || '';if(curDir!==gasPrepDir){showToast('تغيرت المديرية؛ اختر المستند مجددًا.','⚠️');return;}
-          const startGeneration=gasOcrGeneration,analysisDate=document.getElementById('visitDateInput')?.value||'';const needsCloud=!!url&&navigator.onLine&&_gasPreparedPages.some(p=>!OcrP2.privateText(p));
+          const startGeneration=gasOcrGeneration,analysisDate=document.getElementById('visitDateInput')?.value||'';const needsCloud=!gasLocal?.checked&&!!url&&navigator.onLine&&_gasPreparedPages.some(p=>!OcrP2.privateText(p));
            const cloudApproved=needsCloud;
           if(cloudApproved&&!moitDirSession(curDir)){await window.promptCloudPinBeforeSubmit(curDir,'توثيق جلسة قراءة كشف الغاز');}
           if(runBtn.disabled||startGeneration!==gasOcrGeneration||curDir!==document.getElementById('directorateSelect')?.value||analysisDate!==(document.getElementById('visitDateInput')?.value||''))return;
@@ -11445,7 +11449,7 @@ ${catalogText}`;
           const jobId=gasJob.jobId,generation=++gasOcrGeneration,jobStart=performance.now();
           const current=()=>generation===gasOcrGeneration&&document.getElementById('directorateSelect')?.value===curDir&&moitDirSession(curDir)===jobSession&&analysisDate===(document.getElementById('visitDateInput')?.value||'');
           let jobCode='FAILED',mergeMs=null,renderMs=null;
-          _gasExtractedRows=[];gasReviewCurrent=null;if(commitBtn)commitBtn.disabled=true;if(fileInp)fileInp.disabled=true;if(resWrap)resWrap.classList.add('hidden');
+          _gasExtractedRows=[];gasReviewCurrent=null;if(commitBtn)commitBtn.disabled=true;if(fileInp)fileInp.disabled=true;if(gasLocal)gasLocal.disabled=true;if(resWrap)resWrap.classList.add('hidden');
           const origHtml = runBtn.innerHTML;
           runBtn.disabled = true;
           let sec = 0;
@@ -11467,8 +11471,8 @@ ${catalogText}`;
           const postGasWithRetry = (payload,pageId,timeoutMs=65000) => moitOcrPost542(url,payload,{directorate:curDir,jobId,pageId,current,onCapacity:n=>OcrP2.setCapacity(gasJob,n),onResult:m=>{if(current()){const p=gasJob.pages.find(x=>x.id===pageId);if(p)p.cloudCacheHit=m.cacheHit;}}},timeoutMs);
           try {
             const pending=gasJob.pages.some(p=>p.state!=='done'&&OcrP2.retryable(p.code||'PRIVACY_REQUIRED')&&!OcrP2.privateText(p.page));
-            const allowCloud=pending&&!!url&&!!jobSession&&navigator.onLine&&cloudApproved;
-            updateGasP3(true,0);const progress=await OcrP2.run(gasJob,{catalog:[],current,preferCloud:()=>cloudApproved&&navigator.onLine&&!!url,cloud:()=>!navigator.onLine?'OFFLINE':!jobSession||!url?'AI_SESSION_REQUIRED':allowCloud?true:'PRIVACY_REQUIRED',send:async p=>postGasWithRetry(await OcrP2.payload(p,gasPrompt,'gas'),p.id),onProgress:v=>{updateGasP3(true,performance.now()-jobStart);if(statusEl)statusEl.textContent=`الصفحات المكتملة ${v.complete}/${v.total} • محلي ${v.local} • نشطة ${v.active} • معلقة/فاشلة ${v.failed}`;},onWait:(sec,count)=>{if(statusEl)statusEl.textContent=`انتظار آمن ${sec} ثانية لاستئناف ${count} صفحة تلقائيًا (محاولة إضافية واحدة)؛ يمكنك إلغاء المهمة.`;}});
+            const allowCloud=pending&&!!url&&!!jobSession&&navigator.onLine&&cloudApproved&&!gasLocal?.checked;
+            updateGasP3(true,0);const progress=await OcrP2.run(gasJob,{catalog:[],current,preferCloud:()=>cloudApproved&&!gasLocal?.checked&&navigator.onLine&&!!url,cloud:()=>!navigator.onLine?'OFFLINE':!jobSession||!url?'AI_SESSION_REQUIRED':allowCloud?true:'PRIVACY_REQUIRED',send:async p=>postGasWithRetry(await OcrP2.payload(p,gasPrompt,'gas'),p.id),onProgress:v=>{updateGasP3(true,performance.now()-jobStart);if(statusEl)statusEl.textContent=`الصفحات المكتملة ${v.complete}/${v.total} • محلي ${v.local} • نشطة ${v.active} • معلقة/فاشلة ${v.failed}`;},onWait:(sec,count)=>{if(statusEl)statusEl.textContent=`انتظار آمن ${sec} ثانية لاستئناف ${count} صفحة تلقائيًا (محاولة إضافية واحدة)؛ يمكنك إلغاء المهمة.`;}});
             const parsed=OcrP2.merge(gasJob),complete=progress.complete===progress.total&&!parsed.stationConflict&&!parsed.scopeMismatch.length;
             const stationOut=parsed.station,allRowsMap=new Map(parsed.rows.map((r,i)=>[i,r]));
             if(!current())throw moitOcrError542('CANCELLED','تم إلغاء مهمة التحليل');
@@ -11493,7 +11497,7 @@ ${catalogText}`;
               return;
             }
 
-            const duplicateCounts=new Map();_gasExtractedRows.forEach(r=>{const key=JSON.stringify([r.agent,r.loc,r.phone,r.qty,r.status,r.notes]);duplicateCounts.set(key,(duplicateCounts.get(key)||0)+1);r.duplicateKey=key;});_gasExtractedRows.forEach(r=>{r.possibleDuplicate=duplicateCounts.get(r.duplicateKey)>1;r.selected=complete&&!r.possibleDuplicate&&!r.isUpdate&&r.qty!==null&&r.status!=='غير محدد';});
+            const duplicateCounts=new Map();_gasExtractedRows.forEach(r=>{const key=JSON.stringify([r.agent,r.loc,r.phone,r.qty,r.status,r.notes]);duplicateCounts.set(key,(duplicateCounts.get(key)||0)+1);r.duplicateKey=key;});_gasExtractedRows.forEach(r=>{r.possibleDuplicate=duplicateCounts.get(r.duplicateKey)>1;r.selected=gasOcrAutoEligible553(r,complete);});
             const totalQty = _gasExtractedRows.reduce((s, r) => s + (r.qty===null?0:r.qty), 0);
             const updCnt = _gasExtractedRows.filter(r => r.isUpdate).length;
             const newCnt = _gasExtractedRows.length - updCnt;
@@ -11534,7 +11538,7 @@ ${catalogText}`;
             moitOcrMetric542({kind:'job',jobId,prepId:gasPrepId,mode:'gas',code:jobCode,pages:_gasPreparedPages.length,elapsedMs:Math.round(performance.now()-jobStart),mergeMs:mergeMs===null?null:Math.round(mergeMs),renderMs:renderMs===null?null:Math.round(renderMs),heapBytes:moitOcrMemory542()});
             clearInterval(timerId);
             if(generation!==gasOcrGeneration)return;if(!current()){closeModal();return;}
-            if(fileInp)fileInp.disabled=false;updateGasP3(false,performance.now()-jobStart);
+            if(fileInp)fileInp.disabled=false;if(gasLocal)gasLocal.disabled=false;updateGasP3(false,performance.now()-jobStart);
             runBtn.disabled = false;
             runBtn.innerHTML = gasJob&&gasJob.pages.some(p=>p.state==='waiting')?'إعادة الصفحات المعلقة فقط':origHtml;
           }
@@ -12321,7 +12325,7 @@ ${catalogText}`;
               <span id="dirPriceOcrSecBadge" class="shrink-0 px-2.5 py-1 rounded-lg bg-white/15 border border-amber-300/40 font-mono font-black text-xs text-amber-200" dir="ltr">0s</span>
             </div>
           </div>
-          <div id="dirPriceOcrStatus" class="hidden rounded-lg px-3 py-2 text-xs font-extrabold"></div>
+          <div id="dirPriceOcrStatus" role="status" aria-live="polite" class="hidden rounded-lg px-3 py-2 text-xs font-extrabold"></div>
           <section id="dirPriceOcrP3Monitor" dir="rtl" hidden class="rounded-xl border border-indigo-200 bg-slate-50 text-slate-800 p-3 space-y-2 text-xs" aria-label="متابعة صفحات المستند"></section>
         </div>
 
@@ -12343,7 +12347,7 @@ ${catalogText}`;
             <span class="text-[11px] font-bold text-slate-500">💡 الخانات الفارغة في الورقة لا تمسح الأسعار المدخلة مسبقاً</span>
           </div>
           <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-2">
-            <button id="dirPriceOcrSelectAll" type="button" disabled class="rounded-lg bg-teal-700 text-white px-3 py-2 font-bold disabled:opacity-40">✓ تحديد كل الأسعار القابلة للمراجعة</button>
+            <button id="dirPriceOcrSelectAll" type="button" disabled class="rounded-lg bg-teal-700 text-white px-3 py-2 font-bold disabled:opacity-40">تحديد الأسعار السليمة</button>
             <button id="dirPriceOcrClearAll" type="button" disabled class="rounded-lg border px-3 py-2 font-bold disabled:opacity-40">إلغاء التحديد</button>
             <span id="dirPriceOcrSelectedCount" class="font-bold text-slate-600"></span>
             <span class="text-slate-500">تُحدد القراءات السليمة تلقائيًا؛ راجع القيم المختلفة أو غير الواضحة.</span>
@@ -12366,11 +12370,11 @@ ${catalogText}`;
       </div>
 
       <div class="bg-slate-50 border-t border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <span class="text-[11px] font-bold text-slate-600">🛡️ راجع الصفوف الصفراء والحمراء قبل الاعتماد (اضغط على أي صورة مصغّرة لتكبيرها)</span>
+        <span class="text-[11px] font-bold text-slate-600">راجع القيم المختلفة أو غير الواضحة قبل الدمج (يمكن تكبير معاينة الصفحة).</span>
         <div class="flex items-center gap-2">
           <button id="dirPriceOcrCancelBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs">إغلاق</button>
           <button id="dirPriceOcrApplyBtn" type="button" disabled class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white font-black text-xs shadow">
-            ✅ اعتماد ودمج الأسعار المحددة في النموذج
+            دمج المحدد في النموذج
           </button>
         </div>
       </div>
@@ -12562,14 +12566,14 @@ function makeReportCore(catalog,violations,actions){
     for(const x of review){
       const line=el("div",null,"flex gap-2 items-start border rounded p-2 "+(x.conflict||x.existingConflict||x.incomplete?"bg-amber-50":"bg-white"));line.setAttribute?.("data-report-review-row",x.uid);
       const cb=el("input");cb.type="checkbox";cb.setAttribute?.("aria-label","تحديد "+x.label);cb.checked=selected.has(x.uid);cb.disabled=busy||applied||!core.selectable(x);
-      cb.addEventListener("change",()=>{if(cb.checked&&(x.existingConflict||x.manual)&&!confirm((x.manual?"تأكيد التصحيح اليدوي من المصدر. ":"")+(x.existingConflict?"استبدال القيمة الموجودة "+x.old+" بالقيمة "+x.value+"؟":"اعتماد القيمة المصححة "+x.value+"؟")))cb.checked=false;if(cb.checked)selected.add(x.uid);else selected.delete(x.uid);buttons()});
+      cb.addEventListener("change",()=>{if(cb.checked)selected.add(x.uid);else selected.delete(x.uid);buttons()});
       const box=el("div",null,"flex-1");box.append(el("div",x.label,"font-bold"),el("div",x.value===null?"غير مقروء / متعارض":String(x.value),"font-black"));
       if(x.old!==undefined&&x.old!=="")box.append(el("div","الموجود: "+x.old,"text-slate-600"));
       box.append(el("div",x.manual?(x.corrected?"تصحيح يدوي — اختره صراحة بعد مراجعة المصدر":"إدخال يدوي من الصفحة — اختره صراحة بعد مراجعة المصدر"):x.conflict?"تعارض القراءات — صحح من الأصل أو اتركه":x.incomplete?"سجل ناقص — إدخال يدوي":x.duplicate?"موجود بالفعل":x.target===null?"للمراجعة فقط":x.existingConflict?"تعارض مع الموجود — ليس ضمن التحديد الجماعي" :"قراءة واضحة","text-xs "+(x.manual||x.conflict||x.incomplete||x.existingConflict?"text-amber-800":"text-slate-600")));
       for(const r of x.reads)box.append(el("div","ص "+r.page+" • "+r.source+((x.conflict||x.manual)&&r.value!==undefined?" • "+String(r.value):""),"text-xs text-slate-500 break-words"));
       if(x.kind==="number"&&x.target&&!x.missing&&!busy&&!applied){
         const editBox=el("div",null,"flex flex-wrap items-center gap-2 mt-2"),input=el("input",null,"rounded border bg-white p-1 w-28 text-center");input.type="text";input.inputMode=x.key.startsWith("price:")||x.key.startsWith("fx:")?"decimal":"numeric";input.value=x.value===null?"":String(x.value);input.placeholder="القيمة من الأصل";input.setAttribute?.("aria-label","تصحيح "+x.label);
-        const correction=btn("تثبيت التصحيح",()=>{try{const q=parseNumStrict(input.value,{nonNegative:true,integer:!x.key.startsWith("price:")&&!x.key.startsWith("fx:")});if(!q.ok||q.value===null)throw Error("NUMBER");const value=core.correctNumber(x.key,q.value);if(!confirm("هل طابقت القيمة "+value+" مع المستند الأصلي؟"))return;corrections.set(x.uid,{value,signature:JSON.stringify(x.reads)});selected.delete(x.uid);renderReview();msg("تم تثبيت التصحيح؛ حدد البند للدمج.")}catch(_){msg("قيمة غير صالحة؛ لم يُغيّر البند.")}});
+        const correction=btn("تثبيت التصحيح",()=>{try{const q=parseNumStrict(input.value,{nonNegative:true,integer:!x.key.startsWith("price:")&&!x.key.startsWith("fx:")});if(!q.ok||q.value===null)throw Error("NUMBER");const value=core.correctNumber(x.key,q.value);corrections.set(x.uid,{value,signature:JSON.stringify(x.reads)});selected.delete(x.uid);renderReview();msg("تم تثبيت التصحيح؛ حدد البند للدمج.")}catch(_){msg("قيمة غير صالحة؛ لم يُغيّر البند.")}});
         correction.setAttribute?.("data-report-correction",x.uid);editBox.append(input,correction);
         if(x.corrected)editBox.append(btn("إلغاء التصحيح",()=>{corrections.delete(x.uid);selected.delete(x.uid);renderReview()}));
         box.append(editBox);
@@ -12589,7 +12593,7 @@ function makeReportCore(catalog,violations,actions){
       const list=el("div",null,"space-y-1"),entries=[];
       const addEntry=(key="",value="")=>{if(entries.length>=100)return;const line=el("div",null,"flex flex-wrap gap-1"),select=el("select",null,"flex-1 min-w-0 rounded border p-1"),empty=el("option","اختر البند");empty.value="";select.append(empty);for(const f of core.fields.values()){const o=el("option",f.label);o.value=f.key;select.append(o)}select.value=key;select.setAttribute?.("aria-label","البند من الصفحة");const input=el("input",null,"w-24 rounded border p-1");input.type="text";input.inputMode="decimal";input.placeholder="القيمة";input.value=String(value);input.setAttribute?.("aria-label","قيمة البند");const record={line,select,input};entries.push(record);line.append(select,input,btn("حذف",()=>{entries.splice(entries.indexOf(record),1);line.remove()}));list.append(line)};
       for(const f of p.manualResult?.fields||[])addEntry(f.key,f.value);if(!entries.length)addEntry();
-      manual.append(list,btn("إضافة بند",()=>addEntry()),btn("حفظ البنود اليدوية للمراجعة",()=>{if(!current(generation)||busy||!sessionCurrent())return;try{const seen=new Set(),fields=entries.map(({select,input})=>{const key=select.value,field=core.fields.get(key),q=parseNumStrict(input.value,{nonNegative:true,integer:field?.kind==="count"});if(!field||seen.has(key)||!q.ok||q.value===null)throw Error("FIELD");seen.add(key);return {key,value:q.value,source:"إدخال يدوي من أصل الصفحة "+p.id}});if(!fields.length)throw Error("EMPTY");const result=core.validate({kind:"data",meta:{directorate:metaDir.value,date:metaDate.value},fields,logs:[],seizures:[]});if(result.meta.directorate&&core.normDir(result.meta.directorate)!==core.normDir(scope.dir)||result.meta.date&&result.meta.date!==scope.date||p.sourceScope?.invalid||p.sourceScope?.meta.directorate&&core.normDir(p.sourceScope.meta.directorate)!==core.normDir(scope.dir)||p.sourceScope?.meta.date&&p.sourceScope.meta.date!==scope.date){msg("مديرية أو تاريخ المصدر غير مطابق؛ لم تحفظ البنود اليدوية.");return}if(!confirm("هل راجعت الصفحة الأصلية وتأكدت من المديرية والتاريخ والقيم؟ هذا إدخال جزئي وليس اكتمالًا للصفحة."))return;p.manualResult=result;partial.checked=true;selected.clear();corrections.clear();renderPages();renderReview();msg("أضيفت البنود اليدوية؛ حددها للدمج الجزئي.")}catch(_){msg("تحقق من اختيار البنود وعدم تكرارها وصحة الأرقام والتاريخ. لم تُحفظ البنود.")}}));
+      manual.append(list,btn("إضافة بند",()=>addEntry()),btn("حفظ البنود اليدوية للمراجعة",()=>{if(!current(generation)||busy||!sessionCurrent())return;try{const seen=new Set(),fields=entries.map(({select,input})=>{const key=select.value,field=core.fields.get(key),q=parseNumStrict(input.value,{nonNegative:true,integer:field?.kind==="count"});if(!field||seen.has(key)||!q.ok||q.value===null)throw Error("FIELD");seen.add(key);return {key,value:q.value,source:"إدخال يدوي من أصل الصفحة "+p.id}});if(!fields.length)throw Error("EMPTY");const result=core.validate({kind:"data",meta:{directorate:metaDir.value,date:metaDate.value},fields,logs:[],seizures:[]});if(result.meta.directorate&&core.normDir(result.meta.directorate)!==core.normDir(scope.dir)||result.meta.date&&result.meta.date!==scope.date||p.sourceScope?.invalid||p.sourceScope?.meta.directorate&&core.normDir(p.sourceScope.meta.directorate)!==core.normDir(scope.dir)||p.sourceScope?.meta.date&&p.sourceScope.meta.date!==scope.date){msg("مديرية أو تاريخ المصدر غير مطابق؛ لم تحفظ البنود اليدوية.");return}p.manualResult=result;partial.checked=true;selected.clear();corrections.clear();renderPages();renderReview();msg("أضيفت البنود اليدوية؛ حددها للدمج الجزئي.")}catch(_){msg("تحقق من اختيار البنود وعدم تكرارها وصحة الأرقام والتاريخ. لم تُحفظ البنود.")}}));
       if(p.manualResult)manual.append(btn("مسح البنود اليدوية",()=>{if(!confirm("مسح البنود اليدوية من المراجعة؟ لا يغيّر ما سبق دمجه في المسودة."))return;delete p.manualResult;selected.clear();corrections.clear();renderPages();renderReview()}));card.append(manual);
     }
     if(!busy&&!applied&&["queued","waiting","failed","excluded"].includes(p.state))card.append(btn(p.state==="excluded"?"إعادة الصفحة للتحليل":"استبعاد من التحليل / دليل فقط",()=>{if(p.state==="excluded"){p.state=p.previousState||"queued";p.code=p.previousCode||null;delete p.previousState;delete p.previousCode}else{if(!confirm("هل راجعت الصفحة وتأكدت أنها ليست مطلوبة لاستخراج البيانات؟"))return;p.previousState=p.state;p.previousCode=p.code;p.state="excluded";p.code=null}selected.clear();renderPages();renderReview()}));

@@ -66,6 +66,14 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      document.getElementById('notesTextarea').value='حقل غير سعري ثابت';
      return {items:getAllCommoditiesCatalog().map(x=>({id:x.id,name:x.name,unit:x.unit})),report:collectFullFormState()};
    },dir);
+   // Unified import shell: use real open/close handlers and check all three layouts without any provider calls.
+   for(const [open,modal,close] of [['openDirPriceOcrBtn','dirPriceOcrModal','dirPriceOcrCancelBtn'],['dirOpenGasOcrBtn','dirGasOcrModal','dirCancelGasOcrBtn'],['openDirFullReportBtn','dirFullReportModal','dirFullReportCancel']]){
+     const before=posts.length;await page.evaluate(id=>document.getElementById(id).click(),open);
+     const shell=page.locator('#'+modal);await shell.waitFor({state:'visible'});assert.equal(await shell.locator('.moit-import-steps li').count(),4);assert.equal(await shell.getAttribute('data-import-step'),'1');assert.equal(await shell.locator('[aria-current="step"]').count(),1);
+     assert.ok(await shell.evaluate(e=>e.firstElementChild.getBoundingClientRect().width<=innerWidth),'modal fits viewport');
+     if(modal==='dirGasOcrModal'){assert.equal(await shell.locator('#dirGasOcrLocal553').isChecked(),false);assert.equal(await shell.locator('#dirGasOcrFileInput').evaluate(e=>e.multiple),true);}
+     await page.screenshot({path:path.join(out,name+'-unified-'+modal+'.png')});await page.locator('#'+close).click();await shell.waitFor({state:'hidden'});assert.equal(posts.length,before,'open/close must not call GAS');
+   }
    // Real report-review controls on a narrow mobile viewport, no GAS or Gemini.
    // Only document preparation is injected; the production handlers and local parser are unmodified.
    await seed(dirs[0]);await page.waitForTimeout(900);
