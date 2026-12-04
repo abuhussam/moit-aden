@@ -33,5 +33,16 @@ const capability={status:'success',contract:'v54.7',enabled:true,documentContrac
  }
  let calls=[];const c=AI.create({uuid:()=> 'fixture-request',post:async d=>{calls.push(d.action);if(d.action==='ai_capabilities_v547')return {...capability,quotaAdmission:{contract:'unknown',code:'QUOTA_DAILY',quotaSource:'LOCAL_GLOBAL_DAILY'}};return {status:'error',code:'QUOTA_DAILY',quotaSource:'LOCAL_PROJECT_DAILY',aiRequestId:d.aiRequestId};}});
  await assert.rejects(c.run(payload,opt),e=>e.code==='QUOTA_DAILY'&&e.quotaSource==='LOCAL_PROJECT_DAILY');n++;eq(calls,['ai_capabilities_v547','gemini_vision'],'unknown advisory ignored; definitive quota refusal does not send cancellation');
+ const admin={...opt,scope:'ADMIN'};
+ for(const allowed of [false,true]){
+   let sent=0;
+   const c=AI.create({uuid:()=> 'admin-gas-fixture',post:async d=>{
+     if(d.action==='ai_capabilities_v547')return {...capability,gasRedaction:'gas-allowlist-v1',gasDirectAdmin:allowed};
+     sent++;return {status:'success',aiRequestId:d.aiRequestId,aiJobId:d.aiJobId,aiPageId:d.aiPageId,text:'{"rows":[]}'};
+   }});
+   eq(await c.gasImportMode(admin.session,admin.current,'ADMIN'),allowed?'direct':'redacted','explicit admin capability');
+   if(allowed){eq((await c.run(payload,admin)).status,'success','admin direct permitted');eq(sent,1,'one generation');}
+   else{await assert.rejects(c.run(payload,admin),e=>e.code==='OCR_BACKEND_UPDATE_REQUIRED');n++;eq(sent,0,'legacy admin must not send original');}
+ }
  console.log('v55.3.3 clean document core: '+n+' isolated assertions PASS; no real provider calls');
 })().catch(e=>{console.error(e);process.exitCode=1});
