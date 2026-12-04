@@ -99,7 +99,22 @@ class TestQueue(unittest.TestCase):
         w.process_one(self.q,model)
         with self.assertRaises(ValueError): self.q.purge_complete(S,"j1","p1","bad")
         self.q.purge_complete(S,"j1","p1",w.digest(w.canonical(self.status()["receipt"])))
-        self.assertIsNone(self.status())
+        self.assertEqual(self.status()["state"],"purged")
+        self.assertIsNone(self.status()["receipt"])
+    def test_purged_no_replay(self):
+        self.submit()
+        w.process_one(self.q,model)
+        self.q.purge_complete(S,"j1","p1",w.digest(w.canonical(self.status()["receipt"])))
+        self.q=w.Queue(self.path)
+        self.assertEqual(self.submit(),"purged")
+        self.assertFalse(w.process_one(self.q,model))
+        with self.assertRaisesRegex(ValueError,"IDENTITY_CONFLICT"):
+            self.submit(data=PNG+b"2")
+    def test_reserve_all_pending_results(self):
+        with patch.object(w,"MAX_BYTES",2*(len(PNG)+w.MAX_RESULT)-1):
+            self.submit()
+            with self.assertRaisesRegex(RuntimeError,"LOCAL_STORAGE_LIMIT"):
+                self.submit("p2")
     def test_result_budget(self):
         self.submit()
         with patch.object(w,"MAX_RESULT",10):

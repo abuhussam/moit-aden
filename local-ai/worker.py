@@ -20,6 +20,7 @@ MAX_IMAGE = 16 * 1024 * 1024
 MAX_RESULT = 4 * 1024 * 1024
 MAX_QUEUE = 100
 MAX_BYTES = 512 * 1024 * 1024
+MAX_TOMBSTONES = 10000
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -52,6 +53,10 @@ class Queue:
             state TEXT NOT NULL CHECK(state IN ('queued','running','complete','failed')),
             attempt INTEGER NOT NULL DEFAULT 0, receipt BLOB, error TEXT,
             created REAL NOT NULL, updated REAL NOT NULL,
+            PRIMARY KEY(scope,job,page))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS retired(
+            scope TEXT NOT NULL, job TEXT NOT NULL, page TEXT NOT NULL,
+            kind TEXT NOT NULL, sha TEXT NOT NULL, receipt_sha TEXT NOT NULL,
             PRIMARY KEY(scope,job,page))""")
             db.execute("CREATE INDEX IF NOT EXISTS page_queue ON pages(state,created)")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_running ON pages(state) WHERE state='running'")
@@ -87,7 +92,14 @@ class Queue:
                 if (old["kind"],old["sha"]) != (kind,sha):
                     raise ValueError("IDENTITY_CONFLICT")
                 return old["state"]
-            count, size = db.execute("SELECT count(*),coalesce(sum(length(source)+coalesce(length(receipt),0)),0) FROM pages").fetchone()
+            retired = db.execute("SELECT kind,sha FROM retired WHERE scope=? AND job=? AND page=?",
+                                 (scope,job,page)).fetchone()
+            if retired:
+                if (retired["kind"],retired["sha"]) != (kind,sha):
+                    raise ValueError("IDENTITY_CONFLICT")
+                return "purged"
+            count, size = db.execute("SELECT count(*),coalesce(sum(length(source)+coalesce(length(receipt),?)),0) FROM pages",
+                                     (MAX_RESULT,)).fetchone()
             if count >= MAX_QUEUE or size + len(data) + MAX_RESULT > MAX_BYTES:
                 raise RuntimeError("LOCAL_STORAGE_LIMIT")
             db.execute("INSERT INTO pages(scope,job,page,kind,sha,source,state,created,updated) VALUES(?,?,?,?,?,?,'queued',?,?)",
@@ -133,7 +145,9 @@ class Queue:
             row = db.execute("SELECT scope,job,page,kind,sha,state,attempt,receipt,error FROM pages WHERE scope=? AND job=? AND page=?",
                              (scope,job,page)).fetchone()
             if row is None:
-                return None
+                old = db.execute("SELECT scope,job,page,kind,sha,receipt_sha FROM retired WHERE scope=? AND job=? AND page=?",
+                                 (scope,job,page)).fetchone()
+                return dict(old, state="purged", receipt=None) if old else None
             result = dict(row)
             result["receipt"] = json.loads(result["receipt"]) if result["receipt"] else None
             return result
@@ -156,10 +170,14 @@ class Queue:
             raise ValueError("INVALID_SCOPE")
         ident(job); ident(page)
         with self.tx() as db:
-            row = db.execute("SELECT receipt FROM pages WHERE scope=? AND job=? AND page=? AND state='complete'",
+            row = db.execute("SELECT kind,sha,receipt FROM pages WHERE scope=? AND job=? AND page=? AND state='complete'",
                              (scope,job,page)).fetchone()
             if not row or digest(row["receipt"]) != receipt_hash:
                 raise ValueError("RECEIPT_MISMATCH")
+            if db.execute("SELECT count(*) FROM retired").fetchone()[0] >= MAX_TOMBSTONES:
+                raise RuntimeError("RETIRED_IDENTITY_LIMIT")
+            db.execute("INSERT INTO retired VALUES(?,?,?,?,?,?)",
+                       (scope,job,page,row["kind"],row["sha"],receipt_hash))
             db.execute("DELETE FROM pages WHERE scope=? AND job=? AND page=?", (scope,job,page))
 
 class Paddle:
