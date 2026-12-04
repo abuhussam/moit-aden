@@ -13,7 +13,14 @@
 - Bind file chooser to the authenticated scope, report revision, current prices and session **before** opening the picker; reject stale result without writing.
 - Independently resave generated XLSX with openpyxl and check hidden stable ID and metadata plus re-import in both browsers.
 - Verify local lazy writer execution only once for concurrent callers, no XLSX CDN fetch, and unchanged legacy optional export dependency behavior.
-- Executable commit `96e8e18d81ddf14b6d15d51db0d6309e6fe5f5c7`, run [47234753606](https://github.com/abuhussam/moit-aden/actions/runs/47234753606). Await actual result; earlier PASS does not certify these changes.
+- Executable commit `96e8e18d81ddf14b6d15d51db0d6309e6fe5f5c7`, run [47234753606](https://github.com/abuhussam/moit-aden/actions/runs/47234753606). Run 47234753606 failed at the independent resave fixture: reserializing through the legacy library dropped column presentation. Corrected the fixture to independently fill the original downloaded template, retaining the hidden-column assertion.
+
+## Latest executable checkpoint
+- Commit `c74bb296fd263642472fb5d6e94674299f911eac`: [run 47235058140](https://github.com/abuhussam/moit-aden/actions/runs/47235058140) completed PASS for both jobs.
+- Original template independently loaded, blank price cells and hidden ID/metadata verified, filled and saved by openpyxl, then imported in actual Chromium and Firefox. File chooser scope binding, numeric restoration, legacy parser denial, offline writer, optional-loader single execution and zero XLSX CDN requests passed. No criteria were waived.
+- Both browsers passed worker recovery and previous Excel/Word/PDF tests. [Core evidence](https://github.com/abuhussam/moit-aden/actions/runs/47235058140/artifacts/15788951993), [browser evidence](https://github.com/abuhussam/moit-aden/actions/runs/47235058140/artifacts/15788556775).
+- Latest indexed RC4 final TXT independently confirms the categorical vision guard before admission. Exact source bytes are still unavailable. A private, locally tested patch candidate exists outside GitHub: 158 synthetic assertions, 8 district scopes and ADMIN, zero real provider calls and property writes. It requires exact original source and full server/client integration tests; it is not a deployed or approved backend. No private implementation or credentials are committed here.
+- Three inherited legacy report import call sites still use the old XLSX parser (two in index, one in ops); the secure price-template path does not certify those legacy routes. Record as outstanding release security review, not a regression waiver.
 
 ## Outstanding gates
 | Gate | Status |
