@@ -97,7 +97,7 @@ async function main(){
  const payload=R.priceBatchPayload(group,prompt,cap),pages=B.manifest(payload.prompt);eq(pages.map(p=>p.pageId),['page-1','page-2'],'client/server manifest contract');
  eq(B.manifest(payload.prompt.replace('"rows":2','"rows":1')),null,'manifest row count mismatch');
  for(const change of [{scope:'other'},{fileHash:'b'.repeat(64)},{id:'page-1'},{state:'done'},{state:'active'},{executionUnknown:true},{dailyBlocked:true}]){
-   assert.throws(()=>R.priceBatchPayload([group[0],{...group[1],...change}],prompt,cap),/INVALID_BATCH_PAGES/);checks++;
+   assert.throws(()=>R.priceBatchPayload([group[0],{...group[1],...change}],prompt,cap),/INVALID_BATCH_PAGES/);n++;
  }
  const good={pageId:'page-1',state:'complete',result:result('page-1')};
  eq(B.normalize({pages:[good]},pages,'المعلا').pages[1],{pageId:'page-2',state:'incomplete',result:null},'server missing page explicit');
