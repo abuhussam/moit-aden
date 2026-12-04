@@ -54,7 +54,7 @@ async function acceptance(html){
    new Function(...Object.keys(params),source)(...Object.values(params));callback();
    const $=id=>nodes.get(id),field=k=>selectors.get(k);
    const open=async()=>{await $("openDirFullReportBtn").fire("click");$("dirFullReportFile").files=[{name:"report.pdf",size:1000}];await $("dirFullReportFile").fire("change")};
-   const start=async(consent=true,prefer=false)=>{$("dirFullReportCloud").checked=consent;$("dirFullReportPreferGemini").checked=prefer;await $("dirFullReportRun").fire("click")};
+   const start=async(consent=true,prefer=false)=>{$("dirFullReportCloud").checked=!consent;$("dirFullReportPreferGemini").checked=prefer;await $("dirFullReportRun").fire("click")};
    const select=async()=>{await $("dirFullReportSelectAll").fire("click");$("dirFullReportScopeConfirm").checked=true;await $("dirFullReportScopeConfirm").fire("change")};
    const partial=async()=>{$("dirFullReportPartial").checked=true;await $("dirFullReportPartial").fire("change")};
    return {$,field,open,start,select,partial,calls,main,auth:()=>auth,recalc:()=>recalc,changeSession:v=>{sessionValue=v}};
@@ -75,6 +75,7 @@ async function acceptance(html){
  h=harness({fixture:[page()],cloudResponses:[raw([n("viol:v1",2),n("reportedViolations",2),n("price:f1",100)])],initial:{'[data-viol-id="v2"]':"1"}});await h.open();await h.start();await h.select();await h.$("dirFullReportApply").fire("click");ok(h.field('[data-viol-id="v1"]').value==="0"&&h.field('[data-price-id="f1"]').value===""&&h.main.events===undefined,"resulting form total mismatch atomic rejection");
  h=harness({fixture:[page(),page()],cloudResponses:[raw([n("viol:v1",2)],[log])]});await h.open();let evidence=h.$("dirFullReportPages").children[1];await evidence.children.find(x=>x.tagName==="button"&&x.textContent.includes("استبعاد")).fire("click");await h.start();ok(h.calls.length===1,"excluded evidence no cloud");await h.select();await h.$("dirFullReportApply").fire("click");evidence=h.$("dirFullReportPages").children[1];const target=evidence.children.find(x=>x.tagName==="select");target.value="0";await evidence.children.find(x=>x.tagName==="button"&&x.textContent.includes("إرفاق")).fire("click");ok(h.$("logTbody").children[0]._photos.length===1,"explicit evidence attachment");ok(h.calls.length===1,"evidence no additional cloud");
  h=harness({fixture:[page()],cloudResponses:[async()=>{h.changeSession("other");return raw([n("viol:v1",2)])}]});await h.open();await h.start();ok(h.$("dirFullReportApply").disabled&&h.field('[data-viol-id="v1"]').value==="0","late response rejected");
+ h=harness({fixture:[localPage],cloudResponses:[raw([n("price:f1",38000)])]});await h.open();ok(!h.$("dirFullReportCloud").checked&&h.$("dirFullReportPreferGemini").checked,"public report default Gemini without approval checkbox");await h.$("dirFullReportRun").fire("click");ok(h.calls.length===1,"default report automatically routes public page to Gemini");
  // New real handler tests: opt-in partial merge, then resume only pending pages.
  const blocked=Object.assign(Error("policy"),{code:"AI_POLICY_UNVERIFIED"});
  h=harness({fixture:[localPage,page()],cloudResponses:[blocked,raw([n("viol:v1",2)])]});
