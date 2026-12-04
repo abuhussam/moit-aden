@@ -1445,7 +1445,35 @@ body.dark-mode #dirGasOcrBody td::before{color:#cbd5e1}
 }
 </style><script>
 function moitImportStep553(id,step){const modal=document.getElementById(id);if(!modal)return;modal.setAttribute('data-import-step',String(step));modal.querySelectorAll('.moit-import-steps li').forEach((n,i)=>{if(i===step-1)n.setAttribute('aria-current','step');else n.removeAttribute('aria-current')});}
-</script></head>
+</script><style id="v553-price-review-css">
+#dirPriceOcrModal .moit-price-review-list{min-width:0;overflow:visible;max-height:none}
+#dirPriceOcrModal .moit-price-review-table{width:100%;table-layout:fixed;direction:rtl}
+#dirPriceOcrTbody td{min-width:0;overflow-wrap:anywhere;vertical-align:top}
+#dirPriceOcrTbody [data-v54-ocr-price]{box-sizing:border-box;width:100%;max-width:100%;min-height:40px;font-size:16px;font-variant-numeric:tabular-nums}
+#dirPriceOcrTbody [data-v54-ocr-check]{width:20px;height:20px}
+#dirPriceOcrTbody input:focus-visible{outline:2px solid #0d9488;outline-offset:2px}
+#dirPriceOcrModal .moit-price-review-table th:nth-child(1){width:7%}
+#dirPriceOcrModal .moit-price-review-table th:nth-child(2){width:28%}
+#dirPriceOcrModal .moit-price-review-table th:nth-child(3){width:19%}
+#dirPriceOcrModal .moit-price-review-table th:nth-child(4){width:16%}
+#dirPriceOcrModal .moit-price-review-table th:nth-child(5){width:30%}
+#dirPriceOcrGateReason{line-height:1.7;overflow-wrap:anywhere}
+body.dark-mode #dirPriceOcrTbody tr{background:#172337!important;color:#e2e8f0}
+body.dark-mode #dirPriceOcrTbody td div,body.dark-mode #dirPriceOcrTbody td span:not([class*="rounded-full"]){color:#e2e8f0!important}
+body.dark-mode #dirPriceOcrTbody [data-v54-ocr-price]{background:#0f172a!important;color:#f8fafc!important}
+body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
+@media(max-width:820px){
+#dirPriceOcrModal .moit-price-review-list{border:0}
+#dirPriceOcrModal .moit-price-review-table,#dirPriceOcrTbody{display:block;width:100%}
+#dirPriceOcrModal .moit-price-review-table thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#dirPriceOcrTbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px;padding:10px;border:1px solid #cbd5e1;border-radius:12px}
+#dirPriceOcrTbody td{display:block;padding:4px;text-align:right;min-width:0}
+#dirPriceOcrTbody td:nth-child(1),#dirPriceOcrTbody td:nth-child(2),#dirPriceOcrTbody td:nth-child(5){grid-column:1/-1}
+#dirPriceOcrTbody td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:700;color:inherit;margin-bottom:4px}
+}
+@media(prefers-reduced-motion:reduce){#dirPriceOcrModal *,#dirGasOcrModal *{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+</style>
+</head>
 <body class="min-h-screen pb-12">
 
 
@@ -10468,7 +10496,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         let units=pending.map(p=>({pages:[p]}));
         if(batch&&geminiOnly&&job.mode==='prices'&&!autoIds&&typeof MoitAi547!=='undefined'){
           const turbo=MoitAi547.MoitDocumentTurboRouter,cap=turbo.capability(batch.cap);
-          if(cap&&pending.length>1){
+          if(cap&&pending.length>1&&pending.length<=30){
             const meta=pending.map(p=>{
               const text=(p.page.textRows||[]).map(row=>row.map(c=>'[x='+Math.round(c.x)+'] '+c.s).join(' | ')).join('\n');
               const rows=p.page.textRows?.length||0,encoded=JSON.stringify({pageId:p.id,text,rows});
@@ -10489,7 +10517,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         }
         async function work(p){const permit=geminiOnly&&job.mode==='gas'?cloud(p):privateText(p.page)?'PRIVACY_REQUIRED':cloud(p);if(permit!==true){p.state='waiting';p.code=typeof permit==='string'?permit:'PRIVACY_REQUIRED';notify();return;}
           p.state='active';p.cloudCacheHit=false;p.attempts++;p.route=geminiOnly&&job.mode==='gas'?'vision':route(p.page,job.mode);notify();try{const raw=await send(p);if(!current())return;p.result=validate(raw,job.mode,catalog,job.mode==='prices');p.state='done';p.route=p.cloudCacheHit?'cloudCache':geminiOnly&&job.mode==='gas'?'vision':route(p.page,job.mode);p.force=false;}catch(e){if(!current())return;fail(p,e);}notify();}
-        function fail(p,e){const c=e.code||e.message;p.code=typeof c==='string'&&/^[A-Z_]{3,60}$/.test(c)?c:'NETWORK_OR_RESPONSE_ERROR';p.state=retryable(p.code)?'waiting':'failed';p.approvalRequest=p.code==='OCR_APPROVAL_REQUIRED'?e.reviewRequest||null:null;p.autoRetryMs=['OCR_APPROVAL_REQUIRED','INVALID_DOCUMENT_SCHEMA'].includes(p.code)?null:MoitAdaptive55.errorDelay(e);if(/^(INVALID_DOCUMENT_SCHEMA|INVALID_OCR|INVALID_GAS|MALFORMED_JSON|INCOMPLETE_RESPONSE|EMPTY_RESPONSE)/.test(p.code))p.force=true;if(quota(p.code)||['OCR_BACKEND_UPDATE_REQUIRED','OCR_PUBLIC_POLICY_DISABLED','OCR_ROUTE_MISMATCH','OCR_REDACTION_REQUIRED','OCR_APPROVAL_REQUIRED','OCR_PRIVACY_REQUIRED','NO_HEALTHY_KEY','NO_API_KEY','AUTH_ERROR','PERMISSION_DENIED','MODEL_NOT_FOUND','GEMINI_HTTP_ERROR','AI_RESULT_UNKNOWN','AI_TIMEOUT_UNKNOWN','AI_RESPONSE_UNKNOWN','OCR_TIMEOUT','NETWORK_OR_RESPONSE_ERROR','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AI_CAPABILITY_UNKNOWN','AUTH_REQUIRED','FORBIDDEN'].includes(p.code)){if(!paused||pauseDelay!==null&&p.autoRetryMs===null){pauseCode=p.code;pauseDelay=p.autoRetryMs;}else if(pauseDelay!==null&&p.autoRetryMs!==null)pauseDelay=Math.max(pauseDelay,p.autoRetryMs);paused=true;job.adaptiveSerial=true;job.workerLimit=1;}}
+        function fail(p,e){const c=e.executionUnknown===true?'AI_RESULT_UNKNOWN':e.code||e.message;p.code=typeof c==='string'&&/^[A-Z_]{3,60}$/.test(c)?c:'NETWORK_OR_RESPONSE_ERROR';p.state=retryable(p.code)?'waiting':'failed';p.approvalRequest=p.code==='OCR_APPROVAL_REQUIRED'?e.reviewRequest||null:null;p.autoRetryMs=['OCR_APPROVAL_REQUIRED','INVALID_DOCUMENT_SCHEMA'].includes(p.code)?null:MoitAdaptive55.errorDelay(e);if(/^(INVALID_DOCUMENT_SCHEMA|INVALID_OCR|INVALID_GAS|MALFORMED_JSON|INCOMPLETE_RESPONSE|EMPTY_RESPONSE)/.test(p.code))p.force=true;if(quota(p.code)||['OCR_BACKEND_UPDATE_REQUIRED','OCR_PUBLIC_POLICY_DISABLED','OCR_ROUTE_MISMATCH','OCR_REDACTION_REQUIRED','OCR_APPROVAL_REQUIRED','OCR_PRIVACY_REQUIRED','NO_HEALTHY_KEY','NO_API_KEY','AUTH_ERROR','PERMISSION_DENIED','MODEL_NOT_FOUND','GEMINI_HTTP_ERROR','AI_RESULT_UNKNOWN','AI_TIMEOUT_UNKNOWN','AI_RESPONSE_UNKNOWN','OCR_TIMEOUT','NETWORK_OR_RESPONSE_ERROR','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AI_CAPABILITY_UNKNOWN','AUTH_REQUIRED','FORBIDDEN'].includes(p.code)){if(!paused||pauseDelay!==null&&p.autoRetryMs===null){pauseCode=p.code;pauseDelay=p.autoRetryMs;}else if(pauseDelay!==null&&p.autoRetryMs!==null)pauseDelay=Math.max(pauseDelay,p.autoRetryMs);paused=true;job.adaptiveSerial=true;job.workerLimit=1;}}
         async function workUnit(unit){
           if(!unit.payload||unit.pages.length===1){await work(unit.pages[0]);return;}
           if(unit.pages.some(p=>privateText(p.page)||cloud(p)!==true)){for(const p of unit.pages){if(!current()||paused)break;await work(p);}return;}
@@ -10570,10 +10598,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(measured.strict.length)diagnostics.append(el('p',`قياسات المسار المركزي (${measured.strict.length}): تحقق العقد ${fmt(measured.capabilityMs)} ms • رحلة طلبات الخادم ${fmt(measured.roundTripMs)} ms • انتظار محلي ${fmt(measured.waitMs)} ms — مجموع القياسات وليس زمن المستند الكلي`));
         if(measured.strict.length)diagnostics.append(el('p',`زمن Gemini الفعلي: ${fmt(measured.geminiMs)} ms • انتظار أقفال الخادم: ${fmt(measured.lockMs)} ms • زمن تنفيذ الخادم: ${fmt(measured.serverWallMs)} ms — إجمالي الرحلات المقاسة وليس زمن المستند الكلي`));
         const gen=measured.generationCalls;
+        const tokenTotal=k=>metrics.length&&metrics.every(m=>m.ocrCacheHit!==true&&Number.isSafeInteger(m.usageMetadata?.[k]))?metrics.reduce((n,m)=>n+m.usageMetadata[k],0):null;
+        diagnostics.append(el('p',`رموز الإدخال: ${fmt(tokenTotal('promptTokenCount'))} • رموز المخرجات: ${fmt(tokenTotal('candidatesTokenCount'))} • رموز التفكير: ${fmt(tokenTotal('thoughtsTokenCount'))}`));
         diagnostics.append(el('p',`النموذج المستجيب: ${modelNames.join('، ')||'لم يُرصد'} • استدعاءات توليد مرصودة: ${fmt(gen)} • زمن الشبكة الصافي: غير مقاس`));
         const rows=el('div',null,'grid gap-2 sm:grid-cols-2');for(const [i,p] of list.entries()){
           const card=el('div',null,'rounded-lg border border-slate-300 bg-white text-slate-800 p-2 break-words');const title=el('strong',`صفحة ${i+1} — ${states[p.state]||'غير محددة'}`);card.append(title,el('div',p.page.name||'صفحة '+(i+1),'text-xs break-all'),el('div',`${routes[p.route]||'لم يُحدد المسار بعد'}${p.code?' • '+(MoitAdaptive55.reason(p.code)||reasons[p.code]||p.code):''}`,'text-xs'));
           const b=el('button','معاينة','border rounded px-2 py-1 text-xs');b.type='button';b.addEventListener('click',()=>preview?.(i));card.append(b);
+          if(p.state==='done'&&p.result){const count=Array.isArray(p.result.items)?p.result.items.length:Array.isArray(p.result.rows)?p.result.rows.length:null;if(count!==null)card.append(el('div',`القراءات المستخرجة: ${count} — محفوظة في المهمة`,'text-xs font-bold'));}
           if(job&&!busy&&p.approvalRequest){const reviewBtn=el('button','تنزيل طلب المراجعة المحلي','border rounded px-2 py-1 text-xs');reviewBtn.type='button';reviewBtn.addEventListener('click',()=>MoitAi547.downloadReview(p.approvalRequest));card.append(reviewBtn);}
           if(job&&!busy&&(p.state==='done'||OcrP2.retryable(p.code))){const rb=el('button','إعادة هذه الصفحة','border rounded px-2 py-1 text-xs');rb.type='button';rb.addEventListener('click',()=>retry?.(p.id));card.append(rb);}rows.append(card);
         }root.append(rows);if(busy&&stop){const b=el('button','إلغاء المهمة وإغلاق النافذة','rounded-lg border border-rose-500 px-3 py-2 text-rose-700 font-bold');b.type='button';b.addEventListener('click',stop);root.append(b);root.append(el('p','الإلغاء يمنع اعتماد الرد المتأخر؛ لا يوقف بالضرورة طلبًا بدأ على الخادم. النتائج في هذه النافذة ستُمسح.'));}
@@ -10697,6 +10728,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if(a)a.disabled=!priceP2CanApply||!eligible.some(r=>!r.checked);
       if(b)b.disabled=!n;
       if(c)c.textContent='المحدد '+n+' من '+_priceOcrRows.length+' • قابل للتحديد الجماعي '+eligible.length;
+      const reason=document.getElementById('dirPriceOcrGateReason');if(reason)reason.textContent=!priceP2CanApply?'الدمج غير متاح حتى تكتمل الصفحات ويتحقق النظام من نطاق التقرير.':!n&&!['ocrFxUsdSell','ocrFxUsdBuy','ocrFxSarSell','ocrFxSarBuy'].some(id=>OcrP2.num(document.getElementById(id)?.value,false,false)!==null)?'حدد قراءة صحيحة أو أدخل قيمة مقروءة للدمج.':'النتائج جاهزة للمراجعة؛ لن يتغير النموذج إلا عند الدمج.';
     }
     function bulkPriceOcrSelection(on){
       if(on&&!priceP2CanApply)return;
@@ -10738,18 +10770,18 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         return `
           <tr class="${rowCls}" data-ocr-item-id="${moitEsc(r.id)}">
             <td class="p-2 text-center">
-              <input type="checkbox" class="ocr-row-chk w-4 h-4 accent-emerald-600" ${r.checked ? 'checked' : ''} data-v54-ocr-check />
+              <input type="checkbox" aria-label="تحديد ${moitEsc(r.name)}" class="ocr-row-chk w-4 h-4 accent-emerald-600" ${r.checked ? 'checked' : ''} data-v54-ocr-check />
             </td>
             <td class="p-2">
               <div class="font-black text-[#0f2942]">${moitEsc(r.name)} <span class="text-slate-500 font-bold">(${moitEsc(r.unit || 'كجم')})</span></div>
               <div class="text-[10px] font-bold text-slate-400">${moitEsc(r.cat)}</div>
             </td>
-            <td class="p-2 text-center">
-              <input type="text" inputmode="numeric" dir="ltr" value="${r.price > 0 ? r.price : ''}" placeholder="${r.level === 'unclear' ? 'أدخل السعر يدوياً' : '0'}"
+            <td class="p-2 text-center" data-label="السعر المستخرج">
+              <input aria-label="السعر المستخرج ${moitEsc(r.name)}" type="text" inputmode="decimal" dir="ltr" value="${r.price > 0 ? r.price : ''}" placeholder="${r.level === 'unclear' ? 'أدخل السعر يدوياً' : '0'}"
                 data-v54-ocr-price
                 class="w-28 text-center font-black rounded-lg border ${r.level === 'unclear' ? 'border-rose-400 bg-white' : (r.level === 'review' ? 'border-amber-400 bg-white' : 'border-slate-300 bg-white')} px-2 py-1 text-xs" />
             </td>
-            <td class="p-2 text-center font-bold text-slate-500" dir="ltr">${r.baseline > 0 ? fmtNum(r.baseline) : '—'}</td>
+            <td class="p-2 text-center font-bold text-slate-500" data-label="السعر السابق" dir="ltr">${r.baseline > 0 ? fmtNum(r.baseline) : '—'}</td>
             <td class="p-2">${badgeHtml}${reasonTxt}<div class="text-[10px]">${moitEsc(provenance)}</div></td>
           </tr>`;
       }).join('');
@@ -12434,10 +12466,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             <button id="dirPriceOcrSelectAll" type="button" disabled class="rounded-lg bg-teal-700 text-white px-3 py-2 font-bold disabled:opacity-40">تحديد الأسعار السليمة</button>
             <button id="dirPriceOcrClearAll" type="button" disabled class="rounded-lg border px-3 py-2 font-bold disabled:opacity-40">إلغاء التحديد</button>
             <span id="dirPriceOcrSelectedCount" class="font-bold text-slate-600"></span>
+            <span id="dirPriceOcrGateReason" role="status" class="w-full text-xs font-bold text-slate-600"></span>
             <span class="text-slate-500">تُحدد القراءات السليمة تلقائيًا؛ راجع القيم المختلفة أو غير الواضحة.</span>
           </div>
-          <div class="overflow-x-auto rounded-xl border border-slate-200 max-h-72">
-            <table class="w-full text-xs text-right">
+          <div class="moit-price-review-list rounded-xl border border-slate-200">
+            <table class="moit-price-review-table text-xs text-right" aria-label="نتائج أسعار السلع">
               <thead class="bg-[#0f2942] text-white sticky top-0 z-10">
                 <tr>
                   <th class="p-2 text-center w-8">✓</th>
