@@ -46,4 +46,30 @@ eq(R.thinking({...cap,thinking:{kind:'thinkingBudget',values:{hard:256},min:128,
 eq(R.thinking({...cap,thinking:{kind:'thinkingBudget',values:{simple:0},min:128,max:512}},'simple'),null,'unsupported zero');
 ok(html.includes("directGasDigital=directGemini&&mode==='gas'&&detectedRoute==='text'"),'digital gas no redundant render');
 ok(html.includes('directGasDigital?2000:extractedText.length>1000?1800:1600'),'same prior vision dimensions');
+
+const {patch}=require('../tools/patch-v55.3-diagnostics.cjs');
+const fixture=`
+function preflightV556DirectGasReadOnly(){return {}}
+var config={gasDirect:'gas-public-v1',release:'v55.2.6-direct-gemini-import'};
+function ai542Error_(code,extra){return Object.assign({status:'error',code},extra||{})}
+function v555RejectKind_(){return 'INVALID_ARGUMENT'}
+function providerResult(reason,code,candidate,body,documentClass) {
+ var result,txt='{}',model='gemini-fixture';
+ do {
+            result = reason ? ai542Error_(reason, code === 400 ? {providerHttpStatus:400, providerReject:v555RejectKind_(body), retrySafe:false} : null) : { status: 'success', text: txt, model: model, finishReason: 'STOP' };
+            break;
+ }while(false);
+ return result;
+}`;
+const patched=patch(fixture),provider=new Function(patched+';return providerResult')();
+for(const [finish,reason,want] of [['MAX_TOKENS','INCOMPLETE_RESPONSE','MAX_TOKENS'],['SAFETY','INCOMPLETE_RESPONSE','SAFETY_BLOCK'],[null,'CONTENT_BLOCKED','SAFETY_BLOCK'],['OTHER','INCOMPLETE_RESPONSE','INCOMPLETE_RESPONSE'],['STOP','INVALID_DOCUMENT_SCHEMA','INVALID_DOCUMENT_SCHEMA']]){
+ const v=provider(reason,200,finish?{finishReason:finish}:null,{usageMetadata:{promptTokenCount:200,candidatesTokenCount:0,thoughtsTokenCount:-1,secret:'drop'}},'PUBLIC_PRICES');
+ eq(v.code,want,'definitive provider outcome');
+ eq(v.usageMetadata,{promptTokenCount:200,candidatesTokenCount:0,thoughtsTokenCount:null,totalTokenCount:null,cachedContentTokenCount:null},'safe metadata only');
+ if(want==='MAX_TOKENS'||want==='SAFETY_BLOCK')eq(v.retrySafe,false,'no uncontrolled retry');
+}
+eq(provider('AI_RESULT_UNKNOWN',503,null,null,'PUBLIC_PRICES').code,'AI_RESULT_UNKNOWN','ambiguous stays unknown');
+assert.throws(()=>patch(patched),/ALREADY_PATCHED/);checks++;
+assert.throws(()=>patch('old source'),/INPUT_MUST_BE/);checks++;
+
 console.log('v55.3 phase 2: '+checks+' checks passed; mock plans only, no live provider calls');
