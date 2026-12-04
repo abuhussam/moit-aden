@@ -11641,7 +11641,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               if (v) existingInTable.add(v);
             });
             _gasExtractedRows = Array.from(allRowsMap.values()).map(r => {
-              const identity=MoitAi547.gasDirectIdentity556(r,getGasAgentsForDirectorate(curDir),normArGasName);const nk=normArGasName(identity.agent);return {...r,...identity,sourceRow:r.row,isUpdate:!!nk&&existingInTable.has(nk)};
+              const identity=MoitAi547.gasDirectIdentity556(r);const nk=normArGasName(identity.agent);return {...r,...identity,sourceRow:r.row,isUpdate:!!nk&&existingInTable.has(nk)};
             });
 
             if (!_gasExtractedRows.length) {
@@ -11678,7 +11678,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             const dl=document.createElement('datalist');dl.id='gasAgentLink554';document.getElementById(dl.id)?.remove();for(const a of getGasAgentsForDirectorate(curDir)){const opt=document.createElement('option');opt.value=a.name;dl.append(opt)}matchSummary?.append(dl);
             const selectEditedGasRow=(r,el)=>{r.selected=gasOcrReviewEligible556(r,complete);const cb=el.closest('tr')?.querySelector('[data-p2-gas-select]');if(cb)cb.checked=r.selected;};
             const updateGasReview=()=>{const selected=_gasExtractedRows.filter(r=>r.selected),missing=selected.some(r=>!r.agent.trim()||r.qty===null||r.status==='غير محدد'),totalMismatch=parsed.declaredTotal!==null&&(_gasExtractedRows.some(r=>r.qty===null)||_gasExtractedRows.reduce((a,r)=>a+(r.qty??0),0)!==parsed.declaredTotal);if(commitBtn)commitBtn.disabled=!complete||!selected.length||missing||totalMismatch||!_gasDetectedStation||!current();if(totalPill)totalPill.textContent=selected.reduce((a,r)=>a+(r.qty??0),0).toLocaleString('en-US')+' أسطوانة'+(totalMismatch?' — الإجمالي لا يطابق الكشف':missing||!complete||selected.length!==_gasExtractedRows.length?' (مجموع المحدد فقط)':'');};
-            tbody?.querySelectorAll('[data-p2-gas-agent]').forEach(el=>{el.addEventListener('input',()=>{el.closest('td').querySelector('[data-p2-gas-name-display]').textContent=el.value;});el.addEventListener('change',()=>{const r=_gasExtractedRows[Number(el.dataset.p2GasAgent)],name=el.value.trim(),matches=getGasAgentsForDirectorate(curDir).filter(a=>normArGasName(a.name)===normArGasName(name));const sameName=normArGasName(r.agent)===normArGasName(name);r.agent=matches.length===1?matches[0].name:name;r.isUpdate=!!r.agent&&existingInTable.has(normArGasName(r.agent));r.possibleDuplicate=!!r.agent&&_gasExtractedRows.some(x=>x!==r&&normArGasName(x.agent)===normArGasName(r.agent));if(!sameName){r.loc=matches.length===1?matches[0].addr||'':'';r.phone=matches.length===1?matches[0].phone||'':'';}r.selected=gasOcrReviewEligible556(r,complete);const tr=el.closest('tr');tr.querySelector('[data-p2-gas-select]').checked=r.selected;tr.querySelector('[data-p2-gas-edit-location]').value=r.loc||'';tr.querySelector('[data-p2-gas-edit-phone]').value=r.phone||'';el.value=r.agent;tr.querySelector('[data-p2-gas-name-display]').textContent=r.agent;updateGasReview();});});
+            tbody?.querySelectorAll('[data-p2-gas-agent]').forEach(el=>{el.addEventListener('input',()=>{el.closest('td').querySelector('[data-p2-gas-name-display]').textContent=el.value;});el.addEventListener('change',()=>{const r=_gasExtractedRows[Number(el.dataset.p2GasAgent)],name=el.value.trim();r.agent=name;r.isUpdate=!!r.agent&&existingInTable.has(normArGasName(r.agent));r.possibleDuplicate=!!r.agent&&_gasExtractedRows.some(x=>x!==r&&normArGasName(x.agent)===normArGasName(r.agent));r.selected=gasOcrReviewEligible556(r,complete);const tr=el.closest('tr');tr.querySelector('[data-p2-gas-select]').checked=r.selected;tr.querySelector('[data-p2-gas-edit-location]').value=r.loc||'';tr.querySelector('[data-p2-gas-edit-phone]').value=r.phone||'';el.value=r.agent;tr.querySelector('[data-p2-gas-name-display]').textContent=r.agent;updateGasReview();});});
             for(const [field,attr] of [['loc','location'],['phone','phone'],['notes','notes']])tbody?.querySelectorAll('[data-p2-gas-edit-'+attr+']').forEach(el=>el.addEventListener('input',()=>{const r=_gasExtractedRows[Number(el.getAttribute('data-p2-gas-edit-'+attr))];if(r){r[field]=el.value.trim();updateGasReview();}}));
             tbody?.querySelectorAll('[data-p2-gas-select]').forEach(el=>el.addEventListener('change',()=>{_gasExtractedRows[Number(el.dataset.p2GasSelect)].selected=el.checked;updateGasReview();}));
             tbody?.querySelectorAll('[data-p2-gas-qty]').forEach(el=>el.addEventListener('input',()=>{const r=_gasExtractedRows[Number(el.dataset.p2GasQty)];r.qty=OcrP2.num(el.value,true);selectEditedGasRow(r,el);updateGasReview();}));
@@ -11741,14 +11741,14 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               const stEl = targetTr.querySelector('.gas-status');
               const ntEl = targetTr.querySelector('.gas-notes');
               if (agEl) agEl.value = item.agent;
-              if (locEl && item.loc) locEl.value = item.loc;
-              if (phEl && item.phone) phEl.value = item.phone;
+              if (locEl) locEl.value = item.loc ?? '';
+              if (phEl) phEl.value = item.phone ?? '';
               if (qtyEl) qtyEl.value = item.qty===null?'':item.qty;
               if (stEl && item.status) {
                 const matchOpt = Array.from(stEl.options || []).find(o => o.value===item.status);
                 if (matchOpt) stEl.value = matchOpt.value;
               }
-              if (ntEl && item.notes) ntEl.value = item.notes;
+              if (ntEl) ntEl.value = item.notes ?? '';
             }
           });
 

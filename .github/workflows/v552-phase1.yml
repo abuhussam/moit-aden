@@ -1,7 +1,7 @@
 name: v55.2 isolated Smart Excel phase 1
 on:
   push:
-    branches: [feature/v55.2-gemini-first-intelligence, fix/v55.2.1-report-review, fix/v55.2.2-public-workflows, fix/v55.2.3-unified-smart-import, fix/v55.2.4-document-routes, fix/v55.2.5-simple-document-import, fix/v55.2.6-direct-gemini-import, fix/v55.2.7-gas-review-turbo-diagnostics, feature/v55.3-gemini-document-turbocore, fix/v55.3.1-gas-recovery, fix/v55.3.3-clean-document-core]
+    branches: [feature/v55.2-gemini-first-intelligence, fix/v55.2.1-report-review, fix/v55.2.2-public-workflows, fix/v55.2.3-unified-smart-import, fix/v55.2.4-document-routes, fix/v55.2.5-simple-document-import, fix/v55.2.6-direct-gemini-import, fix/v55.2.7-gas-review-turbo-diagnostics, feature/v55.3-gemini-document-turbocore, fix/v55.3.1-gas-recovery, fix/v55.3.3-clean-document-core, feature/v56-architecture-first-multi-engine-document-intelligence]
     paths-ignore:
       - 'docs/**'
 permissions:

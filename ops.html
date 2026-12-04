@@ -7866,7 +7866,7 @@ ${txt}`;
           const f = el.getAttribute('data-ocr-f');
           if (_gasOcrExtractedRows[idx]) {
             const parsed=f==='qty'?toNumStrict(el.value,{nonNegative:true,integer:true}):null;_gasOcrExtractedRows[idx][f] = f === 'qty' ? (parsed.ok?parsed.value:null) : el.value;
-            if(f==='agent'){const r=_gasOcrExtractedRows[idx],m=registry.filter(a=>normalizeFirmKey(a.name)===normalizeFirmKey(r.agent));if(m.length===1){r.agent=m[0].name;r.loc=r.loc||m[0].addr||'';r.phone=r.phone||m[0].phone||'';for(const k of ['loc','phone']){const inp=tbody.querySelector('[data-ocr-f="'+k+'"][data-ocr-i="'+idx+'"]');if(inp)inp.value=r[k]}}}
+            // Selecting or editing a name must not overwrite the address or phone in the reviewed row.
             const t2 = MoitClosure.gasOcrTotal(_gasOcrExtractedRows);
             if (totBadge) totBadge.textContent = `${fmtNum(t2)} أسطوانة (${_gasOcrExtractedRows.length} صف)`;
           }
@@ -8065,18 +8065,18 @@ ${txt}`;
           const stInp = document.getElementById('gasOcrStationInput');
           if (stInp) stInp.value = parsed.station || '';
 
-          // Cross-match with Official 91-agent DB to auto-fill missing phone/address
+          // Legacy redacted route retains its existing identity linkage; direct route preserves the source.
           const knownAgents = getAllOpsGasAgentsFlat().filter(a => a.dir === (dirSel?.value || dir));
           _gasOcrExtractedRows = (Array.isArray(parsed.rows) ? parsed.rows : []).map(r => {
             const page=pages.find(p=>p.id===r.sourcePage);
             const direct=page?.directGas5533===true;
-            const linked=direct?MoitAi547.gasDirectIdentity556(r,knownAgents,normalizeFirmKey):MoitAi547.gasIdentity554(r,page,knownAgents);
+            const linked=direct?MoitAi547.gasDirectIdentity556(r):MoitAi547.gasIdentity554(r,page,knownAgents);
             const nm=linked?.agent||'';const match=nm?knownAgents.find(k=>normalizeFirmKey(k.name)===normalizeFirmKey(nm)):null;
             const q=toNumStrict(r.qty,{nonNegative:true,integer:true});const qty=q.ok?q.value:null;
             let status = String(r.status || 'غير محدد').trim();
             if (qty === 0 && (String(r.notes || '').includes('موقف') || status === 'موقف')) status = 'موقف';
             return {
-              agent: match ? match.name : nm,
+              agent: direct ? nm : (match ? match.name : nm),
               loc: direct?linked.loc:String(r.loc || '').trim() || (match ? match.addr : ''),
               phone: direct?linked.phone:String(r.phone || '').replace(/[٠-٩]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/[^0-9]/g, '') || (match ? match.phone : ''),
               qty,

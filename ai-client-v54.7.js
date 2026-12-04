@@ -322,9 +322,15 @@ async function prepareGasView554(page,source,current=()=>true){
  });
 }
 
-function gasDirectIdentity556(row,registry,norm){const name=String(row?.agent||'').trim(),key=norm(name);if(!key||/^ROW-\d+$/i.test(name)||/^(UNREADABLE_AGENT|غير مقروء|غير واضح|غير محدد)$/i.test(name))return {agent:'',loc:'',phone:''};const hits=(registry||[]).filter(a=>a&&norm(a.name)===key);const m=hits.length===1?hits[0]:null;return {agent:m?.name||name,loc:String(row.loc||m?.addr||m?.loc||'').trim(),phone:publicGasPhone5531(row?.phone)||String(m?.phone||'')};}
-// Retain a syntactically valid source phone for review; never infer missing digits.
-function publicGasPhone5531(v){if(typeof v!=='string')return '';const raw=v.trim().normalize('NFKC').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));const n=raw.replace(/[\s()-]/g,'');return /^(?:\+967|00967|967)?7[01378]\d{7}$/.test(n)?n:'';}
+// v56: direct public gas review is a transcription, not a registry lookup.
+// Preserve source fields independently, even when the name cannot be read.
+// Registry names remain available in the existing review datalist.
+function gasDirectIdentity556(row){
+  const field=v=>typeof v==='string'?v.trim():'';
+  const name=field(row?.agent);
+  const agent=/^ROW-\d+$/i.test(name)||/^(UNREADABLE_AGENT|غير مقروء|غير واضح|غير محدد)$/i.test(name)?'':name;
+  return {agent,loc:field(row?.loc),phone:field(row?.phone)};
+}
 
 // v55.3 experimental document batching contract. No transport, no quota bypass.
 // The server must explicitly advertise this exact contract, limits and free policy.
