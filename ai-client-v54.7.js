@@ -296,5 +296,74 @@ async function prepareGasView554(page,source,current=()=>true){
 }
 
 function gasDirectIdentity556(row,registry,norm){const name=String(row?.agent||'').trim(),key=norm(name);if(!key||/^ROW-\d+$/i.test(name)||/^(UNREADABLE_AGENT|غير مقروء|غير واضح|غير محدد)$/i.test(name))return {agent:'',loc:'',phone:''};const hits=(registry||[]).filter(a=>a&&norm(a.name)===key);const m=hits.length===1?hits[0]:null;return {agent:m?.name||name,loc:String(row.loc||m?.addr||m?.loc||'').trim(),phone:String(m?.phone||'')};}
-root.MoitAi547=Object.freeze({gasDirectIdentity556,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
+
+// v55.3 experimental document batching contract. No transport, no quota bypass.
+// The server must explicitly advertise this exact contract, limits and free policy.
+const MoitDocumentTurboRouter=(()=>{
+ const VERSION='moit-v553-batch-1',int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+ function capability(c){
+   if(!c||c.contract!==VERSION||c.enabled!==true||c.freeOnly!==true||c.quotaVerified!==true||c.structuredOutput!==true||typeof c.model!=='string'||!/^gemini-[a-z0-9.-]+$/i.test(c.model)||!int(c.maxPages,1,4)||!int(c.maxWireBytes,1024,18*1024*1024)||!int(c.maxOutputTokens,512,65536)||!int(c.maxInputTokens,512,2000000))return null;
+   return c;
+ }
+ function route(p,c){
+   if(!p||p.publicSource!==true||p.private===true||privateText(p.text||''))return 'blocked';
+   const text=p.fromPdf===true&&p.hasRaster===false&&p.rotated===false&&p.coordinateRowsVerified===true&&typeof p.text==='string'&&p.text.length>0;
+   if(text)return 'text';
+   return 'vision';
+ }
+ function budget(pages,c,promptTokens){
+   if(!c||!int(promptTokens,1,c.maxInputTokens)||!pages.length||pages.some(p=>!int(p.rows,0,500)||!int(p.inputTokens,1,c.maxInputTokens)))return null;
+   const rows=pages.reduce((a,p)=>a+p.rows,0),input=promptTokens+pages.reduce((a,p)=>a+p.inputTokens,0);
+   // Conservative estimates only, not measured provider usage. Never cap a too-large batch silently.
+   const output=Math.max(512,Math.ceil(256+pages.length*192+rows*100));
+   return input<=c.maxInputTokens&&output<=c.maxOutputTokens?{inputEstimate:input,outputEstimate:output}:null;
+ }
+ function plan(pages,caps,{promptTokens,promptWireBytes,forceSingle=false}={}){
+   if(!Array.isArray(pages)||pages.length>30||pages.some(p=>!p||typeof p.id!=='string'||!p.id||p.id.length>100)||new Set(pages.map(p=>p.id)).size!==pages.length)throw error('INVALID_BATCH_PAGES');
+   const c=capability(caps),pending=pages.filter(p=>p.state!=='done'),out=[],blocked=[];
+   let group=[];
+   const flush=()=>{if(group.length){out.push({ids:group.map(p=>p.id),route:route(group[0],c),budget:budget(group,c,promptTokens),experimental:true});group=[];}};
+   for(const p of pending){
+     const rt=route(p,c);
+     if(rt==='blocked'||p.executionUnknown===true||p.state==='active'||p.dailyBlocked===true){flush();blocked.push(p.id);continue;}
+     const eligible=c&&!forceSingle&&rt==='text'&&c.textBatch===true&&p.mode==='prices'&&typeof p.scope==='string'&&p.scope.length>0&&typeof p.fileHash==='string'&&/^[a-f0-9]{64}$/i.test(p.fileHash)&&int(p.wireBytes,1,c.maxWireBytes)&&int(promptWireBytes,1,c.maxWireBytes);
+     const fits=g=>g.length<=c.maxPages&&g.every(x=>route(x,c)===rt&&x.scope===p.scope&&x.fileHash===p.fileHash&&x.mode===p.mode)&&promptWireBytes+g.reduce((a,x)=>a+x.wireBytes,0)<=c.maxWireBytes&&budget(g,c,promptTokens)!==null;
+     if(!eligible||!fits([p])){flush();out.push({ids:[p.id],route:rt,budget:null,experimental:false});continue;}
+     if(group.length&&!fits([...group,p]))flush();
+     group.push(p);
+   }
+   flush();return {groups:out,blocked,contract:c?VERSION:null};
+ }
+ function decode(raw,ids,validate){
+   if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||typeof validate!=='function'||!raw||!Array.isArray(raw.pages)||raw.pages.length>ids.length)throw error('INVALID_BATCH_SCHEMA');
+   const allowed=new Set(ids),seen=new Set(),complete=new Map(),failed=new Map();
+   for(const p of raw.pages){
+     if(!p||!allowed.has(p.pageId)||seen.has(p.pageId))throw error('BATCH_PAGE_MISMATCH');
+     seen.add(p.pageId);
+     if(p.state!=='complete'){failed.set(p.pageId,'INCOMPLETE_PAGE');continue;}
+     try{complete.set(p.pageId,validate(p.result,p.pageId));}catch(_){failed.set(p.pageId,'INVALID_DOCUMENT_SCHEMA');}
+   }
+   for(const id of ids)if(!seen.has(id))failed.set(id,'MISSING_PAGE');
+   return {complete,failed};
+ }
+ function recovery({code,terminal=false,retrySafe=false,executionUnknown=false,quotaAvailable=false,attempts=0,ids=[]}={}){
+   if(executionUnknown||!terminal||!retrySafe||!quotaAvailable||attempts!==0||!ids.length||new Set(ids).size!==ids.length)return null;
+   if(code==='MAX_TOKENS'||code==='INCOMPLETE_PAGE'||code==='MISSING_PAGE')return {ids:[...ids],forceSingle:true,strategy:'split'};
+   if(code==='IMAGE_UNCLEAR')return {ids:[...ids],forceSingle:true,strategy:'original-resolution'};
+   return null;
+ }
+ function thinking(caps,difficulty){
+   const c=capability(caps);if(!c)return null;
+   const d=['simple','balanced','hard'].includes(difficulty)?difficulty:'balanced';
+   // Values must be supplied by a verified server capability registry, not guessed by model name.
+   const t=c.thinking;
+   if(!t||!t.values||!Object.hasOwn(t.values,d))return null;
+   const v=t.values[d];
+   if(t.kind==='thinkingLevel'&&Array.isArray(t.allowed)&&typeof v==='string'&&t.allowed.includes(v)&&['minimal','low','medium','high'].includes(v))return {thinkingLevel:v};
+   if(t.kind==='thinkingBudget'&&int(t.min,0,65536)&&int(t.max,t.min,65536)&&int(v,t.min,t.max))return {thinkingBudget:v};
+   return null;
+ }
+ return Object.freeze({VERSION,capability,route,plan,decode,recovery,budget,thinking});
+})();
+root.MoitAi547=Object.freeze({MoitDocumentTurboRouter,gasDirectIdentity556,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);
