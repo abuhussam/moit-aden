@@ -4250,7 +4250,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 (function bindSmartExcel552(){
   const E=window.MoitSmartExcelPriceEngine, $=id=>document.getElementById(id);
   const download=$('v552PriceTemplateBtn'),pick=$('v552PriceImportBtn'),input=$('v552PriceFile'),status=$('v552PriceStatus'),review=$('v552PriceConfirm');
-  let busy=false,authBusy=false,pending=null;
+  let busy=false,authBusy=false,pending=null,pickerSnapshot=null;
   const errors={SESSION:'يلزم وجود جلسة مديرية صالحة. وثّق المديرية بالطريقة المعتادة.',SCOPE:'حدد المديرية وتاريخ التقرير أولًا.',SCOPE_CHANGED:'تغيرت المديرية أو التاريخ أو حالة التقرير أثناء العملية؛ لم تُعدّل الأسعار.',FORM_CHANGED:'تغيرت الأسعار أثناء قراءة الملف؛ أعد الاستيراد لمراجعة أحدث القيم.',XLSX_UNAVAILABLE:'مكتبة Excel غير متاحة محليًا؛ افتح النظام عند توفر الاتصال ثم أعد المحاولة.',DIRECTORATE_MISMATCH:'النموذج صادر لمديرية أخرى.',DATE_MISMATCH:'تاريخ النموذج مختلف عن تاريخ التقرير الحالي.',CATALOG_VERSION:'إصدار الكتالوج مختلف؛ حمّل النموذج الأحدث.',PRODUCT_ID_INVALID:'معرف صنف مجهول أو مكرر.',PRODUCT_IDENTITY_MISMATCH:'اسم الصنف أو العبوة لا يطابق المعرف.',FILE_SIZE:'حجم الملف يتجاوز الحد أو الملف غير صالح.',ZIP_BROWSER_UNSUPPORTED:'المتصفح لا يدعم التحقق الآمن من ضغط الملف.',XML_BROWSER_UNSUPPORTED:'المتصفح لا يدعم قراءة النموذج الآمنة.',INVALID_XML:'ملف Excel يحتوي على XML تالف.',ZIP_CRC:'بيانات الملف تالفة؛ حمّل نموذجًا سليمًا.',SAVE_FAILED:'تعذر حفظ المسودة؛ أُعيدت قيم الحقول قدر الإمكان.',UNSAFE_WORKBOOK_CONTENT:'يحتوي الملف على صيغ أو روابط أو محتوى غير مسموح.',WORKBOOK_STRUCTURE:'بنية الملف لا تطابق نموذج الأسعار الرسمي.',TEMPLATE_VERSION:'إصدار نموذج غير مدعوم.'};
   function report(message,lines=[]){$('v552PriceFeedback').hidden=false;status.hidden=false;status.textContent=[message,...lines].join('\n');}
   function error(e){pending=null;review.hidden=true;report(errors[e.message]||'تعذر معالجة النموذج بأمان ('+String(e.message||'INVALID_FILE').slice(0,80)+').',e.details?[String(e.details).slice(0,200)]:[]);}
@@ -4284,13 +4284,14 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     if(busy||authBusy||window.MoitVisual551?.busy())return;authBusy=true;
     try{const dir=$('directorateSelect').value,date=$('visitDateInput').value;if(!Object.prototype.hasOwnProperty.call(DIRECTORATE_DATA,dir)||!date)throw Error('SCOPE');
       if(!moitDirSession(dir)){if(!navigator.onLine)throw Error('SESSION');await window.promptCloudPinBeforeSubmit(dir,'توثيق المديرية لنموذج الأسعار المحلي');}
-      if($('directorateSelect').value!==dir||$('visitDateInput').value!==date)throw Error('SCOPE_CHANGED');snapshot();fn();
-    }catch(e){error(e);}finally{authBusy=false;}
+      if($('directorateSelect').value!==dir||$('visitDateInput').value!==date)throw Error('SCOPE_CHANGED');const s=snapshot();fn(s);
+    }catch(e){pickerSnapshot=null;error(e);}finally{authBusy=false;}
   }
   download.addEventListener('click',()=>{void authorized(()=>run(download,async()=>{const s=snapshot();MoitVisual551.stage('قراءة الكتالوج وتجهيز نموذج الأسعار');const X=await library();current(s);const wb=E.generate(X,s.items,s);MoitVisual551.stage('تسليم نموذج Excel للمتصفح');X.writeFile(wb,'نموذج_أسعار_'+s.dir.replace(/[\\/:*?"<>|]/g,'_')+'_'+s.date+'.xlsx',{bookType:'xlsx',compression:true});report('تم تجهيز نموذج '+s.items.length+' صنفًا بخلايا أسعار فارغة.');}));});
-  pick.addEventListener('click',()=>{void authorized(()=>input.click());});
+  pick.addEventListener('click',()=>{void authorized(s=>{pickerSnapshot=s;pending=null;review.hidden=true;input.click();});});
+  input.addEventListener('cancel',()=>{pickerSnapshot=null;});
   input.addEventListener('input',e=>e.stopPropagation());
-  input.addEventListener('change',e=>{e.stopPropagation();const file=input.files?.[0];input.value='';if(!file)return;void run(pick,async()=>{const s=snapshot();if(!/\.xlsx$/i.test(file.name)||file.size>2*1024*1024)throw Error('FILE_SIZE');MoitVisual551.stage('قراءة الملف والتحقق من بنيته');const buffer=await file.arrayBuffer();const wb=await E.readWorkbook(buffer);MoitVisual551.stage('مطابقة معرفات الأصناف وفحص الأسعار');const plan=E.planWorkbook(wb,s.items,s,parseNumStrict,s.prices);current(s);
+  input.addEventListener('change',e=>{e.stopPropagation();const file=input.files?.[0],s=pickerSnapshot;pickerSnapshot=null;input.value='';if(!file)return;void run(pick,async()=>{if(!s)throw Error('SCOPE_CHANGED');current(s);if(!/\.xlsx$/i.test(file.name)||file.size>2*1024*1024)throw Error('FILE_SIZE');MoitVisual551.stage('قراءة الملف والتحقق من بنيته');const buffer=await file.arrayBuffer();const wb=await E.readWorkbook(buffer);MoitVisual551.stage('مطابقة معرفات الأصناف وفحص الأسعار');const plan=E.planWorkbook(wb,s.items,s,parseNumStrict,s.prices);current(s);
     if(plan.issues.length){report('لم يُستورد أي سعر. صحح القيم التالية ثم أعد المحاولة:',plan.issues.map(x=>'صف '+x.row+' — '+x.name+' — '+x.value+' — '+x.reason));return;}
     if(plan.conflicts.length){pending={s,plan};review.hidden=false;report('يوجد '+plan.conflicts.length+' سعرًا يختلف عن السعر الحالي. راجع الفروق قبل اعتماد الدفعة:',plan.conflicts.map(x=>'صف '+x.row+' — '+x.name+' — الحالي: '+x.old+' | الملف: '+x.value));return;}
     MoitVisual551.stage('تطبيق الأسعار وتحديث المسودة');apply(s,plan);
