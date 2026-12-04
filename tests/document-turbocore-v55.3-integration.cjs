@@ -27,6 +27,21 @@ async function main(){
  j=job();wire=[];singles=[];const bad={...batch,send:async()=>{wire.push('unknown');throw Object.assign(Error('lost'),{code:'AI_RESULT_UNKNOWN',executionUnknown:true})}};await E.run(j,options(j,send,bad));eq(wire.length,1,'one unknown request');eq(j.pages.every(p=>p.code==='AI_RESULT_UNKNOWN'),true,'unknown pages not retryable');await E.run(j,options(j,send,bad));eq(wire.length,1,'never regenerate unknown');eq(singles.length,0,'no unsafe singleton fallback');
  j=job();wire=[];singles=[];await E.run(j,options(j,send,{...batch,send:async()=>{wire.push('quota');throw Object.assign(Error('daily'),{code:'QUOTA_DAILY'})}}));eq(wire.length,1,'daily limit no additional generation');eq(singles.length,0,'daily limit no fallback');
  j=job();let live=true;const cancelled={...options(j,send,{...batch,send:async()=>{live=false;return {pages:[]}}}),current:()=>live};await assert.rejects(E.run(j,cancelled),e=>e.code==='CANCELLED');n++;eq(j.pages.every(p=>p.result===null),true,'late cancellation no accepted results');
+
+ // Grid analysis must be deterministic, nonmutating and conservative.
+ const vision=AI.MoitAdaptiveVisionEngine,w=600,h=800,rgba=new Uint8ClampedArray(w*h*4);rgba.fill(255);
+ const draw=(y)=>{for(let dy=0;dy<5;dy++)for(let x=0;x<w;x++){const k=((y+dy)*w+x)*4;rgba[k]=rgba[k+1]=rgba[k+2]=0;}};
+ for(let y=80;y<=710;y+=45)draw(y);
+ const original=rgba.slice(),stats=vision.inspect(rgba,w,h);
+ eq(stats.gridConfidence,true,'clear regular table grid');ok(stats.rowEstimate>=14,'conservative estimated rows');eq(rgba.every((v,i)=>v===original[i]),true,'source pixels unchanged');
+ const empty=new Uint8ClampedArray(w*h*4);empty.fill(255);eq(vision.inspect(empty,w,h).rowEstimate,null,'blank image is uncertain, not noData');
+ const dark=new Uint8ClampedArray(w*h*4);eq(vision.inspect(dark,w,h).gridConfidence,false,'dark/uncertain image fallback');
+ const scanCap={...cap,visionBatch:true,maxWireBytes:4*1024*1024};
+ const scan=()=>E.create([1,2,3,4].map(i=>({...page(i),hasRaster:true,textRows:[],extractedText:'',visionStats:stats,base64:'AAAA'})),JSON.stringify(['url','المعلا','session','2026-12-04']),'prices');
+ j=scan();wire=[];singles=[];await E.run(j,options(j,send,{cap:scanCap,prompt,send:async(p,id)=>{
+  wire.push(id);eq(p.action,'gemini_vision','vision transport');eq(p.files.length,2,'bounded vision batch');const m=JSON.parse(p.prompt.split('\n=== صفحات مصورة V553_BATCH ===\n')[1]);eq(m.length,2,'image manifest');return {pages:m.map(x=>({pageId:x.pageId,state:'complete',result:result(x.pageId)}))};
+ }}));eq(wire,['batch-1-2','batch-3-4'],'two vision batches');eq(singles.length,0,'no repeated vision');eq(E.summary(j).complete,4,'all scanned pages retained');
+ j=scan();singles=[];wire=[];await E.run(j,options(j,send,{...batch,cap}));eq(singles.length,4,'vision disabled means legacy singleton');
  // Transport must not dispatch a batch when an old or disabled server responds.
  for(const advertised of [false,true]){
   let calls=0,capCalls=0;const c=AI.create({uuid:()=> 'fixture',post:async d=>{
@@ -53,6 +68,12 @@ async function main(){
  eq(B.normalize({pages:[good]},pages,'المعلا').pages[1],{pageId:'page-2',state:'incomplete',result:null},'server missing page explicit');
  eq(B.normalize({pages:[good,good]},pages,'المعلا'),null,'duplicate result rejected');
  eq(B.normalize({pages:[{...good,pageId:'foreign'}]},pages,'المعلا'),null,'foreign page rejected');
+ policy.visionBatch=true;policy.maxWireBytes=4*1024*1024;eq(B.cap('المعلا').visionBatch,true,'explicit vision policy');
+ const scans=group.map(p=>({...p,hasRaster:true,coordinateRowsVerified:false,visionVerified:true,base64:'AAAA',mime:'image/jpeg',rows:stats.rowEstimate}));
+ const scanPayload=R.priceBatchPayload(scans,prompt,scanCap),scanPages=B.manifest(scanPayload.prompt,true);
+ eq(scanPages.map(p=>p.pageId),['page-1','page-2'],'vision wire manifest');
+ eq(B.manifest(scanPayload.prompt,false),null,'vision never accepted as text');
+ eq(B.manifest(scanPayload.prompt.replace('"pageId":"page-2"','"pageId":"page-1"'),true),null,'duplicate vision page refused');
  console.log('v55.3 integrated batch acceptance: '+n+' checks passed; intercepted transport only; no Gemini calls');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
