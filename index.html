@@ -2143,6 +2143,8 @@ function moitImportStep553(id,step){const modal=document.getElementById(id);if(!
               <option value="محطة روان">محطة روان</option>
               <option value="محطة العريش">محطة العريش</option>
               <option value="محطة بئر أحمد">محطة بئر أحمد</option>
+              <option value="إنماء">إنماء</option>
+              <option value="الحسوة">الحسوة</option>
               <option value="محطة أخرى">محطة أخرى</option>
             </select>
           </div>
@@ -10249,6 +10251,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const result=await client.run({...payload,aiJobId:context.jobId,aiPageId:context.pageId},{session,current,sameSession,scope:context.directorate,timeoutMs,legacy:()=>null,attest:()=>payload.ocrPrivacyConfirmed===true,onState:context.onState,onCapacity:context.onCapacity,onMetrics:m=>{if(m.route!=='legacy')moitOcrMetric542({kind:'request',jobId:context.jobId,pageId:context.pageId,...m});}});
         if(result){if(typeof context.onResult==='function')context.onResult({model:result.model||null,cacheHit:result.ocrCacheHit===true});return extractJsonFromGeminiText(result.text);}
       }
+      if(payload.ocrWorkflowVersion==='v55.2.4')throw moitOcrError542('OCR_BACKEND_UPDATE_REQUIRED','يلزم عميل الاستيراد المتوافق');
       const requestId = 'AI-' + moitUUID(), started = performance.now();
       const envelope = {...payload, directorate: context.directorate, aiRequestId: requestId, aiJobId: context.jobId, aiPageId: context.pageId};
       const body = JSON.stringify(envelope), bodyBytes = new TextEncoder().encode(body).byteLength;
@@ -10373,7 +10376,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         }
         if(!Array.isArray(result.rows)||result.rows.length>500)throw Error('INVALID_GAS_SCHEMA');
         const str=(v,max)=>{if(v==null)return '';if(typeof v!=='string'||v.length>max)throw Error('INVALID_GAS_FIELD');return v.trim();};
-        const rows=result.rows.map(r=>{if(!r||!str(r.agent,240))throw Error('INVALID_GAS_AGENT');const qty=num(r.qty,true);if(r.qty!=null&&qty===null)throw Error('INVALID_GAS_QTY');let status=str(r.status,80)||'غير محدد';if(!['صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة','غير محدد'].includes(status))throw Error('INVALID_GAS_STATUS');return {agent:str(r.agent,240),loc:str(r.loc,240),phone:str(r.phone,80),qty,status,notes:str(r.notes,500),row:Number.isSafeInteger(r.row)&&r.row>0?r.row:null};});if(!rows.length&&result.noData!==true)throw Error('INVALID_GAS_EMPTY');if(rows.length&&result.noData===true)throw Error('INVALID_GAS_SCHEMA');const station=stationName(str(result.station,120));if(station&&!['منشأة البريقة','محطة جعولة','محطة العريش','محطة بئر أحمد','محطة روان','محطة أخرى','إنماء','الحسوة'].includes(station))throw Error('INVALID_GAS_STATION');const directorate=str(result.directorate,120),visitDate=str(result.visitDate,10);
+        const rows=result.rows.map(r=>{if(!r||!str(r.agent,240))throw Error('INVALID_GAS_AGENT');const qty=num(r.qty,true);if(r.qty!=null&&qty===null)throw Error('INVALID_GAS_QTY');let status=str(r.status,80)||'غير محدد';if(!['صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة','غير محدد'].includes(status))throw Error('INVALID_GAS_STATUS');return {agent:str(r.agent,240),loc:str(r.loc,240),phone:str(r.phone,80),qty,status,notes:str(r.notes,500),row:Number.isSafeInteger(r.row)&&r.row>0?r.row:null};});if(!rows.length&&result.noData!==true)throw Error('INVALID_GAS_EMPTY');if(rows.length&&result.noData===true)throw Error('INVALID_GAS_SCHEMA');const station=stationName(str(result.station,120));if(station&&!['منشأة البريقة','محطة جعولة','محطة العريش','محطة بئر أحمد','محطة روان','إنماء','الحسوة','محطة أخرى'].includes(station))throw Error('INVALID_GAS_STATION');const directorate=str(result.directorate,120),visitDate=str(result.visitDate,10);
         if(visitDate){const dt=new Date(visitDate+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(visitDate)||!Number.isFinite(+dt)||dt.toISOString().slice(0,10)!==visitDate)throw Error('INVALID_GAS_DATE');}
         const declaredTotal=result.declaredTotal==null?null:result.declaredTotal;if(declaredTotal!==null&&(!Number.isSafeInteger(declaredTotal)||declaredTotal<0||rows.some(r=>r.qty===null)||rows.reduce((a,r)=>a+r.qty,0)!==declaredTotal))throw Error('INVALID_DOCUMENT_SCHEMA');return {station,rows,directorate,visitDate,declaredTotal,noData:result.noData===true};
       }
@@ -11479,7 +11482,7 @@ ${catalogText}`;
             const stationOut=parsed.station,allRowsMap=new Map(parsed.rows.map((r,i)=>[i,r]));
             if(!current())throw moitOcrError542('CANCELLED','تم إلغاء مهمة التحليل');
             const mergeStart=performance.now();
-            _gasDetectedStation = ['منشأة البريقة','محطة جعولة','محطة العريش','محطة بئر أحمد','محطة روان','محطة أخرى'].includes(stationOut)?stationOut:'';
+            _gasDetectedStation = ['منشأة البريقة','محطة جعولة','محطة العريش','محطة بئر أحمد','محطة روان','إنماء','الحسوة','محطة أخرى'].includes(stationOut)?stationOut:'';
             // Cross-match with existing rows in #gasTbody and saved directorate DB
             const existingInTable = new Set();
             document.querySelectorAll('#gasTbody tr .gas-agent').forEach(inp => {
@@ -11495,7 +11498,7 @@ ${catalogText}`;
               return;
             }
 
-            const duplicateCounts=new Map();_gasExtractedRows.forEach(r=>{const key=JSON.stringify([r.agent,r.loc,r.phone,r.qty,r.status,r.notes]);duplicateCounts.set(key,(duplicateCounts.get(key)||0)+1);r.duplicateKey=key;});_gasExtractedRows.forEach(r=>{r.possibleDuplicate=duplicateCounts.get(r.duplicateKey)>1;r.selected=gasOcrAutoEligible553(r,complete);});
+            const duplicateCounts=new Map();_gasExtractedRows.forEach(r=>{const key=JSON.stringify([r.agent,r.loc,r.phone,r.qty,r.status,r.notes]);if(r.agent)duplicateCounts.set(key,(duplicateCounts.get(key)||0)+1);r.duplicateKey=key;});_gasExtractedRows.forEach(r=>{r.possibleDuplicate=!!r.agent&&duplicateCounts.get(r.duplicateKey)>1;r.selected=gasOcrAutoEligible553(r,complete);});
             const totalQty = _gasExtractedRows.reduce((s, r) => s + (r.qty===null?0:r.qty), 0);
             const updCnt = _gasExtractedRows.filter(r => r.isUpdate).length;
             const newCnt = _gasExtractedRows.length - updCnt;
@@ -11504,7 +11507,7 @@ ${catalogText}`;
               matchSummary.textContent = `تم استخراج ${_gasExtractedRows.length} سجل؛ طابق أسماء الوكلاء غير المرتبطة بالصفوف الأصلية` + (stationOut ? ` — المحطة المرصودة: ${stationOut}` : '');
               if(parsed.stationConflict)matchSummary.append(' — تعارض المحطات؛ قسّم المستند حسب المحطة قبل الاعتماد أو أعد تحليل الصفحة الخاطئة.');
               if(parsed.scopeMismatch.length)matchSummary.append(' — تعارض المديرية أو التاريخ في: '+parsed.scopeMismatch.join('، ')+'؛ لا يمكن اعتماد الكشف ضمن التقرير الحالي.');
-              const stationSelect=document.createElement('select');stationSelect.className='border rounded p-1 mx-2';['','منشأة البريقة','محطة جعولة','محطة العريش','محطة بئر أحمد','محطة روان','محطة أخرى'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v||'حدد المحطة بعد المراجعة';stationSelect.appendChild(o);});stationSelect.value=_gasDetectedStation;stationSelect.addEventListener('change',()=>{_gasDetectedStation=stationSelect.value;updateGasReview();});matchSummary.appendChild(stationSelect);
+              const stationSelect=document.createElement('select');stationSelect.className='border rounded p-1 mx-2';['','منشأة البريقة','محطة جعولة','محطة العريش','محطة بئر أحمد','محطة روان','إنماء','الحسوة','محطة أخرى'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v||'حدد المحطة بعد المراجعة';stationSelect.appendChild(o);});stationSelect.value=_gasDetectedStation;stationSelect.addEventListener('change',()=>{_gasDetectedStation=stationSelect.value;updateGasReview();});matchSummary.appendChild(stationSelect);
             }
             if (totalPill) totalPill.textContent = `${totalQty.toLocaleString('en-US')} أسطوانة (المقروء${!complete||_gasExtractedRows.some(r=>r.qty===null)?'؛ مجموع جزئي':''})`;
             mergeMs=performance.now()-mergeStart;const renderStart=performance.now();
@@ -11512,7 +11515,7 @@ ${catalogText}`;
               tbody.innerHTML = _gasExtractedRows.map((r, i) => `
                 <tr class="${r.isUpdate ? 'bg-amber-50/60' : 'bg-white'}">
                   <td class="p-1.5 text-center font-bold text-slate-500"><input type="checkbox" data-p2-gas-select="${i}" ${r.selected?'checked':''} aria-label="اختيار صف"> ${i + 1}${r.possibleDuplicate?'<div class="text-rose-700">تكرار محتمل</div>':''}<div class="text-[9px]">${moitEsc(r.page||'')}${r.row?' / '+r.row:''}</div></td>
-                  <td class="p-1.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${r.isUpdate ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}">${r.isUpdate ? 'اسم موجود' : 'اسم جديد'}</span></td>
+                  <td class="p-1.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${r.isUpdate ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}">${!r.agent?'غير مرتبط':r.isUpdate ? 'اسم موجود' : 'اسم جديد'}</span></td>
                   <td class="p-1.5 font-extrabold text-[#0f2942]"><input data-p2-gas-agent="${i}" list="gasAgentLink554" class="w-full min-w-32 border rounded p-1" value="${moitEsc(r.agent)}" placeholder="اختر وكيل الصف ${r.sourceRow||i+1}"></td>
                   <td class="p-1.5 text-slate-600">${moitEsc(r.loc || '-')}</td>
                   <td class="p-1.5 text-center font-mono" dir="ltr">${moitEsc(r.phone || '-')}</td>

@@ -4938,6 +4938,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         const result=await client.run(payload,{session,current,sameSession,scope:'ADMIN',timeoutMs,legacy:()=>null,onState:context.onState,onCapacity:context.onCapacity,onMetrics:opsAiLocalRecord542,attest:()=>context.attest?context.attest():!MoitAi547.privateText(payload.prompt)});
         if(result)return result.text;
       }
+      if(payload.ocrWorkflowVersion==='v55.2.4')throw Object.assign(Error('يلزم عميل الاستيراد المتوافق'),{code:'OCR_BACKEND_UPDATE_REQUIRED'});
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       let res,raw;
