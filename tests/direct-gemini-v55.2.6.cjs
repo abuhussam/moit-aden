@@ -7,6 +7,10 @@ const roster=[{name:'وكيل تجريبي',addr:'موقع',phone:'رقم محل
 assert.deepEqual(ai.gasDirectIdentity556({agent:'وكيل تجريبي',qty:0},roster,norm),{agent:'وكيل تجريبي',loc:'موقع',phone:'رقم محلي'});
 assert.deepEqual(ai.gasDirectIdentity556({agent:'وكيل جديد',loc:'سوق',phone:'not-trusted'},roster,norm),{agent:'وكيل جديد',loc:'سوق',phone:''});
 assert.equal(ai.gasDirectIdentity556({agent:'ROW-1'},roster,norm).agent,'');
+assert.equal(ai.gasDirectIdentity556({agent:'وكيل جديد',phone:'٧٧٠٠٠٠٠٠٠'},roster,norm).phone,'770000000');
+assert.equal(ai.gasDirectIdentity556({agent:'وكيل تجريبي',phone:'770000001'},roster,norm).phone,'770000001');
+assert.equal(ai.gasDirectIdentity556({agent:'وكيل تجريبي',phone:'770'},roster,norm).phone,'رقم محلي');
+assert.equal(ai.gasDirectIdentity556({agent:'UNREADABLE_AGENT',phone:'770000001'},roster,norm).phone,'');
 assert.equal(ai.gasDirectIdentity556({agent:'وكيل تجريبي'},[...roster,...roster],norm).phone,'');
 const start=h.indexOf('const gasPrompt = '),end=h.indexOf("commitBtn?.addEventListener('click'",start),gas=h.slice(start,end);
 assert.ok(start>0&&end>start);
@@ -30,7 +34,24 @@ for(const enabled of [false,true]){
  if(enabled){assert.equal((await c.run(gasPayload,opt)).status,'success');assert.equal(calls,1);}
  else{await assert.rejects(c.run(gasPayload,opt),e=>e.code==='OCR_BACKEND_UPDATE_REQUIRED');assert.equal(calls,0);}
 }
-console.log('Direct Gemini contract and identity: PASS (mock only, zero provider calls)');
+let now=0,requests=[],statusCount=0;
+const recovery=ai.create({clock:()=>now,uuid:()=> 'gas-recovery',sleep:async n=>{now+=n},post:async(d,ms)=>{
+ requests.push({action:d.action,id:d.aiRequestId,ms});
+ if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true,documentContract:'v55.2.4',publicOcrEnabled:true,publicWorkflowPolicy:'DIRECT',gasDirect:'gas-public-v1'};
+ if(d.action==='gemini_vision'){assert.equal(ms,45000);now+=45000;throw Error('lost initial response');}
+ if(d.action==='ai_status_v547'){
+  statusCount++;if(statusCount===1){now+=1000;throw Error('transient status failure');}
+  if(statusCount===2)return {status:'success',aiRequestId:d.aiRequestId,state:'RUNNING'};
+  return {status:'success',aiRequestId:d.aiRequestId,state:'COMPLETED',result:{status:'success',aiRequestId:d.aiRequestId,aiJobId:'fixture-job',aiPageId:'page-1',text:'{"rows":[]}'}};
+ }
+ throw Error('unexpected action');
+}});
+assert.equal((await recovery.run(gasPayload,opt)).status,'success');
+assert.equal(requests.filter(x=>x.action==='gemini_vision').length,1);
+assert.equal(statusCount,3);
+assert.equal(new Set(requests.filter(x=>x.id).map(x=>x.id)).size,1);
+assert.equal(requests.filter(x=>x.action==='ai_cancel_v547').length,0);
+console.log('Direct Gemini contract, identity and transient status recovery: PASS (mock only, zero provider calls)');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
 // Isolated route patch: exercise both the new public gas route and previous gate.

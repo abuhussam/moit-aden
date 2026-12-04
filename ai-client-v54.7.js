@@ -75,7 +75,8 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     const envelope={...payload,aiRequestId:id,aiDataClass:'PUBLIC_REDACTED',aiPrivacyConfirmed:true};
     const matches=r=>r&&r.aiRequestId===id&&(r.aiJobId==null||r.aiJobId===envelope.aiJobId)&&(r.aiPageId==null||r.aiPageId===envelope.aiPageId);
     const matchesResult=r=>matches(r)&&(r.aiJobId??null)===(envelope.aiJobId??null)&&(r.aiPageId??null)===(envelope.aiPageId??null);
-    let sent=false,statusOnly=false;
+    const directGas=payload.ocrDocumentClass==='PUBLIC_GAS'&&payload.ocrGasRoute==='gas-public-v1';
+    let sent=false,statusOnly=false,statusFailures=0;
     const cancel=async()=>{if(sent&&sameSession())try{await transport({action:'ai_cancel_v547',aiRequestId:id},4000);}catch(_){}};
     const guard=async()=>{if(!current()){await cancel();throw error('CANCELLED','ألغيت المهمة؛ قد يستمر الطلب المقبول',sent);}};
     try{
@@ -83,10 +84,18 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
         await guard();let r;
         const action=statusOnly?{action:'ai_status_v547',aiRequestId:id}:envelope;
         if(!statusOnly)sent=true;
-        try{r=await transport(action,Math.min(statusOnly?8000:30000,end-clock()));}
-        catch(_){if(statusOnly)throw error('AI_RESULT_UNKNOWN','تعذر استعلام حالة الطلب؛ لا تعِد التوليد',true);statusOnly=true;onState('OUTCOME_UNKNOWN');continue;}
+        try{r=await transport(action,Math.min(statusOnly?8000:directGas?45000:30000,end-clock()));}
+        catch(_){
+          if(statusOnly){
+            // Retry only status lookup, never generation, and preserve the overall deadline.
+            if(!directGas||++statusFailures>2||clock()+750>=end-500)throw error('AI_RESULT_UNKNOWN','تعذر استعلام حالة الطلب؛ لا تعِد التوليد',true);
+            await guard();onState('OUTCOME_UNKNOWN');await pause(Math.min(750*statusFailures,Math.max(0,end-clock()-500)));continue;
+          }
+          statusOnly=true;onState('OUTCOME_UNKNOWN');continue;
+        }
         await guard();
         if(statusOnly){
+          statusFailures=0;
           if(r?.status!=='success'||!matches(r))throw error('AI_RESULT_UNKNOWN','تعذر التحقق من حالة الطلب',true);
           if(r.state==='COMPLETED'&&matchesResult(r.result))r=r.result;
           else if(r.state==='RUNNING'){onState('RUNNING');await pause(Math.min(1500,Math.max(0,end-clock())));continue;}
@@ -111,7 +120,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
         if(matchesResult(r))capture(r); // retain measured timings on definitive errors; never copy raw payloads
         throw error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',/UNKNOWN|NETWORK|HTTP_ERROR/.test(r.code||''));
       }
-      await cancel();throw error('AI_RESULT_UNKNOWN','انتهت نافذة الطلب؛ لم يُعَد توليده بهوية جديدة',sent);
+      if(!directGas||!statusOnly)await cancel();throw error('AI_RESULT_UNKNOWN','انتهت نافذة الطلب؛ لم يُعَد توليده بهوية جديدة',sent);
     }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&e.code!=='AI_RESULT_UNKNOWN'&&!e.preAdmission)await cancel();throw e;}
   }
   return {capabilities,documentBatchCapability,run};
@@ -297,7 +306,9 @@ async function prepareGasView554(page,source,current=()=>true){
  });
 }
 
-function gasDirectIdentity556(row,registry,norm){const name=String(row?.agent||'').trim(),key=norm(name);if(!key||/^ROW-\d+$/i.test(name)||/^(UNREADABLE_AGENT|غير مقروء|غير واضح|غير محدد)$/i.test(name))return {agent:'',loc:'',phone:''};const hits=(registry||[]).filter(a=>a&&norm(a.name)===key);const m=hits.length===1?hits[0]:null;return {agent:m?.name||name,loc:String(row.loc||m?.addr||m?.loc||'').trim(),phone:String(m?.phone||'')};}
+function gasDirectIdentity556(row,registry,norm){const name=String(row?.agent||'').trim(),key=norm(name);if(!key||/^ROW-\d+$/i.test(name)||/^(UNREADABLE_AGENT|غير مقروء|غير واضح|غير محدد)$/i.test(name))return {agent:'',loc:'',phone:''};const hits=(registry||[]).filter(a=>a&&norm(a.name)===key);const m=hits.length===1?hits[0]:null;return {agent:m?.name||name,loc:String(row.loc||m?.addr||m?.loc||'').trim(),phone:publicGasPhone5531(row?.phone)||String(m?.phone||'')};}
+// Retain a syntactically valid source phone for review; never infer missing digits.
+function publicGasPhone5531(v){if(typeof v!=='string')return '';const raw=v.trim().normalize('NFKC').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));const n=raw.replace(/[\s()-]/g,'');return /^(?:\+967|00967|967)?7[01378]\d{7}$/.test(n)?n:'';}
 
 // v55.3 experimental document batching contract. No transport, no quota bypass.
 // The server must explicitly advertise this exact contract, limits and free policy.
