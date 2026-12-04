@@ -6,7 +6,7 @@ let n=0;const eq=(a,b,k)=>{assert.deepEqual(a,b,k);n++},ok=(v,k)=>{assert.ok(v,k
 const seg=(a,b)=>{const i=h.indexOf(a),j=h.indexOf(b,i+a.length);assert(i>=0&&j>i);return h.slice(i,j)};
 const P=new Function(seg('    const MoitGeminiPromptEngine=','    const MoitAdaptive55=')+';return MoitGeminiPromptEngine')();
 const adaptive=new Function(seg('    const MoitAdaptive55=','    // END V55_ADAPTIVE_RETRY')+';return MoitAdaptive55')();
-const E=new Function('MoitAi547','MoitAdaptive55','moitUUID','moitOcrError542',seg('    function parseNumStrict(','    function parseNum(val)')+seg('    const OcrP2 = (() => {','    function promptPage542')+';return OcrP2')(AI,adaptive,()=> 'fixture',(code,msg)=>Object.assign(Error(msg||code),{code}));
+const E=new Function('MoitAi547','MoitAdaptive55','moitUUID','moitOcrError542','ocrFileDigest542','btoa',seg('    function parseNumStrict(','    function parseNum(val)')+seg('    const OcrP2 = (() => {','    function promptPage542')+';return OcrP2')(AI,adaptive,()=> 'fixture',(code,msg)=>Object.assign(Error(msg||code),{code}),async()=> 'a'.repeat(64),binary=>Buffer.from(binary,'binary').toString('base64'));
 const cap={contract:R.VERSION,enabled:true,freeOnly:true,quotaVerified:true,structuredOutput:false,schemaMode:'JSON_MODE_STRICT_VALIDATION',model:'gemini-fixture',maxPages:4,maxWireBytes:100000,maxInputTokens:50000,maxOutputTokens:8192,textBatch:true};
 const catalog=[1,2,3,4].map(i=>({id:'f'+i,name:'صنف اختبار '+i,unit:'50 كجم',cat:'اختبار'}));
 const prompt=P.prices(catalog.map(c=>c.id+'|'+c.name+'|'+c.unit).join('\n'));
@@ -42,6 +42,21 @@ async function main(){
   wire.push(id);eq(p.action,'gemini_vision','vision transport');eq(p.files.length,2,'bounded vision batch');const m=JSON.parse(p.prompt.split('\n=== صفحات مصورة V553_BATCH ===\n')[1]);eq(m.length,2,'image manifest');return {pages:m.map(x=>({pageId:x.pageId,state:'complete',result:result(x.pageId)}))};
  }}));eq(wire,['batch-1-2','batch-3-4'],'two vision batches');eq(singles.length,0,'no repeated vision');eq(E.summary(j).complete,4,'all scanned pages retained');
  j=scan();singles=[];wire=[];await E.run(j,options(j,send,{...batch,cap}));eq(singles.length,4,'vision disabled means legacy singleton');
+
+ // Native PDF: original bytes only, no partial-file replay, no reduction of quota estimate.
+ const rawPdf=Buffer.from('%PDF-1.4\n% synthetic transport-only fixture\n%%EOF\n'),file={size:rawPdf.length,arrayBuffer:async()=>rawPdf.buffer.slice(rawPdf.byteOffset,rawPdf.byteOffset+rawPdf.byteLength)};
+ const nativeCap={...scanCap,nativePdf:true};
+ const native=()=>E.create([1,2,3,4].map(i=>({...page(i),hasRaster:true,textRows:[],extractedText:'',sourcePageCount:4,originalFile:file,visionStats:stats,base64:'AAAA'})),JSON.stringify(['url','المعلا','session','2026-12-04']),'prices');
+ j=native();wire=[];singles=[];await E.run(j,options(j,send,{cap:nativeCap,prompt,send:async(p,id)=>{
+   wire.push(id);eq(p.ocrBatchKind,'native-pdf','native route selected');eq(p.files.length,1,'original file exactly once');eq(p.files[0].mimeType,'application/pdf','PDF mime');eq(p.files[0].base64,rawPdf.toString('base64'),'original bytes unchanged');const m=JSON.parse(p.prompt.split('\n=== صفحات PDF أصلية V553_BATCH ===\n')[1]);eq(m.map(x=>x.pageNumber),[1,2,3,4],'ordered source page numbers');return {pages:m.filter(x=>x.pageId!=='page-3').map(x=>({pageId:x.pageId,state:'complete',result:result(x.pageId)}))};
+ }}));eq(wire.length,1,'one original document request');eq(E.summary(j).complete,3,'three preserved from native PDF');await E.run(j,options(j,send,{cap:nativeCap,prompt,send:async()=>{throw Error('NATIVE_REPLAY_FORBIDDEN')}}));eq(singles,['page-3'],'partial native result recovered via single page only');
+ const sourceMeta=[1,2].map(i=>({id:'page-'+i,sourcePageNumber:i,sourcePageCount:2,scope:'fixture',fileHash:'a'.repeat(64),mode:'prices',state:'queued',fromPdf:true,rotated:false,hasRaster:true,publicSource:true,visionVerified:true,rows:10,text:''}));
+ eq(R.nativePdfPlan(sourceMeta,prompt,{...nativeCap,nativePdf:false},rawPdf.length),null,'native disabled by default');
+ eq(R.nativePdfPlan(sourceMeta,prompt,nativeCap,2*1024*1024),null,'large PDF uses safer alternate route');
+ eq(R.nativePdfPlan(sourceMeta,prompt,{...nativeCap,maxInputTokens:8192},rawPdf.length),null,'quota estimate never bypassed');
+ eq(R.nativePdfPlan(sourceMeta.map((p,i)=>({...p,state:i?'queued':'done'})),prompt,nativeCap,rawPdf.length),null,'no whole document replay');
+ eq(R.nativePdfPlan(sourceMeta.map((p,i)=>({...p,sourcePageNumber:i+2})),prompt,nativeCap,rawPdf.length),null,'no missing first source page');
+ const nativePayload=R.nativePdfPayload(sourceMeta,prompt,nativeCap,rawPdf.length,rawPdf.toString('base64'));
  // Transport must not dispatch a batch when an old or disabled server responds.
  for(const advertised of [false,true]){
   let calls=0,capCalls=0;const c=AI.create({uuid:()=> 'fixture',post:async d=>{
@@ -75,6 +90,11 @@ async function main(){
  eq(B.manifest(scanPayload.prompt,false),null,'vision never accepted as text');
  eq(B.manifest(scanPayload.prompt.replace('"pageId":"page-2"','"pageId":"page-1"'),true),null,'duplicate vision page refused');
 
+ eq(B.cap('المعلا').nativePdf,false,'native not advertised until verified');
+ policy.nativePdfVerified=true;eq(B.cap('المعلا').nativePdf,true,'explicit native policy');
+ eq(B.manifest(nativePayload.prompt,true,true).map(x=>x.pageNumber),[1,2],'native server manifest');
+ eq(B.manifest(nativePayload.prompt,true,false),null,'native cannot enter image route');
+ eq(B.manifest(nativePayload.prompt.replace('"pageNumber":2','"pageNumber":3'),true,true),null,'noncontiguous native manifest rejected');
  policy.thinking={verified:false,kind:'thinkingLevel',allowed:['low','medium','high'],values:{simple:'low',balanced:'medium',hard:'high'},reserveTokens:1024};
  eq(B.cap('المعلا').thinking,null,'unverified thinking omitted');
  policy.thinking.verified=true;eq(B.cap('المعلا').thinking.values.simple,'low','verified thinking policy');
