@@ -23,5 +23,32 @@ jobs:
           python-version: '3.11'
       - name: Compile and fixture-only SQLite tests (zero AI calls)
         run: |
-          python -m py_compile worker.py test_worker.py bridge.py relay.py test_bridge.py relay_http.py test_relay_https.py gateway.py test_gateway.py
-          python -m unittest -v test_worker test_bridge test_relay_https test_gateway
+          python -m py_compile worker.py test_worker.py bridge.py relay.py test_bridge.py relay_http.py test_relay_https.py gateway.py test_gateway.py pilot.py test_pilot.py
+          python -m unittest -v test_worker test_bridge test_relay_https test_gateway test_pilot
+
+  windows-pilot-fixtures:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: local-ai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate PowerShell installer syntax without installing packages
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'Install-LocalAI.ps1'),[ref]$tokens,[ref]$errors) | Out-Null
+          if($errors.Count){$errors | ForEach-Object {Write-Error $_};exit 1}
+      - name: Windows queue and export fixtures (no model download)
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8='1'
+          python -m py_compile worker.py pilot.py test_pilot.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest -v test_worker test_pilot

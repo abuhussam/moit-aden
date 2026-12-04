@@ -1,0 +1,111 @@
+"""Explicit local pilot tools, no cloud API, no automatic qualification.
+Export only complete ordered job receipts. Source images never enter the JSON export.
+"""
+import argparse
+import json
+import os
+import platform
+import sys
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from worker import Queue, SCOPES, KINDS, MODEL, CONTRACT, canonical, digest, ident
+from bridge import result_envelope, validate_result
+
+MAX_EXPORT = 8 * 1024 * 1024
+
+def package_version(name):
+    try:
+        return version(name)
+    except PackageNotFoundError:
+        return None
+
+def diagnose(mode):
+    expected = "paddlepaddle" if mode == "CPU" else "paddlepaddle-gpu"
+    other = "paddlepaddle-gpu" if mode == "CPU" else "paddlepaddle"
+    packages = {name: package_version(name) for name in
+                ("paddleocr", "paddlex", "paddlepaddle", "paddlepaddle-gpu")}
+    ready = (sys.version_info[:2] == (3, 11) and sys.maxsize > 2**32
+             and platform.machine().lower() in ("amd64", "x86_64")
+             and packages["paddleocr"] == "3.8.0"
+             and (packages["paddlex"] or "").startswith("3.8.")
+             and packages[expected] == "3.2.1" and packages[other] is None)
+    return {"model": MODEL, "mode": mode, "python": platform.python_version(),
+            "architecture": platform.machine(), "packages": packages,
+            "packageReady": ready, "modelVerified": False, "qualification": "HOLD",
+            "providerCalls": 0}
+
+def export_job(queue, scope, job, kind, count):
+    if scope not in SCOPES or kind not in KINDS or type(count) is not int or not 1 <= count <= 30:
+        raise ValueError("INVALID_EXPORT_SCOPE")
+    ident(job)
+    ids = ["page-"+str(i) for i in range(1, count+1)]
+    with queue.tx() as db:
+        rows = db.execute("SELECT * FROM pages WHERE scope=? AND job=?", (scope, job)).fetchall()
+        retired = db.execute("SELECT 1 FROM retired WHERE scope=? AND job=? LIMIT 1",
+                             (scope, job)).fetchone()
+        if retired or len(rows) != count or {r["page"] for r in rows} != set(ids):
+            raise ValueError("EXPORT_PAGE_COVERAGE")
+        by_id = {r["page"]:r for r in rows}
+        result = []
+        for page in ids:
+            r = dict(by_id[page])
+            if r["state"] != "complete" or r["kind"] != kind or digest(r["source"]) != r["sha"]:
+                raise ValueError("EXPORT_PAGE_INCOMPLETE")
+            receipt = json.loads(r["receipt"])
+            task = {k:r[k] for k in ("scope","job","page","kind","sha")}
+            task["delivery"] = "LOCAL-EXPORT"
+            status = {**r, "receipt":receipt}
+            envelope = result_envelope(task,status)
+            validate_result(envelope)
+            result.append(receipt)
+        raw = canonical(result)
+        if len(raw) > MAX_EXPORT:
+            raise ValueError("EXPORT_SIZE_LIMIT")
+        return raw
+
+def save_new(path, raw):
+    # Existing files are never overwritten. Use an exclusive new file.
+    created = False
+    try:
+        with path.open("xb") as f:
+            created = True
+            f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
+    except BaseException:
+        if created:
+            path.unlink(missing_ok=True)
+        raise
+
+def main():
+    p = argparse.ArgumentParser()
+    sub = p.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("diagnose")
+    d.add_argument("--mode", choices=("CPU","CUDA126"), default="CPU")
+    x = sub.add_parser("export")
+    x.add_argument("--db", type=Path, required=True)
+    x.add_argument("--scope", choices=SCOPES, required=True)
+    x.add_argument("--job", required=True)
+    x.add_argument("--kind", choices=KINDS, required=True)
+    x.add_argument("--pages", type=int, required=True)
+    x.add_argument("--out", type=Path, required=True)
+    a = p.parse_args()
+    if a.cmd == "diagnose":
+        report = diagnose(a.mode)
+        print(json.dumps(report,ensure_ascii=False))
+        return 0 if report["packageReady"] else 2
+    if not a.db.is_file() or a.out.suffix.lower() != ".json":
+        raise ValueError("EXPORT_PATH_INVALID")
+    raw = export_job(Queue(a.db), a.scope, a.job, a.kind, a.pages)
+    save_new(a.out, raw)
+    # Never print document contents.
+    print(json.dumps({"state":"exported","pages":a.pages,"bytes":len(raw),
+                      "sha256":digest(raw),"qualification":"HOLD"}))
+    return 0
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, RuntimeError, OSError):
+        print("PILOT_FAILED: inspect private inputs, page coverage and output path",file=sys.stderr)
+        sys.exit(1)

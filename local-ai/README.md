@@ -22,3 +22,17 @@ Use run without --once to keep model loaded; one active task per database. Prepa
 Status output contains source-derived content: keep private, never commit data or credentials. SQLite is not encrypted; restrict OS ACL, disk encryption and backups. The operator-only CLI is not a network API. Do not publish it via port forwarding.
 If worker dies during inference, inspect status and stop all prior workers before explicit recover --scope ... --job ... --page ... --attempt N --confirm-worker-stopped. No automatic replay of uncertain tasks. Keep original source separately. Purge only after durable downstream receipt; exact receipt hash is SHA256 of canonical JSON (sorted keys, UTF-8, compact separators). Purged identities retain a bounded tombstone (no source/result text) to prevent duplicate inference; back up before reaching 10,000 retired identities. The 512 MiB application budget reserves result space for every queued task; SQLite overhead/WAL and actual free disk still require host monitoring.
 No automatic remote commit, no local provider fallback until qualified. Raw model blocks are untrusted evidence; never render HTML without sanitizing, never fill missing values with zero. Domain mapping, cross-session recovery, device authentication, remote relay, actual samples, performance and real inference are separate acceptance gates. CI injects fixtures and never imports Paddle or downloads models. Initial model/device startup timing and per-page timing must be measured separately on actual equipment.
+
+## Windows pilot package (phase 5; no live routing)
+From the pinned development branch, run PowerShell in local-ai. The default invocation only checks readiness; explicit -Install installs into a per-user isolated environment under LOCALAPPDATA, not the web app. Choose CPU first unless NVIDIA CUDA 12.6 compatibility has been confirmed.
+```powershell
+.\Install-LocalAI.ps1 -Mode CPU
+.\Install-LocalAI.ps1 -Mode CPU -Install
+$root = Join-Path $env:LOCALAPPDATA 'MOIT\LocalAI-v56'
+$py = Join-Path $root 'venv-cpu\Scripts\python.exe'
+$db = Join-Path $root 'private\pilot.db'
+& $py worker.py --db $db submit --scope ADMIN --job gas-pilot01 --page page-1 --kind PUBLIC_GAS --file C:/Samples/page1.png
+& $py worker.py --db $db run --device cpu --once
+& $py pilot.py export --db $db --scope ADMIN --job gas-pilot01 --kind PUBLIC_GAS --pages 1 --out (Join-Path $root 'private\gas-pilot01.json')
+```
+Use a fresh job ID and dedicated test database for each independent pilot. For multi-page documents supply every prepared PNG/JPEG as page-1, page-2, etc., run the existing durable worker until all pages complete, and export with the exact expected count. Export rejects missing, extra, purged, mixed-kind, corrupt, or incomplete pages; never overwrites an existing JSON file. Source images and credentials are not exported. Import the JSON with the matching original in the existing review UI; human comparison remains mandatory. Direct PDF rasterization in the Windows package, automatic remote gateway hosting, real runtime verification and model qualification are still pending. No CI model downloads or provider calls. Use GPU mode only after verifying the official driver matrix. Package readiness is not evidence of actual inference or accuracy.
