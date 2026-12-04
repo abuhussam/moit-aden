@@ -327,7 +327,48 @@ const MoitAdaptiveVisionEngine=(()=>{
  function inspectCanvas(canvas){
    try{const w=canvas.width,h=canvas.height;if(w*h>5000000)return {rowEstimate:null,gridConfidence:false,contrast:null,mean:null};return inspect(canvas.getContext('2d').getImageData(0,0,w,h).data,w,h);}catch(_){return {rowEstimate:null,gridConfidence:false,contrast:null,mean:null};}
  }
- return Object.freeze({inspect,inspectCanvas});
+ // Non-destructive retry-only enhancement. Estimate small skew from broad row separators.
+ function recommendRecovery(rgba,w,h){
+   const none={correctionDegrees:0,contrastGain:1,contrastCenter:128};
+   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<100||h<100||w*h>5000000||!rgba||rgba.length!==w*h*4)return none;
+   const stride=Math.max(1,Math.ceil(Math.max(w,h)/600)),sw=Math.floor(w/stride),sh=Math.floor(h/stride);
+   const hist=new Array(256).fill(0),gray=new Uint8Array(sw*sh);
+   for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const k=(y*stride*w+x*stride)*4,a=rgba[k+3]/255,v=Math.round((rgba[k]*.299+rgba[k+1]*.587+rgba[k+2]*.114)*a+255*(1-a));gray[y*sw+x]=v;hist[v]++;}
+   const q=p=>{let n=0;for(let i=0;i<256;i++){n+=hist[i];if(n>=gray.length*p)return i;}return 255;};
+   const lo=q(.05),hi=q(.95),range=hi-lo,center=(hi+lo)/2;
+   const gain=range>=25&&range<120&&hi>=130?Math.min(1.3,120/range):1;
+   const threshold=Math.min(150,lo+Math.max(12,range*.3)),pts=[];let sampled=0;
+   const x0=Math.floor(sw*.12),x1=Math.ceil(sw*.88),y0=Math.floor(sh*.06),y1=Math.ceil(sh*.94);
+   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x+=3){sampled++;if(gray[y*sw+x]<=threshold)pts.push([x,y]);}
+   const fraction=pts.length/Math.max(1,sampled);
+   if(fraction<.008||fraction>.28||pts.length<100||range<25)return {...none,contrastGain:gain,contrastCenter:center};
+   const score=angle=>{
+     const slope=Math.tan(angle*Math.PI/180),bins=new Uint16Array(sh+100);
+     for(const [x,y] of pts){const k=Math.round(y-slope*(x-sw/2))+50;if(k>=0&&k<bins.length)bins[k]++;}
+     const peakThreshold=Math.max(8,(x1-x0)/3*.5);let peaks=0,prev=-20,energy=0;
+     for(let i=0;i<bins.length;i++){const v=bins[i];energy+=v*v;if(v>=peakThreshold&&i-prev>=5){peaks++;prev=i;}}
+     return {angle,energy,peaks};
+   };
+   const baseline=score(0),scores=Array.from({length:25},(_,i)=>score((i-12)/4)).sort((a,b)=>b.energy-a.energy||Math.abs(a.angle)-Math.abs(b.angle)),best=scores[0];
+   const separated=scores.find(v=>Math.abs(v.angle-best.angle)>=.75);
+   const confident=best.peaks>=5&&Math.abs(best.angle)>=.5&&Math.abs(best.angle)<=2.75&&best.energy>=baseline.energy*1.25&&separated&&best.energy>=separated.energy*1.10;
+   return {correctionDegrees:confident?-best.angle:0,contrastGain:gain,contrastCenter:center};
+ }
+ function enhanceCanvas(canvas){
+   let out=null;
+   try{
+     const w=canvas.width,h=canvas.height;if(w*h>5000000)return {canvas,adjustments:null};
+     const data=canvas.getContext('2d').getImageData(0,0,w,h),p=recommendRecovery(data.data,w,h);
+     if(!p.correctionDegrees&&p.contrastGain===1)return {canvas,adjustments:p};
+     const a=p.correctionDegrees*Math.PI/180,nw=Math.ceil(Math.abs(w*Math.cos(a))+Math.abs(h*Math.sin(a))),nh=Math.ceil(Math.abs(w*Math.sin(a))+Math.abs(h*Math.cos(a)));
+     if(nw*nh>5000000)return {canvas,adjustments:null};
+     out=(canvas.ownerDocument||document).createElement('canvas');out.width=nw;out.height=nh;
+     const ctx=out.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,nw,nh);ctx.translate(nw/2,nh/2);ctx.rotate(a);ctx.drawImage(canvas,-w/2,-h/2);
+     if(p.contrastGain!==1){const im=ctx.getImageData(0,0,nw,nh),d=im.data;for(let i=0;i<d.length;i+=4)for(let j=0;j<3;j++)d[i+j]=Math.max(0,Math.min(255,p.contrastCenter+(d[i+j]-p.contrastCenter)*p.contrastGain));ctx.putImageData(im,0,0);}
+     return {canvas:out,adjustments:p};
+   }catch(_){if(out)out.width=out.height=0;return {canvas,adjustments:null};}
+ }
+ return Object.freeze({inspect,inspectCanvas,recommendRecovery,enhanceCanvas});
 })();
 
 const MoitDocumentTurboRouter=(()=>{
