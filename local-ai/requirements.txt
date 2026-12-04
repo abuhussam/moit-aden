@@ -1,0 +1,2 @@
+# Install the appropriate official PaddlePaddle CPU OR GPU wheel first.
+paddleocr[doc-parser]==3.8.0

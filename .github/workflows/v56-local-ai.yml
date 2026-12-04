@@ -1,0 +1,27 @@
+name: v56 local PaddleOCR qualification core
+on:
+  push:
+    branches: [feature/v56-architecture-first-multi-engine-document-intelligence]
+    paths: ['local-ai/**', '.github/workflows/v56-local-ai.yml']
+  pull_request:
+    paths: ['local-ai/**', '.github/workflows/v56-local-ai.yml']
+permissions:
+  contents: read
+jobs:
+  local-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: local-ai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile and fixture-only SQLite tests (zero AI calls)
+        run: |
+          python -m py_compile worker.py test_worker.py
+          python -m unittest -v test_worker
