@@ -23,12 +23,14 @@ function acceptance(ai){
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{rows:[]}}]),'GAS_INCOMPLETE'),'empty page requires explicit noData');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{station:'العريش',rows:[{agent:'ج',qty:1}]}}]),'GAS_SCOPE_CONFLICT'),'scope conflict forbidden');
  return (async()=>{
-   let t=1796120000000,calls=[],legacy=0,mode='legacy',session='fixture',seq=0;
+   let t=1796120000000,calls=[],legacy=0,mode='legacy',session='fixture',seq=0,refusal='OCR_PRIVACY_REQUIRED';
    const client=ai.create({clock:()=>t,uuid:()=>('fixture-'+(++seq)),sleep:async n=>{t+=n},post:async d=>{calls.push(d);if(d.action==='ai_capabilities_v547'){if(mode==='legacy')return {status:'error',code:'FORBIDDEN',error:'يتطلب تصريح غرفة العمليات'};return {status:'success',contract:'v54.7',enabled:true};}
      if(d.action==='ai_cancel_v547')return {status:'success',aiRequestId:d.aiRequestId,state:'CANCELLED'};
      const g=calls.filter(x=>x.action==='gemini_brief'),id=d.aiRequestId;
      if(mode==='queue'&&g.length===1)return {status:'error',aiRequestId:id,code:'AI_QUEUE_BUSY',retrySafe:true,retryAfterMs:2000};
      if(mode==='lost'&&d.action==='gemini_brief')throw Error('transport lost');
+     if(mode==='refused'&&d.action==='gemini_brief')return {status:'error',code:refusal,error:'refused before admission'};
+     if(mode==='foreign'&&d.action==='gemini_brief')return {status:'error',aiRequestId:'foreign-request',code:refusal,error:'untrusted mismatched reply'};
      if(d.action==='ai_status_v547')return {status:'success',aiRequestId:id,state:'COMPLETED',result:{status:'success',aiRequestId:id,aiJobId:'job-fixture',aiPageId:'p1',text:'{}'}};
      return {status:'success',aiRequestId:id,aiJobId:'job-fixture',aiPageId:'p1',text:'{}'};
    }});
@@ -38,6 +40,12 @@ function acceptance(ai){
    mode='queue';t+=11000;calls=[];await client.run(payload,options);let g=calls.filter(x=>x.action==='gemini_brief');ok(g.length===2&&g[0].aiRequestId===g[1].aiRequestId,'same queue identity');
    mode='lost';t+=11000;calls=[];await client.run(payload,options);ok(calls.filter(x=>x.action==='gemini_brief').length===1&&calls.some(x=>x.action==='ai_status_v547'&&!x.prompt),'lost response status recovery no regeneration');
    mode='strict';t+=11000;calls=[];let denied=false;try{await client.run(payload,{...options,attest:()=>false})}catch(e){denied=e.code==='PRIVACY_REQUIRED'}ok(denied&&calls.length===1,'privacy refusal sends no payload');
+   for(const code of ['OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY']){
+     mode='refused';refusal=code;t+=11000;calls=[];let e;try{await client.run(payload,options)}catch(err){e=err}
+     ok(e?.code===code&&e.preAdmission===true&&e.executionUnknown===false&&calls.filter(x=>x.action==='gemini_brief').length===1&&!calls.some(x=>x.action==='ai_cancel_v547'||x.action==='ai_status_v547'),'explicit refusal before admission, no redundant cancel/status: '+code);
+   }
+   mode='foreign';t+=11000;calls=[];let foreign;try{await client.run(payload,options)}catch(e){foreign=e;}
+   ok(foreign?.code==='AI_RESULT_UNKNOWN'&&foreign.executionUnknown===true&&calls.filter(x=>x.action==='gemini_brief').length===1&&!calls.some(x=>x.action==='ai_cancel_v547'),'foreign request ID must stay unknown, not treated as safe refusal');
    let active=0,peak=0,done=[];await ai.pages(Array.from({length:30},(_,i)=>i),async i=>{active++;peak=Math.max(peak,active);await Promise.resolve();done[i]=i;active--},()=>true,()=>3);
    ok(peak===3&&done.length===30&&done.every((x,i)=>x===i),'bounded page dispatch and stable output indexing');
    return {passed:checks.length,checks};
