@@ -85,6 +85,11 @@ async function acceptance(html){
  rr=await runRoute(digital,true);ok(rr.calls===1&&rr.job.pages[0].result.items[0].price===38000,"explicit cloud choice bypasses local extraction");
  rr=await runRoute({...digital,extractedText:"رقم الهوية"},true);ok(rr.calls===0&&rr.job.pages[0].state==="done","private page remains local");
  rr=await runRoute(digital,true,"AI_SESSION_REQUIRED");ok(rr.calls===0&&rr.job.pages[0].state==="waiting","explicit cloud pending does not silently use local");
+ // Fractional prices must be exact across the document and deterministic price form paths.
+ const fractional=engine.validate({items:[{id:"f1",price:18000.25,conf:"high",sourceName:"قمح",sourceUnit:"50 كجم"}],fx:{}},"prices",catalog,true);
+ ok(fractional.items[0].price===18000.25,"OCR price fractional parity with Excel");
+ ok(core.validate(raw([n("price:f1",18000.25)])).fields[0].value===18000.25,"report price fractional parity");
+ h=harness({fixture:[page()],cloudResponses:[Object.assign(Error("invalid contract"),{code:"INVALID_DOCUMENT_SCHEMA"})]});await h.open();await h.start();ok(h.calls.length===1&&h.$("dirFullReportApply").disabled&&h.$("dirFullReportPages").children[0].children[0].textContent.includes("عقد البيانات"),"schema rejection remains pending without retry or apply");
  ok(html.includes("priceP2CanApply=complete")&&html.includes("privateText(p.page)?'PRIVACY_REQUIRED':cloud(p)")&&html.includes('<dialog id="dirCloudPinGateModal"'),"old gates retained");
  ok(!source.includes("ocrCachePolicy")&&source.includes("OcrP2.privateText"),"separate cache/privacy");
  return {scripts:scripts.length,count:checks.length,checks};
