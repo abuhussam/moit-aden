@@ -22,10 +22,11 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install PDF rendering fixture dependencies only
-        run: python -m pip install --only-binary=:all: pypdfium2==5.15.2 Pillow
+        run: |
+          python -m pip install --only-binary=:all: pypdfium2==5.15.2 Pillow
       - name: Compile and fixture-only SQLite tests (zero AI calls)
         run: |
-          python -m py_compile worker.py test_worker.py bridge.py relay.py test_bridge.py relay_http.py test_relay_https.py gateway.py test_gateway.py pilot.py test_pilot.py
+          python -m py_compile worker.py test_worker.py bridge.py relay.py test_bridge.py relay_http.py test_relay_https.py gateway.py test_gateway.py pilot.py test_pilot.py document.py test_document.py
           python -m unittest -v test_worker test_bridge test_relay_https test_gateway test_pilot test_document
 
   windows-pilot-fixtures:
@@ -48,11 +49,12 @@ jobs:
           [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'Install-LocalAI.ps1'),[ref]$tokens,[ref]$errors) | Out-Null
           if($errors.Count){$errors | ForEach-Object {Write-Error $_};exit 1}
       - name: Install PDF rendering fixture dependencies only
-        run: python -m pip install --only-binary=:all: pypdfium2==5.15.2 Pillow
+        run: |
+          python -m pip install --only-binary=:all: pypdfium2==5.15.2 Pillow
       - name: Windows queue and export fixtures (no model download)
         shell: pwsh
         run: |
           $env:PYTHONUTF8='1'
-          python -m py_compile worker.py pilot.py test_pilot.py
+          python -m py_compile worker.py pilot.py test_pilot.py document.py test_document.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest -v test_worker test_pilot test_document
