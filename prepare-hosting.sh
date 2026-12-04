@@ -54,6 +54,25 @@ output=output.replace(icon,()=>'<link rel="icon" type="image/png" href="data:ima
 assert(output.indexOf('id="moit-compiled-tailwind"')>output.indexOf('id="moit-pdf-experience-css"'),'utility cascade must follow authored styles');
 fs.writeFileSync(p,output);
 MOIT_CSS
+# Keep the existing pinned XLSX writer inside the verified generation, lazily decoded.
+# The new price importer does not use its legacy parser. No new worker cache protocol.
+npm pack --ignore-scripts --silent --pack-destination "$tw_tmp" xlsx-js-style@1.2.0 >/dev/null
+tar -xOf "$tw_tmp/xlsx-js-style-1.2.0.tgz" package/dist/xlsx.bundle.js > "$tw_tmp/xlsx.bundle.js"
+tar -xOf "$tw_tmp/xlsx-js-style-1.2.0.tgz" package/LICENSE > "$tw_tmp/xlsx-LICENSE"
+node - "$tw_tmp/xlsx.bundle.js" "$tw_tmp/xlsx-LICENSE" <<'MOIT_XLSX'
+const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const p='hosting-dist/index.html',html=fs.readFileSync(p,'utf8');
+const bundle=fs.readFileSync(process.argv[2]),license=fs.readFileSync(process.argv[3],'utf8');
+assert(bundle.length>100000&&bundle.length<3000000,'unexpected XLSX writer bundle size');
+assert(/Apache License/i.test(license)&&!/</script/i.test(license),'XLSX distribution license');
+const marker='  <script>\n  // BEGIN V548_OPTIONAL_LIBRARIES';
+assert.equal(html.split(marker).length,2,'optional library loader marker');
+const digest=crypto.createHash('sha256').update(bundle).digest('hex');
+const payload='<script id="moit-xlsx-writer-verified" type="application/x-moit-library" data-version="1.2.0" data-sha256="'+digest+'">'+bundle.toString('base64')+'</script>\n'+
+ '<script id="moit-xlsx-writer-license" type="text/plain">'+license+'</script>\n';
+fs.writeFileSync(p,html.replace(marker,()=>payload+marker));
+console.log('Verified XLSX writer SHA-256:',digest);
+MOIT_XLSX
 node <<'MOIT_BUILD'
 const fs=require('node:fs'),crypto=require('node:crypto'),path=require('node:path');
 const dir='hosting-dist',names=fs.readdirSync(dir).sort();
