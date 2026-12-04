@@ -95,7 +95,7 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
    // Never bypass the production client, auth adapter or the review handlers.
    const directCtx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
    try{
-     const wire=[],dialogMessages=[],errors=[];let responseMode='ok';
+     const wire=[],dialogMessages=[],errors=[],receipts=new Map();let responseMode='ok';
      const testDir=dirs[2],token='direct-fixture';
      let item=null;
      await directCtx.route('**/*',async route=>{
@@ -114,7 +114,11 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
        wire.push({action:d.action,kind:d.ocrDocumentClass,route:d.ocrGasRoute,request:d.aiRequestId,page:d.aiPageId,job:d.aiJobId});
        let r;
        if(d.action==='ai_capabilities_v547')r={status:'success',contract:'v54.7',enabled:true,documentContract:'v55.2.4',publicOcrEnabled:true,publicWorkflowPolicy:'DIRECT',gasRedaction:'gas-allowlist-v1',gasDirect:'gas-public-v1'};
-       else{
+       else if(d.action==='ai_cancel_v547'||d.action==='ai_status_v547'){
+         assert.ok(receipts.has(d.aiRequestId),'control request must refer to an existing generation');
+         assert.ok(!d.imageBase64&&!d.files&&!d.prompt,'control request must not resend document');
+         r=d.action==='ai_cancel_v547'?{status:'success',aiRequestId:d.aiRequestId,state:'NOT_CANCELLED',executionUnknown:true}:{status:'success',aiRequestId:d.aiRequestId,state:'COMPLETED',result:receipts.get(d.aiRequestId)};
+       }else{
          assert.equal(d.action,'gemini_vision');assert.match(d.imageBase64,/^[A-Za-z0-9+/]+={0,2}$/);assert.ok(d.imageBase64.length>100);
          assert.equal(d.mimeType,'image/jpeg');assert.equal(d.ocrPrivacyConfirmed,true);assert.equal(d.aiPrivacyConfirmed,true);assert.equal(d.aiDataClass,'PUBLIC_REDACTED');assert.match(d.aiRequestId,/^AI-\d{13}-/);
          if(d.ocrDocumentClass==='PUBLIC_GAS'){assert.equal(d.ocrGasRoute,'gas-public-v1');assert.equal(d.ocrPublicSource,true);}
@@ -122,6 +126,7 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
          const data=d.ocrDocumentClass==='PUBLIC_GAS'?{directorate:testDir,visitDate:'2026-12-04',station:'محطة جعولة',rows:[{agent:'وكيل اختبار أول',qty:100,status:'صرف طبيعي',row:1},{agent:'وكيل اختبار ثاني',qty:70,status:'صرف طبيعي',row:2}]}:{items:[{id:item.id,price:37000,conf:'medium',sourceName:item.name,sourceUnit:item.unit,row:1}],fx:{}};
          r={status:'success',aiRequestId:d.aiRequestId,aiJobId:d.aiJobId,aiPageId:d.aiPageId,text:JSON.stringify(data),providerCalls:0,model:'gemini-test',ocrQuotaVerified:true,ocrWorkerLimit:3};
          if(responseMode==='quota')r={...r,status:'error',code:'QUOTA_DAILY',error:'بلغ حد الحصة اليومية',retrySafe:false,text:undefined};
+         receipts.set(d.aiRequestId,r);
        }
        return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(r)});
      });
@@ -169,6 +174,7 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      assert.equal(generation().length,before+1);assert.equal(await $('dirCommitGasOcrBtn').isDisabled(),true);assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'100');await $('dirCancelGasOcrBtn').click();
      assert.deepEqual(generation().map(x=>x.kind),['PUBLIC_GAS','PUBLIC_GAS','PUBLIC_PRICES','PUBLIC_PRICES','PUBLIC_GAS']);
      assert.equal(new Set(generation().map(x=>x.request)).size,5);assert.ok(generation().every(x=>x.job&&x.page));
+     assert.deepEqual(wire.filter(x=>x.action==='ai_cancel_v547').map(x=>x.request),[generation().at(-1).request],'quota cleanup only; never regenerate');assert.equal(wire.filter(x=>x.action==='ai_status_v547').length,0,'no status polling for a definite reply');
      assert.deepEqual(dialogMessages,[]);assert.deepEqual(errors,[]);
      console.log(name+' real transport gas/price image/PDF upload/edit/approve/quota: PASS (intercepted GAS only, zero provider calls)');
    }finally{await directCtx.close();}
