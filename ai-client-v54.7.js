@@ -671,5 +671,138 @@ function createHybrid56({journal,gemini,local,context,current,validateResult,clo
   return Object.freeze({run,recoverLocal});
 }
 
-root.MoitAi547=Object.freeze({createHybrid56,MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,startPreparedDocument56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
+
+// v56 Paddle document adapter. Untrusted document HTML is parsed in an inert template,
+// never inserted into the application. All mappings use explicit headers, not guesses.
+const PaddleDocument56=(()=>{
+ const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
+ const fail=code=>{throw error(code,'نتيجة PaddleOCR غير قابلة للمطابقة: '+code);};
+ const digit=s=>String(s??'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+ const norm=s=>digit(s).normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+ const txt=(s,max=4000)=>{if(typeof s!=='string'||s.length>max)fail('PADDLE_TEXT_LIMIT');return s.trim();};
+ function number(s,integer=false){
+   let v=digit(s).trim().replace(/[\u200e\u200f]/g,'').replace(/٬/g,',').replace(/٫/g,'.');
+   if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(v))v=v.replace(/,/g,'');
+   if(!(integer?/^\d+$/:/^\d+(?:\.\d{1,2})?$/).test(v))return null;
+   const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER/100&&(!integer||Number.isSafeInteger(n))?n:null;
+ }
+ const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
+ function blocks(raw){
+   const value=raw?.res??raw;
+   const b=Array.isArray(value?.parsing_res_list)?value.parsing_res_list.map((x,i)=>({ordinal:i,label:x?.block_label,content:x?.block_content})):value?.contract==='moit-local-document-page-v1'&&value.model==='PaddleOCR-VL-1.8'?value.blocks:null;
+   if(!Array.isArray(b)||!b.length||b.length>1500)fail('PADDLE_BLOCK_SCHEMA');
+   return b.map((x,i)=>{if(!x||x.ordinal!==i||typeof x.label!=='string'||x.label.length>100||typeof x.content!=='string'||x.content.length>500000)fail('PADDLE_BLOCK_SCHEMA');return {ordinal:i,label:x.label,content:x.content};});
+ }
+ function pages(data,expected){
+   if(!Number.isSafeInteger(expected)||expected<1||expected>30)fail('PADDLE_PAGE_COUNT');
+   let a=Array.isArray(data)?data:Array.isArray(data?.result?.layoutParsingResults)?data.result.layoutParsingResults.map(x=>x?.prunedResult):[data];
+   if(a.length!==expected)fail('PADDLE_PAGE_COUNT');
+   const indices=a.map(x=>(x?.res??x)?.page_index);
+   if(indices.some(x=>x!=null)&&!indices.every((x,i)=>x===i))fail('PADDLE_PAGE_ORDER');
+   return a.map((x,i)=>({id:i+1,blocks:blocks(x)}));
+ }
+ const header=(s,map)=>Object.keys(map).find(k=>map[k].includes(norm(s)))||'';
+ const gasHeaders={agent:['اسم المسوق','اسم الوكيل','اسم المعرض','اسم المسوق / الوكيل'],qty:['الكميه','عدد الاسطوانات','كميه الغاز'],loc:['العنوان','الموقع','المربع','المنطقه'],phone:['رقم الجوال','الجوال','الهاتف','رقم الهاتف'],status:['الحاله','حاله الصرف'],notes:['ملاحظات','الملاحظات'],row:['م','مسلسل','الرقم','رقم الصف']};
+ const priceHeaders={name:['الصنف','اسم الصنف','السلعه','اسم السلعه','الماده'],unit:['الوحده','الوزن','الحجم','العبوه'],price:['السعر','سعر البيع','سعر المستهلك'],id:['معرف الصنف','كود الصنف','رمز الصنف'],row:['م','مسلسل','الرقم'],notes:['ملاحظات','الملاحظات']};
+ function table(content){
+   if(typeof document==='undefined'||!document.createElement)fail('PADDLE_DOM_REQUIRED');
+   if(content.length>500000||/<!|<\?|<\s*\/?\s*(?:script|iframe|img|svg|math|object|embed|link|style|form|input|audio|video|base)\b/i.test(content))fail('PADDLE_UNSAFE_TABLE');
+   const t=document.createElement('template');t.innerHTML=content;
+   const allowed=new Set(['TABLE','THEAD','TBODY','TFOOT','TR','TD','TH','BR','P','SPAN','DIV','B','STRONG','EM']);
+   for(const el of t.content.querySelectorAll('*')){
+     if(!allowed.has(el.tagName))fail('PADDLE_UNSAFE_TABLE');
+     for(const a of el.attributes){if(!['colspan','rowspan','dir','align','class','style'].includes(a.name)||/url\s*\(|expression\s*\(|@import/i.test(a.value))fail('PADDLE_UNSAFE_TABLE');}
+   }
+   const tables=t.content.querySelectorAll('table');
+   if(tables.length!==1||tables[0].querySelector('table'))fail('PADDLE_TABLE_SCHEMA');
+   // No free text outside the table (otherwise source data could be silently dropped).
+   const outside=t.content.cloneNode(true);outside.querySelector('table').remove();
+   if(outside.textContent.trim())fail('PADDLE_TABLE_SCHEMA');
+   return [...tables[0].rows].map(r=>{
+     if(!r.cells.length||r.cells.length>30)fail('PADDLE_TABLE_SCHEMA');
+     return [...r.cells].map(c=>({text:txt(c.textContent),span:c.colSpan,rowspan:c.rowSpan}));
+   });
+ }
+ function metadata(texts){
+   const out={directorate:null,visitDate:null,station:null};
+   const set=(k,v)=>{if(out[k]&&out[k]!==v)fail('PADDLE_SCOPE_CONFLICT');out[k]=v;};
+   for(const raw of texts){
+     const s=norm(raw);
+     const d=/مديريه\s*[:：]?\s*\(?\s*(صيره(?:\s*\(كريتر\))?|كريتر|خور مكسر|المعلا|التواهي|الشيخ عثمان|المنصوره|دار سعد|البريقه)/g;
+     for(const m of s.matchAll(d)){const v=/^(?:صيره|كريتر)/.test(m[1])?dirs[0]:dirs.find(x=>norm(x)===m[1]);if(v)set('directorate',v);}
+     // Numeric ISO or explicit day/month/year, never swap an ambiguous date.
+     for(const m of s.matchAll(/(?:^|[^\d])(\d{4})[-/]\s*(\d{1,2})[-/]\s*(\d{1,2})(?!\d)|(?:^|[^\d])(\d{1,2})\s*[/]\s*(\d{1,2})\s*[/]\s*(\d{4})(?!\d)/g)){
+       const [y,mo,da]=m[1]?[m[1],m[2],m[3]]:[m[6],m[5],m[4]];
+       const iso=y+'-'+mo.padStart(2,'0')+'-'+da.padStart(2,'0'),dt=new Date(iso+'T00:00:00Z');
+       if(Number.isFinite(+dt)&&dt.toISOString().slice(0,10)===iso)set('visitDate',iso);else fail('PADDLE_DATE_INVALID');
+     }
+     const st=/(?:محطه|منشاه)\s*[:：]?\s*\(([^()]{1,100})\)/.exec(raw.replace(/[ة]/g,'ه'));
+     if(st)set('station',txt(st[1],100));
+     else {const m=/(?:محطة|منشأة)\s*[:：]\s*([^\r\n]{1,100})/.exec(raw);if(m)set('station',txt(m[1],100));}
+   }
+   return out;
+ }
+ function extract(b,map,required){
+   let headers=null,data=[],texts=[],total=null,unmapped=[];
+   for(const block of b){
+     if(block.label!=='table'){if(block.content.trim())texts.push(block.content);continue;}
+     const grid=table(block.content);
+     if(!grid.length||grid.length>520)fail('PADDLE_TABLE_SCHEMA');
+     let cols=null;
+     for(const cells of grid){
+       const vals=cells.map(c=>c.text),keys=vals.map(s=>header(s,map));
+       if(required.every(k=>keys.includes(k))){
+         if(keys.some(k=>!k)||new Set(keys).size!==keys.length||cells.some(c=>c.span!==1||c.rowspan!==1))fail('PADDLE_HEADER_AMBIGUOUS');
+         cols=keys;headers=keys;continue;
+       }
+       if(!cols){
+         if(cells.length===1&&cells[0].rowspan===1){texts.push(vals[0]);continue;}
+         fail('PADDLE_UNMAPPED_TABLE');
+       }
+       if(vals.some(s=>/^(الاجمالي|اجمالي|المجموع|الاجمالي الكلي|المجموع الكلي)$/.test(norm(s)))){
+         if(total!==null)fail('PADDLE_TOTAL_CONFLICT');
+         const candidates=vals.filter(s=>s.trim()&&!/^(الاجمالي|اجمالي|المجموع|الاجمالي الكلي|المجموع الكلي)$/.test(norm(s)));
+         if(candidates.length!==1||(total=number(candidates[0],true))===null)fail('PADDLE_TOTAL_INVALID');
+         continue;
+       }
+       if(total!==null)fail('PADDLE_ROWS_AFTER_TOTAL');
+       if(cells.length!==cols.length||cells.some(c=>c.span!==1||c.rowspan!==1))fail('PADDLE_ROW_SHAPE');
+       if(vals.every(x=>!x.trim()))fail('PADDLE_EMPTY_ROW');
+       data.push(Object.fromEntries(cols.map((k,i)=>[k,vals[i]])));
+     }
+   }
+   if(!headers||!data.length||data.length>500)fail('PADDLE_NO_DATA_TABLE');
+   return {data,texts,total,unmapped};
+ }
+ function gas(b){
+   const x=extract(b,gasHeaders,['agent','qty']),meta=metadata(x.texts);
+   const rows=x.data.map(r=>{
+     const statusText=norm(r.status||r.notes||'');
+     let status=['صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة'].find(s=>norm(s)===statusText)||'غير محدد';
+     if(status==='غير محدد'&&!r.status&&/^تغطيه مربع الوكيل(?:\s|$)/.test(statusText))status='تغطية مربع وكيل';
+     return {agent:txt(r.agent,200)||null,qty:number(r.qty,true),loc:txt(r.loc||'',240),phone:txt(r.phone||'',80),status,notes:txt(r.notes||'',500),row:number(r.row,true)};
+   });
+   return {...meta,noData:false,declaredTotal:x.total,rows};
+ }
+ function prices(b,catalog){
+   if(!Array.isArray(catalog)||!catalog.length)fail('PADDLE_CATALOG_REQUIRED');
+   const x=extract(b,priceHeaders,['name','price']),items=[],unmatched=[];
+   for(const r of x.data){
+     const name=norm(r.name),unit=norm(r.unit||'');
+     let candidates=catalog.filter(c=>norm(c.name)===name&&(!unit||norm(c.unit||'')===unit));
+     if(r.id)candidates=candidates.filter(c=>String(c.id)===r.id);
+     const price=number(r.price);
+     const row={name:txt(r.name,200),unit:txt(r.unit||'',100),price:price>0?price:null,row:number(r.row,true),note:txt(r.notes||'',500)};
+     if(candidates.length!==1){unmatched.push(row);continue;}
+     items.push({...row,id:String(candidates[0].id),conf:'unclear',note:row.note});
+   }
+   return {items,unmatched,metadata:metadata(x.texts),fx:{},reviewRequired:true};
+ }
+ function parse(data,expected,kind,catalog){
+   return pages(data,expected).map(p=>({id:p.id,result:kind==='PUBLIC_GAS'?gas(p.blocks):kind==='PUBLIC_PRICES'?prices(p.blocks,catalog):fail('PADDLE_KIND_NOT_MAPPED')}));
+ }
+ return Object.freeze({pages,gas,prices,parse,number});
+})();
+
+root.MoitAi547=Object.freeze({PaddleDocument56,createHybrid56,MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,startPreparedDocument56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);

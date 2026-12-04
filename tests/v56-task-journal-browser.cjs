@@ -87,6 +87,37 @@ const server=http.createServer((req,res)=>{if(!Object.hasOwn(assets,req.url)){re
     const a=await h.run(id2,'page-1',{attest:()=>true});return a.state==='unknown'&&!j.view(a.job).canCommit;
    });
 
+
+   await check(p,'Paddle table extraction preserves zero, printed numbers and Arabic text',async()=>{
+     const api=MoitAi547.PaddleDocument56;
+     const raw={res:{page_index:null,parsing_res_list:[{block_label:'text',block_content:'مديرية (صيرة) التاريخ ٢/١٢/٢٠٢٦ محطة (روان)'},{block_label:'table',block_content:'<table><tr><td>م</td><td>اسم المسوق</td><td>العنوان</td><td>رقم الجوال</td><td>الكمية</td><td>الملاحظات</td></tr><tr><td>٢٦</td><td>وكيل تجريبي</td><td>شارع أ</td><td>٧٠٠٠٠٠٠٠٠</td><td>١٠٠</td><td></td></tr><tr><td>١٩</td><td>وكيل ثانٍ</td><td>شارع ب</td><td></td><td>٠</td><td>موقف</td></tr><tr><td colspan="4">الإجمالي</td><td>١٠٠</td><td></td></tr></table>'}]}};
+     const r=api.parse(raw,1,'PUBLIC_GAS')[0].result;
+     return r.rows.length===2&&r.rows[0].row===26&&r.rows[1].row===19&&r.rows[1].qty===0&&r.rows[1].status==='موقف'&&r.rows[0].status==='غير محدد'&&r.rows[0].phone==='٧٠٠٠٠٠٠٠٠'&&r.declaredTotal===100&&r.directorate==='صيرة (كريتر)'&&r.visitDate==='2026-12-02'&&r.station==='روان';
+   });
+   await check(p,'Paddle missing quantities remain null and totals never synthesized',async()=>{
+     const raw={res:{parsing_res_list:[{block_label:'table',block_content:'<table><tr><td>اسم الوكيل</td><td>الكمية</td></tr><tr><td>وكيل</td><td></td></tr></table>'}]}};
+     const v=MoitAi547.PaddleDocument56.parse(raw,1,'PUBLIC_GAS')[0].result;
+     return v.rows[0].qty===null&&v.declaredTotal===null&&v.directorate===null;
+   });
+   await check(p,'Paddle rejects unsafe tables, missing pages, and ambiguous row shape',async()=>{
+     const api=MoitAi547.PaddleDocument56,raw=content=>({res:{parsing_res_list:[{block_label:'table',block_content:content}]}});
+     let n=0;
+     for(const [input,count] of [[raw('<table><tr><td><img src="https://example.invalid/x"></td></tr></table>'),1],[raw('<table><tr><td>اسم الوكيل</td><td>الكمية</td></tr><tr><td colspan="2">وكيل</td></tr></table>'),1],[raw('<table></table>'),2]])try{api.parse(input,count,'PUBLIC_GAS')}catch(e){if(e.code.startsWith('PADDLE_'))n++;}
+     return n===3;
+   });
+   await check(p,'Paddle price mapping requires exact catalog identity and retains unmatched rows',async()=>{
+     const raw={res:{parsing_res_list:[{block_label:'table',block_content:'<table><tr><td>الصنف</td><td>الوحدة</td><td>السعر</td></tr><tr><td>زيت</td><td>20 لتر</td><td>١٢٬٣٤٥</td></tr><tr><td>زيت</td><td></td><td>0</td></tr><tr><td>غير موجود</td><td></td><td>1</td></tr></table>'}]}};
+     const r=MoitAi547.PaddleDocument56.parse(raw,1,'PUBLIC_PRICES',[{id:'a',name:'زيت',unit:'20 لتر'},{id:'b',name:'زيت',unit:'4 لتر'}])[0].result;
+     return r.items.length===1&&r.items[0].id==='a'&&r.items[0].price===12345&&r.unmatched.length===2&&r.unmatched[0].price===null;
+   });
+   await check(p,'Paddle API wrapper and ordered multi-page source enforce coverage',async()=>{
+     const api=MoitAi547.PaddleDocument56;
+     const block={block_label:'table',block_content:'<table><tr><td>اسم المسوق</td><td>الكمية</td></tr><tr><td>وكيل</td><td>١٠٠</td></tr></table>'};
+     const a={parsing_res_list:[block]},r=api.parse({result:{layoutParsingResults:[{prunedResult:a},{prunedResult:a}]}},2,'PUBLIC_GAS');
+     let bad=false;try{api.parse([{res:{...a,page_index:1}},{res:{...a,page_index:0}}],2,'PUBLIC_GAS')}catch(e){bad=e.code==='PADDLE_PAGE_ORDER';}
+     return r.length===2&&r[1].id===2&&bad;
+   });
+
    console.log(JSON.stringify({browser:name,passed:checks.length,checks,fixtureOnly:true,realBrowser:true,realProviderCalls:0,productionWrites:0}));
   }finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});}
  }}finally{server.close();}

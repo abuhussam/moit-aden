@@ -2449,6 +2449,8 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
                 <button id="runGasOcrBtn" type="button" class="w-full rounded-xl bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-[#0b1c36] font-black py-2.5 px-4 shadow transition">✨ قراءة وتحليل الصورة عبر Gemini AI</button>
                 <div id="gasOcrStatusText" class="text-[11px] font-bold text-indigo-800">اختر صورة كشف واضحة ثم اضغط «قراءة وتحليل الصورة».</div>
                 <div id="v552GasReviewRequests" class="space-y-1" hidden></div>
+                <label class="flex gap-2 items-center text-[11px] font-bold"><input id="gasPaddleMode56" type="checkbox"> استيراد نتيجة PaddleOCR JSON دون Gemini</label>
+                <div id="gasPaddlePanel56" class="space-y-1" hidden><label for="gasPaddleJson56" class="block text-[11px] font-bold">اختر الأصل أولاً، ثم ملف JSON المطابق من PaddleOCR (المراجعة اليدوية إلزامية).</label><input id="gasPaddleJson56" type="file" accept=".json,application/json" disabled class="w-full text-xs border rounded p-1"></div>
               </div>
               <div class="md:col-span-7 flex items-center justify-center bg-white border border-dashed border-slate-300 rounded-xl p-2 min-h-[140px]">
                 <img id="gasOcrPreviewImg" src="" alt="معاينة كشف الغاز" class="hidden max-h-48 object-contain rounded-lg" />
@@ -7950,6 +7952,7 @@ ${txt}`;
         document.getElementById('gasOcrResultWrap')?.classList.add('hidden');
         const preview=document.getElementById('gasOcrPreviewImg');preview?.classList.add('hidden');preview?.removeAttribute('src');
         document.getElementById('gasOcrPreviewPlaceholder')?.classList.remove('hidden');
+        const paddleFile=document.getElementById('gasPaddleJson56');if(paddleFile){paddleFile.value='';paddleFile.disabled=true;}
         const commit=document.getElementById('commitGasOcrBtn'),run=document.getElementById('runGasOcrBtn');
         if(commit)commit.disabled=true;
         if(run){run.disabled=true;run.textContent='✨ قراءة وتحليل الكشف';}
@@ -7962,6 +7965,31 @@ ${txt}`;
       });
       document.getElementById('closeGasOcrModalBtn')?.addEventListener('click', closeOcr);
       document.getElementById('cancelGasOcrBtn')?.addEventListener('click', closeOcr);
+
+      // Explicit offline JSON path: original file is prepared but never auto-dispatched.
+      const paddleMode56=document.getElementById('gasPaddleMode56'),paddleJson56=document.getElementById('gasPaddleJson56');
+      paddleMode56?.addEventListener('change',()=>{
+        resetGasOcrSource();const input=document.getElementById('gasOcrFileInput');if(input)input.value='';
+        document.getElementById('gasPaddlePanel56').hidden=!paddleMode56.checked;
+        document.getElementById('gasOcrStatusText').textContent=paddleMode56.checked?'اختر المصدر الأصلي المطابق لنتيجة JSON.':'اختر كشف الغاز لبدء التحليل.';
+      });
+      paddleJson56?.addEventListener('change',async e=>{
+        const f=e.target.files?.[0],generation=gasOcrGeneration,session=window.__moitOpsToken;
+        const current=()=>generation===gasOcrGeneration&&!!session&&session===window.__moitOpsToken&&paddleMode56.checked&&!ocrModal.classList.contains('hidden');
+        if(!f||!current()||!gasOcrPages.length)return;
+        // Once imported, changing the JSON requires selecting the original again.
+        if(gasOcrPages.some(p=>p.result||p.blocked))return;
+        const status=document.getElementById('gasOcrStatusText'),run=document.getElementById('runGasOcrBtn');paddleJson56.disabled=true;
+        try{
+          if(f.size>8*1024*1024)throw Error('ملف JSON أكبر من الحد المسموح');
+          const raw=JSON.parse(await f.text());if(!current())return;
+          const imported=MoitAi547.PaddleDocument56.parse(raw,gasOcrPages.length,'PUBLIC_GAS');
+          const proposed=gasOcrPages.map((p,i)=>({...p,result:imported[i].result,directGas5533:true,externalPaddle56:true}));
+          MoitAi547.mergeGasPages(proposed);
+          if(!current())return;
+          gasOcrPages=proposed;run.disabled=false;run.click();
+        }catch(err){if(current()){status.textContent='تعذر استيراد JSON: '+explainOpsErrorSmart(err,'تحقق من تطابق الملف مع المصدر وعدد الصفحات');paddleJson56.value='';paddleJson56.disabled=false;}}
+      });
 
       /* v35: OPS DIGITAL PDF GAS OCR ENHANCEMENT */
       window.__OPS_GAS_OCR_DIGITAL_TEXT = '';
@@ -8002,7 +8030,7 @@ ${txt}`;
             document.getElementById('gasOcrPreviewPlaceholder')?.classList.add('hidden');
             document.getElementById('gasOcrStatusText').textContent = '✅ الصورة جاهزة للتحليل.';
           }
-          if(generation===gasOcrGeneration){const run=document.getElementById('runGasOcrBtn');run.disabled=!gasOcrPages.length;MoitAi547.startPreparedDocument56(run,()=>generation===gasOcrGeneration&&!!sessionAtSelection&&sessionAtSelection===window.__moitOpsToken&&!ocrModal.classList.contains('hidden'),gasOcrPages.length);}
+          if(generation===gasOcrGeneration){const run=document.getElementById('runGasOcrBtn');if(document.getElementById('gasPaddleMode56')?.checked){run.disabled=true;const json=document.getElementById('gasPaddleJson56');if(json)json.disabled=!gasOcrPages.length;document.getElementById('gasOcrStatusText').textContent='المصدر جاهز؛ اختر ملف JSON المطابق. لم يُرسل طلب إلى Gemini.';}else{run.disabled=!gasOcrPages.length;MoitAi547.startPreparedDocument56(run,()=>generation===gasOcrGeneration&&!!sessionAtSelection&&sessionAtSelection===window.__moitOpsToken&&!ocrModal.classList.contains('hidden'),gasOcrPages.length);}}
         } catch (err) {
           if(generation!==gasOcrGeneration)return;
           resetGasOcrSource();
@@ -8015,7 +8043,7 @@ ${txt}`;
         if (!gasOcrPages.length) { showToast('اختر كشف الغاز أولاً', '⚠️'); return; }
         const btn = document.getElementById('runGasOcrBtn');
         const stEl = document.getElementById('gasOcrStatusText');
-        if(btn.disabled)return;
+        if(btn.disabled||document.getElementById('gasPaddleMode56')?.checked===true&&gasOcrPages.some(p=>!p.externalPaddle56))return;
         const generation=gasOcrGeneration,session=window.__moitOpsToken;
         const current=()=>generation===gasOcrGeneration&&session===window.__moitOpsToken;
         btn.disabled = true; btn.textContent = '⏳ جارٍ قراءة الكشف...';
@@ -8107,6 +8135,7 @@ ${txt}`;
           document.getElementById('gasOcrResultWrap')?.classList.remove('hidden');
           document.getElementById('commitGasOcrBtn').disabled = !snapshot.complete||!_gasOcrExtractedRows.length;
           stEl.textContent = `${snapshot.completed}/${snapshot.total} صفحة؛ ${_gasOcrExtractedRows.length} صف للمراجعة. ${snapshot.complete?'راجع الكميات قبل الدمج.':'نتيجة جزئية؛ الاعتماد معطل. '+snapshot.pending.map(p=>'صفحة '+p.page+': '+(p.code||'معلقة')).join('، ')+(firstError?' — '+firstError.message:'')}`+(!MoitAi547.gasPrintedTotalsMatch56(_gasOcrExtractedRows,gasOcrDeclaredTotal554)?' — الإجمالي المطبوع يحتاج مراجعة.':'');
+          if(pages.every(p=>p.externalPaddle56===true))stEl.textContent+=' — JSON خارجي: طابق جميع الصفوف مع المصدر الأصلي؛ لم يُستخدم Gemini.';
           showToast(snapshot.complete?`تم استخراج ${_gasOcrExtractedRows.length} صفاً من كشف الغاز`:`تم حفظ ${snapshot.completed} صفحة للمراجعة؛ تبقى ${snapshot.total-snapshot.completed} صفحة`, snapshot.complete?'📷':'⚠️');
         } catch (err) {
           if(current()){stEl.textContent = `⚠️ ${explainOpsErrorSmart(err, 'تعذر قراءة الكشف؛ تحقق من المصدر والاتصال')}`;
