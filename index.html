@@ -12479,7 +12479,7 @@ function makeReportCore(catalog,violations,actions){
     partial.disabled=busy||applied||!remaining||!done||!!merged?.mismatch.length||!sessionCurrent();
     progress.max=Math.max(1,pages.length);progress.value=done+excluded;progressLabel.textContent=(done+excluded)+"/"+pages.length+" صفحة";
     summary.textContent="مكتمل "+done+"/"+pages.length+" • مستبعد "+excluded+" • معلق "+remaining+" • محدد "+selected.size+" • دُمج "+mergedCount;
-    gate.textContent=busy?"تجري معالجة الصفحات؛ انتظر اكتمال الدفعة الحالية.":!pages.length?"اختر التقرير أولًا.":!sessionCurrent()?"تغيرت جلسة المديرية؛ أغلق المستورد وأعد فتحه.":merged?.mismatch.length?"تعارض المديرية أو التاريخ؛ لا يسمح بالدمج.":applied?"تم دمج البنود؛ راجع المسودة قبل الرفع.":!done?"لا توجد صفحات مكتملة. راجع سبب التعليق تحت كل صفحة.":!eligible?"لا توجد بنود جديدة صالحة للدمج؛ راجع التعارضات أو صحح القيم من الأصل.":remaining&&!partial.checked?"بقي "+remaining+" صفحة؛ اختر الدمج الجزئي للبنود المراجعة أو استكمل التحليل.":!selected.size?"حدد البنود المطلوبة أو اضغط تحديد البنود غير المتعارضة.":!ack.checked?"أكد مراجعة المديرية والتاريخ ومصادر البنود المحددة.":remaining?"جاهز لدمج "+selected.size+" بندًا جزئيًا في المسودة فقط.":"جاهز لدمج "+selected.size+" بندًا في المسودة فقط.";
+    gate.textContent=busy?"تجري معالجة الصفحات؛ انتظر اكتمال الدفعة الحالية.":!pages.length?"اختر التقرير أولًا.":!sessionCurrent()?"تغيرت جلسة المديرية؛ أغلق المستورد وأعد فتحه.":merged?.mismatch.length?"تعارض المديرية أو التاريخ؛ لا يسمح بالدمج."+(mergedCount?" سبق دمج "+mergedCount+" بندًا؛ راجعها في المسودة قبل الرفع.":""):applied?"تم دمج البنود؛ راجع المسودة قبل الرفع.":!done?"لا توجد صفحات مكتملة. راجع سبب التعليق تحت كل صفحة.":!eligible?"لا توجد بنود جديدة صالحة للدمج؛ راجع التعارضات أو صحح القيم من الأصل.":remaining&&!partial.checked?"بقي "+remaining+" صفحة؛ اختر الدمج الجزئي للبنود المراجعة أو استكمل التحليل.":!selected.size?"حدد البنود المطلوبة أو اضغط تحديد البنود غير المتعارضة.":!ack.checked?"أكد مراجعة المديرية والتاريخ ومصادر البنود المحددة.":remaining?"جاهز لدمج "+selected.size+" بندًا جزئيًا في المسودة فقط.":"جاهز لدمج "+selected.size+" بندًا في المسودة فقط.";
     apply.textContent=remaining?"اعتماد ودمج المحدد جزئيًا":"اعتماد ودمج المحدد في المسودة";
   }
   function reset(){generation++;pages=[];scope=null;busy=false;applied=false;autoRetryUsed=false;reviewSession=null;corrections.clear();mergedCount=0;partial.checked=false;selected.clear();review=[];merged=null;file.value="";cloud.checked=false;if($("dirFullReportPreferGemini"))$("dirFullReportPreferGemini").checked=false;ack.checked=false;file.disabled=false;cloud.disabled=false;if($("dirFullReportPreferGemini"))$("dirFullReportPreferGemini").disabled=false;pagesEl.replaceChildren();rowsEl.replaceChildren();$("dirFullReportScopeText").textContent="";buttons()}
@@ -12498,8 +12498,8 @@ function makeReportCore(catalog,violations,actions){
     if(merged.mismatch.length)rowsEl.append(el("p","تعارض المديرية أو التاريخ في الصفحات "+merged.mismatch.join("، ")+"؛ الاعتماد ممنوع.","font-bold text-rose-800"));
     for(const w of merged.warnings)rowsEl.append(el("p",w,"font-bold text-amber-800"));
     for(const x of review){
-      const line=el("label",null,"flex gap-2 items-start border rounded p-2 "+(x.conflict||x.existingConflict||x.incomplete?"bg-amber-50":"bg-white"));
-      const cb=el("input");cb.type="checkbox";cb.checked=selected.has(x.uid);cb.disabled=busy||applied||!core.selectable(x);
+      const line=el("div",null,"flex gap-2 items-start border rounded p-2 "+(x.conflict||x.existingConflict||x.incomplete?"bg-amber-50":"bg-white"));line.setAttribute?.("data-report-review-row",x.uid);
+      const cb=el("input");cb.type="checkbox";cb.setAttribute?.("aria-label","تحديد "+x.label);cb.checked=selected.has(x.uid);cb.disabled=busy||applied||!core.selectable(x);
       cb.addEventListener("change",()=>{if(cb.checked&&(x.existingConflict||x.manual)&&!confirm((x.manual?"تأكيد التصحيح اليدوي من المصدر. ":"")+(x.existingConflict?"استبدال القيمة الموجودة "+x.old+" بالقيمة "+x.value+"؟":"اعتماد القيمة المصححة "+x.value+"؟")))cb.checked=false;if(cb.checked)selected.add(x.uid);else selected.delete(x.uid);buttons()});
       const box=el("div",null,"flex-1");box.append(el("div",x.label,"font-bold"),el("div",x.value===null?"غير مقروء / متعارض":String(x.value),"font-black"));
       if(x.old!==undefined&&x.old!=="")box.append(el("div","الموجود: "+x.old,"text-slate-600"));
@@ -12576,7 +12576,7 @@ function makeReportCore(catalog,violations,actions){
       else break;
       }while(valid());
       if(current(g))msg(session&&moitDirSession(dir)!==session?"تغيرت جلسة المديرية؛ أغلق المستورد وأعد فتحه.":"انتهت الدفعة. راجع البيانات ومصادرها؛ استكمل الصفحات أو اختر دمج البنود المراجعة جزئيًا.");
-    }catch(_){if(current(g))msg("تعذر بدء المعالجة؛ تحقق من التوثيق والاتصال.")}
+    }catch(e){if(current(g)){const code=e?.code||e?.message;if(retry(code)&&["AI_POLICY_UNVERIFIED","AI_FEATURE_OFF","AI_CAPABILITY_UNKNOWN","AUTH_REQUIRED","FORBIDDEN","AI_SESSION_REQUIRED"].includes(code)){for(const p of pages)if(pending(p)){p.state="waiting";p.code=code;p.autoRetryMs=null}msg(codes[code]||code)}else msg("تعذر بدء المعالجة؛ تحقق من التوثيق والاتصال.")}}
     finally{if(current(g)){for(const p of pages)if(p.state==="active"){p.state="failed";p.code="NETWORK_OR_RESPONSE_ERROR"}finish()}}
   });
   apply.addEventListener("click",()=>{if(apply.disabled||!current(generation)||!ack.checked||!readyNow())return;const wasPartial=!core.ready(pages,merged);const before=review.filter(x=>selected.has(x.uid)),fresh=new Map(buildReview().map(x=>[x.uid,x]));
