@@ -827,11 +827,26 @@ const PaddleDocument56=(()=>{
    }
    return {items,unmatched,metadata:metadata(x.texts),fx,reviewRequired:true};
  }
+ async function verifyImport(data,source,expected,kind,scope){
+   if(!source||typeof source.arrayBuffer!=='function'||!Number.isSafeInteger(expected)||expected<1||expected>30)fail('PADDLE_SOURCE_REQUIRED');
+   if(data?.contract==='moit-local-document-export-v1'){
+     if(!Array.isArray(data.pages)||data.pageCount!==expected||data.pages.length!==expected||data.scope!==scope||data.kind!==kind||typeof data.job!=='string'||!data.pages.every(r=>r?.contract==='moit-local-document-page-v1'&&r.scope===scope&&r.job===data.job&&r.kind===kind&&r.reviewRequired===true)||!(/^[a-f0-9]{64}$/.test(data.originalSha256||'')))fail('PADDLE_MANIFEST_MISMATCH');
+     if(!Number.isSafeInteger(source.size)||source.size<1||source.size>28*1024*1024||!root.crypto?.subtle)fail('PADDLE_SOURCE_HASH_UNAVAILABLE');
+     const bytes=await source.arrayBuffer();
+     const hash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+     if(bytes.byteLength!==source.size||hash!==data.originalSha256)fail('PADDLE_SOURCE_HASH_MISMATCH');
+     pages(data.pages,expected);
+     return data.pages;
+   }
+   const input=Array.isArray(data)?data:[data];
+   if(input.some(x=>x?.contract==='moit-local-document-page-v1'&&x.scope!==scope))fail('PADDLE_RECEIPT_SCOPE');
+   return data; // legacy/site JSON has no cryptographic source evidence; manual comparison only
+ }
  function parse(data,expected,kind,catalog){
    const input=Array.isArray(data)?data:[data];if(input.some(x=>x?.contract==='moit-local-document-page-v1'&&x.kind!==kind))fail('PADDLE_RECEIPT_KIND');
    return pages(data,expected).map(p=>({id:p.id,result:kind==='PUBLIC_GAS'?gas(p.blocks):kind==='PUBLIC_PRICES'?prices(p.blocks,catalog):fail('PADDLE_KIND_NOT_MAPPED')}));
  }
- return Object.freeze({pages,gas,prices,parse,number});
+ return Object.freeze({pages,gas,prices,parse,number,verifyImport});
 })();
 
 root.MoitAi547=Object.freeze({PaddleDocument56,createHybrid56,MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,startPreparedDocument56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});

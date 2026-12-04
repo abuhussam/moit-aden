@@ -10911,7 +10911,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         try{
           if(f.size>8*1024*1024)throw Error('ملف JSON أكبر من الحد المسموح');
           const raw=JSON.parse(await f.text());if(!current())return;
-          const catalog=getFull81PriceCatalog(),mapped=MoitAi547.PaddleDocument56.parse(raw,_priceOcrPreparedFiles.length,'PUBLIC_PRICES',catalog.map(c=>({...c,unit:OcrP2.catalogUnit(c)})));
+          const verified=await MoitAi547.PaddleDocument56.verifyImport(raw,ctx.source,_priceOcrPreparedFiles.length,'PUBLIC_PRICES',ctx.dir);if(!current())return;
+          const catalog=getFull81PriceCatalog(),mapped=MoitAi547.PaddleDocument56.parse(verified,_priceOcrPreparedFiles.length,'PUBLIC_PRICES',catalog.map(c=>({...c,unit:OcrP2.catalogUnit(c)})));
           const unknown=mapped.flatMap(p=>p.result.unmatched);
           if(unknown.length)throw Error('توجد '+unknown.length+' قراءة غير مطابقة للكتالوج: '+unknown.slice(0,5).map(r=>r.name+' '+r.unit).join('، '));
           if(mapped.some(p=>p.result.metadata.directorate&&p.result.metadata.directorate!==ctx.dir||p.result.metadata.visitDate&&p.result.metadata.visitDate!==ctx.date))throw Error('تعارض مديرية أو تاريخ المستند مع النموذج الحالي');
@@ -10984,7 +10985,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           runBtn.disabled=true;
           const session=moitDirSession(pricePrepDir);
           if(!session||!preparedDate||pricePrepDir!==document.getElementById('directorateSelect')?.value||preparedDate!==document.getElementById('visitDateInput')?.value){if(countEl)countEl.textContent='يلزم جلسة مديرية صالحة وتاريخ التقرير؛ اختر المصدر مجددًا.';return;}
-          pricePaddleContext56={dir:pricePrepDir,date:preparedDate,session};
+          pricePaddleContext56={dir:pricePrepDir,date:preparedDate,session,source:files[0]};
           pricePaddleJson56.disabled=false;if(countEl)countEl.textContent='المصدر جاهز؛ اختر JSON المطابق. لم يُرسل طلب Gemini.';return;
         }
         MoitAi547.startPreparedDocument56(runBtn,()=>preparingGeneration===ocrGeneration&&!!pricePrepDir&&pricePrepDir===document.getElementById('directorateSelect')?.value&&!!preparedDate&&preparedDate===(document.getElementById('visitDateInput')?.value||'')&&!modal.classList.contains('hidden'),_priceOcrPreparedFiles.length);

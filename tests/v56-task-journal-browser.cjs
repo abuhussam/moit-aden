@@ -132,6 +132,17 @@ const server=http.createServer((req,res)=>{if(!Object.hasOwn(assets,req.url)){re
      return r.items.length===0&&r.fx.usdBuy===1592&&r.fx.usdSell===1680&&r.fx.sarBuy===410&&r.fx.sarSell===412&&m.items[0].price===120&&m.fx.sarSell===412&&n===3;
    });
 
+
+   await check(p,'Paddle bound original import rejects changed source, scope, kind and page order',async()=>{
+     const api=MoitAi547.PaddleDocument56,source=new Blob(['original file']),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await source.arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
+     const receipt={contract:'moit-local-document-page-v1',model:'PaddleOCR-VL-1.8',scope:'ADMIN',job:'j1',kind:'PUBLIC_GAS',page:'page-1',sourceSha256:'a'.repeat(64),reviewRequired:true,blocks:[{ordinal:0,label:'table',content:'<table><tr><td>اسم الوكيل</td><td>الكمية</td></tr><tr><td>وكيل</td><td>0</td></tr></table>'}]};
+     const envelope={contract:'moit-local-document-export-v1',scope:'ADMIN',job:'j1',kind:'PUBLIC_GAS',originalSha256:hash,pageCount:1,pages:[receipt]};
+     const verified=await api.verifyImport(envelope,source,1,'PUBLIC_GAS','ADMIN');
+     let n=0;
+     for(const [raw,file,count,kind,scope] of [[envelope,new Blob(['changed']),1,'PUBLIC_GAS','ADMIN'],[envelope,source,1,'PUBLIC_GAS','المعلا'],[envelope,source,1,'PUBLIC_PRICES','ADMIN'],[envelope,source,2,'PUBLIC_GAS','ADMIN'],[{...envelope,pages:[{...receipt,page:'page-2'}]},source,1,'PUBLIC_GAS','ADMIN']])try{await api.verifyImport(raw,file,count,kind,scope)}catch(e){if(e.code.startsWith('PADDLE_'))n++;}
+     return n===5&&api.parse(verified,1,'PUBLIC_GAS')[0].result.rows[0].qty===0;
+   });
+
    console.log(JSON.stringify({browser:name,passed:checks.length,checks,fixtureOnly:true,realBrowser:true,realProviderCalls:0,productionWrites:0}));
   }finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});}
  }}finally{server.close();}

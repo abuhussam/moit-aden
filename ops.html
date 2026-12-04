@@ -7983,7 +7983,8 @@ ${txt}`;
         try{
           if(f.size>8*1024*1024)throw Error('ملف JSON أكبر من الحد المسموح');
           const raw=JSON.parse(await f.text());if(!current())return;
-          const imported=MoitAi547.PaddleDocument56.parse(raw,gasOcrPages.length,'PUBLIC_GAS');
+          const verified=await MoitAi547.PaddleDocument56.verifyImport(raw,document.getElementById('gasOcrFileInput')?.files?.[0],gasOcrPages.length,'PUBLIC_GAS','ADMIN');if(!current())return;
+          const imported=MoitAi547.PaddleDocument56.parse(verified,gasOcrPages.length,'PUBLIC_GAS');
           const proposed=gasOcrPages.map((p,i)=>({...p,result:imported[i].result,directGas5533:true,externalPaddle56:true}));
           MoitAi547.mergeGasPages(proposed);
           if(!current())return;
