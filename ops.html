@@ -7989,7 +7989,7 @@ ${txt}`;
               selector.addEventListener('change',()=>{if(generation!==gasOcrGeneration)return;const p=gasOcrPages.find(x=>String(x.id)===selector.value);if(p)img.src='data:image/jpeg;base64,'+p.base64});img.insertAdjacentElement('beforebegin',selector);
             }
             document.getElementById('gasOcrPreviewPlaceholder')?.classList.add('hidden');
-            document.getElementById('gasOcrStatusText').textContent='تم تجهيز '+prepared.length+' صفحة كاملة؛ عاين الصفحات وتحقق من التنقيح قبل التحليل.';
+            document.getElementById('gasOcrStatusText').textContent='تم تجهيز '+prepared.length+' صفحة كاملة؛ جاهزة للتحليل.';
           } else {
             if(isPdf)throw Error('محرك قراءة PDF غير متاح؛ لم تتم قراءة الملف.');
             const res = await compressImageForOcr(file);
@@ -8091,7 +8091,7 @@ ${txt}`;
           document.getElementById('gasOcrResultWrap')?.classList.remove('hidden');
           document.getElementById('commitGasOcrBtn').disabled = !snapshot.complete||!_gasOcrExtractedRows.length;
           stEl.textContent = `${snapshot.completed}/${snapshot.total} صفحة؛ ${_gasOcrExtractedRows.length} صف للمراجعة. ${snapshot.complete?'راجع الكميات قبل الدمج.':'نتيجة جزئية؛ الاعتماد معطل. '+snapshot.pending.map(p=>'صفحة '+p.page+': '+(p.code||'معلقة')).join('، ')+(firstError?' — '+firstError.message:'')}`+(!MoitAi547.gasPrintedTotalsMatch56(_gasOcrExtractedRows,gasOcrDeclaredTotal554)?' — الإجمالي المطبوع يحتاج مراجعة.':'');
-          showToast(`تم استخراج ${_gasOcrExtractedRows.length} صفاً من صورة كشف الغاز!`, '📷');
+          showToast(snapshot.complete?`تم استخراج ${_gasOcrExtractedRows.length} صفاً من كشف الغاز`:`تم حفظ ${snapshot.completed} صفحة للمراجعة؛ تبقى ${snapshot.total-snapshot.completed} صفحة`, snapshot.complete?'📷':'⚠️');
         } catch (err) {
           if(current()){stEl.textContent = `⚠️ ${explainOpsErrorSmart(err, 'تعذر قراءة الكشف؛ تحقق من المصدر والاتصال')}`;
           showToast('لم تكتمل قراءة كشف الغاز', '⚠️');}
@@ -8124,10 +8124,11 @@ ${txt}`;
         if(!current){showToast('لا يوجد تقرير يومي معتمد لهذا التاريخ؛ ارفع التقرير أولاً','⚠️');return;}
         const btn=document.getElementById('commitGasOcrBtn');btn.disabled=true;
         try{
-          const key=JSON.stringify([dir,dt,current.revision,station,_gasOcrExtractedRows]);
+          const reviewedRows=_gasOcrExtractedRows.map(({reviewKey,...row})=>row);
+          const key=JSON.stringify([dir,dt,current.revision,station,reviewedRows]);
           if(!window.__gasPatchOp||window.__gasPatchOp.key!==key)window.__gasPatchOp={key,id:'OP-'+moitUUID()};
           const id=window.__gasPatchOp.id,token=window.__moitOpsToken;
-          const res=await fetch(getBakedUrl(),{method:'POST',body:JSON.stringify({action:'gas_patch',sessionToken:token,operationId:id,baseRevision:current.revision,directorate:dir,visitDate:dt,gasStation:station,gasRows:_gasOcrExtractedRows,gasTotal,gasObservationState:gasTotal===0?'observedZero':'observed'})});
+          const res=await fetch(getBakedUrl(),{method:'POST',body:JSON.stringify({action:'gas_patch',sessionToken:token,operationId:id,baseRevision:current.revision,directorate:dir,visitDate:dt,gasStation:station,gasRows:reviewedRows,gasTotal,gasObservationState:gasTotal===0?'observedZero':'observed'})});
           const j=await res.json();if(token!==window.__moitOpsToken)return;if(!res.ok||j.status!=='success'||j.state!=='COMMITTED'||j.operationId!==id||j.directorate!==dir||j.visitDate!==dt||j.reportId!==current.reportId||j.revision!==current.revision+1||!(/^[a-f0-9]{64}$/.test(j.payloadHash||''))||j.auditLogged!==true||j.evidenceFailedCount!==0)throw new Error('لم يصل إيصال معتمد مطابق');
           window.__gasPatchOp=null;await syncFromCloud();if(token!==window.__moitOpsToken)return;closeOcr();showToast('تم تحديث قسم الغاز دون المساس بباقي التقرير','✅');
         }catch(e){showToast('لم يعتمد كشف الغاز: '+e.message,'⚠️');}finally{btn.disabled=false;}

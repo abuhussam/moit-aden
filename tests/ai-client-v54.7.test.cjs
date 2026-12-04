@@ -37,6 +37,13 @@ function acceptance(ai){
  ok(partialReview.pending[0].code==='QUOTA_DAILY'&&partialReview.pending[1].unknown===true,'pending reason and unknown state retained');
  ok(ai.gasReviewSnapshot56([{id:1,result:good},{id:2,result:{rows:[],noData:true}}]).complete,'explicit empty page counts as completed');
  ok(ai.gasReviewSnapshot56([{id:1,result:null}]).data===null,'no fabricated data on total failure');
+ for(const count of [1,5,10,20,50]){
+   const pages=Array.from({length:count},(_,i)=>({id:i+1,result:i===count-1?null:{rows:[{agent:'وكيل',qty:i}]},errorCode:'QUOTA_DAILY'}));
+   const snapshot=ai.gasReviewSnapshot56(pages);
+   ok(snapshot.total===count&&snapshot.completed===count-1&&!snapshot.complete&&(snapshot.data?.rows.length||0)===count-1&&snapshot.pending.length===1,'coverage '+count+' pages, last failure retained');
+   pages[count-1].result={rows:[{agent:'وكيل',qty:0}]};const done=ai.gasReviewSnapshot56(pages);
+   ok(done.complete&&done.data.rows.length===count&&done.data.rows.every((row,i)=>row.sourcePage===i+1),'resume '+count+' pages in original order');
+ }
  const partialTotals=ai.mergeGasPages([{id:1,directGas5533:true,result:{declaredTotal:10,rows:[{agent:null,qty:9,phone:'770'}]}},{id:2,directGas5533:true,result:{rows:[{agent:'ب',qty:0}]}}]);
  ok(partialTotals.rows.length===2&&partialTotals.rows[0].phone==='770'&&partialTotals.declaredTotal===null&&partialTotals.declaredTotals.length===1,'direct partial totals and unreadable names survive');
  ok(!ai.gasPrintedTotalsMatch56(partialTotals.rows,partialTotals.declaredTotals),'mismatch is a review gate not a dropped page');
