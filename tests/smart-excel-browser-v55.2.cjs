@@ -56,6 +56,16 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      await page.screenshot({path:path.join(out,name+'-ocr-review-'+action+'.png')});
      await page.evaluate(()=>{OcrP3Monitor.clear('dirPriceOcrP3Monitor');const modal=document.getElementById('dirPriceOcrModal');modal.classList.add('hidden');modal.classList.remove('flex');});
    }
+   // Real allowlist canvas: no original image bytes are retained in the transmitted derivative.
+   await page.evaluate(()=>{const c=document.createElement('canvas');c.width=941;c.height=1280;const x=c.getContext('2d');x.fillStyle='#ff0000';x.fillRect(0,0,941,1280);x.fillStyle='#ffffff';for(const [a,b,w,h] of MoitAi547.gasRects554(MoitAi547.gasTemplate554(),941,1280))x.fillRect(a,b,w,h);window.__safeGasFixture={};window.__safeGasPromise=MoitAi547.prepareGasView554(window.__safeGasFixture,c.toDataURL('image/png'));});
+   const gasDialog=page.getByRole('dialog').filter({hasText:'تحديد أعمدة كشف الغاز'});await gasDialog.waitFor({state:'visible'});
+   const analyze=gasDialog.getByRole('button',{name:'تحليل الأعمدة الظاهرة فقط'});assert.equal(await analyze.isDisabled(),true);
+   await gasDialog.getByRole('button',{name:'اقتراح قالب كشف الشركة'}).click();assert.equal(await analyze.isDisabled(),true);
+   await gasDialog.getByRole('button',{name:'عرض المعاينة الناتجة'}).click();assert.equal(await analyze.isEnabled(),true);
+   await page.screenshot({path:path.join(out,name+'-gas-redaction.png')});await analyze.click();
+   const pixels=await page.evaluate(async()=>{const safe=await window.__safeGasPromise;const img=new Image();img.src='data:image/png;base64,'+safe.imageBase64;await img.decode();const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const x=cv.getContext('2d');x.drawImage(img,0,0);return {masked:Array.from(x.getImageData(400,500,1,1).data),qty:Array.from(x.getImageData(150,300,1,1).data),keys:Object.keys(safe).sort()};});
+   assert.deepEqual(pixels.masked,[119,119,119,255]);assert.deepEqual(pixels.qty,[255,255,255,255]);assert.deepEqual(pixels.keys,['imageBase64','mimeType','ocrRedactionVersion']);assert.deepEqual(posts,[]);
+   await page.evaluate(()=>{delete window.__safeGasFixture;delete window.__safeGasPromise;});
    // The new upload path must never use the legacy SheetJS parser, even for valid files.
    await page.evaluate(()=>{window.XLSX.read=()=>{throw Error('LEGACY_XLSX_READER_FORBIDDEN')};});
    const seed=async dir=>page.evaluate(dir=>{

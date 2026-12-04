@@ -1,7 +1,7 @@
 name: v55.2 isolated Smart Excel phase 1
 on:
   push:
-    branches: [feature/v55.2-gemini-first-intelligence, fix/v55.2.1-report-review, fix/v55.2.2-public-workflows, fix/v55.2.3-unified-smart-import]
+    branches: [feature/v55.2-gemini-first-intelligence, fix/v55.2.1-report-review, fix/v55.2.2-public-workflows, fix/v55.2.3-unified-smart-import, fix/v55.2.4-document-routes]
     paths-ignore:
       - 'docs/**'
 permissions:

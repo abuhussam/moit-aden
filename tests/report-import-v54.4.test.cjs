@@ -32,7 +32,7 @@ async function acceptance(html){
  const bulk=new Function(bulkSource+";return priceOcrBulkEligible")();
  const rules=new Function(bulkSource+";return {price:priceOcrAutoEligible553,gas:gasOcrAutoEligible553}")();
  ok(rules.price({level:"ok",price:12.5},true,{}),"safe fractional price auto");ok(!rules.price({level:"review",price:12},true,{}),"anomalous price not auto");ok(!rules.price({level:"ok",price:12,conflict:true},true,{}),"conflicting price not auto");ok(!rules.price({level:"ok",price:12},false,{}),"partial price not auto");ok(!rules.price({level:"ok",price:12},true,null),"missing price field not auto");
- const gasSafe={qty:0,status:"موقف"};ok(rules.gas(gasSafe,true),"gas explicit zero auto");for(const bad of [{qty:null},{qty:1.5},{qty:-1},{status:"غير محدد"},{isUpdate:true},{possibleDuplicate:true}])ok(!rules.gas({...gasSafe,...bad},true),"unsafe gas row not auto "+JSON.stringify(bad));ok(!rules.gas(gasSafe,false),"partial gas not auto");
+ const gasSafe={agent:"وكيل تجريبي",qty:0,status:"موقف"};ok(rules.gas(gasSafe,true),"gas explicit zero auto");for(const bad of [{qty:null},{qty:1.5},{qty:-1},{status:"غير محدد"},{isUpdate:true},{possibleDuplicate:true}])ok(!rules.gas({...gasSafe,...bad},true),"unsafe gas row not auto "+JSON.stringify(bad));ok(!rules.gas(gasSafe,false),"partial gas not auto");
  ok(!bulk({price:100,level:"review"}),"review row never bulk-selected");ok(bulk({price:100.25,level:"ok"}),"valid fractional price bulk-selected");ok(!bulk({price:100,level:"unclear"}),"bulk unclear excluded");ok(!bulk({price:100,level:"review",conflict:true}),"bulk conflict excluded");ok(!bulk({price:0,level:"review"}),"bulk zero excluded");
  // Lightweight deterministic DOM simulator. Does not exercise browser layout or live Gemini.
  class Node{
@@ -150,6 +150,8 @@ async function acceptance(html){
  ok(gasMerge(gasPage({...gasResult,directorate:null,visitDate:null})).scopeMismatch.length===0,"gas unknown source metadata not fabricated");
  let invalidGasDate=false;try{gasPage({...gasResult,visitDate:"2026-02-30"})}catch(e){invalidGasDate=e.message==="INVALID_GAS_DATE"}ok(invalidGasDate,"invalid gas calendar date rejected");
  ok(html.includes("complete=progress.complete===progress.total&&!parsed.stationConflict&&!parsed.scopeMismatch.length"),"gas source mismatch disables approval");
+ for(const station of ["روان","محطة روان","إنماء","الحسوة","محطة جعولة","محطة العريش","محطة بئر أحمد","منشأة البريقة"]){const q=engine.validate({...gasResult,station},"gas",[],false);ok(!!q.station,"station accepted "+station)}
+ const r554={...gasResult,station:"روان",declaredTotal:900,rows:[26,27,28,19,29,30,31,32,33,34].map(n=>({agent:"ROW-"+n,row:n,qty:n===28?0:100,status:n===28?"موقف":n===19?"تغطية مربع وكيل":"صرف طبيعي"}))};const v554=engine.validate(r554,"gas",[],false);ok(v554.rows.length===10&&v554.declaredTotal===900&&v554.station==="محطة روان","Rawan 10/900 fixture");let bad554=false;try{engine.validate({...r554,declaredTotal:901},"gas",[],false)}catch(e){bad554=e.message==="INVALID_DOCUMENT_SCHEMA"}ok(bad554,"printed total mismatch blocks review");
  // Fractional prices must be exact across the document and deterministic price form paths.
  const fractional=engine.validate({items:[{id:"f1",price:18000.25,conf:"high",sourceName:"قمح",sourceUnit:"50 كجم"}],fx:{}},"prices",catalog,true);
  ok(fractional.items[0].price===18000.25,"OCR price fractional parity with Excel");
