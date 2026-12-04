@@ -8027,7 +8027,23 @@ ${txt}`;
 
         try {
           const pages=gasOcrPages;let firstError=null;
-          if(pages.some(p=>p.blocked))firstError=Error('توجد صفحة ذات نتيجة غير مؤكدة؛ لا يعاد توليدها تلقائياً.');
+          if(pages.some(p=>p.blocked)){
+            const recoveryClient=ai547Client(getBakedUrl(),'ADMIN',session,()=>session===window.__moitOpsToken);
+            for(const p of pages.filter(p=>p.blocked&&p.recoveryReceipt)){
+              if(!current())return;
+              if(!navigator.onLine)break;
+              try{
+                const recovered=await recoveryClient.recover(p.recoveryReceipt,{session,scope:'ADMIN',current});
+                if(!current())return;
+                if(recovered.state==='COMPLETED'){
+                  const v=JSON.parse(recovered.result.text);
+                  MoitAi547.mergeGasPages([{id:p.id,result:v,directGas5533:p.directGas5533===true}]);
+                  p.result=v;p.blocked=false;p.recoveryReceipt=null;p.errorCode=null;
+                }else p.errorCode=recovered.code||recovered.state;
+              }catch(e){if(!current())return;p.errorCode=e.code||'AI_RESULT_UNKNOWN';}
+            }
+            if(pages.some(p=>p.blocked))firstError=Error('نتيجة بعض الصفحات غير مؤكدة؛ لم يُعَد التوليد.');
+          }
           if(!firstError&&pages.some(p=>!p.result)){
             if(!navigator.onLine)throw Error('الاتصال غير متاح؛ احتفظ بالكشف وأعد التحليل عند عودة الاتصال.');
             const client=ai547Client(getBakedUrl(),'ADMIN',session,()=>session===window.__moitOpsToken);
@@ -8049,7 +8065,7 @@ ${txt}`;
                 const v=JSON.parse(vTxt.replace(/```json/gi,'').replace(/```/g,'').trim());
                 MoitAi547.mergeGasPages([{id:p.id,result:v,directGas5533:gasMode==='direct'}]);p.result=v;p.directGas5533=gasMode==='direct';p.errorCode=null;
                 stEl.textContent='اكتمل '+pages.filter(x=>x.result).length+' / '+pages.length+' صفحة؛ المراجعة قبل الاعتماد إلزامية.';
-              }catch(e){if(!current())return;firstError=firstError||e;p.errorCode=typeof e.code==='string'?e.code:'OCR_FAILED';if(e.code==='OCR_APPROVAL_REQUIRED'&&e.reviewRequest){p.approvalRequest=e.reviewRequest;p.approvalSession=session;renderGasApprovalRequests(session);}if(e.executionUnknown||/UNKNOWN|TIMEOUT|NETWORK|HTTP_ERROR/.test(e.code||''))p.blocked=true;stopped=true;capacity=1;}
+              }catch(e){if(!current())return;firstError=firstError||e;p.errorCode=typeof e.code==='string'?e.code:'OCR_FAILED';if(e.code==='OCR_APPROVAL_REQUIRED'&&e.reviewRequest){p.approvalRequest=e.reviewRequest;p.approvalSession=session;renderGasApprovalRequests(session);}if(e.executionUnknown||/UNKNOWN|TIMEOUT|NETWORK|HTTP_ERROR/.test(e.code||'')){p.blocked=true;p.recoveryReceipt=e.recoveryReceipt||null;p.directGas5533=gasMode==='direct';}stopped=true;capacity=1;}
             };
             await MoitAi547.pages(pages.filter(p=>!p.result),work,()=>current()&&!stopped,()=>capacity);
             if(!current())return;

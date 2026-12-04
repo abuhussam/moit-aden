@@ -101,6 +101,27 @@ function acceptance(ai){
    }
    let dispatched=0;const direct=ai.create({clock:()=>t,uuid:()=>('fixture-direct'),post:async d=>{if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true,documentContract:'v55.2.4',publicWorkflowPolicy:'DIRECT',publicOcrEnabled:true,gasRedaction:'gas-allowlist-v1'};dispatched++;return {status:'error',code:'OCR_APPROVAL_REQUIRED',error:'unexpected old approval'};}});
    let de;try{await direct.run(newDoc,options)}catch(e){de=e}ok(dispatched===1&&de?.code==='OCR_APPROVAL_REQUIRED'&&!de.reviewRequest,'no routine review handoff on explicit route');
+   {
+   let recoveryCalls=[],rt=1796120000000,phase='lost',originalId='';
+   const rc=ai.create({clock:()=>rt,uuid:()=> 'recover-fixture',sleep:async n=>{rt+=n},post:async d=>{
+     recoveryCalls.push(d);
+     if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true};
+     if(d.action==='gemini_brief'){originalId=d.aiRequestId;throw Error('lost transport');}
+     if(phase==='lost')throw Error('status offline');
+     if(phase==='pending')return {status:'success',aiRequestId:originalId,state:'RUNNING'};
+     return {status:'success',aiRequestId:originalId,state:'COMPLETED',result:{status:'success',aiRequestId:originalId,aiJobId:'job-fixture',aiPageId:phase==='foreign'?'other':'p1',text:'{}'}};
+   }});
+   const ro={session:'fixture',scope:'المعلا',current:()=>true};let lost;
+   try{await rc.run({action:'gemini_brief',aiJobId:'job-fixture',aiPageId:'p1'},{...ro,attest:()=>true,legacy:()=>null})}catch(e){lost=e;}
+   ok(lost?.executionUnknown===true&&lost.recoveryReceipt?.requestId===originalId,'unknown result retains original request handle');
+   phase='pending';let recovered=await rc.recover(lost.recoveryReceipt,ro);ok(recovered.state==='RUNNING'&&!recovered.result,'later status keeps running request pending');
+   for(const opt of [{...ro,session:'other'},{...ro,scope:'ADMIN'},{...ro,current:()=>false}]){
+     const before=recoveryCalls.length;let e;try{await rc.recover(lost.recoveryReceipt,opt)}catch(x){e=x}ok(e?.code==='AUTH_REQUIRED'&&recoveryCalls.length===before,'recovery refuses other session/scope/cancelled context');
+   }
+   phase='foreign';let foreignRecovery;try{await rc.recover(lost.recoveryReceipt,ro)}catch(e){foreignRecovery=e;}ok(foreignRecovery?.code==='AI_RESULT_UNKNOWN','recovery rejects foreign page');
+   phase='done';recovered=await rc.recover(lost.recoveryReceipt,ro);ok(recovered.state==='COMPLETED'&&recovered.result.text==='{}'&&recoveryCalls.filter(d=>d.action==='gemini_brief').length===1,'late receipt recovered without another generation');
+   let forged;try{await rc.recover({...lost.recoveryReceipt},ro)}catch(e){forged=e;}ok(forged?.code==='AUTH_REQUIRED','forged recovery handle refused');
+   }
    let active=0,peak=0,done=[];await ai.pages(Array.from({length:30},(_,i)=>i),async i=>{active++;peak=Math.max(peak,active);await Promise.resolve();done[i]=i;active--},()=>true,()=>3);
    ok(peak===3&&done.length===30&&done.every((x,i)=>x===i),'bounded page dispatch and stable output indexing');
    // Real asynchronous dispatch with deferred completions, not a sequential loop.

@@ -40,7 +40,7 @@ function readQuotaAdmission5533(v){
   return Object.freeze({code:v.code,quotaSource:v.quotaSource});
 }
 function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}){
-  const caps=new Map();
+  const caps=new Map(),recoveryReceipts=new WeakMap();
   async function capabilities(session,current,scope=''){
     if(!session||!current())throw error('AUTH_REQUIRED','يلزم توثيق الجلسة');
     const key=JSON.stringify([session,scope]),old=caps.get(key);
@@ -64,6 +64,19 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     return m.gasRedaction==='gas-allowlist-v1'?'redacted':null;
   }
   async function documentBatchCapability(session,current,scope){if(!await capabilities(session,current,scope)||!current())return null;return caps.get(JSON.stringify([session,scope]))?.meta?.turboBatch||null;}
+  // Recovery handles are local to this authenticated client, never persisted.
+  async function recover(receipt,{session,scope='',current}){
+    const owner=receipt&&recoveryReceipts.get(receipt);
+    if(!owner||!session||owner.session!==session||owner.scope!==scope||!current())throw error('AUTH_REQUIRED','لا يمكن استرداد الطلب في جلسة أو نطاق مختلف');
+    let r;try{r=await post({action:'ai_status_v547',aiRequestId:receipt.requestId},8000);}catch(_){throw error('AI_RESULT_UNKNOWN','تعذر استعلام الحالة؛ لم يُرسل طلب توليد',true);}
+    if(!current())throw error('CANCELLED','تغيرت المهمة أثناء الاستعلام');
+    if(r?.status!=='success'||r.aiRequestId!==receipt.requestId)throw error('AI_RESULT_UNKNOWN','لم تتأكد هوية الطلب',true);
+    if(r.state!=='COMPLETED')return {state:['RUNNING','QUEUED','NOT_FOUND','OUTCOME_UNKNOWN','RESULT_EXPIRED','CANCELLED'].includes(r.state)?r.state:'OUTCOME_UNKNOWN',result:null};
+    const v=r.result;
+    if(!v||v.aiRequestId!==receipt.requestId||(v.aiJobId??null)!==receipt.jobId||(v.aiPageId??null)!==receipt.pageId)throw error('AI_RESULT_UNKNOWN','هوية النتيجة المستردة غير مطابقة',true);
+    if(v.status!=='success'||typeof v.text!=='string'||!v.text)return {state:'TERMINAL_ERROR',result:null,code:typeof v.code==='string'&&/^[A-Z_]{3,64}$/.test(v.code)?v.code:'AI_PROVIDER_ERROR'};
+    return {state:'COMPLETED',result:v};
+  }
   async function run(payload,opt){
     const began=clock(),m={route:'capability',capabilityMs:null,roundTripMs:0,waitMs:0,networkCalls:0,code:'UNKNOWN',serverMetrics:null,serverWallMs:null,providerCalls:null,generationCalls:null,ocrCacheHit:null,model:null,finishReason:null,usageMetadata:null};
     const elapsed=t=>Math.max(0,clock()-t);
@@ -140,9 +153,9 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
         throw Object.assign(error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',r.executionUnknown===true||/UNKNOWN|NETWORK|HTTP_ERROR/.test(r.code||'')),{quotaSource:source});
       }
       if(!directGas||!statusOnly)await cancel();throw error('AI_RESULT_UNKNOWN','انتهت نافذة الطلب؛ لم يُعَد توليده بهوية جديدة',sent);
-    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&!['AI_RESULT_UNKNOWN','QUOTA_DAILY','QUOTA_EXCEEDED','RATE_LIMIT','GEMINI_BACKOFF','GEMINI_SERVICE_BACKOFF'].includes(e.code)&&!e.preAdmission)await cancel();throw e;}
+    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&!['AI_RESULT_UNKNOWN','QUOTA_DAILY','QUOTA_EXCEEDED','RATE_LIMIT','GEMINI_BACKOFF','GEMINI_SERVICE_BACKOFF'].includes(e.code)&&!e.preAdmission)await cancel();if(sent&&e.executionUnknown===true&&sameSession()&&current()){const receipt=Object.freeze({requestId:id,jobId:envelope.aiJobId??null,pageId:envelope.aiPageId??null});recoveryReceipts.set(receipt,{session,scope});Object.defineProperty(e,'recoveryReceipt',{value:receipt,enumerable:false});}throw e;}
   }
-  return {capabilities,documentBatchCapability,gasImportMode,run};
+  return {capabilities,documentBatchCapability,gasImportMode,run,recover};
 }
 async function pages(items,work,current,capacity){
   let next=0;const active=new Set();
