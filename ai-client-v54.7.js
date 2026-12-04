@@ -227,13 +227,36 @@ function localGasPage(p){
   return result;
 }
 
+// Printed totals belong to their source page. Do not silently discard a total on
+// a partially-totalled document or invent a document-wide total.
+function gasPrintedTotals56(pages){
+  const totals=[];
+  for(const p of pages){
+    const v=p.result?.declaredTotal;
+    if(v==null)continue;
+    if(!Number.isSafeInteger(v)||v<0)throw error('INVALID_DOCUMENT_SCHEMA','إجمالي مطبوع غير صالح');
+    totals.push({page:p.id,value:v});
+  }
+  const total=totals.reduce((sum,t)=>sum+t.value,0);
+  if(!Number.isSafeInteger(total))throw error('INVALID_DOCUMENT_SCHEMA','إجمالي خارج النطاق');
+  return {declaredTotals:totals,declaredTotal:totals.length===pages.length&&pages.length?total:null};
+}
+function gasPrintedTotalsMatch56(rows,totals){
+  return (totals||[]).every(t=>{
+    const source=rows.filter(r=>(r.sourcePage??r.page)===t.page);
+    if(source.some(r=>!Number.isSafeInteger(r.qty)||r.qty<0))return false;
+    const total=source.reduce((sum,r)=>sum+r.qty,0);
+    return Number.isSafeInteger(total)&&total===t.value;
+  });
+}
+
 function mergeGasPages(pages){
-  const result={directorate:'',visitDate:'',station:'',rows:[],declaredTotal:null};let declared=0,allDeclared=true;
+  const result={directorate:'',visitDate:'',station:'',rows:[],declaredTotal:null};
   if(!pages.length)throw error('GAS_INCOMPLETE','لا صفحات');
   for(const p of pages){
     const v=p.result;
     if(!v||!Array.isArray(v.rows)||v.rows.length>500||(!v.rows.length&&v.noData!==true)||v.rows.length&&v.noData===true)throw error('GAS_INCOMPLETE','الصفحة '+p.id+' غير مكتملة');
-    if(v.declaredTotal==null)allDeclared=false;else{if(!Number.isSafeInteger(v.declaredTotal)||v.declaredTotal<0||v.rows.some(r=>!Number.isSafeInteger(r.qty)||r.qty<0)||v.rows.reduce((s,r)=>s+r.qty,0)!==v.declaredTotal)throw error('INVALID_DOCUMENT_SCHEMA','إجمالي الصفحة غير مطابق');declared+=v.declaredTotal;}
+    if(v.declaredTotal!=null&&(!Number.isSafeInteger(v.declaredTotal)||v.declaredTotal<0||p.directGas5533!==true&&(v.rows.some(r=>!Number.isSafeInteger(r.qty)||r.qty<0)||v.rows.reduce((s,r)=>s+r.qty,0)!==v.declaredTotal)))throw error('INVALID_DOCUMENT_SCHEMA','إجمالي الصفحة غير مطابق');
     for(const key of ['directorate','visitDate','station']){
       if(v[key]!=null&&typeof v[key]!=='string')throw error('GAS_SCHEMA','حقل نطاق غير صالح');
       const val=String(v[key]||'').normalize('NFKC').trim();
@@ -241,12 +264,12 @@ function mergeGasPages(pages){
       if(val)result[key]=val;
     }
     for(const row of v.rows){
-      if(!row||typeof row.agent!=='string'||!row.agent.trim()||row.agent.length>200)throw error('GAS_SCHEMA','صف غير صالح في الصفحة '+p.id);
+      if(!row||(p.directGas5533===true?(row.agent!=null&&(typeof row.agent!=='string'||row.agent.length>200)):(typeof row.agent!=='string'||!row.agent.trim()||row.agent.length>200)))throw error('GAS_SCHEMA','صف غير صالح في الصفحة '+p.id);
       result.rows.push({...row,sourcePage:p.id});
     }
   }
   if(result.rows.length>500)throw error('GAS_ROW_LIMIT','تجاوز 500 صف؛ قسّم الكشف دون اقتطاع');
-  result.declaredTotal=allDeclared?declared:null;return result;
+  return Object.assign(result,gasPrintedTotals56(pages));
 }
 
 
@@ -508,5 +531,5 @@ const MoitDocumentTurboRouter=(()=>{
  }
  return Object.freeze({VERSION,capability,route,plan,decode,recovery,budget,thinking,priceBatchPayload,nativePdfPlan,nativePdfPayload});
 })();
-root.MoitAi547=Object.freeze({MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
+root.MoitAi547=Object.freeze({MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);

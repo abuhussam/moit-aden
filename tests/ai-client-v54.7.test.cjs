@@ -32,6 +32,12 @@ function acceptance(ai){
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:null}]),'GAS_INCOMPLETE'),'partial merge forbidden');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{rows:[]}}]),'GAS_INCOMPLETE'),'empty page requires explicit noData');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{station:'العريش',rows:[{agent:'ج',qty:1}]}}]),'GAS_SCOPE_CONFLICT'),'scope conflict forbidden');
+ const partialTotals=ai.mergeGasPages([{id:1,directGas5533:true,result:{declaredTotal:10,rows:[{agent:null,qty:9,phone:'770'}]}},{id:2,directGas5533:true,result:{rows:[{agent:'ب',qty:0}]}}]);
+ ok(partialTotals.rows.length===2&&partialTotals.rows[0].phone==='770'&&partialTotals.declaredTotal===null&&partialTotals.declaredTotals.length===1,'direct partial totals and unreadable names survive');
+ ok(!ai.gasPrintedTotalsMatch56(partialTotals.rows,partialTotals.declaredTotals),'mismatch is a review gate not a dropped page');
+ partialTotals.rows[0].qty=10;ok(ai.gasPrintedTotalsMatch56(partialTotals.rows,partialTotals.declaredTotals),'corrected cell resolves per-page total');
+ ok(!ai.gasPrintedTotalsMatch56([{sourcePage:1,qty:9},{sourcePage:2,qty:11}],[{page:1,value:10},{page:2,value:10}]),'opposite page errors cannot cancel each other');
+ ok(rejects(()=>ai.mergeGasPages([{id:1,result:{declaredTotal:10,rows:[{agent:'ROW-1',qty:9}]}}]),'INVALID_DOCUMENT_SCHEMA'),'legacy redacted mismatch still rejected');
  return (async()=>{
    let t=1796120000000,calls=[],legacy=0,mode='legacy',session='fixture',seq=0,refusal='OCR_PRIVACY_REQUIRED';
    const client=ai.create({clock:()=>t,uuid:()=>('fixture-'+(++seq)),sleep:async n=>{t+=n},post:async d=>{calls.push(d);if(d.action==='ai_capabilities_v547'){if(mode==='legacy')return {status:'error',code:'FORBIDDEN',error:'يتطلب تصريح غرفة العمليات'};return {status:'success',contract:'v54.7',enabled:true};}
