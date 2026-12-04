@@ -250,6 +250,12 @@ function gasPrintedTotalsMatch56(rows,totals){
   });
 }
 
+// Read-only review of completed pages. Never treat a partial document as committable.
+function gasReviewSnapshot56(pages){
+  const ready=pages.filter(p=>p.result!=null);
+  const complete=pages.length>0&&ready.length===pages.length;
+  return {complete,completed:ready.length,total:pages.length,pending:pages.filter(p=>p.result==null).map(p=>({page:p.id,code:p.errorCode||null,unknown:p.blocked===true})),data:ready.length?mergeGasPages(ready):null};
+}
 function mergeGasPages(pages){
   const result={directorate:'',visitDate:'',station:'',rows:[],declaredTotal:null};
   if(!pages.length)throw error('GAS_INCOMPLETE','لا صفحات');
@@ -531,5 +537,5 @@ const MoitDocumentTurboRouter=(()=>{
  }
  return Object.freeze({VERSION,capability,route,plan,decode,recovery,budget,thinking,priceBatchPayload,nativePdfPlan,nativePdfPayload});
 })();
-root.MoitAi547=Object.freeze({MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
+root.MoitAi547=Object.freeze({MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);

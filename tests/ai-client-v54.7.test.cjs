@@ -32,6 +32,11 @@ function acceptance(ai){
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:null}]),'GAS_INCOMPLETE'),'partial merge forbidden');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{rows:[]}}]),'GAS_INCOMPLETE'),'empty page requires explicit noData');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{station:'العريش',rows:[{agent:'ج',qty:1}]}}]),'GAS_SCOPE_CONFLICT'),'scope conflict forbidden');
+ const partialReview=ai.gasReviewSnapshot56([{id:1,result:good},{id:2,result:null,errorCode:'QUOTA_DAILY'},{id:3,result:null,blocked:true}]);
+ ok(!partialReview.complete&&partialReview.completed===1&&partialReview.total===3&&partialReview.data.rows.length===2,'partial review shows successful rows without approval');
+ ok(partialReview.pending[0].code==='QUOTA_DAILY'&&partialReview.pending[1].unknown===true,'pending reason and unknown state retained');
+ ok(ai.gasReviewSnapshot56([{id:1,result:good},{id:2,result:{rows:[],noData:true}}]).complete,'explicit empty page counts as completed');
+ ok(ai.gasReviewSnapshot56([{id:1,result:null}]).data===null,'no fabricated data on total failure');
  const partialTotals=ai.mergeGasPages([{id:1,directGas5533:true,result:{declaredTotal:10,rows:[{agent:null,qty:9,phone:'770'}]}},{id:2,directGas5533:true,result:{rows:[{agent:'ب',qty:0}]}}]);
  ok(partialTotals.rows.length===2&&partialTotals.rows[0].phone==='770'&&partialTotals.declaredTotal===null&&partialTotals.declaredTotals.length===1,'direct partial totals and unreadable names survive');
  ok(!ai.gasPrintedTotalsMatch56(partialTotals.rows,partialTotals.declaredTotals),'mismatch is a review gate not a dropped page');
