@@ -113,6 +113,12 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
       while(clock()<end-500){
         await guard();let r;
         const action=statusOnly?{action:'ai_status_v547',aiRequestId:id}:envelope;
+        if(!statusOnly&&!sent&&typeof opt.beforeDispatch==='function'){
+          // A durable caller can atomically record the exact identity before any generation.
+          await opt.beforeDispatch(Object.freeze({requestId:id,jobId:envelope.aiJobId??null,pageId:envelope.aiPageId??null}));
+          await guard();
+          if(clock()>=end-500)throw error('AI_DEADLINE_BEFORE_DISPATCH','انتهت المهلة قبل إرسال المستند',false,true);
+        }
         if(!statusOnly)sent=true;
         try{r=await transport(action,Math.min(statusOnly?8000:directGas?45000:30000,end-clock()));}
         catch(_){
