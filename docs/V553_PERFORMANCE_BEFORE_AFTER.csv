@@ -9,3 +9,10 @@ numeric_accuracy,,,percent,no_ground_truth,UNMEASURED
 CI_live_provider_calls,,0,calls,isolated_mock_checks_only,MOCK_ONLY
 digital_gas_short_pdf_renders_per_page,2,1,renders,source_and_mock_preparation,MOCK_ONLY
 four_page_approved_batch_plan,4,1-2,logical_groups,synthetic_capability_not_live,MOCK_ONLY
+
+eligible_digital_price_batch_integrated,4,1,logical_mock_requests,actual_OcrP2_mock_transport,MOCK_ONLY
+eligible_scan_price_batch_integrated,4,2,logical_mock_requests,actual_OcrP2_mock_transport,MOCK_ONLY
+production_native_pdf,,,requests,not_implemented,UNMEASURED
+production_accuracy_99,,,percent,ground_truth_unavailable,UNMEASURED
+production_P50_reduction,,,percent,no_comparable_live_samples,UNMEASURED
+production_P95_reduction,,,percent,no_comparable_live_samples,UNMEASURED
