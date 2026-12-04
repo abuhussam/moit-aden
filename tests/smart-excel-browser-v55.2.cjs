@@ -159,6 +159,30 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      const doneGas=()=>dp.waitForFunction(()=>document.querySelectorAll('#dirGasOcrBody [data-p2-gas-qty]').length===2&&!document.getElementById('dirCommitGasOcrBtn').disabled,null,{timeout:30000});
      const donePrice=()=>dp.waitForFunction(()=>document.querySelectorAll('#dirPriceOcrTbody [data-v54-ocr-price]').length===1&&!document.getElementById('dirPriceOcrApplyBtn').disabled,null,{timeout:30000});
      const generation=()=>wire.filter(x=>x.action==='gemini_vision'||x.action==='gemini_brief');
+
+     // Real district JSON-only price review path. No AI transport, explicit selection.
+     await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');
+     await $('pricePaddleMode56').check();
+     await preparedPrice(upload);
+     await dp.waitForFunction(()=>!document.getElementById('pricePaddleJson56').disabled);
+     assert.equal(generation().length,0);
+     const escapePaddle=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+     const paddleRaw={res:{parsing_res_list:[{block_label:'table',block_content:'<table><tr><td>الصنف</td><td>الوحدة</td><td>السعر الحالي</td></tr><tr><td>'+escapePaddle(item.name)+'</td><td>'+escapePaddle(item.unit)+'</td><td>٣٧٠٠٠</td></tr></table>'}]}};
+     await $('pricePaddleJson56').setInputFiles({name:'paddle.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(paddleRaw))});
+     await dp.waitForFunction(()=>document.querySelectorAll('#dirPriceOcrTbody [data-v54-ocr-price]').length===1);
+     assert.equal(await $('dirPriceOcrTbody').locator('[data-v54-ocr-price]').inputValue(),'37000');
+     assert.equal(await $('dirPriceOcrTbody').locator('[data-v54-ocr-check]').isChecked(),false);
+     assert.equal(await $('dirPriceOcrApplyBtn').isDisabled(),true);
+     await $('dirPriceOcrTbody').locator('[data-v54-ocr-check]').check();
+     assert.equal(await $('dirPriceOcrApplyBtn').isEnabled(),true);
+     await $('dirPriceOcrApplyBtn').click();
+     assert.equal(await dp.locator('[data-price-id="'+item.id+'"]').inputValue(),'37000');
+     assert.equal(generation().length,0);
+     await dp.evaluate(id=>{document.querySelector('[data-price-id="'+id+'"]').value='12000';},item.id);
+     await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');
+     await $('pricePaddleMode56').uncheck();
+     await $('dirPriceOcrCancelBtn').click();
+
      await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');assert.equal(generation().length,0);await preparedGas(upload);await doneGas();assert.equal(generation().length,1,'selection automatically starts exactly one gas request');
      assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-select]:checked').count(),2);
      // At narrow phone widths every field is in the same scroll surface, with a wrapped full-name mirror.

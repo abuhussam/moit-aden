@@ -703,7 +703,7 @@ const PaddleDocument56=(()=>{
  }
  const header=(s,map)=>Object.keys(map).find(k=>map[k].includes(norm(s)))||'';
  const gasHeaders={agent:['اسم المسوق','اسم الوكيل','اسم المعرض','اسم المسوق / الوكيل'],qty:['الكميه','عدد الاسطوانات','كميه الغاز'],loc:['العنوان','الموقع','المربع','المنطقه'],phone:['رقم الجوال','الجوال','الهاتف','رقم الهاتف'],status:['الحاله','حاله الصرف'],notes:['ملاحظات','الملاحظات'],row:['م','مسلسل','الرقم','رقم الصف']};
- const priceHeaders={name:['الصنف','اسم الصنف','السلعه','اسم السلعه','الماده'],unit:['الوحده','الوزن','الحجم','العبوه'],price:['السعر','سعر البيع','سعر المستهلك'],id:['معرف الصنف','كود الصنف','رمز الصنف'],row:['م','مسلسل','الرقم'],notes:['ملاحظات','الملاحظات']};
+ const priceHeaders={name:['الصنف','اسم الصنف','السلعه','اسم السلعه','الماده'],unit:['الوحده','الوزن','الحجم','العبوه'],price:['السعر','سعر البيع','سعر المستهلك','السعر الحالي','الحالي','سعر اليوم'],previous:['السعر السابق','السابق'],category:['القسم','المجموعه'],id:['معرف الصنف','كود الصنف','رمز الصنف'],row:['م','مسلسل','الرقم'],notes:['ملاحظات','الملاحظات']};
  function table(content){
    if(typeof document==='undefined'||!document.createElement)fail('PADDLE_DOM_REQUIRED');
    if(content.length>500000||/<!|<\?|<\s*\/?\s*(?:script|iframe|img|svg|math|object|embed|link|style|form|input|audio|video|base)\b/i.test(content))fail('PADDLE_UNSAFE_TABLE');
@@ -789,12 +789,12 @@ const PaddleDocument56=(()=>{
    const x=extract(b,priceHeaders,['name','price']),items=[],unmatched=[];
    for(const r of x.data){
      const name=norm(r.name),unit=norm(r.unit||'');
-     let candidates=catalog.filter(c=>norm(c.name)===name&&(!unit||norm(c.unit||'')===unit));
+     let candidates=catalog.filter(c=>norm(c.name)===name&&!!unit&&norm(c.unit||'')===unit&&(!r.category||norm(c.cat||'')===norm(r.category)));
      if(r.id)candidates=candidates.filter(c=>String(c.id)===r.id);
      const price=number(r.price);
      const row={name:txt(r.name,200),unit:txt(r.unit||'',100),price:price>0?price:null,row:number(r.row,true),note:txt(r.notes||'',500)};
      if(candidates.length!==1){unmatched.push(row);continue;}
-     items.push({...row,id:String(candidates[0].id),conf:'unclear',note:row.note});
+     items.push({...row,id:String(candidates[0].id),conf:row.price===null?'unclear':'medium',sourceName:row.name,sourceUnit:row.unit,note:row.note||'نتيجة PaddleOCR خارجية؛ طابق السعر مع المصدر'});
    }
    return {items,unmatched,metadata:metadata(x.texts),fx:{},reviewRequired:true};
  }

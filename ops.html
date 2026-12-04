@@ -8044,6 +8044,7 @@ ${txt}`;
         const btn = document.getElementById('runGasOcrBtn');
         const stEl = document.getElementById('gasOcrStatusText');
         if(btn.disabled||document.getElementById('gasPaddleMode56')?.checked===true&&gasOcrPages.some(p=>!p.externalPaddle56))return;
+        if(gasOcrPages.every(p=>p.externalPaddle56===true)&&_gasOcrExtractedRows.length)return;
         const generation=gasOcrGeneration,session=window.__moitOpsToken;
         const current=()=>generation===gasOcrGeneration&&session===window.__moitOpsToken;
         btn.disabled = true; btn.textContent = '⏳ جارٍ قراءة الكشف...';
