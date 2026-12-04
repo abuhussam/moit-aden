@@ -53,12 +53,12 @@ function safetyAcceptance(html,ops){
     if(!handler)throw Error('gas handler missing');await handler();
     return {calls,confirmations,capabilities,rendered,pg,commit:node('commitGasOcrBtn'),run:node('runGasOcrBtn'),dir:node('gasOcrDirSelect')};
   }
-  let gc=await gasCase({consent:false});ok(gc.confirmations===1&&gc.calls===0&&gc.capabilities===0&&gc.commit.disabled&&!gc.run.disabled,'declined gas cloud no admission or generation');
+  let gc=await gasCase({consent:false});ok(gc.confirmations===0&&gc.calls===1&&gc.capabilities===1&&!gc.commit.disabled,'public gas runs automatically without consent dialog');
   gc=await gasCase({text:'رقم ٧٧١٢٣٤٥٦٧'});ok(gc.calls===0&&gc.capabilities===0&&gc.commit.disabled,'private gas text no cloud');
   gc=await gasCase({late:true});ok(gc.calls===1&&gc.pg.result===null&&gc.rendered===0&&gc.commit.disabled&&gc.dir.value==='','late gas result never applied');
   gc=await gasCase();ok(gc.calls===1&&gc.rendered===1&&!gc.commit.disabled&&gc.dir.value==='المعلا','consented public gas reaches reviewed results');
   gc=await gasCase({blocked:true});ok(gc.calls===0&&gc.commit.disabled,'unknown prior gas outcome not replayed');
-  gc=await gasCase({consent:false,local:{rows:[{agent:'منشأة',qty:0,status:'موقف'}]}});ok(gc.calls===0&&gc.rendered===1&&!gc.commit.disabled,'explicit local gas option retained');
+  gc=await gasCase({online:false,local:{rows:[{agent:'منشأة',qty:0,status:'موقف'}]}});ok(gc.confirmations===0&&gc.calls===0&&gc.rendered===1&&!gc.commit.disabled,'offline gas remains local without confirmation');
   ok(ops.includes("if(generation!==gasOcrGeneration)return;\n            gasOcrPages=prepared;")&&ops.includes("resetGasOcrSource();\n          document.getElementById('gasOcrStatusText')"),'gas failed preparation clears previous payload');
   for(const h of [html,ops])for(const m of h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);ok(true,'inline scripts compile');
   return {passed:checks.length,checks};

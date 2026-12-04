@@ -82,6 +82,9 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
    try{
      await page.locator('#openDirFullReportBtn').click();
      await page.locator('#dirFullReportFile').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from('synthetic')});
+     assert.equal(await page.locator('#dirFullReportCloud').isChecked(),false,'Gemini is default, local-only is optional');
+     assert.equal(await page.locator('#dirFullReportPreferGemini').isChecked(),true);
+     await page.locator('#dirFullReportCloud').check();
      await page.locator('#dirFullReportRun').click();
      await page.waitForFunction(()=>document.getElementById('dirFullReportGateReason').textContent.includes('بقي 1 صفحة'));
      assert.equal(await page.locator('#dirFullReportApply').isDisabled(),true);
