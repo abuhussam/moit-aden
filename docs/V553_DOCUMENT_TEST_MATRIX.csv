@@ -29,3 +29,9 @@ native_actual_pdf_browser_mock,chromium_firefox,PENDING,47347498143
 latest_regression,CI,PASS,47347498143
 latest_browser,CI,PENDING,47347498143
 production_ground_truth_evaluator,synthetic_only,PASS,6_self_tests
+
+latest_full_regression_final,CI,PASS,47347498143
+latest_browser_final,CI,PASS,47347498143
+native_actual_pdf_browser_mock_final,chromium_firefox,PASS,47347498143
+browser_artifact,CI,PASS,15847159248
+core_artifact,CI,PASS,15847928741
