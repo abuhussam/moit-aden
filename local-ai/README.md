@@ -39,3 +39,9 @@ Use a fresh job ID and dedicated test database for each independent pilot. For m
 
 ## Direct PDF/image pilot admission
 Use `pilot.py submit-document --db PATH --scope ADMIN --job unique-job --kind PUBLIC_GAS --file ORIGINAL.pdf`. All pages (max 30, 28 MiB original, 25M pixels/page) are rasterized locally at 240 dpi, then admitted in one transaction; oversized or unsupported inputs reject, never truncate. PNG/JPEG are verified and retained byte-for-byte. Run worker.py --db PATH run --device cpu (or gpu:0); export with pilot.py export and exact page count. The new envelope binds the original file SHA256 and ordered per-page receipt hashes; browser verification is required before import. Legacy manually prepared page exports remain unbound and require manual comparison. No automatic qualification. PDFium is pinned at 5.15.2; rendering fixtures install only PDFium and Pillow, never Paddle or model weights.
+
+## One command (after explicit installation)
+```powershell
+.\Run-LocalAI.ps1 -File 'C:\Samples\gas.pdf' -Scope ADMIN -Kind PUBLIC_GAS -Mode CPU
+```
+For district forms use the exact district name as scope and select PUBLIC_GAS, PUBLIC_PRICES or PUBLIC_REPORT. Existing completed tasks export without new inference; an incomplete queued job resumes, but failed or uncertain running pages stop without replay. No other job is claimed. Output is never overwritten. The first actual model inference may download model weights; real runtime, accuracy and throughput remain unqualified until tested on the workstation. No cloud provider or report write is invoked. The 240 DPI preparation is an explicit pilot choice, not a proven optimal resolution.

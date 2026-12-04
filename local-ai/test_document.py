@@ -2,7 +2,7 @@ import io,json,tempfile,unittest
 from pathlib import Path
 from worker import Queue,digest,process_one
 from document import submit_document,render_pages
-from pilot import export_job
+from pilot import export_job,run_document
 
 class DocumentTest(unittest.TestCase):
     def setUp(self):
@@ -55,6 +55,34 @@ class DocumentTest(unittest.TestCase):
         with self.assertRaises(Exception): self.submit()
         with self.q.tx() as db:
             self.assertEqual(db.execute("SELECT count(*) FROM pages").fetchone()[0],0)
+    def test_one_command_only_claims_exact_job_and_never_replays(self):
+        unrelated=b"\x89PNG\r\n\x1a\nfixture"
+        self.q.submit("ADMIN","other","page-1","PUBLIC_GAS",unrelated,digest(unrelated))
+        calls=[]
+        def predict(path):
+            calls.append(path.read_bytes())
+            return [{"res":{"parsing_res_list":[{"block_label":"text","block_content":"fixture"}]}}]
+        out=self.root/"out.json"
+        r=run_document(self.q,"ADMIN","doc","PUBLIC_GAS",self.src,out,predict)
+        self.assertEqual(r["pages"],2)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(self.q.status("ADMIN","other","page-1")["state"],"queued")
+        with self.assertRaises(ValueError): run_document(self.q,"ADMIN","doc","PUBLIC_GAS",self.src,out,predict)
+        out2=self.root/"out2.json"
+        run_document(self.q,"ADMIN","doc","PUBLIC_GAS",self.src,out2,predict)
+        self.assertEqual(out.read_bytes(),out2.read_bytes())
+        self.assertEqual(len(calls),2)
+    def test_one_command_failed_inference_holds_and_no_export(self):
+        calls=[]
+        def broken(path):
+            calls.append(1)
+            raise RuntimeError("fixture")
+        out=self.root/"failed.json"
+        for _ in range(2):
+            with self.assertRaisesRegex(RuntimeError,"PILOT_HOLD_REVIEW_EXISTING_TASK"):
+                run_document(self.q,"ADMIN","doc","PUBLIC_GAS",self.src,out,broken)
+        self.assertEqual(len(calls),1)
+        self.assertFalse(out.exists())
     def test_page_limit(self):
         from PIL import Image
         with Image.new("RGB",(8,8),"white") as im:

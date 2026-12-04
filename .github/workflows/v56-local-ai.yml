@@ -48,6 +48,8 @@ jobs:
           $tokens=$null; $errors=$null
           [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'Install-LocalAI.ps1'),[ref]$tokens,[ref]$errors) | Out-Null
           if($errors.Count){$errors | ForEach-Object {Write-Error $_};exit 1}
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'Run-LocalAI.ps1'),[ref]$tokens,[ref]$errors) | Out-Null
+          if($errors.Count){$errors | ForEach-Object {Write-Error $_};exit 1}
       - name: Install PDF rendering fixture dependencies only
         run: |
           python -m pip install --only-binary=:all: pypdfium2==5.15.2 Pillow

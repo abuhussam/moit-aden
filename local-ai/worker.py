@@ -112,11 +112,19 @@ class Queue:
                        (scope,job,page,kind,sha,data,now,now))
             return "queued"
 
-    def claim(self):
+    def claim(self, scope=None, job=None):
+        if (scope is None)!=(job is None):
+            raise ValueError('CLAIM_SCOPE_REQUIRED')
+        if scope is not None:
+            if scope not in SCOPES: raise ValueError('INVALID_SCOPE')
+            ident(job)
         with self.tx() as db:
             if db.execute("SELECT 1 FROM pages WHERE state='running'").fetchone():
                 return None
-            row = db.execute("SELECT * FROM pages WHERE state='queued' ORDER BY created,scope,job,page LIMIT 1").fetchone()
+            if scope is None:
+                row = db.execute("SELECT * FROM pages WHERE state='queued' ORDER BY created,scope,job,page LIMIT 1").fetchone()
+            else:
+                row = db.execute("SELECT * FROM pages WHERE state='queued' AND scope=? AND job=? ORDER BY CAST(substr(page,6) AS INTEGER),page LIMIT 1",(scope,job)).fetchone()
             if row is None:
                 return None
             result = dict(row)
@@ -227,8 +235,8 @@ def normalize(pages):
         raise ValueError("EMPTY_EXTRACTION")
     return blocks
 
-def process_one(queue, predictor):
-    task = queue.claim()
+def process_one(queue, predictor, *, scope=None, job=None):
+    task = queue.claim(scope,job) if scope is not None or job is not None else queue.claim()
     if task is None:
         return False
     try:
