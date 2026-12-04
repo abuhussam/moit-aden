@@ -1,13 +1,13 @@
 name: v55.2 isolated Smart Excel phase 1
 on:
   push:
-    branches: [feature/v55.2-gemini-first-intelligence]
+    branches: [feature/v55.2-gemini-first-intelligence, fix/v55.2.1-report-review]
     paths-ignore:
       - 'docs/**'
 permissions:
   contents: read
 concurrency:
-  group: v552-phase1-
+  group: v552-phase1-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   regression:
