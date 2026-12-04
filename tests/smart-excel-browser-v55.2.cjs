@@ -11,6 +11,12 @@ assert.ok(embedded,'verified embedded writer');assert.equal(crypto.createHash('s
 assert.equal(crypto.createHash('sha256').update(built).digest('hex'),JSON.parse(fs.readFileSync(path.join(dist,'moit-build.json'),'utf8')).files['index.html']);
 const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
 const makeBytes=(w,options={})=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true,...options});
+const independentResave=b=>{const p=require('node:child_process').spawnSync('python3',['-c',`import sys,io,openpyxl
+w=openpyxl.load_workbook(io.BytesIO(sys.stdin.buffer.read()))
+assert w.sheetnames == ['أسعار السلع','_MOIT_META']
+assert w['_MOIT_META'].sheet_state == 'hidden'
+assert w['أسعار السلع'].column_dimensions['E'].hidden
+out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`],{input:b,maxBuffer:4*1024*1024});assert.equal(p.status,0,String(p.stderr||p.error));return p.stdout;};
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  const results=[];
@@ -66,6 +72,9 @@ const makeBytes=(w,options={})=>XLSX.write(w,{bookType:'xlsx',type:'buffer',comp
        const malformed=clone();cell(malformed).D4={t:'s',v:'غير رقمي'};await reject(malformed,/لم يُستورد أي سعر/);
        const decimals=clone();cell(decimals).D4={t:'s',v:'1.234567890123456789'};await reject(decimals,/لم يُستورد أي سعر/);
        const sparse=clone();delete cell(sparse).D4;cell(sparse).D5={t:'n',v:0};await choose(makeBytes(sparse));assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
+       // Exercise an independent spreadsheet writer, including inline strings and absolute worksheet relationships.
+       const independent=independentResave(filled);fs.writeFileSync(path.join(out,name+'-independent-resaved.xlsx'),independent);
+       await choose(independent);assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
        // Exercise sharedStrings XML used by spreadsheet applications.
        await choose(makeBytes(clone(),{bookSST:true}));assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
        // Damage an actual uncompressed entry without recomputing the ZIP CRC.
