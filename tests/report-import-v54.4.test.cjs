@@ -124,7 +124,8 @@ async function acceptance(html){
  ok(!core.sourceScope(reportText(["المديرية","التاريخ"])).invalid&&!core.sourceScope(reportText(["المديرية","التاريخ"])).meta.directorate,"column headings are not scope values");
  ok(html.includes("districtReportReviewSave=()=>saveReportInternally(false,false)")&&source.includes("districtReportReviewSave()!==true"),"actual scoped save bridge connected");
  // Execute actual OcrP2 batch routing with synthetic document rows and provider.
- const engine=new Function("parseNumStrict","moitUUID","MoitAdaptive55","moitOcrError542",html.slice(a,b)+";return OcrP2")(
+ const ai56box={};new Function("globalThis",fs.readFileSync(path.join(__dirname,"..","ai-client-v54.7.js"),"utf8"))(ai56box);
+ const engine=new Function("MoitAi547","parseNumStrict","moitUUID","MoitAdaptive55","moitOcrError542",html.slice(a,b)+";return OcrP2")(ai56box.MoitAi547,
    v=>({ok:v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v)),value:Number(v)}),()=>"route-test",{plan:()=>null,errorDelay:()=>null},(code,msg)=>Object.assign(Error(msg),{code}));
  const geometry=(...cells)=>cells.map((s,i)=>({s,x:600-i*100}));
  const digital={fromPdf:true,hasRaster:false,rotated:false,textRows:[geometry("اسم الصنف","الوزن","السعر الحالي"),geometry("قمح","50 كجم","37000")],extractedText:"known public table"};
