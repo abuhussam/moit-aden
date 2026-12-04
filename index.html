@@ -4102,6 +4102,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     }
     return {total:seen.size,empty,zero,missing:rows.length-seen.size,valid,unchanged,changes,issues,conflicts};
   }
+  const crcTable=Uint32Array.from({length:256},(_,i)=>{let n=i;for(let j=0;j<8;j++)n=(n&1)?(n>>>1)^0xedb88320:n>>>1;return n>>>0;});
   async function zipGuard(buffer){
     const a=new Uint8Array(buffer),d=new DataView(a.buffer,a.byteOffset,a.byteLength);
     if(a.length<22||a.length>2*1024*1024)fail('FILE_SIZE');
@@ -4110,7 +4111,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     if(end<0||u16(end+4)||u16(end+6)||u16(end+8)!==u16(end+10))fail('ZIP_STRUCTURE');
     const count=u16(end+10),start=u32(end+16),size=u32(end+12);
     if(!count||count>64||start+size!==end)fail('ZIP_STRUCTURE');
-    const decoder=new TextDecoder('utf-8',{fatal:true}),names=new Set(),spans=[];let total=0,pos=start;
+    const decoder=new TextDecoder('utf-8',{fatal:true}),names=new Set(),spans=[],entries=new Map();let total=0,pos=start;
     const allowed=/^(?:\[Content_Types\]\.xml|_rels\/\.rels|docProps\/(?:app|core|custom)\.xml|xl\/(?:workbook|styles|sharedStrings|metadata)\.xml|xl\/_rels\/workbook\.xml\.rels|xl\/theme\/theme\d+\.xml|xl\/worksheets\/sheet\d+\.xml)$/;
     for(let i=0;i<count;i++){
       if(pos+46>end||u32(pos)!==0x02014b50)fail('ZIP_STRUCTURE');
@@ -4131,23 +4132,112 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         try{for(;;){const {done,value}=await reader.read();if(done)break;actual+=value.byteLength;if(actual>plain||actual>4*1024*1024){await reader.cancel();fail('ZIP_LIMIT');}chunks.push(value);}}finally{reader.releaseLock();}
         if(actual!==plain)fail('ZIP_STRUCTURE');bytes=new Uint8Array(actual);let off=0;for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.length;}
       }
+      // Check the actual uncompressed CRC before handing data to the XML reader.
+      let crc=0xffffffff;for(const byte of bytes)crc=(crc>>>8)^crcTable[(crc^byte)&255];
+      if(((crc^0xffffffff)>>>0)!==u32(pos+16))fail('ZIP_CRC',name);
       const xml=decoder.decode(bytes);
       // SheetJS declares an unused default .bin MIME type even in ordinary XLSX.
       // No .bin part can pass the ZIP allowlist; actual macro-enabled overrides remain forbidden.
       const scan=name==='[Content_Types].xml'?xml.replace(/<Default\s+Extension=["']bin["']\s+ContentType=["']application\/vnd\.ms-excel\.sheet\.binary\.macroEnabled\.main["']\s*\/>/gi,''):xml;
       if(/<!DOCTYPE|<!ENTITY|macroEnabled|vbaProject|TargetMode\s*=\s*["']External|<(?:[\w.-]+:)?(?:f|externalLink|oleObject|hyperlink)\b/i.test(scan))fail('UNSAFE_WORKBOOK_CONTENT',name);
+      entries.set(name,xml);
       pos+=46+nl+ex+cl;
     }
     if(pos!==end||!names.has('[Content_Types].xml')||!names.has('xl/workbook.xml'))fail('ZIP_STRUCTURE');
+    return entries;
   }
-  return {VERSION,generate,readPlan,zipGuard,catalog};
+  // Narrow, deterministic OOXML reader for the official two-sheet template.
+  // The legacy styling library is used for trusted generation only, not parsing untrusted uploads.
+  const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const REL='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const PKG='http://schemas.openxmlformats.org/package/2006/relationships';
+  const addr=(r,c)=>String.fromCharCode(65+c)+(r+1);
+  const coordinates=s=>{const m=/^([A-E])([1-9]\d{0,2})$/.exec(s||'');if(!m)fail('WORKBOOK_LIMIT',String(s).slice(0,20));return {r:Number(m[2])-1,c:m[1].charCodeAt(0)-65};};
+  const codec={utils:{encode_cell:({r,c})=>addr(r,c),decode_range:s=>{const v=String(s).split(':');if(v.length>2)fail('WORKBOOK_STRUCTURE');return {s:coordinates(v[0]),e:coordinates(v[1]||v[0])};}}};
+  const children=(node,ns,name)=>Array.from(node?.children||[]).filter(x=>x.namespaceURI===ns&&x.localName===name);
+  function one(node,ns,name,required=true){const a=children(node,ns,name);if(a.length>1||required&&!a.length)fail('WORKBOOK_STRUCTURE',name);return a[0]||null;}
+  function parseXML(entries,path,ns,name){
+    const raw=entries.get(path);if(typeof raw!=='string'||!raw)fail('WORKBOOK_STRUCTURE',path);
+    const doc=new DOMParser().parseFromString(raw,'application/xml'),root=doc.documentElement;
+    if(!root||root.namespaceURI!==ns||root.localName!==name||doc.doctype||doc.getElementsByTagName('parsererror').length)fail('INVALID_XML',path);
+    return root;
+  }
+  function cellText(node){
+    if(!node)return '';
+    let text='';
+    for(const item of Array.from(node.children)){
+      if(item.namespaceURI!==NS)continue;
+      if(item.localName==='t')text+=item.textContent;
+      else if(item.localName==='r')text+=one(item,NS,'t')?.textContent||'';
+      if(text.length>1024)fail('WORKBOOK_LIMIT','cell text');
+    }
+    return text;
+  }
+  function numericXML(raw){
+    if(raw.length>80)fail('WORKBOOK_LIMIT','numeric cell');
+    const m=/^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw);
+    if(!m)return raw;
+    const [,sign,a,b='',exp='0']=m,n=Number(exp),point=a.length+n,digits=a+b;
+    if(!Number.isSafeInteger(n)||Math.abs(n)>350)fail('WORKBOOK_LIMIT','numeric exponent');
+    let s=point<=0?'0.'+'0'.repeat(-point)+digits:point>=digits.length?digits+'0'.repeat(point-digits.length):digits.slice(0,point)+'.'+digits.slice(point);
+    return (sign==='-'?'-':'')+s;
+  }
+  async function readWorkbook(buffer){
+    if(typeof DOMParser!=='function')fail('XML_BROWSER_UNSUPPORTED');
+    const entries=await zipGuard(buffer);
+    const wb=parseXML(entries,'xl/workbook.xml',NS,'workbook'),rel=parseXML(entries,'xl/_rels/workbook.xml.rels',PKG,'Relationships');
+    const links=new Map();
+    for(const r of children(rel,PKG,'Relationship')){
+      const id=r.getAttribute('Id'),type=r.getAttribute('Type'),raw=r.getAttribute('Target'),mode=r.getAttribute('TargetMode');
+      if(!id||links.has(id)||!raw||mode&&mode!=='Internal'||!type?.startsWith(REL+'/'))fail('WORKBOOK_STRUCTURE','relationship');
+      const target=raw.startsWith('/')?raw.slice(1):'xl/'+raw;
+      if(!entries.has(target))fail('WORKBOOK_STRUCTURE','relationship target');
+      links.set(id,{type,target});
+    }
+    const sheets=children(one(wb,NS,'sheets'),NS,'sheet');
+    if(!equal(sheets.map(x=>x.getAttribute('name')),[SHEET,META]))fail('WORKBOOK_STRUCTURE','sheet names');
+    const ss=[...links.values()].filter(x=>x.type===REL+'/sharedStrings');
+    if(ss.length>1)fail('WORKBOOK_STRUCTURE','shared strings');
+    const strings=ss.length?children(parseXML(entries,ss[0].target,NS,'sst'),NS,'si').map(cellText):[];
+    if(strings.length>3000)fail('WORKBOOK_LIMIT','shared strings');
+    const result={SheetNames:[SHEET,META],Sheets:Object.create(null)},used=new Set();
+    for(let i=0;i<sheets.length;i++){
+      const s=sheets[i],link=links.get(s.getAttributeNS(REL,'id')),maxR=i===0?503:4,maxC=i===0?5:2;
+      if(!link||link.type!==REL+'/worksheet'||!/^xl\/worksheets\/sheet\d+\.xml$/.test(link.target)||used.has(link.target))fail('WORKBOOK_STRUCTURE','sheet relationship');used.add(link.target);
+      const root=parseXML(entries,link.target,NS,'worksheet'),data=one(root,NS,'sheetData'),out=Object.create(null);
+      const dim=one(root,NS,'dimension',false);if(dim){const range=codec.utils.decode_range(dim.getAttribute('ref'));if(range.e.r>=maxR||range.e.c>=maxC||range.s.r>range.e.r||range.s.c>range.e.c)fail('WORKBOOK_LIMIT','dimension');}
+      let highR=0,highC=0,count=0;const seenRows=new Set();
+      for(const row of children(data,NS,'row')){
+        const rawRow=row.getAttribute('r');if(!/^[1-9]\d{0,2}$/.test(rawRow||'')||+rawRow>maxR||seenRows.has(rawRow))fail('WORKBOOK_LIMIT','row');seenRows.add(rawRow);
+        for(const c of children(row,NS,'c')){
+          const ref=c.getAttribute('r'),{r,col}=(()=>{const q=coordinates(ref);return {r:q.r,col:q.c};})();
+          if(r!==+rawRow-1||r>=maxR||col>=maxC||Object.hasOwn(out,ref)||++count>maxR*maxC)fail('WORKBOOK_LIMIT',ref);
+          highR=Math.max(highR,r);highC=Math.max(highC,col);
+          if(one(c,NS,'f',false))fail('UNSAFE_CELL',ref);
+          const t=c.getAttribute('t')||'n',v=one(c,NS,'v',false),inline=one(c,NS,'is',false),raw=v?.textContent??'';
+          if(raw.length>1024||v&&inline)fail('WORKBOOK_LIMIT',ref);
+          if(t==='s'){if(!/^(0|[1-9]\d{0,3})$/.test(raw)||+raw>=strings.length)fail('WORKBOOK_STRUCTURE',ref);out[ref]={t:'s',v:strings[+raw]};}
+          else if(t==='inlineStr')out[ref]={t:'s',v:cellText(inline)};
+          else if(t==='str')out[ref]={t:'s',v:raw};
+          else if(t==='n')out[ref]=raw===''?{t:'z'}:{t:'n',v:numericXML(raw)};
+          else if(t==='b'||t==='d'||t==='e')out[ref]={t,v:raw};
+          else fail('UNSAFE_CELL',ref);
+        }
+      }
+      out['!ref']='A1:'+addr(highR,highC);result.Sheets[result.SheetNames[i]]=out;
+    }
+    if([...entries.keys()].filter(x=>/^xl\/worksheets\/sheet\d+\.xml$/.test(x)).length!==used.size)fail('WORKBOOK_STRUCTURE','unreferenced worksheet');
+    return result;
+  }
+  const planWorkbook=(wb,items,scope,parse,previous)=>readPlan(codec,wb,items,scope,parse,previous);
+  return {VERSION,generate,readPlan,zipGuard,readWorkbook,planWorkbook,catalog};
 })();
 // END V552_SMART_EXCEL_CORE
 (function bindSmartExcel552(){
   const E=window.MoitSmartExcelPriceEngine, $=id=>document.getElementById(id);
   const download=$('v552PriceTemplateBtn'),pick=$('v552PriceImportBtn'),input=$('v552PriceFile'),status=$('v552PriceStatus'),review=$('v552PriceConfirm');
   let busy=false,authBusy=false,pending=null;
-  const errors={SESSION:'يلزم وجود جلسة مديرية صالحة. وثّق المديرية بالطريقة المعتادة.',SCOPE:'حدد المديرية وتاريخ التقرير أولًا.',SCOPE_CHANGED:'تغيرت المديرية أو التاريخ أو حالة التقرير أثناء العملية؛ لم تُعدّل الأسعار.',FORM_CHANGED:'تغيرت الأسعار أثناء قراءة الملف؛ أعد الاستيراد لمراجعة أحدث القيم.',XLSX_UNAVAILABLE:'مكتبة Excel غير متاحة محليًا؛ افتح النظام عند توفر الاتصال ثم أعد المحاولة.',DIRECTORATE_MISMATCH:'النموذج صادر لمديرية أخرى.',DATE_MISMATCH:'تاريخ النموذج مختلف عن تاريخ التقرير الحالي.',CATALOG_VERSION:'إصدار الكتالوج مختلف؛ حمّل النموذج الأحدث.',PRODUCT_ID_INVALID:'معرف صنف مجهول أو مكرر.',PRODUCT_IDENTITY_MISMATCH:'اسم الصنف أو العبوة لا يطابق المعرف.',FILE_SIZE:'حجم الملف يتجاوز الحد أو الملف غير صالح.',ZIP_BROWSER_UNSUPPORTED:'المتصفح لا يدعم التحقق الآمن من ضغط الملف.',SAVE_FAILED:'تعذر حفظ المسودة؛ أُعيدت قيم الحقول قدر الإمكان.',UNSAFE_WORKBOOK_CONTENT:'يحتوي الملف على صيغ أو روابط أو محتوى غير مسموح.',WORKBOOK_STRUCTURE:'بنية الملف لا تطابق نموذج الأسعار الرسمي.',TEMPLATE_VERSION:'إصدار نموذج غير مدعوم.'};
+  const errors={SESSION:'يلزم وجود جلسة مديرية صالحة. وثّق المديرية بالطريقة المعتادة.',SCOPE:'حدد المديرية وتاريخ التقرير أولًا.',SCOPE_CHANGED:'تغيرت المديرية أو التاريخ أو حالة التقرير أثناء العملية؛ لم تُعدّل الأسعار.',FORM_CHANGED:'تغيرت الأسعار أثناء قراءة الملف؛ أعد الاستيراد لمراجعة أحدث القيم.',XLSX_UNAVAILABLE:'مكتبة Excel غير متاحة محليًا؛ افتح النظام عند توفر الاتصال ثم أعد المحاولة.',DIRECTORATE_MISMATCH:'النموذج صادر لمديرية أخرى.',DATE_MISMATCH:'تاريخ النموذج مختلف عن تاريخ التقرير الحالي.',CATALOG_VERSION:'إصدار الكتالوج مختلف؛ حمّل النموذج الأحدث.',PRODUCT_ID_INVALID:'معرف صنف مجهول أو مكرر.',PRODUCT_IDENTITY_MISMATCH:'اسم الصنف أو العبوة لا يطابق المعرف.',FILE_SIZE:'حجم الملف يتجاوز الحد أو الملف غير صالح.',ZIP_BROWSER_UNSUPPORTED:'المتصفح لا يدعم التحقق الآمن من ضغط الملف.',XML_BROWSER_UNSUPPORTED:'المتصفح لا يدعم قراءة النموذج الآمنة.',INVALID_XML:'ملف Excel يحتوي على XML تالف.',ZIP_CRC:'بيانات الملف تالفة؛ حمّل نموذجًا سليمًا.',SAVE_FAILED:'تعذر حفظ المسودة؛ أُعيدت قيم الحقول قدر الإمكان.',UNSAFE_WORKBOOK_CONTENT:'يحتوي الملف على صيغ أو روابط أو محتوى غير مسموح.',WORKBOOK_STRUCTURE:'بنية الملف لا تطابق نموذج الأسعار الرسمي.',TEMPLATE_VERSION:'إصدار نموذج غير مدعوم.'};
   function report(message,lines=[]){$('v552PriceFeedback').hidden=false;status.hidden=false;status.textContent=[message,...lines].join('\n');}
   function error(e){pending=null;review.hidden=true;report(errors[e.message]||'تعذر معالجة النموذج بأمان ('+String(e.message||'INVALID_FILE').slice(0,80)+').',e.details?[String(e.details).slice(0,200)]:[]);}
   function snapshot(){
@@ -4186,7 +4276,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
   download.addEventListener('click',()=>{void authorized(()=>run(download,async()=>{const s=snapshot();MoitVisual551.stage('قراءة الكتالوج وتجهيز نموذج الأسعار');const X=await library();current(s);const wb=E.generate(X,s.items,s);MoitVisual551.stage('تسليم نموذج Excel للمتصفح');X.writeFile(wb,'نموذج_أسعار_'+s.dir.replace(/[\\/:*?"<>|]/g,'_')+'_'+s.date+'.xlsx',{bookType:'xlsx',compression:true});report('تم تجهيز نموذج '+s.items.length+' صنفًا بخلايا أسعار فارغة.');}));});
   pick.addEventListener('click',()=>{void authorized(()=>input.click());});
   input.addEventListener('input',e=>e.stopPropagation());
-  input.addEventListener('change',e=>{e.stopPropagation();const file=input.files?.[0];input.value='';if(!file)return;void run(pick,async()=>{const s=snapshot();if(!/\.xlsx$/i.test(file.name)||file.size>2*1024*1024)throw Error('FILE_SIZE');MoitVisual551.stage('قراءة الملف والتحقق من بنيته');const buffer=await file.arrayBuffer();await E.zipGuard(buffer);const X=await library();const wb=X.read(buffer,{type:'array',cellFormula:true,cellDates:true,cellHTML:false,bookVBA:true});if(wb.vbaraw)throw Error('UNSAFE_WORKBOOK_CONTENT');MoitVisual551.stage('مطابقة معرفات الأصناف وفحص الأسعار');const plan=E.readPlan(X,wb,s.items,s,parseNumStrict,s.prices);current(s);
+  input.addEventListener('change',e=>{e.stopPropagation();const file=input.files?.[0];input.value='';if(!file)return;void run(pick,async()=>{const s=snapshot();if(!/\.xlsx$/i.test(file.name)||file.size>2*1024*1024)throw Error('FILE_SIZE');MoitVisual551.stage('قراءة الملف والتحقق من بنيته');const buffer=await file.arrayBuffer();const wb=await E.readWorkbook(buffer);MoitVisual551.stage('مطابقة معرفات الأصناف وفحص الأسعار');const plan=E.planWorkbook(wb,s.items,s,parseNumStrict,s.prices);current(s);
     if(plan.issues.length){report('لم يُستورد أي سعر. صحح القيم التالية ثم أعد المحاولة:',plan.issues.map(x=>'صف '+x.row+' — '+x.name+' — '+x.value+' — '+x.reason));return;}
     if(plan.conflicts.length){pending={s,plan};review.hidden=false;report('يوجد '+plan.conflicts.length+' سعرًا يختلف عن السعر الحالي. راجع الفروق قبل اعتماد الدفعة:',plan.conflicts.map(x=>'صف '+x.row+' — '+x.name+' — الحالي: '+x.old+' | الملف: '+x.value));return;}
     MoitVisual551.stage('تطبيق الأسعار وتحديث المسودة');apply(s,plan);
