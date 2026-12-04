@@ -66,6 +66,15 @@ function acceptance(ai){
    ok(reviewCalls.filter(d=>d.action==='gemini_brief').length===1&&!reviewCalls.some(d=>d.action==='ai_cancel_v547'||d.action==='ai_status_v547'),'text review refusal no retry or cancel');
    let active=0,peak=0,done=[];await ai.pages(Array.from({length:30},(_,i)=>i),async i=>{active++;peak=Math.max(peak,active);await Promise.resolve();done[i]=i;active--},()=>true,()=>3);
    ok(peak===3&&done.length===30&&done.every((x,i)=>x===i),'bounded page dispatch and stable output indexing');
+   // Real asynchronous dispatch with deferred completions, not a sequential loop.
+   for(const n of [8,16,32]){
+     let inFlight=0,maxActive=0;const finished=new Set();
+     await ai.pages(Array.from({length:n},(_,i)=>i),async i=>{inFlight++;maxActive=Math.max(maxActive,inFlight);await new Promise(resolve=>setImmediate(resolve));finished.add(i);inFlight--;},()=>true,()=>3);
+     ok(maxActive===3&&inFlight===0&&finished.size===n,'async page stress '+n+' bounded by 3');
+   }
+   let pending=0,started=0,stillCurrent=true;
+   await ai.pages(Array.from({length:32},(_,i)=>i),async i=>{started++;pending++;await new Promise(resolve=>setImmediate(resolve));stillCurrent=false;pending--;},()=>stillCurrent,()=>3);
+   ok(started===3&&pending===0,'cancelled dispatch drains only active work');
    return {passed:checks.length,checks};
  })();
 }
