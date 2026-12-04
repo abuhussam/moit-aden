@@ -346,7 +346,8 @@ const MoitDocumentTurboRouter=(()=>{
    if(!c||!int(promptTokens,1,c.maxInputTokens)||!pages.length||pages.some(p=>!int(p.rows,0,500)||!int(p.inputTokens,1,c.maxInputTokens)))return null;
    const rows=pages.reduce((a,p)=>a+p.rows,0),input=promptTokens+pages.reduce((a,p)=>a+p.inputTokens,0);
    // Conservative estimates only, not measured provider usage. Never cap a too-large batch silently.
-   const output=Math.max(512,Math.ceil(256+pages.length*192+rows*100));
+   const reserve=c.thinking&&Number.isSafeInteger(c.thinking.reserveTokens)&&c.thinking.reserveTokens>=0&&c.thinking.reserveTokens<=4096?c.thinking.reserveTokens:0;
+   const output=Math.max(reserve?4096:512,Math.ceil(256+pages.length*192+rows*100)+reserve);
    return input<=c.maxInputTokens&&output<=c.maxOutputTokens?{inputEstimate:input,outputEstimate:output}:null;
  }
  function plan(pages,caps,{promptTokens,promptWireBytes,forceSingle=false}={}){
