@@ -73,7 +73,12 @@ function v553BatchSchema_(){
  replace("var cfg = { temperature: json ? 0.1 : 0.2, maxOutputTokens: 8192 };","var cfg = { temperature: json ? 0.1 : 0.2, maxOutputTokens: 8192 };\n            if(documentClass==='PUBLIC_PRICES_BATCH'){\n                if(model!==batchCap.model){result=ai542Error_('AI_POLICY_UNVERIFIED');break;}\n                cfg.maxOutputTokens=batchBudget;\n                if(batchThinking){var tv=batchThinking.values[batchDifficulty];cfg.thinkingConfig=batchThinking.kind==='thinkingLevel'?{thinkingLevel:tv.toUpperCase()}:{thinkingBudget:tv};}\n                if(batchCap.structuredOutput===true)cfg.responseJsonSchema=v553BatchSchema_();\n            }");
  replace("if (documentClass && !v552DocumentResultOK_(parsed, documentClass, s.dir))\n                                reason = 'INVALID_DOCUMENT_SCHEMA';","if(documentClass==='PUBLIC_PRICES_BATCH'){\n                                var normalized=v553BatchNormalize_(parsed,batchPages,s.dir);\n                                if(!normalized)reason='INVALID_DOCUMENT_SCHEMA';else txt=JSON.stringify(normalized);\n                            }else if (documentClass && !v552DocumentResultOK_(parsed, documentClass, s.dir))\n                                reason = 'INVALID_DOCUMENT_SCHEMA';");
  replace("if (a === 'ai_capabilities_v547') {\n        auth_(d);","if (a === 'ai_capabilities_v547') {\n        var batchSession=auth_(d);");
- replace("gasDirect:'gas-public-v1'","gasDirect:'gas-public-v1', turboBatch:v553BatchCapability_(batchSession.dir)");
+ // The actual deployed v55.2.6 has gasDirect in both doGet and authenticated capabilities.
+ const capAt=s.indexOf("if (a === 'ai_capabilities_v547') {"), capEnd=s.indexOf('}',s.indexOf("gasDirect:'gas-public-v1'",capAt));
+ if(capAt<0||capEnd<capAt)throw Error('CAPABILITY_REGION_MISMATCH');
+ const capRegion=s.slice(capAt,capEnd);
+ if(capRegion.split("gasDirect:'gas-public-v1'").length!==2)throw Error('CAPABILITY_GAS_ANCHOR_MISMATCH');
+ s=s.slice(0,capAt)+capRegion.replace("gasDirect:'gas-public-v1'","gasDirect:'gas-public-v1', turboBatch:v553BatchCapability_(batchSession.dir)")+s.slice(capEnd);
  replace("out.batchEnabled = false; out.adaptiveModelSettings = false;","out.batchEnabled = false; out.batchPolicyConfigured = props_().getProperty('V553_TEXT_BATCH_POLICY') !== null; out.batchScopes = DIRS.filter(function(dir){return !!v553BatchCapability_(dir);}); out.batchEnabled = out.batchScopes.length>0; out.adaptiveModelSettings = out.batchScopes.some(function(dir){return !!v553BatchCapability_(dir).thinking;}); out.providerSchemaEnabled = out.batchScopes.some(function(dir){return v553BatchCapability_(dir).structuredOutput===true;});");
  new Function(s);return s;
 }
