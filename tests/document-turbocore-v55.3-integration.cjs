@@ -74,6 +74,18 @@ async function main(){
  eq(scanPages.map(p=>p.pageId),['page-1','page-2'],'vision wire manifest');
  eq(B.manifest(scanPayload.prompt,false),null,'vision never accepted as text');
  eq(B.manifest(scanPayload.prompt.replace('"pageId":"page-2"','"pageId":"page-1"'),true),null,'duplicate vision page refused');
+
+ policy.thinking={verified:false,kind:'thinkingLevel',allowed:['low','medium','high'],values:{simple:'low',balanced:'medium',hard:'high'},reserveTokens:1024};
+ eq(B.cap('المعلا').thinking,null,'unverified thinking omitted');
+ policy.thinking.verified=true;eq(B.cap('المعلا').thinking.values.simple,'low','verified thinking policy');
+ policy.thinking.values.hard='unsupported';eq(B.cap('المعلا').thinking,null,'unsupported setting omitted');
+ policy.schemaMode='PROVIDER_JSON_SCHEMA';eq(B.cap('المعلا'),null,'provider schema requires separate verification');
+ policy.providerSchemaVerified=true;eq(B.cap('المعلا').structuredOutput,true,'explicit verified schema only');
+ const L=new Function(seg('    function moitOcrLatencySummary553(','    window.MoitOcrPerf =')+';return moitOcrLatencySummary553')();
+ const samples=Array.from({length:20},(_,i)=>({kind:'job',code:'SUCCESS',mode:'prices',at:1000+i,elapsedMs:100*(i+1)}));
+ eq(L(samples.slice(0,19),'prices').p95,null,'insufficient sample');eq(L(samples,'prices').p50,1000,'nearest-rank P50');eq(L(samples,'prices').p95,1900,'nearest-rank P95');
+ eq(L([...samples,{kind:'job',code:'PARTIAL',mode:'prices',at:1021,elapsedMs:999999}],'prices').sampleCount,20,'partial job excluded');
+ eq(L(samples,'gas').sampleCount,0,'separate document populations');
  console.log('v55.3 integrated batch acceptance: '+n+' checks passed; intercepted transport only; no Gemini calls');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
