@@ -35,6 +35,19 @@
       let finish;
       const task=new Promise(resolve=>{finish=resolve;});
       pending.set(key,task);
+      // The release builder embeds the exact existing writer in the verified HTML.
+      // Do not fetch a CDN asset when the verified generation already contains it.
+      const packed=key==='xlsx'&&document.getElementById('moit-xlsx-writer-verified');
+      if(packed){
+        let ok=false;
+        try{
+          const bytes=Uint8Array.from(atob(packed.textContent.trim()),ch=>ch.charCodeAt(0));
+          const script=document.createElement('script');
+          script.textContent=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+          document.head.appendChild(script);script.remove();ok=spec[1]();
+        }catch(_){ok=false;}
+        pending.delete(key);finish(ok);return task;
+      }
       const tag=document.createElement('script');
       tag.async=true;tag.src=spec[0];tag.dataset.moitOptional=key;
       const done=()=>{
