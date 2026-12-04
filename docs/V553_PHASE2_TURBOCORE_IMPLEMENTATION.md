@@ -19,3 +19,7 @@ Status: PARTIAL / experimental. No merge to main, no production deployment.
 - Existing CI will rerun all v55.2 gates plus new phase 2 test. No main merge.
 ## Remaining acceptance blockers
 Verify exact deployed Apps Script source; design and test new server batch admission/schema with server-generated page mapping and quota reservation; wire experimental route only after authenticated capability and explicit feature flag; implement native PDF and vision batches, adaptive image preprocessing, model registry and actual benchmark; integrate all import routes including ops and comprehensive field reports; full browser matrix, real ground truth, and user-authorized free-tier live trials. Phase 2 not complete.
+
+
+## Integrated candidate addendum
+The earlier workflow 47340036641 passed. The planner is now wired to OcrP2 and authenticated admission: 2–4 text pages or two qualified scan images per same public price document. Existing single-page and old-server behavior retained. Partial results preserved, unresolved pages explicitly retried as singleton, unknown execution never replayed. Offline backend patch validates page manifest, scope, model, result and idempotency, reuses existing quota admission. Optional thinking and provider schema require exact-model verified policy. 69 integrated checks passed in isolated JS; final CI 47343468610. Production activation, full current backend source validation, native PDF, image enhancement and broader import routes remain open. No live provider calls or production deployment.
