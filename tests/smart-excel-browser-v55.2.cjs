@@ -157,6 +157,20 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');await preparedGas(upload);assert.equal(generation().length,0);
      await $('dirRunGasOcrBtn').click();await doneGas();
      assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-select]:checked').count(),2);
+     // At narrow phone widths every field is in the same scroll surface, with a wrapped full-name mirror.
+     for(const width of [320,390,768,1024]){
+       await dp.setViewportSize({width,height:844});
+       const layout=await dp.evaluate(()=>{const wrap=document.querySelector('.moit-gas-review-list'),body=document.getElementById('dirGasOcrBody'),rect=wrap.getBoundingClientRect();return {width:rect.width,scroll:wrap.scrollWidth,client:wrap.clientWidth,fields:[...body.querySelectorAll('[data-p2-gas-agent],[data-p2-gas-qty],[data-p2-gas-status]')].every(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.left>=rect.left-1&&r.right<=rect.right+1}),grid:getComputedStyle(body.querySelector('tr')).display};});
+       assert.ok(layout.fields&&layout.scroll<=layout.client+1,'gas review fields fit '+width+'px: '+JSON.stringify(layout));
+       assert.equal(layout.grid,width<=820?'grid':'table-row');
+     }
+     await dp.setViewportSize({width:390,height:844});
+     const agentInput=dp.locator('[data-p2-gas-agent="1"]'),longName='وكيل اختبار ثاني اسم عربي طويل جداً للتحقق من وضوح الاسم الكامل في شاشة الهاتف';
+     await agentInput.fill(longName);
+     assert.equal(await dp.locator('[data-p2-gas-name-display="1"]').innerText(),longName);
+     assert.ok(await dp.locator('[data-p2-gas-name-display="1"]').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+     await agentInput.fill('وكيل اختبار ثاني');await agentInput.blur();
+     
      assert.equal(await dp.locator('dialog[open]').count(),0);assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'22','not applied before approval');
      await dp.locator('[data-p2-gas-qty="1"]').fill('80');await $('dirCommitGasOcrBtn').click();await $('dirGasOcrModal').waitFor({state:'hidden'});
      const gas=await dp.evaluate(()=>Array.from(document.querySelectorAll('#gasTbody tr')).map(r=>({name:r.querySelector('.gas-agent')?.value,qty:r.querySelector('.gas-qty')?.value})));

@@ -1397,6 +1397,52 @@ body.dark-mode .moit-import-steps{background:#172b3a;border-color:#395566}
 body.dark-mode .moit-import-steps li{color:#e0f2fe}
 @media(max-width:540px){.moit-import-steps{gap:3px;padding:7px 5px}.moit-import-steps li{flex-direction:column;font-size:10px;line-height:1.4;padding:5px 2px}.moit-import-steps b{min-width:20px;height:20px}}
 @media(prefers-reduced-motion:reduce){.moit-import-steps b,#dirFullReportProgress{animation:none!important}}
+/* V557: readable, single-scroll gas review. Same inputs and commit contract at all widths. */
+#dirGasOcrModal .moit-gas-review-list{overflow:visible;min-width:0}
+#dirGasOcrModal .moit-gas-review-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;direction:rtl}
+#dirGasOcrModal .moit-gas-review-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
+#dirGasOcrBody td{min-width:0;vertical-align:top;overflow-wrap:anywhere;word-break:normal}
+#dirGasOcrBody td input:not([type=checkbox]),#dirGasOcrBody td select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:38px;padding:6px 8px;border:1px solid #94a3b8;border-radius:8px;font:inherit;background:#fff;color:#0f2942}
+#dirGasOcrBody [data-p2-gas-qty]{direction:ltr;text-align:center;font-size:17px!important;font-weight:900!important;color:#78350f!important;background:#fffbeb!important;font-variant-numeric:tabular-nums}
+#dirGasOcrBody [data-p2-gas-name-display]{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.55;font-weight:800;margin:0 0 5px;color:inherit}
+#dirGasOcrBody .moit-gas-meta{display:block;font-size:10px;line-height:1.5;color:inherit;opacity:.75}
+#dirGasOcrBody .moit-gas-match{display:inline-block;white-space:normal;padding:4px 8px;border-radius:8px;font-size:11px;font-weight:800}
+#dirGasOcrBody [data-p2-gas-select]{width:19px;height:19px;accent-color:#0d6e6e;vertical-align:middle}
+#dirGasOcrBody td input:focus-visible,#dirGasOcrBody td select:focus-visible{outline:2px solid #0d9488;outline-offset:2px}
+#dirGasOcrMatchSummary select{max-width:100%;white-space:normal;min-height:36px}
+body.dark-mode #dirGasOcrBody [data-p2-gas-qty]{background:#422b15!important;color:#fde68a!important}
+@media(min-width:821px){
+#dirGasOcrModal .moit-gas-review-table th:nth-child(1){width:6%}
+#dirGasOcrModal .moit-gas-review-table th:nth-child(2){width:10%}
+#dirGasOcrModal .moit-gas-review-table th:nth-child(3){width:24%}
+#dirGasOcrModal .moit-gas-review-table th:nth-child(4){width:15%}
+#dirGasOcrModal .moit-gas-review-table th:nth-child(5){width:10%}
+#dirGasOcrModal .moit-gas-review-table th:nth-child(6){width:11%}
+#dirGasOcrModal .moit-gas-review-table th:nth-child(7){width:14%}
+#dirGasOcrModal .moit-gas-review-table th:nth-child(8){width:10%}
+}
+@media(max-width:820px){
+#dirGasOcrModal .moit-gas-review-list{border:0!important}
+#dirGasOcrModal .moit-gas-review-table,#dirGasOcrBody{display:block;width:100%;min-width:0}
+#dirGasOcrModal .moit-gas-review-table thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#dirGasOcrBody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;margin-bottom:12px;border:1px solid #b9cdd1!important;border-radius:12px;background:#fff;box-shadow:0 2px 8px #0f29420c}
+#dirGasOcrBody td{padding:0;text-align:start;font-size:13px;line-height:1.55}
+#dirGasOcrBody td::before{content:attr(data-label);display:block;font-size:11px;font-weight:800;color:#47616b;margin:0 0 3px}
+#dirGasOcrBody td:nth-child(1){grid-column:1;grid-row:1}
+#dirGasOcrBody td:nth-child(2){grid-column:2;grid-row:1;text-align:end}
+#dirGasOcrBody td:nth-child(1)::before,#dirGasOcrBody td:nth-child(2)::before{display:none}
+#dirGasOcrBody td:nth-child(3){grid-column:1/-1;grid-row:2}
+#dirGasOcrBody td:nth-child(6){grid-column:1;grid-row:3}
+#dirGasOcrBody td:nth-child(7){grid-column:2;grid-row:3}
+#dirGasOcrBody td:nth-child(4){grid-column:1/-1;grid-row:4}
+#dirGasOcrBody td:nth-child(5){grid-column:1/-1;grid-row:5}
+#dirGasOcrBody td:nth-child(8){grid-column:1/-1;grid-row:6}
+#dirGasOcrBody td input:not([type=checkbox]),#dirGasOcrBody td select{min-height:44px;font-size:16px}
+#dirGasOcrBody [data-p2-gas-name-display]{font-size:15px}
+#dirGasOcrBody [data-p2-gas-qty]{font-size:20px!important}
+body.dark-mode #dirGasOcrBody tr{background:#1e293b;border-color:#475569!important;color:#f1f5f9}
+body.dark-mode #dirGasOcrBody td::before{color:#cbd5e1}
+}
 </style><script>
 function moitImportStep553(id,step){const modal=document.getElementById(id);if(!modal)return;modal.setAttribute('data-import-step',String(step));modal.querySelectorAll('.moit-import-steps li').forEach((n,i)=>{if(i===step-1)n.setAttribute('aria-current','step');else n.removeAttribute('aria-current')});}
 </script></head>
@@ -2221,9 +2267,9 @@ function moitImportStep553(id,step){const modal=document.getElementById(id);if(!
               <div id="dirGasOcrMatchSummary" class="font-extrabold text-emerald-900"></div>
               <span id="dirGasOcrTotalPill" class="rounded-full bg-amber-100 text-amber-900 px-3 py-0.5 font-black">0 أسطوانة</span>
             </div>
-            <div class="overflow-x-auto rounded-xl border border-slate-200 max-h-64 overflow-y-auto">
-              <table class="w-full text-xs text-right">
-                <thead class="bg-[#0f2942] text-white sticky top-0">
+            <div class="moit-gas-review-list rounded-xl border border-slate-200">
+              <table class="moit-gas-review-table text-xs text-right" aria-label="نتائج كشف الغاز القابلة للمراجعة">
+                <thead class="bg-[#0f2942] text-white">
                   <tr>
                     <th class="p-1.5 text-center">#</th>
                     <th class="p-1.5">المطابقة</th>
@@ -10404,7 +10450,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         }
         let next=0;const pending=job.pages.filter(p=>p.state==='queued'&&(!autoIds||autoIds.has(p.id))),inflight=new Set();
         async function work(p){const permit=geminiOnly&&job.mode==='gas'?cloud(p):privateText(p.page)?'PRIVACY_REQUIRED':cloud(p);if(permit!==true){p.state='waiting';p.code=typeof permit==='string'?permit:'PRIVACY_REQUIRED';notify();return;}
-          p.state='active';p.cloudCacheHit=false;p.attempts++;notify();try{const raw=await send(p);if(!current())return;p.result=validate(raw,job.mode,catalog,job.mode==='prices');p.state='done';p.route=p.cloudCacheHit?'cloudCache':geminiOnly&&job.mode==='gas'?'vision':route(p.page,job.mode);p.force=false;}catch(e){if(!current())return;const c=e.code||e.message;p.code=typeof c==='string'&&/^[A-Z_]{3,60}$/.test(c)?c:'NETWORK_OR_RESPONSE_ERROR';p.state=retryable(p.code)?'waiting':'failed';p.approvalRequest=p.code==='OCR_APPROVAL_REQUIRED'?e.reviewRequest||null:null;p.autoRetryMs=['OCR_APPROVAL_REQUIRED','INVALID_DOCUMENT_SCHEMA'].includes(p.code)?null:MoitAdaptive55.errorDelay(e);if(/^(INVALID_DOCUMENT_SCHEMA|INVALID_OCR|INVALID_GAS|MALFORMED_JSON|INCOMPLETE_RESPONSE|EMPTY_RESPONSE)/.test(p.code))p.force=true;if(quota(p.code)||['OCR_BACKEND_UPDATE_REQUIRED','OCR_PUBLIC_POLICY_DISABLED','OCR_ROUTE_MISMATCH','OCR_REDACTION_REQUIRED','OCR_APPROVAL_REQUIRED','OCR_PRIVACY_REQUIRED','NO_HEALTHY_KEY','NO_API_KEY','AUTH_ERROR','PERMISSION_DENIED','MODEL_NOT_FOUND','GEMINI_HTTP_ERROR','AI_RESULT_UNKNOWN','AI_TIMEOUT_UNKNOWN','AI_RESPONSE_UNKNOWN','OCR_TIMEOUT','NETWORK_OR_RESPONSE_ERROR','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AI_CAPABILITY_UNKNOWN','AUTH_REQUIRED','FORBIDDEN'].includes(p.code)){if(!paused||pauseDelay!==null&&p.autoRetryMs===null){pauseCode=p.code;pauseDelay=p.autoRetryMs;}else if(pauseDelay!==null&&p.autoRetryMs!==null)pauseDelay=Math.max(pauseDelay,p.autoRetryMs);paused=true;job.adaptiveSerial=true;job.workerLimit=1;}}notify();}
+          p.state='active';p.cloudCacheHit=false;p.attempts++;p.route=geminiOnly&&job.mode==='gas'?'vision':route(p.page,job.mode);notify();try{const raw=await send(p);if(!current())return;p.result=validate(raw,job.mode,catalog,job.mode==='prices');p.state='done';p.route=p.cloudCacheHit?'cloudCache':geminiOnly&&job.mode==='gas'?'vision':route(p.page,job.mode);p.force=false;}catch(e){if(!current())return;const c=e.code||e.message;p.code=typeof c==='string'&&/^[A-Z_]{3,60}$/.test(c)?c:'NETWORK_OR_RESPONSE_ERROR';p.state=retryable(p.code)?'waiting':'failed';p.approvalRequest=p.code==='OCR_APPROVAL_REQUIRED'?e.reviewRequest||null:null;p.autoRetryMs=['OCR_APPROVAL_REQUIRED','INVALID_DOCUMENT_SCHEMA'].includes(p.code)?null:MoitAdaptive55.errorDelay(e);if(/^(INVALID_DOCUMENT_SCHEMA|INVALID_OCR|INVALID_GAS|MALFORMED_JSON|INCOMPLETE_RESPONSE|EMPTY_RESPONSE)/.test(p.code))p.force=true;if(quota(p.code)||['OCR_BACKEND_UPDATE_REQUIRED','OCR_PUBLIC_POLICY_DISABLED','OCR_ROUTE_MISMATCH','OCR_REDACTION_REQUIRED','OCR_APPROVAL_REQUIRED','OCR_PRIVACY_REQUIRED','NO_HEALTHY_KEY','NO_API_KEY','AUTH_ERROR','PERMISSION_DENIED','MODEL_NOT_FOUND','GEMINI_HTTP_ERROR','AI_RESULT_UNKNOWN','AI_TIMEOUT_UNKNOWN','AI_RESPONSE_UNKNOWN','OCR_TIMEOUT','NETWORK_OR_RESPONSE_ERROR','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AI_CAPABILITY_UNKNOWN','AUTH_REQUIRED','FORBIDDEN'].includes(p.code)){if(!paused||pauseDelay!==null&&p.autoRetryMs===null){pauseCode=p.code;pauseDelay=p.autoRetryMs;}else if(pauseDelay!==null&&p.autoRetryMs!==null)pauseDelay=Math.max(pauseDelay,p.autoRetryMs);paused=true;job.adaptiveSerial=true;job.workerLimit=1;}}notify();}
         // Start with one worker; only the authenticated quota-verified scheduler may advertise a higher limit.
         // A lower limit never cancels calls already running; new dispatch stops until below the limit.
         while(current()&&(!paused&&next<pending.length||inflight.size)){
@@ -10449,7 +10495,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       const count=n=>Number.isSafeInteger(n)&&n>=0;
       const sum=(items,k,test=valid)=>items.length&&items.every(m=>test(m[k]))?items.reduce((a,m)=>a+m[k],0):null;
       const successful=rows.filter(m=>m.code==='SUCCESS').length;
-      return {rows,strict,successful,other:rows.length-successful,generationCalls:sum(rows,'generationCalls',count),capabilityMs:sum(strict,'capabilityMs'),roundTripMs:sum(strict,'roundTripMs'),waitMs:sum(strict,'waitMs')};
+      return {rows,strict,successful,other:rows.length-successful,generationCalls:sum(rows,'generationCalls',count),capabilityMs:sum(strict,'capabilityMs'),roundTripMs:sum(strict,'roundTripMs'),waitMs:sum(strict,'waitMs'),geminiMs:sum(strict.map(m=>m.serverMetrics||{}),'geminiMs'),lockMs:sum(strict.map(m=>m.serverMetrics||{}),'lockMs'),serverWallMs:sum(strict,'serverWallMs')};
     }
     const OcrP3Monitor=(()=>{
       const states={queued:'بانتظار المعالجة',active:'قيد التحليل',done:'مكتملة — راجع القراءة',waiting:'معلقة',failed:'فشلت'};
@@ -10471,6 +10517,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const modelNames=[...new Set(metrics.map(m=>m.model).filter(Boolean))];
         diagnostics.append(el('p',metrics.length?`آخر رحلات الطلب المقاسة لهذه المهمة: ${metrics.length} • رد ناجح: ${measured.successful} • نتائج أخرى: ${measured.other} — لا تمثل عدد الصفحات ولا إجمالي حصة Google`:'لا توجد رحلات طلب مقاسة لهذه المهمة؛ قد تكون المعالجة محلية.'));
         if(measured.strict.length)diagnostics.append(el('p',`قياسات المسار المركزي (${measured.strict.length}): تحقق العقد ${fmt(measured.capabilityMs)} ms • رحلة طلبات الخادم ${fmt(measured.roundTripMs)} ms • انتظار محلي ${fmt(measured.waitMs)} ms — مجموع القياسات وليس زمن المستند الكلي`));
+        if(measured.strict.length)diagnostics.append(el('p',`زمن Gemini الفعلي: ${fmt(measured.geminiMs)} ms • انتظار أقفال الخادم: ${fmt(measured.lockMs)} ms • زمن تنفيذ الخادم: ${fmt(measured.serverWallMs)} ms — إجمالي الرحلات المقاسة وليس زمن المستند الكلي`));
         const gen=measured.generationCalls;
         diagnostics.append(el('p',`النموذج المستجيب: ${modelNames.join('، ')||'لم يُرصد'} • استدعاءات توليد مرصودة: ${fmt(gen)} • زمن الشبكة الصافي: غير مقاس`));
         const rows=el('div',null,'grid gap-2 sm:grid-cols-2');for(const [i,p] of list.entries()){
@@ -11515,20 +11562,20 @@ ${catalogText}`;
             if (tbody) {
               tbody.innerHTML = _gasExtractedRows.map((r, i) => `
                 <tr class="${r.isUpdate ? 'bg-amber-50/60' : 'bg-white'}">
-                  <td class="p-1.5 text-center font-bold text-slate-500"><input type="checkbox" data-p2-gas-select="${i}" ${r.selected?'checked':''} aria-label="اختيار صف"> ${i + 1}${r.possibleDuplicate?'<div class="text-rose-700">تكرار محتمل</div>':''}<div class="text-[9px]">${moitEsc(r.page||'')}${r.row?' / '+r.row:''}</div></td>
-                  <td class="p-1.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${r.isUpdate ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}">${!r.agent?'غير مرتبط':r.isUpdate ? 'اسم موجود' : 'اسم جديد'}</span></td>
-                  <td class="p-1.5 font-extrabold text-[#0f2942]"><input data-p2-gas-agent="${i}" list="gasAgentLink554" class="w-full min-w-32 border rounded p-1" value="${moitEsc(r.agent)}" placeholder="اختر وكيل الصف ${r.sourceRow||i+1}"></td>
-                  <td class="p-1.5 text-slate-600">${moitEsc(r.loc || '-')}</td>
-                  <td class="p-1.5 text-center font-mono" dir="ltr">${moitEsc(r.phone || '-')}</td>
-                  <td class="p-1.5 text-center font-black text-amber-800"><input data-p2-gas-qty="${i}" class="w-20 border rounded text-center" inputmode="numeric" value="${r.qty===null?'':r.qty}" placeholder="غير مقروء"></td>
-                  <td class="p-1.5 font-bold"><select data-p2-gas-status="${i}" class="border rounded">${['غير محدد','صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة'].map(st=>`<option ${st===r.status?'selected':''}>${moitEsc(st)}</option>`).join('')}</select></td>
-                  <td class="p-1.5 text-slate-600">${moitEsc(r.notes || '-')}</td>
+                  <td data-label="الاختيار" class="p-1.5 text-center font-bold text-slate-500"><input type="checkbox" data-p2-gas-select="${i}" ${r.selected?'checked':''} aria-label="اختيار صف ${i+1}"> ${i + 1}${r.possibleDuplicate?'<div class="text-rose-700">تكرار محتمل</div>':''}<span class="moit-gas-meta">${moitEsc(String(r.page||'').replace(/^page-/,'صفحة '))}${r.row?' • صف '+r.row:''}</span></td>
+                  <td data-label="المطابقة" class="p-1.5"><span class="moit-gas-match ${r.isUpdate ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}">${!r.agent?'غير مرتبط':r.isUpdate ? 'اسم موجود' : 'اسم جديد'}</span></td>
+                  <td data-label="اسم المسوق / الوكيل" class="p-1.5 font-extrabold text-[#0f2942]"><span data-p2-gas-name-display="${i}" aria-hidden="true">${moitEsc(r.agent)}</span><input data-p2-gas-agent="${i}" aria-label="اسم الوكيل ${i+1}" list="gasAgentLink554" value="${moitEsc(r.agent)}" placeholder="اختر وكيل الصف ${r.sourceRow||i+1}"></td>
+                  <td data-label="العنوان" data-p2-gas-location class="p-1.5 text-slate-600">${moitEsc(r.loc || '-')}</td>
+                  <td data-label="الجوال" data-p2-gas-phone class="p-1.5 text-center font-mono" dir="ltr">${moitEsc(r.phone || '-')}</td>
+                  <td data-label="الكمية (أسطوانة)" class="p-1.5 text-center font-black text-amber-800"><input data-p2-gas-qty="${i}" aria-label="كمية أسطوانات الوكيل ${i+1}" inputmode="numeric" value="${r.qty===null?'':r.qty}" placeholder="غير مقروء"></td>
+                  <td data-label="الحالة" class="p-1.5 font-bold"><select data-p2-gas-status="${i}" aria-label="حالة الوكيل ${i+1}">${['غير محدد','صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة'].map(st=>`<option ${st===r.status?'selected':''}>${moitEsc(st)}</option>`).join('')}</select></td>
+                  <td data-label="ملاحظات" class="p-1.5 text-slate-600">${moitEsc(r.notes || '-')}</td>
                 </tr>`).join('');
             }
             const dl=document.createElement('datalist');dl.id='gasAgentLink554';document.getElementById(dl.id)?.remove();for(const a of getGasAgentsForDirectorate(curDir)){const opt=document.createElement('option');opt.value=a.name;dl.append(opt)}matchSummary?.append(dl);
             const selectEditedGasRow=(r,el)=>{r.selected=gasOcrReviewEligible556(r,complete);const cb=el.closest('tr')?.querySelector('[data-p2-gas-select]');if(cb)cb.checked=r.selected;};
             const updateGasReview=()=>{const selected=_gasExtractedRows.filter(r=>r.selected),missing=selected.some(r=>!r.agent.trim()||r.qty===null||r.status==='غير محدد'),totalMismatch=parsed.declaredTotal!==null&&(_gasExtractedRows.some(r=>r.qty===null)||_gasExtractedRows.reduce((a,r)=>a+(r.qty??0),0)!==parsed.declaredTotal);if(commitBtn)commitBtn.disabled=!complete||!selected.length||missing||totalMismatch||!_gasDetectedStation||!current();if(totalPill)totalPill.textContent=selected.reduce((a,r)=>a+(r.qty??0),0).toLocaleString('en-US')+' أسطوانة'+(totalMismatch?' — الإجمالي لا يطابق الكشف':missing||!complete||selected.length!==_gasExtractedRows.length?' (مجموع المحدد فقط)':'');};
-            tbody?.querySelectorAll('[data-p2-gas-agent]').forEach(el=>el.addEventListener('change',()=>{const r=_gasExtractedRows[Number(el.dataset.p2GasAgent)],name=el.value.trim(),matches=getGasAgentsForDirectorate(curDir).filter(a=>normArGasName(a.name)===normArGasName(name));r.agent=matches.length===1?matches[0].name:name;r.isUpdate=!!r.agent&&existingInTable.has(normArGasName(r.agent));r.possibleDuplicate=!!r.agent&&_gasExtractedRows.some(x=>x!==r&&normArGasName(x.agent)===normArGasName(r.agent));r.loc=matches.length===1?matches[0].addr||'':'';r.phone=matches.length===1?matches[0].phone||'':'';r.selected=gasOcrReviewEligible556(r,complete);const tr=el.closest('tr');tr.querySelector('[data-p2-gas-select]').checked=r.selected;tr.children[3].textContent=r.loc||'-';tr.children[4].textContent=r.phone||'-';updateGasReview();}));
+            tbody?.querySelectorAll('[data-p2-gas-agent]').forEach(el=>{el.addEventListener('input',()=>{el.closest('td').querySelector('[data-p2-gas-name-display]').textContent=el.value;});el.addEventListener('change',()=>{const r=_gasExtractedRows[Number(el.dataset.p2GasAgent)],name=el.value.trim(),matches=getGasAgentsForDirectorate(curDir).filter(a=>normArGasName(a.name)===normArGasName(name));r.agent=matches.length===1?matches[0].name:name;r.isUpdate=!!r.agent&&existingInTable.has(normArGasName(r.agent));r.possibleDuplicate=!!r.agent&&_gasExtractedRows.some(x=>x!==r&&normArGasName(x.agent)===normArGasName(r.agent));r.loc=matches.length===1?matches[0].addr||'':'';r.phone=matches.length===1?matches[0].phone||'':'';r.selected=gasOcrReviewEligible556(r,complete);const tr=el.closest('tr');tr.querySelector('[data-p2-gas-select]').checked=r.selected;tr.querySelector('[data-p2-gas-location]').textContent=r.loc||'-';tr.querySelector('[data-p2-gas-phone]').textContent=r.phone||'-';el.value=r.agent;tr.querySelector('[data-p2-gas-name-display]').textContent=r.agent;updateGasReview();});});
             tbody?.querySelectorAll('[data-p2-gas-select]').forEach(el=>el.addEventListener('change',()=>{_gasExtractedRows[Number(el.dataset.p2GasSelect)].selected=el.checked;updateGasReview();}));
             tbody?.querySelectorAll('[data-p2-gas-qty]').forEach(el=>el.addEventListener('input',()=>{const r=_gasExtractedRows[Number(el.dataset.p2GasQty)];r.qty=OcrP2.num(el.value,true);selectEditedGasRow(r,el);updateGasReview();}));
             tbody?.querySelectorAll('[data-p2-gas-status]').forEach(el=>el.addEventListener('change',()=>{const r=_gasExtractedRows[Number(el.dataset.p2GasStatus)];r.status=el.value;selectEditedGasRow(r,el);updateGasReview();}));
