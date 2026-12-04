@@ -3,7 +3,7 @@
 'use strict';
 const error=(code,message,unknown=false,preAdmission=false)=>Object.assign(new Error(message||code),{code,executionUnknown:unknown,preAdmission});
 // Only explicit unbound refusals from the authenticated gateway prove that admission did not occur.
-const preAdmissionCodes=new Set(['OCR_APPROVAL_REQUIRED','OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY']);
+const preAdmissionCodes=new Set(['OCR_ROUTE_MISMATCH','OCR_REDACTION_REQUIRED','OCR_PUBLIC_POLICY_DISABLED','OCR_BACKEND_UPDATE_REQUIRED','OCR_APPROVAL_REQUIRED','OCR_PRIVACY_REQUIRED','AI_POLICY_UNVERIFIED','AI_FEATURE_OFF','AUTH_REQUIRED','FORBIDDEN','AI_REQUEST_EXPIRED_OR_LEGACY']);
 const privateText=value=>/(?:\+?967[\s-]*)?7[01378](?:[\s-]*\d){7}(?!\d)|رقم الهوية|الرقم الوطني|سري للغاية|بيانات شخصية/.test(String(value||'').normalize('NFKC').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا'));
 // Local review handoff: exact vision or tagged document text, never credentials or attestation.
 function reviewRequest(payload,scope){
@@ -37,15 +37,15 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     if(!session||!current())throw error('AUTH_REQUIRED','يلزم توثيق الجلسة');
     const key=JSON.stringify([session,scope]),old=caps.get(key);
     if(old&&(old.pending||old.until>clock())){const value=await old.promise;if(!current())throw error('CANCELLED','تغيرت الجلسة');return value;}
-    const promise=(async()=>{
+    let entry;const promise=(async()=>{
       const r=await post({action:'ai_capabilities_v547'},8000);
       if(!current())throw error('CANCELLED','تغيرت الجلسة');
       // The exact v54.2 dispatcher rejects unknown directorate actions at its admin-only gate.
       if(r?.code==='UNKNOWN_ACTION'||scope&&scope!=='ADMIN'&&r?.code==='FORBIDDEN'&&r.error==='يتطلب تصريح غرفة العمليات')return false;
-      if(r?.status==='success'&&r.contract==='v54.7'&&typeof r.enabled==='boolean')return r.enabled;
+      if(r?.status==='success'&&r.contract==='v54.7'&&typeof r.enabled==='boolean'){entry.meta={documentContract:r.documentContract,publicOcrEnabled:r.publicOcrEnabled,publicWorkflowPolicy:r.publicWorkflowPolicy,gasRedaction:r.gasRedaction};return r.enabled;}
       throw error(r?.code||'AI_CAPABILITY_UNKNOWN','تعذر التحقق من عقد الجدولة؛ لم يرسل طلب توليد');
     })();
-    const entry={pending:true,until:0,promise};caps.set(key,entry);for(const [k,v] of caps){if(caps.size<=12)break;if(!v.pending)caps.delete(k);}
+    entry={pending:true,until:0,promise};caps.set(key,entry);for(const [k,v] of caps){if(caps.size<=12)break;if(!v.pending)caps.delete(k);}
     try{const value=await promise;entry.pending=false;entry.until=clock()+10000;return value;}catch(e){if(caps.get(key)===entry)caps.delete(key);throw e;}
   }
   async function run(payload,opt){
@@ -66,6 +66,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     const capStart=clock();let strict;try{strict=await capabilities(session,sameSession,scope);}finally{m.capabilityMs=Math.max(0,clock()-capStart);}
     m.route=strict?'strict':'legacy';
     if(!current())throw error('CANCELLED','ألغيت المهمة');
+    if(payload.ocrWorkflowVersion==='v55.2.4'){const meta=caps.get(JSON.stringify([session,scope]))?.meta;if(!strict||meta?.documentContract!=='v55.2.4')throw error('OCR_BACKEND_UPDATE_REQUIRED','يلزم نشر سكربت الاستيراد v55.2.4');if(meta.publicWorkflowPolicy!=='DIRECT'||meta.publicOcrEnabled!==true)throw error('OCR_PUBLIC_POLICY_DISABLED','الاستيراد المباشر غير مفعل في الخادم');if(payload.ocrDocumentClass==='PUBLIC_GAS'&&meta.gasRedaction!=='gas-allowlist-v1')throw error('OCR_BACKEND_UPDATE_REQUIRED','عقد كشف الغاز غير مطابق');}
     if(!strict)return legacy();
     if(!await attest()||!current())throw error('PRIVACY_REQUIRED','يلزم مصدر عام منقح ومصرح به');
     const id='AI-'+clock()+'-'+uuid(),end=clock()+Math.min(115000,Math.max(3000,opt.timeoutMs||65000));
@@ -92,7 +93,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
         if(!matches(r)){
           if(r?.status==='error'&&r.aiRequestId==null&&preAdmissionCodes.has(r.code)){
             const e=error(r.code,r.error,false,true);
-            if(r.code==='OCR_APPROVAL_REQUIRED'){const request=reviewRequest(envelope,scope);if(request)Object.defineProperty(e,'reviewRequest',{value:request,enumerable:false});}
+            if(r.code==='OCR_APPROVAL_REQUIRED'&&payload.ocrWorkflowVersion!=='v55.2.4'){const request=reviewRequest(envelope,scope);if(request)Object.defineProperty(e,'reviewRequest',{value:request,enumerable:false});}
             throw e;
           }
           throw error('AI_RESULT_UNKNOWN','هوية الرد غير مطابقة؛ لا تعِد التوليد',true);
@@ -164,7 +165,7 @@ function localGasPage(p){
   const aliases={agent:['اسم الوكيل','اسم المسوق','اسم المعرض'],qty:['الكميه','عدد الاسطوانات','كميه الغاز'],loc:['العنوان','الموقع','المنطقه'],phone:['رقم الجوال','الهاتف','رقم الهاتف'],status:['الحاله','حاله الصرف'],notes:['ملاحظات','الملاحظات'],serial:['م','مسلسل','الرقم']};
   const header=s=>Object.keys(aliases).find(k=>aliases[k].includes(norm(s)))||'';
   const integer=s=>{let t=digits(s).trim().replace(/[٬،]/g,',');if(/^\d{1,3}(,\d{3})+$/.test(t))t=t.replace(/,/g,'');if(!/^\d+$/.test(t))return null;const n=Number(t);return Number.isSafeInteger(n)&&n>=0?n:null;};
-  const result={directorate:'',visitDate:'',station:'',rows:[]};let cols=null,declaredTotal=null,sum=0;
+  const result={directorate:'',visitDate:'',station:'',rows:[],declaredTotal:null};let declared=0,allDeclared=true;let cols=null,declaredTotal=null,sum=0;
   const dirNames=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
   for(const row of p.textRows){
     if(!row.length)continue;
@@ -204,6 +205,7 @@ function mergeGasPages(pages){
   for(const p of pages){
     const v=p.result;
     if(!v||!Array.isArray(v.rows)||v.rows.length>500||(!v.rows.length&&v.noData!==true)||v.rows.length&&v.noData===true)throw error('GAS_INCOMPLETE','الصفحة '+p.id+' غير مكتملة');
+    if(v.declaredTotal==null)allDeclared=false;else{if(!Number.isSafeInteger(v.declaredTotal)||v.declaredTotal<0||v.rows.some(r=>!Number.isSafeInteger(r.qty)||r.qty<0)||v.rows.reduce((s,r)=>s+r.qty,0)!==v.declaredTotal)throw error('INVALID_DOCUMENT_SCHEMA','إجمالي الصفحة غير مطابق');declared+=v.declaredTotal;}
     for(const key of ['directorate','visitDate','station']){
       if(v[key]!=null&&typeof v[key]!=='string')throw error('GAS_SCHEMA','حقل نطاق غير صالح');
       const val=String(v[key]||'').normalize('NFKC').trim();
@@ -216,8 +218,58 @@ function mergeGasPages(pages){
     }
   }
   if(result.rows.length>500)throw error('GAS_ROW_LIMIT','تجاوز 500 صف؛ قسّم الكشف دون اقتطاع');
-  return result;
+  result.declaredTotal=allDeclared?declared:null;return result;
 }
 
-root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview});
+
+// v55.2.4: pixel allowlist; original image stays on the device.
+function gasRects554(rects,w,h){
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||!Array.isArray(rects)||!rects.length||rects.length>32)throw error('OCR_REDACTION_REQUIRED','حدد أعمدة الكشف');
+ return rects.map(r=>{if(!Array.isArray(r)||r.length!==4||!r.every(Number.isFinite)||r[0]<0||r[1]<0||r[2]>1||r[3]>1||r[2]<=r[0]||r[3]<=r[1])throw error('OCR_REDACTION_REQUIRED','منطقة غير صالحة');const x=Math.ceil(r[0]*w),y=Math.ceil(r[1]*h),right=Math.floor(r[2]*w),bottom=Math.floor(r[3]*h);if(right<=x||bottom<=y)throw error('OCR_REDACTION_REQUIRED','منطقة صغيرة جدًا');return [x,y,right-x,bottom-y]});
+}
+function gasTemplate554(){return [[.02,.054,.96,.141],[.889,.145,.959,.847],[.127,.145,.197,.912],[.018,.145,.124,.398],[.018,.400,.124,.436],[.018,.465,.124,.847]];}
+function gasIdentity554(row,page,registry){
+ const serial=Number(row?.row),norm=s=>String(s??'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim(),digits=s=>norm(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+ if(!Number.isSafeInteger(serial)||serial<1||row.agent!=='ROW-'+serial)return null;
+ const cells=Array.isArray(page?.textRows)?page.textRows.map(r=>r.map(c=>norm(c.s))):typeof page?.text==='string'?page.text.split(/\r?\n/).map(r=>r.split('|').map(norm)):[];
+ const hits=cells.filter(r=>r.length>1&&(digits(r[0])===String(serial)||digits(r.at(-1))===String(serial)));
+ if(hits.length!==1)return null;
+ const matches=(registry||[]).filter(a=>a&&norm(a.name)&&hits[0].includes(norm(a.name)));
+ return matches.length===1?{agent:matches[0].name,loc:matches[0].addr||'',phone:matches[0].phone||''}:null;
+}
+async function prepareGasView554(page,source,current=()=>true){
+ if(!current())throw error('CANCELLED','ألغيت المهمة');
+ if(page._gasSafe554)return page._gasSafe554;
+ const img=new Image();img.src=source;
+ await new Promise((resolve,reject)=>{if(img.complete&&img.naturalWidth)resolve();else{img.onload=resolve;img.onerror=()=>reject(error('OCR_REDACTION_REQUIRED','تعذر عرض الصفحة'));}});
+ if(!current())throw error('CANCELLED','ألغيت المهمة');
+ const d=document.createElement('dialog');d.dir='rtl';d.style.cssText='position:fixed;z-index:2147483647;max-width:min(96vw,960px);width:96vw;max-height:92vh;overflow:auto;border:1px solid #0f766e;border-radius:16px;padding:14px;background:white;color:#142e42';
+ const add=(tag,txt)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;d.append(e);return e};
+ add('h3','تحديد أعمدة كشف الغاز');add('p','حدد بالسحب رقم المسلسل والكمية ورأس الكشف والملاحظات غير الشخصية فقط. اترك الأسماء والعناوين والجوالات خارج التحديد. راجع المعاينة الناتجة قبل التحليل.');
+ const controls=add('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:8px 0';
+ const button=(parent,label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='border:1px solid #0f766e;padding:8px;border-radius:8px;min-height:38px';b.addEventListener('click',fn);parent.append(b);return b};
+ const orig=add('canvas');add('h4','معاينة الأعمدة الظاهرة فقط');const out=add('canvas');const factor=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));const ww=Math.round(img.naturalWidth*factor),hh=Math.round(img.naturalHeight*factor);
+ for(const cv of [orig,out]){cv.width=ww;cv.height=hh;cv.style.cssText='width:100%;height:auto;display:block;border:1px solid #b7c9cb;margin:8px 0;';}orig.style.touchAction='none';
+ const oc=orig.getContext('2d'),pc=out.getContext('2d');let rects=[],anchor=null,closed=false,go=null,previewSeen=false;
+ const paint=(candidate=null)=>{oc.drawImage(img,0,0,ww,hh);oc.strokeStyle='#00a78e';oc.lineWidth=Math.max(2,ww/300);pc.fillStyle='#777777';pc.fillRect(0,0,ww,hh);
+ for(const r of rects){const [x,y,w,h]=gasRects554([r],ww,hh)[0];oc.strokeRect(x,y,w,h);pc.drawImage(img,x*img.naturalWidth/ww,y*img.naturalHeight/hh,w*img.naturalWidth/ww,h*img.naturalHeight/hh,x,y,w,h);}
+ if(candidate){oc.strokeStyle='#f59e0b';oc.strokeRect(candidate[0]*ww,candidate[1]*hh,(candidate[2]-candidate[0])*ww,(candidate[3]-candidate[1])*hh);}
+ if(go)go.disabled=!rects.length||!previewSeen;};
+ const point=e=>{const b=orig.getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))]};
+ const bounds=(a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
+ orig.addEventListener('pointerdown',e=>{anchor=point(e);orig.setPointerCapture(e.pointerId)});
+ orig.addEventListener('pointermove',e=>{if(anchor)paint(bounds(anchor,point(e)))});
+ orig.addEventListener('pointercancel',()=>{anchor=null;paint()});
+ orig.addEventListener('pointerup',e=>{if(!anchor)return;const r=bounds(anchor,point(e));anchor=null;if(rects.length<32&&r[2]-r[0]>.005&&r[3]-r[1]>.005){rects.push(r);previewSeen=false;}paint()});
+ button(controls,'اقتراح قالب كشف الشركة',()=>{rects=gasTemplate554();previewSeen=false;paint()});
+ button(controls,'تراجع',()=>{rects.pop();previewSeen=false;paint()});button(controls,'مسح التحديد',()=>{rects=[];previewSeen=false;paint()});
+ button(controls,'عرض المعاينة الناتجة',()=>{previewSeen=true;paint();out.scrollIntoView({block:'start'})});
+ const footer=add('div');footer.style.cssText='position:sticky;bottom:0;background:white;padding:10px;display:flex;gap:8px;flex-wrap:wrap';
+ return new Promise((resolve,reject)=>{const finish=value=>{if(closed)return;closed=true;d.close();d.remove();if(value)resolve(value);else reject(error('OCR_REDACTION_REQUIRED','لم تجهز الأعمدة؛ المستند محفوظ للمراجعة'))};
+ go=button(footer,'تحليل الأعمدة الظاهرة فقط',()=>{if(!current()||!rects.length||!previewSeen){finish(null);return;}const data=out.toDataURL('image/png').split(',')[1];page._gasSafe554=Object.freeze({imageBase64:data,mimeType:'image/png',ocrRedactionVersion:'gas-allowlist-v1'});finish(page._gasSafe554);});
+ button(footer,'إلغاء',()=>finish(null));d.addEventListener('cancel',e=>{e.preventDefault();finish(null)});document.body.append(d);d.showModal();paint();
+ });
+}
+
+root.MoitAi547=Object.freeze({create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);
