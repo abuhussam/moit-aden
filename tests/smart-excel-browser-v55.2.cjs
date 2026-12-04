@@ -11,12 +11,17 @@ assert.ok(embedded,'verified embedded writer');assert.equal(crypto.createHash('s
 assert.equal(crypto.createHash('sha256').update(built).digest('hex'),JSON.parse(fs.readFileSync(path.join(dist,'moit-build.json'),'utf8')).files['index.html']);
 const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
 const makeBytes=(w,options={})=>XLSX.write(w,{bookType:'xlsx',type:'buffer',compression:true,...options});
-const independentResave=b=>{const p=require('node:child_process').spawnSync('python3',['-c',`import sys,io,openpyxl
+const independentResave=(b,districtIndex)=>{const p=require('node:child_process').spawnSync('python3',['-c',`import sys,io,openpyxl
 w=openpyxl.load_workbook(io.BytesIO(sys.stdin.buffer.read()))
-assert w.sheetnames == ['أسعار السلع','_MOIT_META']
-assert w['_MOIT_META'].sheet_state == 'hidden'
-assert w['أسعار السلع'].column_dimensions['E'].hidden
-out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`],{input:b,maxBuffer:4*1024*1024});assert.equal(p.status,0,String(p.stderr||p.error));return p.stdout;};
+assert w.sheetnames == ['أسعار السلع','_MOIT_META'], 'original workbook sheet names'
+assert w['_MOIT_META'].sheet_state == 'hidden', 'original metadata sheet hidden'
+s=w['أسعار السلع']
+assert s.column_dimensions['E'].hidden, 'original stable-ID column hidden'
+for row in range(4,93):
+    assert s.cell(row,4).value in (None,''), 'original price cells must be blank'
+    assert s.cell(row,5).value, 'original stable ID missing'
+    s.cell(row,4).value=20000+int(sys.argv[1])*10000+(row-4)*7+0.25
+out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(districtIndex)],{input:b,maxBuffer:4*1024*1024});assert.equal(p.status,0,String(p.stderr||p.error));return p.stdout;};
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  const results=[];
@@ -73,7 +78,7 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`],{input:
        const decimals=clone();cell(decimals).D4={t:'s',v:'1.234567890123456789'};await reject(decimals,/لم يُستورد أي سعر/);
        const sparse=clone();delete cell(sparse).D4;cell(sparse).D5={t:'n',v:0};await choose(makeBytes(sparse));assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
        // Exercise an independent spreadsheet writer, including inline strings and absolute worksheet relationships.
-       const independent=independentResave(filled);fs.writeFileSync(path.join(out,name+'-independent-resaved.xlsx'),independent);
+       const independent=independentResave(b,j);fs.writeFileSync(path.join(out,name+'-independent-resaved.xlsx'),independent);
        await choose(independent);assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
        // Exercise sharedStrings XML used by spreadsheet applications.
        await choose(makeBytes(clone(),{bookSST:true}));assert.match((await get()).text,/تم استيراد أسعار 0 صنفًا/);assert.deepEqual((await get()).state.prices,stable);
