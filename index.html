@@ -10281,7 +10281,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         while(current()){const left=end-now();if(left<=0)return true;onWait(Math.ceil(left/1000),plan.ids.size);await sleep(Math.min(1000,left))}
         return false;
       }
-      function reason(c){return ({INCOMPLETE_RESPONSE:'استجابة مكتملة النقل لكن محتواها ناقص',EMPTY_RESPONSE:'استجابة خالية',MALFORMED_JSON:'صيغة الاستجابة غير صالحة',AI_RPM_LIMIT:'حد طلبات الدقيقة',AI_TPM_LIMIT:'حد الرموز المؤقت',AI_RATE_LIMIT:'حد الطلبات',RATE_LIMIT:'حد الطلبات؛ نوع الحصة غير مؤكد',QUOTA_DAILY:'حد يومي؛ لا استئناف تلقائي',AI_RPD_LIMIT:'حد يومي؛ لا استئناف تلقائي',QUOTA_EXCEEDED:'حد حصة غير محدد؛ مراجعة مطلوبة',GEMINI_SERVICE_BACKOFF:'مهلة خدمة Gemini',DISCOVERY_BUSY:'انتظار اكتشاف النموذج',AI_IN_PROGRESS:'الطلب السابق قيد المعالجة؛ لا إعادة تلقائية',REQUEST_MISMATCH:'هوية الرد غير مطابقة'})[c]||null}
+      function reason(c){return ({MAX_TOKENS:'بلغ التوليد حد المخرجات المعلن من الخادم',SAFETY_BLOCK:'أوقف المزود التوليد لأسباب السلامة',SAFETY:'أوقف المزود التوليد لأسباب السلامة',INCOMPLETE_RESPONSE:'استجابة مكتملة النقل لكن محتواها ناقص؛ السبب التفصيلي غير مؤكد',EMPTY_RESPONSE:'استجابة خالية',MALFORMED_JSON:'صيغة الاستجابة غير صالحة',AI_RPM_LIMIT:'حد طلبات الدقيقة',AI_TPM_LIMIT:'حد الرموز المؤقت',AI_RATE_LIMIT:'حد الطلبات',RATE_LIMIT:'حد الطلبات؛ نوع الحصة غير مؤكد',QUOTA_DAILY:'حد يومي؛ لا استئناف تلقائي',AI_RPD_LIMIT:'حد يومي؛ لا استئناف تلقائي',QUOTA_EXCEEDED:'حد حصة غير محدد؛ مراجعة مطلوبة',GEMINI_SERVICE_BACKOFF:'مهلة خدمة Gemini',DISCOVERY_BUSY:'انتظار اكتشاف النموذج',AI_IN_PROGRESS:'الطلب السابق قيد المعالجة؛ لا إعادة تلقائية',REQUEST_MISMATCH:'هوية الرد غير مطابقة'})[c]||null}
       return Object.freeze({responseDelay,errorDelay,plan,wait,reason,matched});
     })();
     // END V55_ADAPTIVE_RETRY
@@ -10311,7 +10311,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const client=ai547Client(url,context.directorate,session,sameSession);
         const current=()=>sameSession()&&context.current();
         const result=await client.run({...payload,aiJobId:context.jobId,aiPageId:context.pageId},{session,current,sameSession,scope:context.directorate,timeoutMs,legacy:()=>null,attest:()=>payload.ocrPrivacyConfirmed===true,onState:context.onState,onCapacity:context.onCapacity,onMetrics:m=>{if(m.route!=='legacy')moitOcrMetric542({kind:'request',jobId:context.jobId,pageId:context.pageId,...m});}});
-        if(result){if(typeof context.onResult==='function')context.onResult({model:result.model||null,cacheHit:result.ocrCacheHit===true});return extractJsonFromGeminiText(result.text);}
+        if(result){if(typeof context.onResult==='function')context.onResult({model:result.model||null,cacheHit:result.ocrCacheHit===true});try{return extractJsonFromGeminiText(result.text);}catch(_){throw moitOcrError542('MALFORMED_JSON','اكتمل نقل الرد لكن تعذر قراءة JSON الناتج؛ لم تُعتمد الصفحة.');}}
       }
       if(payload.ocrWorkflowVersion==='v55.2.4')throw moitOcrError542('OCR_BACKEND_UPDATE_REQUIRED','يلزم عميل الاستيراد المتوافق');
       const requestId = 'AI-' + moitUUID(), started = performance.now();
@@ -10531,6 +10531,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         diagnostics.append(el('p',`محلي/ذاكرة محلية: ${local} • Gemini: ${done.length-local-cloudCache} • ذاكرة سحابية: ${cloudCache} • سقف العمال: ${job?.workerLimit??'—'}`));
         diagnostics.append(el('p',`حجم الأصل: ${fmt(prep?prep.sourceBytes/1024:null)} KB • المعاينة/الصور المجهزة: ${fmt(pages.reduce((a,p)=>a+(p.kb||0),0))} KB • تجهيز: ${fmt(prep?.elapsedMs)} ms • التحليل: ${fmt(elapsedMs)} ms`));
         const modelNames=[...new Set(metrics.map(m=>m.model).filter(Boolean))];
+        const finishes=[...new Set(metrics.map(m=>m.finishReason).filter(Boolean))];const prepFiles=moitOcrMetrics542.filter(m=>m.kind==='prepareFile'&&m.prepId===prepId);const sumPrep=k=>prepFiles.length&&prepFiles.every(m=>Number.isFinite(m[k]))?prepFiles.reduce((a,m)=>a+m[k],0):null;
+        diagnostics.append(el('p',`قراءة الملفات: ${fmt(sumPrep('fileReadMs'))} ms • البصمة: ${fmt(sumPrep('hashMs'))} ms • تهيئة PDF: ${fmt(sumPrep('pdfInitMs'))} ms • سبب انتهاء التوليد: ${finishes.join('، ')||'غير مرصود'}`));
         diagnostics.append(el('p',metrics.length?`آخر رحلات الطلب المقاسة لهذه المهمة: ${metrics.length} • رد ناجح: ${measured.successful} • نتائج أخرى: ${measured.other} — لا تمثل عدد الصفحات ولا إجمالي حصة Google`:'لا توجد رحلات طلب مقاسة لهذه المهمة؛ قد تكون المعالجة محلية.'));
         if(measured.strict.length)diagnostics.append(el('p',`قياسات المسار المركزي (${measured.strict.length}): تحقق العقد ${fmt(measured.capabilityMs)} ms • رحلة طلبات الخادم ${fmt(measured.roundTripMs)} ms • انتظار محلي ${fmt(measured.waitMs)} ms — مجموع القياسات وليس زمن المستند الكلي`));
         if(measured.strict.length)diagnostics.append(el('p',`زمن Gemini الفعلي: ${fmt(measured.geminiMs)} ms • انتظار أقفال الخادم: ${fmt(measured.lockMs)} ms • زمن تنفيذ الخادم: ${fmt(measured.serverWallMs)} ms — إجمالي الرحلات المقاسة وليس زمن المستند الكلي`));
