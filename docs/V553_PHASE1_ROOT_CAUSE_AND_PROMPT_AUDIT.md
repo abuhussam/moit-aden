@@ -33,3 +33,11 @@ Reported four-page approximately 2 MB document: at 52 s two pages complete, one 
 - https://developers.google.com/apps-script/guides/services/quotas — UrlFetch limit not proof of inbound Web App limit or safe batch size.
 ## Acceptance decision
 Phase 1 remains open: run existing and new CI gates, acquire exact currently deployed full Apps Script source and read-only preflight, finish profiling across routes, centralize remaining prompts, confirm capability registry. Ground truth and approved free-tier production measurements required before claiming speed/accuracy. Phase 2 and 3 not accepted or deployed. No main merge. No Google Sheets/Firebase/Apps Script changes.
+
+## Phase 1 closure addendum — 2026-12-04
+- Run 47327675938: success, regression and browser jobs success, commit 09b1397924c27da36c61cfbd0a738d09cac4b4e2. GitHub also reports a preview deployment job, not a main merge or a verified production deployment.
+- Recovered the saved full v55.2.5 JSON Mode Apps Script from the owner's project files; syntax checked and applied the repository's exact v55.2.6 gas transformer offline. This is a reconstruction, not a live deployment export.
+- Confirmed fixed maxOutputTokens=8192, no thinkingConfig in that source, and non-STOP candidates collapsed into INCOMPLETE_RESPONSE. The provider is instructed with JSON MIME and appended schema text; strict local server validation, not a provider schema constraint.
+- Critical compatibility finding: v552PublicRouteClass_ identifies prices and district gas by exact prompt prefixes. Phase 1 shortening had removed those prefixes, a real production compatibility risk missed by the previous mocked gate. Restored exact prefixes and executed the actual reconstructed route against both price vision/text and direct gas. Foreign prompt rejected.
+- Revised instruction lengths (UTF-16 code units, excluding catalog): prices 2484 -> 1495, gas client 1209 -> 1159. Not token or latency measurements; server overwrites gas direct prompt.
+- Phase 1 automated baseline passed, subsequent corrective changes require new CI. Production ground truth, actual live model and project quota verification still pending. Phase 2 development authorized; production acceptance remains blocked.
