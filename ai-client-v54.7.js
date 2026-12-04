@@ -49,12 +49,12 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     try{const value=await promise;entry.pending=false;entry.until=clock()+10000;return value;}catch(e){if(caps.get(key)===entry)caps.delete(key);throw e;}
   }
   async function run(payload,opt){
-    const began=clock(),m={route:'capability',capabilityMs:null,roundTripMs:0,waitMs:0,networkCalls:0,code:'UNKNOWN',serverMetrics:null,serverWallMs:null,providerCalls:null,generationCalls:null,ocrCacheHit:null,model:null};
+    const began=clock(),m={route:'capability',capabilityMs:null,roundTripMs:0,waitMs:0,networkCalls:0,code:'UNKNOWN',serverMetrics:null,serverWallMs:null,providerCalls:null,generationCalls:null,ocrCacheHit:null,model:null,finishReason:null,usageMetadata:null};
     const elapsed=t=>Math.max(0,clock()-t);
     const transport=async(d,ms)=>{const t=clock();m.networkCalls++;try{return await post(d,ms);}finally{m.roundTripMs+=elapsed(t);}};
     const pause=async(ms)=>{const t=clock();try{await sleep(ms);}finally{m.waitMs+=elapsed(t);}};
     const safeNum=x=>Number.isFinite(x)&&x>=0?x:null;
-    const capture=r=>{m.serverMetrics=Object.fromEntries(['authMs','inputParseMs','lockMs','discoveryMs','geminiMs','parseMs','backoffMs','estimatedTokens','generationCalls','discoveryCalls'].map(k=>[k,safeNum(r.metrics?.[k])]));m.serverWallMs=safeNum(r.serverWallMs);m.providerCalls=safeNum(r.providerCalls);m.generationCalls=safeNum(r.metrics?.generationCalls);m.ocrCacheHit=typeof r.ocrCacheHit==='boolean'?r.ocrCacheHit:null;m.model=typeof r.model==='string'&&/^gemini-[A-Za-z0-9._-]{1,80}$/.test(r.model)?r.model:null;};
+    const capture=r=>{m.serverMetrics=Object.fromEntries(['authMs','inputParseMs','lockMs','discoveryMs','geminiMs','parseMs','backoffMs','estimatedTokens','generationCalls','discoveryCalls'].map(k=>[k,safeNum(r.metrics?.[k])]));m.serverWallMs=safeNum(r.serverWallMs);m.providerCalls=safeNum(r.providerCalls);m.generationCalls=safeNum(r.metrics?.generationCalls);m.ocrCacheHit=typeof r.ocrCacheHit==='boolean'?r.ocrCacheHit:null;const finish=r.finishReason??r.metrics?.finishReason;m.finishReason=typeof finish==='string'&&/^(STOP|MAX_TOKENS|SAFETY|RECITATION|LANGUAGE|OTHER|BLOCKLIST|PROHIBITED_CONTENT|SPII|MALFORMED_FUNCTION_CALL|IMAGE_SAFETY|NO_IMAGE|IMAGE_OTHER|UNEXPECTED_TOOL_CALL|FINISH_REASON_UNSPECIFIED)$/.test(finish)?finish:null;const u=r.usageMetadata??r.metrics?.usageMetadata;m.usageMetadata=u&&typeof u==='object'?Object.fromEntries(['promptTokenCount','candidatesTokenCount','thoughtsTokenCount','totalTokenCount','cachedContentTokenCount'].map(k=>[k,Number.isSafeInteger(u[k])&&u[k]>=0?u[k]:null])):null;m.model=typeof r.model==='string'&&/^gemini-[A-Za-z0-9._-]{1,80}$/.test(r.model)?r.model:null;};
     try{
       const result=await runCore(payload,opt,m,transport,pause,capture);
       m.code=m.route==='legacy'?'LEGACY_HANDOFF':'SUCCESS';return result;
