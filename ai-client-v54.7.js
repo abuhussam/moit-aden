@@ -246,7 +246,7 @@ function gasBlankNotes555(rgba,w,h,rects){
  const dark=(x,y)=>{const p=(y*w+x)*4;return rgba[p+3]>200&&(rgba[p]+rgba[p+1]+rgba[p+2])/3<190;};
  // Horizontal grid lines span the public quantity column as well as the notes column.
  const xa=Math.ceil(rects[1][0]*w),xb=Math.floor(rects[1][2]*w),lines=[];
- for(let y=top;y<=bottom;y++){let n=0;for(let x=xa;x<xb;x++)if(dark(x,y))n++;if(n/(xb-x)>.85){if(!lines.length||y-lines.at(-1)>3)lines.push(y);}}
+ for(let y=top;y<=bottom;y++){let n=0;for(let x=xa;x<xb;x++)if(dark(x,y))n++;if(n/(xb-xa)>.85){if(!lines.length||y-lines.at(-1)>3)lines.push(y);}}
  const out=[];for(let i=1;i<lines.length;i++){const y1=lines[i-1]+4,y2=lines[i]-4;if(y2-y1<15)continue;let white=true;for(let y=y1;y<y2&&white;y++)for(let x=left;x<right;x++){const p=(y*w+x)*4;if(rgba[p+3]<250||Math.min(rgba[p],rgba[p+1],rgba[p+2])<235){white=false;break;}}if(white)out.push([left,y1,right-left,y2-y1]);}
  return out;
 }

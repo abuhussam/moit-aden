@@ -13,7 +13,8 @@ function acceptance(ai){
  ok(ai.gasIdentity554(ident,pdf,[...rg,...rg])===null,'ambiguous identity not guessed');
  ok(ai.gasIdentity554({...ident,row:20},pdf,rg)===null,'wrong row token refused');
  const w=941,h=1280,px=new Uint8ClampedArray(w*h*4).fill(255);const line=(x,y)=>{let p=(y*w+x)*4;px[p]=px[p+1]=px[p+2]=0;};for(const x of [15,118,186,302,568,835,903])for(let y=182;y<=1167;y++)line(x,y);for(const y of [182,264,1085,1167])for(let x=15;x<=903;x++)line(x,y);const auto=ai.gasSimpleTemplate555(px,w,h);ok(auto?.length===3,'known layout simple automatic proposal');ok(auto.every(r=>r[3]<=182/h||r[0]>=118/w&&r[2]<=186/w||r[0]>=835/w),'auto proposal excludes private notes and identities');ok(ai.gasSimpleTemplate555(new Uint8ClampedArray(w*h*4).fill(255),w,h)===null,'unknown template no automatic proposal');
- ok(ai.gasBlankNotes555(px,w,h,null).length===0,'no template no blank inference');const good=ai.localGasPage(fixture);
+ ok(ai.gasBlankNotes555(px,w,h,null).length===0,'no template no blank inference');
+ for(const y of [600,900])for(let x=15;x<=903;x++)line(x,y);const blank=ai.gasBlankNotes555(px,w,h,auto);ok(blank.length===2,'known form scans actual blank notes without ReferenceError');ok(blank.every(r=>r[0]>=0&&r[1]>=0&&r[0]+r[2]<118&&r[1]+r[3]<=1085),'blank notes restricted to allowed interior');for(const r of blank){const x=r[0]+Math.floor(r[2]/2),y=r[1]+Math.floor(r[3]/2);line(x,y);}ok(ai.gasBlankNotes555(px,w,h,auto).length===0,'nonblank note cells never inferred blank');const good=ai.localGasPage(fixture);
  ok(good?.rows.length===2&&good.rows[0].qty===0&&good.rows[1].qty===100,'local complete coordinate table, Arabic/Persian digits and zero');
  ok(good.directorate==='المعلا'&&good.visitDate==='2026-12-01'&&good.station==='جعولة','explicit metadata');
  ok(good.rows[0].phone==='٧٧١٢٣٤٥٦٧'&&ai.privateText(good.rows[0].phone),'private local data stays local');
