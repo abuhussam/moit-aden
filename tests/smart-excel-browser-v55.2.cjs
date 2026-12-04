@@ -81,6 +81,8 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
    const dialogHandler=d=>d.accept();page.on('dialog',dialogHandler);
    try{
      await page.locator('#openDirFullReportBtn').click();
+     assert.equal(await page.locator('#dirFullReportModal .moit-import-steps li').count(),4);
+     assert.equal(await page.locator('#dirFullReportScopeConfirm').count(),0);
      await page.locator('#dirFullReportFile').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from('synthetic')});
      assert.equal(await page.locator('#dirFullReportCloud').isChecked(),false,'Gemini is default, local-only is optional');
      assert.equal(await page.locator('#dirFullReportPreferGemini').isChecked(),true);
@@ -97,7 +99,6 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      assert.match(await review.innerText(),/تصحيح يدوي/);
      assert.equal(await page.locator('#dirFullReportSelectAll').isDisabled(),true);
      await review.locator('input[type="checkbox"]').check();
-     await page.locator('#dirFullReportScopeConfirm').check();
      assert.equal(await page.locator('#dirFullReportApply').isEnabled(),true);
      await page.screenshot({path:path.join(out,name+'-report-partial-review.png')});
      await page.locator('#dirFullReportApply').click();
@@ -115,7 +116,6 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      await manual.getByRole('button',{name:'حفظ البنود اليدوية للمراجعة'}).click();
      const mr=page.locator('[data-report-review-row="n:firmsCovered"]');
      await mr.locator('input[type="checkbox"]').check();
-     await page.locator('#dirFullReportScopeConfirm').check();
      assert.equal(await page.locator('#dirFullReportApply').isEnabled(),true);
      await page.screenshot({path:path.join(out,name+'-report-manual-fallback.png')});
      await page.locator('#dirFullReportApply').click();
