@@ -4988,7 +4988,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const statusEl = document.getElementById('mergedAiStatusPill');
       if(!btn||!statusEl||!document.getElementById('mergedNarrativeEditor'))return;
       btn.disabled = true; btn.innerHTML = '<span>⏳</span><span>جارٍ الصياغة عبر Gemini AI...</span>';
-      statusEl.textContent = '⏳ جارٍ إرسال ملخص المقدمات والمناطق إلى Gemini عبر Apps Script...';
+      statusEl.textContent = '⏳ جارٍ تحليل ملخص المقدمات والمناطق...';
 
       const token=window.__moitOpsToken,meta=window.__OPS_SYNC_META,originalKey=mergedSnapshotKey(d),ed=document.getElementById('mergedNarrativeEditor'),originalText=ed.value;
       const stillCurrent=()=>!!token&&!!meta&&token===window.__moitOpsToken&&meta===window.__OPS_SYNC_META&&originalKey===mergedSnapshotKey(computeMergedExecutiveData())&&ed.value===originalText;
@@ -8024,17 +8024,11 @@ ${txt}`;
 
         try {
           const pages=gasOcrPages;
-          const preferCloud=navigator.onLine&&pages.some(p=>!p.result&&!p.blocked&&opsGasCloudTextAllowed(p.text));
-          for(const p of pages){if(p.result||p.blocked||preferCloud&&opsGasCloudTextAllowed(p.text))continue;const local=MoitAi547.localGasPage(p);if(local){p.result=local;p.localVerified=true;}}
-          if(pages.some(p=>p.blocked))throw Error('توجد صفحة ذات نتيجة غير مؤكدة؛ لم يُعد إرسالها. راجع المصدر قبل بدء مهمة جديدة.');
-          if(!navigator.onLine){
-            // The old heuristic is a review aid, not proof that all cells were read.
-            if(pages.some(p=>!p.result&&(p.route!=='text'||!p.text)))throw Error('يتطلب هذا الكشف اتصالًا أو إدخالًا محليًا يدويًا؛ لم تُقتطع الصفحات.');
-            for(const p of pages){if(p.result)continue;const v=parseDigitalGasPdfLocally(p.text);if(!v||!Array.isArray(v.rows)||v.rows.length<2)throw Error('استخراج محلي غير مكتمل في الصفحة '+p.id);p.result=v;p.localProvisional=true;}
-          }else if(pages.some(p=>!p.result)){
-            if(!preferCloud){if(current())stEl.textContent='الاستخراج المحلي غير مكتمل؛ احتفظ بالكشف للمراجعة.';return;}
+          if(pages.some(p=>p.blocked))throw Error('توجد صفحة ذات نتيجة غير مؤكدة؛ تحقق من حالة الطلب قبل إعادة التحليل.');
+          if(pages.some(p=>!p.result)){
+            if(!navigator.onLine)throw Error('الاتصال غير متاح؛ احتفظ بالكشف وأعد التحليل عند عودة الاتصال.');
             const rawText=pages.filter(p=>!p.result).map(p=>p.text).join('\n');
-            if(!opsGasCloudTextAllowed(rawText))throw Error('رُصدت بيانات شخصية أو حساسة؛ استخدم نسخة منقحة أو الإدخال المحلي.');
+            if(!opsGasCloudTextAllowed(rawText))throw Error('تعذر تحليل محتوى الكشف؛ تحقق من المستند.');
             if(!current())return;
             const client=ai547Client(getBakedUrl(),'ADMIN',session,()=>session===window.__moitOpsToken);
             const strict=await client.capabilities(session,current,'ADMIN');let capacity=1,stopped=false,firstError=null;
@@ -8087,7 +8081,7 @@ ${txt}`;
           renderGasOcrEditableTable();
           document.getElementById('gasOcrResultWrap')?.classList.remove('hidden');
           document.getElementById('commitGasOcrBtn').disabled = !_gasOcrExtractedRows.length;
-          stEl.textContent = `صفحات ${gasOcrPages.length}؛ محلي مطابق للإجمالي ${gasOcrPages.filter(p=>p.localVerified).length}؛ ${_gasOcrExtractedRows.length} صف للمراجعة.${gasOcrPages.some(p=>p.localProvisional)?' يوجد استخراج محلي أولي غير مؤكد الاكتمال. طابقه مع جميع الصفوف في المصدر.':''} تحقق من كل كمية ومصدرها والتكرار قبل الاعتماد.`;
+          stEl.textContent = `اكتملت ${gasOcrPages.length} صفحة؛ ${_gasOcrExtractedRows.length} صف للمراجعة. راجع الكميات والتكرار قبل الدمج.`;
           showToast(`تم استخراج ${_gasOcrExtractedRows.length} صفاً من صورة كشف الغاز!`, '📷');
         } catch (err) {
           if(current()){stEl.textContent = `⚠️ ${explainOpsErrorSmart(err, 'تعذر قراءة الكشف؛ تحقق من المصدر والاتصال')}`;

@@ -66,6 +66,14 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      document.getElementById('notesTextarea').value='حقل غير سعري ثابت';
      return {items:getAllCommoditiesCatalog().map(x=>({id:x.id,name:x.name,unit:x.unit})),report:collectFullFormState()};
    },dir);
+   // Unified import shell: use real open/close handlers and check all three layouts without any provider calls.
+   for(const [open,modal,close] of [['openDirPriceOcrBtn','dirPriceOcrModal','dirPriceOcrCancelBtn'],['dirOpenGasOcrBtn','dirGasOcrModal','dirCancelGasOcrBtn'],['openDirFullReportBtn','dirFullReportModal','dirFullReportCancel']]){
+     const before=posts.length;await page.evaluate(id=>document.getElementById(id).click(),open);
+     const shell=page.locator('#'+modal);await shell.waitFor({state:'visible'});assert.equal(await shell.locator('.moit-import-steps li').count(),4);assert.equal(await shell.getAttribute('data-import-step'),'1');assert.equal(await shell.locator('[aria-current="step"]').count(),1);
+     assert.ok(await shell.evaluate(e=>e.firstElementChild.getBoundingClientRect().width<=innerWidth),'modal fits viewport');
+     if(modal==='dirGasOcrModal'){assert.equal(await shell.locator('#dirGasOcrLocal553').count(),0);assert.equal(await shell.locator('#dirGasOcrFileInput').evaluate(e=>e.multiple),true);}
+     await page.screenshot({path:path.join(out,name+'-unified-'+modal+'.png')});await page.locator('#'+close).click();await shell.waitFor({state:'hidden'});assert.equal(posts.length,before,'open/close must not call GAS');
+   }
    // Real report-review controls on a narrow mobile viewport, no GAS or Gemini.
    // Only document preparation is injected; the production handlers and local parser are unmodified.
    await seed(dirs[0]);await page.waitForTimeout(900);
@@ -74,17 +82,20 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      const item=getFull81PriceCatalog()[0];const cells=(...a)=>a.map((s,i)=>({s,x:600-i*100}));
      const png='data:image/png;base64,iVBORw0KGgo=';
      const common={dataUrl:png,previewUrl:png,mime:'image/png',base64:'iVBORw0KGgo='};
-     window.__reportPrepTestOriginal=preparePriceOcrFile;
+     window.__reportPrepTestOriginal=preparePriceOcrFile;window.__reportPostTestOriginal=moitOcrPost542;window.__reportClientTestOriginal=ai547Client;window.__reportMockCalls=0;
+     ai547Client=()=>({capabilities:async()=>false});
+     moitOcrPost542=async()=>{window.__reportMockCalls++;if(window.__reportMockCalls===1)return {kind:'data',meta:{},fields:[{key:'price:'+item.id,value:37000,source:'synthetic visible row',sourceName:item.name,sourceUnit:item.unit||'1 كجم'}],logs:[],seizures:[]};throw Object.assign(Error('rate'),{code:'RATE_LIMIT'});};
      preparePriceOcrFile=async()=>[{...common,fromPdf:true,hasRaster:false,rotated:false,textRows:[cells('اسم الصنف','الوزن','السعر الحالي'),cells(item.name,item.unit||'1 كجم','37000')]},{...common,fromPdf:false,hasRaster:true}];
      return item.id;
    });
    const dialogHandler=d=>d.accept();page.on('dialog',dialogHandler);
    try{
      await page.locator('#openDirFullReportBtn').click();
+     assert.equal(await page.locator('#dirFullReportModal .moit-import-steps li').count(),4);
+     assert.equal(await page.locator('#dirFullReportScopeConfirm').count(),0);
      await page.locator('#dirFullReportFile').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from('synthetic')});
-     assert.equal(await page.locator('#dirFullReportCloud').isChecked(),false,'Gemini is default, local-only is optional');
-     assert.equal(await page.locator('#dirFullReportPreferGemini').isChecked(),true);
-     await page.locator('#dirFullReportCloud').check();
+     assert.equal(await page.locator('#dirFullReportCloud').count(),0);
+     assert.equal(await page.locator('#dirFullReportPreferGemini').count(),0);
      await page.locator('#dirFullReportRun').click();
      await page.waitForFunction(()=>document.getElementById('dirFullReportGateReason').textContent.includes('بقي 1 صفحة'));
      assert.equal(await page.locator('#dirFullReportApply').isDisabled(),true);
@@ -97,7 +108,6 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      assert.match(await review.innerText(),/تصحيح يدوي/);
      assert.equal(await page.locator('#dirFullReportSelectAll').isDisabled(),true);
      await review.locator('input[type="checkbox"]').check();
-     await page.locator('#dirFullReportScopeConfirm').check();
      assert.equal(await page.locator('#dirFullReportApply').isEnabled(),true);
      await page.screenshot({path:path.join(out,name+'-report-partial-review.png')});
      await page.locator('#dirFullReportApply').click();
@@ -115,7 +125,6 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      await manual.getByRole('button',{name:'حفظ البنود اليدوية للمراجعة'}).click();
      const mr=page.locator('[data-report-review-row="n:firmsCovered"]');
      await mr.locator('input[type="checkbox"]').check();
-     await page.locator('#dirFullReportScopeConfirm').check();
      assert.equal(await page.locator('#dirFullReportApply').isEnabled(),true);
      await page.screenshot({path:path.join(out,name+'-report-manual-fallback.png')});
      await page.locator('#dirFullReportApply').click();
@@ -123,10 +132,10 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      assert.equal(await page.locator('#summaryFirmsCovered').inputValue(),'9');
      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')).firmsCovered),'9','manual fallback persists in actual draft');
      assert.equal(await page.locator('#dirFullReportRun').isEnabled(),true);
-     assert.equal(posts.length,reportPosts,'report partial local review must not contact GAS');
+     assert.equal(posts.length,reportPosts,'mocked Gemini review must not contact GAS');assert.equal(await page.evaluate(()=>window.__reportMockCalls),2,'both pages routed to Gemini mock');
      await page.locator('#dirFullReportCancel').click();
      console.log('PASS '+name+' real report partial review, manual correction, no cloud calls');
-   }finally{page.off('dialog',dialogHandler);await page.evaluate(()=>{preparePriceOcrFile=window.__reportPrepTestOriginal;delete window.__reportPrepTestOriginal;});}
+   }finally{page.off('dialog',dialogHandler);await page.evaluate(()=>{preparePriceOcrFile=window.__reportPrepTestOriginal;moitOcrPost542=window.__reportPostTestOriginal;ai547Client=window.__reportClientTestOriginal;delete window.__reportPrepTestOriginal;delete window.__reportPostTestOriginal;delete window.__reportClientTestOriginal;delete window.__reportMockCalls;});}
    const download=async()=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),page.locator('#v552PriceTemplateBtn').click()]);assert.equal(await d.failure(),null);const b=fs.readFileSync(await d.path());await page.waitForFunction(()=>!MoitVisual551.busy());return b;};
    const choose=async (b,duringPicker)=>{await page.evaluate(()=>{document.getElementById('v552PriceStatus').textContent='';});const [f]=await Promise.all([page.waitForEvent('filechooser',{timeout:30000}),page.locator('#v552PriceImportBtn').click()]);if(duringPicker)await duringPicker();await f.setFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:b});await page.waitForFunction(()=>!MoitVisual551.busy()&&document.getElementById('v552PriceStatus').textContent.length>0);};
    const get=()=>page.evaluate(()=>({state:collectFullFormState(),count:document.getElementById('kpiPricedCount').textContent,draft:JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')||'null'),text:document.getElementById('v552PriceStatus').textContent}));

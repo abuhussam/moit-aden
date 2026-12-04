@@ -39,7 +39,7 @@ function safetyAcceptance(html,ops){
   const ambiguous=gas.parseDigitalGasPdfLocally('وكيل تجريبي | 100 | 200');
   ok(ambiguous.rows[0]?.qty===null,'ambiguous numeric cells not accepted');
   // Keep the structural fail-closed boundary and exercise the actual registered handler.
-  ok(ops.includes('if(!opsGasCloudTextAllowed(rawText))')&&ops.includes('if(!preferCloud)')&&ops.includes('if(!current())return;\n          const dir = cleanDirName(parsed.directorate'), 'gas cloud consent and stale response gates');
+  ok(ops.includes('if(!opsGasCloudTextAllowed(rawText))')&&ops.includes('if(!navigator.onLine)throw Error(')&&ops.includes('if(!current())return;\n          const dir = cleanDirName(parsed.directorate'), 'gas cloud consent and stale response gates');
   const gasHandler=slice(ops,"document.getElementById('runGasOcrBtn')?.addEventListener('click', async () => {","document.getElementById('commitGasOcrBtn')?.addEventListener");
   async function gasCase({consent=true,text='كشف عام | 100',late=false,local=null,online=true,blocked=false}={}){
     let handler,calls=0,confirmations=0,rendered=0,capabilities=0;
@@ -58,7 +58,7 @@ function safetyAcceptance(html,ops){
   gc=await gasCase({late:true});ok(gc.calls===1&&gc.pg.result===null&&gc.rendered===0&&gc.commit.disabled&&gc.dir.value==='','late gas result never applied');
   gc=await gasCase();ok(gc.calls===1&&gc.rendered===1&&!gc.commit.disabled&&gc.dir.value==='المعلا','consented public gas reaches reviewed results');
   gc=await gasCase({blocked:true});ok(gc.calls===0&&gc.commit.disabled,'unknown prior gas outcome not replayed');
-  gc=await gasCase({online:false,local:{rows:[{agent:'منشأة',qty:0,status:'موقف'}]}});ok(gc.confirmations===0&&gc.calls===0&&gc.rendered===1&&!gc.commit.disabled,'offline gas remains local without confirmation');
+  gc=await gasCase({online:false,local:{rows:[{agent:'منشأة',qty:0,status:'موقف'}]}});ok(gc.confirmations===0&&gc.calls===0&&gc.rendered===0&&gc.commit.disabled,'offline gas remains pending without local substitute');
   ok(ops.includes("if(generation!==gasOcrGeneration)return;\n            gasOcrPages=prepared;")&&ops.includes("resetGasOcrSource();\n          document.getElementById('gasOcrStatusText')"),'gas failed preparation clears previous payload');
   for(const h of [html,ops])for(const m of h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);ok(true,'inline scripts compile');
   return {passed:checks.length,checks};
