@@ -11158,6 +11158,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       applyBtn?.addEventListener('click', () => {
         if(applyBtn.disabled||runBtn.disabled||!priceP2CanApply||!priceReviewCurrent||!priceReviewCurrent())return;
         // Merge is the explicit review action.
+        if(priceJob?.externalPaddle56&&!confirm('هل طابقت الأسعار وأسعار الصرف المحددة مع المستند الأصلي؟'))return;
         let filledCount = 0;
         // Apply FX if present
         [['ocrFxUsdSell', 'usdSell'], ['ocrFxUsdBuy', 'usdBuy'], ['ocrFxSarSell', 'sarSell'], ['ocrFxSarBuy', 'sarBuy']].forEach(([srcId, dstId]) => {

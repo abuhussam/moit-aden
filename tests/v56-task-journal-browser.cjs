@@ -118,6 +118,20 @@ const server=http.createServer((req,res)=>{if(!Object.hasOwn(assets,req.url)){re
      return r.length===2&&r[1].id===2&&bad;
    });
 
+
+   await check(p,'Paddle currency-only and mixed pages preserve distinct buy/sell without guessing',async()=>{
+     const block=content=>({block_label:'table',block_content:content});
+     const fx=block('<table><tr><td>نوع العملة</td><td>شراء</td><td>بيع</td></tr><tr><td>الدولار الأمريكي</td><td>١٥٩٢</td><td>١٦٨٠</td></tr><tr><td>الريال السعودي</td><td>٤١٠</td><td>٤١٢</td></tr></table>');
+     const prices=block('<table><tr><td>الصنف</td><td>الوحدة</td><td>السعر السابق</td><td>السعر الحالي</td></tr><tr><td>زيت</td><td>20 لتر</td><td>100</td><td>120</td></tr></table>');
+     const api=MoitAi547.PaddleDocument56,catalog=[{id:'a',name:'زيت',unit:'20 لتر'}],raw=blocks=>({res:{parsing_res_list:blocks}});
+     const r=api.parse(raw([fx]),1,'PUBLIC_PRICES',catalog)[0].result,m=api.parse(raw([fx,prices]),1,'PUBLIC_PRICES',catalog)[0].result;
+     let n=0;
+     for(const bad of [fx.block_content.replace('٤١٢',''),fx.block_content.replace('الريال السعودي','الدولار الأمريكي'),fx.block_content.replace('الريال السعودي','عملة مجهولة')]){
+       try{api.parse(raw([block(bad)]),1,'PUBLIC_PRICES',catalog);}catch(e){if(e.code.startsWith('PADDLE_'))n++;}
+     }
+     return r.items.length===0&&r.fx.usdBuy===1592&&r.fx.usdSell===1680&&r.fx.sarBuy===410&&r.fx.sarSell===412&&m.items[0].price===120&&m.fx.sarSell===412&&n===3;
+   });
+
    console.log(JSON.stringify({browser:name,passed:checks.length,checks,fixtureOnly:true,realBrowser:true,realProviderCalls:0,productionWrites:0}));
   }finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});}
  }}finally{server.close();}

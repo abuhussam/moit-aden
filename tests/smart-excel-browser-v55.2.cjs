@@ -175,7 +175,10 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      assert.equal(await $('dirPriceOcrApplyBtn').isDisabled(),true);
      await $('dirPriceOcrTbody').locator('[data-v54-ocr-check]').check();
      assert.equal(await $('dirPriceOcrApplyBtn').isEnabled(),true);
+     dp.removeAllListeners('dialog');
+     dp.once('dialog',d=>{assert.match(d.message(),/طابقت الأسعار/);return d.accept();});
      await $('dirPriceOcrApplyBtn').click();
+     dp.on('dialog',d=>{dialogMessages.push(d.message());return d.dismiss()});
      assert.equal(await dp.locator('[data-price-id="'+item.id+'"]').inputValue(),'37000');
      assert.equal(generation().length,0);
      await dp.evaluate(id=>{document.querySelector('[data-price-id="'+id+'"]').value='12000';},item.id);

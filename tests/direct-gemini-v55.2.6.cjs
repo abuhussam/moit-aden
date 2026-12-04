@@ -32,7 +32,10 @@ assert.match(h,/ocrGasRoute:'gas-public-v1',ocrPublicSource:true/);
 assert.match(h,/preparePriceOcrFile\(files\[i\],prepId,'prices',true\)/);
 assert.match(h,/preparePriceOcrFile\(files\[i\],prepId,'gas',true\)/);
 assert.match(h,/rows\.find\(tr => nk&&normArGasName/);
-assert.match(h,/r\.checked=priceOcrReviewEligible556/);
+const selectPrice=h.match(/r\.checked=(!priceJob\.externalPaddle56&&priceOcrReviewEligible556\(r,complete,input\));/);
+assert.ok(selectPrice,'default Gemini selection retained; external JSON starts unchecked');
+const select=new Function('priceJob','priceOcrReviewEligible556','r','complete','input','return '+selectPrice[1]);
+for(const [external,eligible,expected] of [[false,true,true],[false,false,false],[true,true,false],[true,false,false]])assert.equal(select({externalPaddle56:external},()=>eligible,{},true,{}),expected);
 const gasPayload={action:'gemini_vision',prompt:'public commercial fixture',imageBase64:'dGVzdA==',mimeType:'image/jpeg',ocrWorkflowVersion:'v55.2.4',ocrDocumentClass:'PUBLIC_GAS',ocrGasRoute:'gas-public-v1',ocrPublicSource:true,aiJobId:'fixture-job',aiPageId:'page-1'};
 const opt={session:'test-session',scope:'المعلا',current:()=>true,legacy:()=>{throw Error('no legacy')},attest:()=>true};
 (async()=>{

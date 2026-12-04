@@ -7987,7 +7987,7 @@ ${txt}`;
           const proposed=gasOcrPages.map((p,i)=>({...p,result:imported[i].result,directGas5533:true,externalPaddle56:true}));
           MoitAi547.mergeGasPages(proposed);
           if(!current())return;
-          gasOcrPages=proposed;run.disabled=false;run.click();
+          gasOcrPages=proposed.map(p=>({...p,externalSession56:session}));run.disabled=false;run.click();
         }catch(err){if(current()){status.textContent='تعذر استيراد JSON: '+explainOpsErrorSmart(err,'تحقق من تطابق الملف مع المصدر وعدد الصفحات');paddleJson56.value='';paddleJson56.disabled=false;}}
       });
 
@@ -8148,7 +8148,7 @@ ${txt}`;
       });
 
       document.getElementById('commitGasOcrBtn')?.addEventListener('click', async () => {
-        if (!_gasOcrExtractedRows.length||!gasOcrPages.length||gasOcrPages.some(p=>!p.result||p.blocked)) return;
+        if (!_gasOcrExtractedRows.length||!gasOcrPages.length||gasOcrPages.some(p=>!p.result||p.blocked||p.externalPaddle56&&p.externalSession56!==window.__moitOpsToken)) return;
         const dir=document.getElementById('gasOcrDirSelect')?.value||'',dt=cleanIsoDate(document.getElementById('gasOcrDateInput')?.value),station=document.getElementById('gasOcrStationInput')?.value||'';
         if(!ADEN_8_DIRS.includes(dir)||!dt||!station||_gasOcrExtractedRows.some(r=>!Number.isSafeInteger(r.qty)||r.qty<0||!['صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة'].includes(r.status)||!String(r.agent||'').trim())){showToast('راجع المديرية والتاريخ والمحطة وكل الكميات قبل الاعتماد','⚠️');return;}
         const gasTotal = MoitClosure.gasOcrTotal(_gasOcrExtractedRows);if(gasTotal===null||!MoitAi547.gasPrintedTotalsMatch56(_gasOcrExtractedRows,gasOcrDeclaredTotal554)){showToast('إجمالي الغاز لا يطابق الكشف أو خارج الحد','⚠️');return;}

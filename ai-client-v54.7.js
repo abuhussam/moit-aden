@@ -697,12 +697,15 @@ const PaddleDocument56=(()=>{
    if(!Number.isSafeInteger(expected)||expected<1||expected>30)fail('PADDLE_PAGE_COUNT');
    let a=Array.isArray(data)?data:Array.isArray(data?.result?.layoutParsingResults)?data.result.layoutParsingResults.map(x=>x?.prunedResult):[data];
    if(a.length!==expected)fail('PADDLE_PAGE_COUNT');
+   const receipts=a.filter(x=>x?.contract==='moit-local-document-page-v1');
+   if(receipts.length&&(receipts.length!==a.length||!receipts.every((x,i)=>x.page==='page-'+(i+1)&&x.scope===receipts[0].scope&&x.job===receipts[0].job&&x.kind===receipts[0].kind&&/^[a-f0-9]{64}$/.test(x.sourceSha256||''))))fail('PADDLE_RECEIPT_ORDER');
    const indices=a.map(x=>(x?.res??x)?.page_index);
    if(indices.some(x=>x!=null)&&!indices.every((x,i)=>x===i))fail('PADDLE_PAGE_ORDER');
    return a.map((x,i)=>({id:i+1,blocks:blocks(x)}));
  }
  const header=(s,map)=>Object.keys(map).find(k=>map[k].includes(norm(s)))||'';
  const gasHeaders={agent:['اسم المسوق','اسم الوكيل','اسم المعرض','اسم المسوق / الوكيل'],qty:['الكميه','عدد الاسطوانات','كميه الغاز'],loc:['العنوان','الموقع','المربع','المنطقه'],phone:['رقم الجوال','الجوال','الهاتف','رقم الهاتف'],status:['الحاله','حاله الصرف'],notes:['ملاحظات','الملاحظات'],row:['م','مسلسل','الرقم','رقم الصف']};
+ const fxHeaders={currency:['العمله','نوع العمله'],sell:['بيع','سعر البيع'],buy:['شراء','سعر الشراء'],row:['م','مسلسل','الرقم'],notes:['ملاحظات','الملاحظات']};
  const priceHeaders={name:['الصنف','اسم الصنف','السلعه','اسم السلعه','الماده'],unit:['الوحده','الوزن','الحجم','العبوه'],price:['السعر','سعر البيع','سعر المستهلك','السعر الحالي','الحالي','سعر اليوم'],previous:['السعر السابق','السابق'],category:['القسم','المجموعه'],id:['معرف الصنف','كود الصنف','رمز الصنف'],row:['م','مسلسل','الرقم'],notes:['ملاحظات','الملاحظات']};
  function table(content){
    if(typeof document==='undefined'||!document.createElement)fail('PADDLE_DOM_REQUIRED');
@@ -736,7 +739,7 @@ const PaddleDocument56=(()=>{
        const iso=y+'-'+mo.padStart(2,'0')+'-'+da.padStart(2,'0'),dt=new Date(iso+'T00:00:00Z');
        if(Number.isFinite(+dt)&&dt.toISOString().slice(0,10)===iso)set('visitDate',iso);else fail('PADDLE_DATE_INVALID');
      }
-     const st=/(?:محطه|منشاه)\s*[:：]?\s*\(([^()]{1,100})\)/.exec(raw.replace(/[ة]/g,'ه'));
+     const st=/(?:محط[ةه]|منش[أا][ةه])\s*[:：]?\s*\(([^()]{1,100})\)/.exec(raw);
      if(st)set('station',txt(st[1],100));
      else {const m=/(?:محطة|منشأة)\s*[:：]\s*([^\r\n]{1,100})/.exec(raw);if(m)set('station',txt(m[1],100));}
    }
@@ -786,7 +789,33 @@ const PaddleDocument56=(()=>{
  }
  function prices(b,catalog){
    if(!Array.isArray(catalog)||!catalog.length)fail('PADDLE_CATALOG_REQUIRED');
-   const x=extract(b,priceHeaders,['name','price']),items=[],unmatched=[];
+   const priceBlocks=[],fxBlocks=[],other=b.filter(x=>x.label!=='table'),items=[],unmatched=[],fx={};
+   for(const block of b.filter(x=>x.label==='table')){
+     const grid=table(block.content);
+     const isPrice=grid.some(r=>{const h=r.map(c=>header(c.text,priceHeaders));return h.includes('name')&&h.includes('price');});
+     const isFx=grid.some(r=>{const h=r.map(c=>header(c.text,fxHeaders));return h.includes('currency')&&h.includes('sell')&&h.includes('buy');});
+     if(isPrice===isFx)fail('PADDLE_UNMAPPED_TABLE');
+     (isPrice?priceBlocks:fxBlocks).push(block);
+   }
+   if(!priceBlocks.length&&!fxBlocks.length)fail('PADDLE_NO_DATA_TABLE');
+   const x=priceBlocks.length?extract([...other,...priceBlocks],priceHeaders,['name','price']):{data:[],texts:other.map(x=>x.content),total:null};
+   if(x.total!==null)fail('PADDLE_PRICE_TOTAL_UNSUPPORTED');
+   if(fxBlocks.length){
+     const f=extract(fxBlocks,fxHeaders,['currency','sell','buy']);
+     if(f.total!==null)fail('PADDLE_FX_TOTAL_UNSUPPORTED');
+     x.texts.push(...f.texts);
+     const seen=new Set();
+     for(const r of f.data){
+       const v=norm(r.currency),prefix=/^(دولار|الدولار|دولار امريكي|الدولار الامريكي)$/.test(v)?'usd':/^(سعودي|ريال سعودي|الريال السعودي)$/.test(v)?'sar':null;
+       if(!prefix||seen.has(prefix))fail('PADDLE_FX_IDENTITY');
+       seen.add(prefix);
+       for(const [field,key] of [['sell',prefix+'Sell'],['buy',prefix+'Buy']]){
+         const n=number(r[field]);
+         if(n===null||n<=0)fail('PADDLE_FX_UNREADABLE');
+         fx[key]=n;
+       }
+     }
+   }
    for(const r of x.data){
      const name=norm(r.name),unit=norm(r.unit||'');
      let candidates=catalog.filter(c=>norm(c.name)===name&&!!unit&&norm(c.unit||'')===unit&&(!r.category||norm(c.cat||'')===norm(r.category)));
@@ -796,9 +825,10 @@ const PaddleDocument56=(()=>{
      if(candidates.length!==1){unmatched.push(row);continue;}
      items.push({...row,id:String(candidates[0].id),conf:row.price===null?'unclear':'medium',sourceName:row.name,sourceUnit:row.unit,note:row.note||'نتيجة PaddleOCR خارجية؛ طابق السعر مع المصدر'});
    }
-   return {items,unmatched,metadata:metadata(x.texts),fx:{},reviewRequired:true};
+   return {items,unmatched,metadata:metadata(x.texts),fx,reviewRequired:true};
  }
  function parse(data,expected,kind,catalog){
+   const input=Array.isArray(data)?data:[data];if(input.some(x=>x?.contract==='moit-local-document-page-v1'&&x.kind!==kind))fail('PADDLE_RECEIPT_KIND');
    return pages(data,expected).map(p=>({id:p.id,result:kind==='PUBLIC_GAS'?gas(p.blocks):kind==='PUBLIC_PRICES'?prices(p.blocks,catalog):fail('PADDLE_KIND_NOT_MAPPED')}));
  }
  return Object.freeze({pages,gas,prices,parse,number});
