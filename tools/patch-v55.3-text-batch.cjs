@@ -1,0 +1,59 @@
+'use strict';
+// Opt-in, server-owned capability. Default off. No automatic property writes or provider calls.
+function patch(source){
+ if(typeof source!=='string'||!source.includes('function preflightV553TurboCoreReadOnly(')||source.includes('function v553BatchCapability_('))throw Error('INPUT_MUST_BE_V553_DIAGNOSTICS');
+ let s=source;
+ const replace=(a,b)=>{if(s.split(a).length!==2)throw Error('ANCHOR_MISMATCH:'+a.slice(0,80));s=s.replace(a,()=>b);};
+ const helpers=`
+function v553BatchCapability_(scope) {
+    try {
+        var p=props_(), raw=p.getProperty('V553_TEXT_BATCH_POLICY');
+        if (!raw || p.getProperty('V552_PUBLIC_AUTO_POLICY')==='NO' || p.getProperty('V552_PUBLIC_OCR_ENABLED')!=='YES' || !ai547Enabled_() || !ai542Limits_().verified || scope==='ADMIN') return null;
+        var c=JSON.parse(raw), registry=v55ActiveRegistry_(), project=registry && v55ProjectForDir_(scope,registry), now=Date.now();
+        if (!project || c.enabled!==true || c.freeOnly!==true || c.schemaMode!=='JSON_MODE_STRICT_VALIDATION' || c.model!==project.model || !Number.isSafeInteger(c.expiresAt) || c.expiresAt<=now || c.expiresAt>project.expiresAt || !Number.isSafeInteger(c.maxPages)||c.maxPages<2||c.maxPages>4 || !Number.isSafeInteger(c.maxInputTokens)||c.maxInputTokens<8192||c.maxInputTokens>Math.min(project.tpm,ai542Limits_().tpm) || !Number.isSafeInteger(c.maxWireBytes)||c.maxWireBytes<1024||c.maxWireBytes>160000 || !Number.isSafeInteger(c.maxOutputTokens)||c.maxOutputTokens<512||c.maxOutputTokens>8192) return null;
+        return {contract:'moit-v553-batch-1',enabled:true,freeOnly:true,quotaVerified:true,structuredOutput:false,schemaMode:c.schemaMode,model:c.model,maxPages:c.maxPages,maxWireBytes:c.maxWireBytes,maxInputTokens:c.maxInputTokens,maxOutputTokens:c.maxOutputTokens,textBatch:true};
+    } catch (_) { return null; }
+}
+function v553BatchManifest_(prompt) {
+    var marker='\\n=== خلايا الصفحة V553_BATCH ===\\n', at=prompt.indexOf(marker);
+    if(at<0||at!==prompt.lastIndexOf(marker)) return null;
+    try {
+        var pages=JSON.parse(prompt.slice(at+marker.length));
+        if(!Array.isArray(pages)||pages.length<2||pages.length>4)return null;
+        var seen=new Set();
+        for(var page of pages){
+            if(!page||Object.keys(page).length!==3||!/^page-[1-9][0-9]?$/.test(page.pageId)||seen.has(page.pageId)||typeof page.text!=='string'||page.text.length<60||page.text.length>40000||!Number.isSafeInteger(page.rows)||page.rows<1||page.rows>500)return null;
+            seen.add(page.pageId);
+        }
+        return pages;
+    }catch(_){return null;}
+}
+function v553BatchNormalize_(value,pages,scope) {
+    if(!value||Object.keys(value).length!==1||!Array.isArray(value.pages)||value.pages.length>pages.length)return null;
+    var ids=new Set(pages.map(p=>p.pageId)), seen=new Set(), rows=[];
+    for(var p of value.pages){
+        if(!p||typeof p.pageId!=='string'||!ids.has(p.pageId)||seen.has(p.pageId)||Object.keys(p).some(k=>!['pageId','state','result'].includes(k)))return null;
+        seen.add(p.pageId);
+        if(p.state==='complete'&&v552DocumentResultOK_(p.result,'PUBLIC_PRICES',scope))rows.push({pageId:p.pageId,state:'complete',result:p.result});
+        else rows.push({pageId:p.pageId,state:'incomplete',result:null});
+    }
+    for(var id of ids)if(!seen.has(id))rows.push({pageId:id,state:'incomplete',result:null});
+    return {pages:rows};
+}
+function v553BatchSchema_(){
+    return {type:'object',required:['pages'],additionalProperties:false,properties:{pages:{type:'array',maxItems:4,items:{type:'object',required:['pageId','state','result'],additionalProperties:false,properties:{pageId:{type:'string'},state:{type:'string',enum:['complete','incomplete']},result:{anyOf:[v552DocumentSchema_('PUBLIC_PRICES'),{type:'null'}]}}}}}};
+}
+`;
+ replace("function v552PublicRouteClass_(d, s, parts) {",helpers+"\nfunction v552PublicRouteClass_(d, s, parts) {");
+ // Existing public classifier/privacy check runs first. Batch class cannot bypass it.
+ replace("        documentClass = v552RequireApprovedVision_(d, s, parts);","        documentClass = v552RequireApprovedVision_(d, s, parts);\n        if(d.ocrBatchContract!==undefined){\n            var batchCap=v553BatchCapability_(s.dir), batchPages=v553BatchManifest_(prompt);\n            check_(d.ocrBatchContract==='moit-v553-batch-1' && batchCap && batchPages && documentClass==='PUBLIC_PRICES' && d.action==='gemini_brief' && batchPages.length<=batchCap.maxPages && prompt.length*3<=batchCap.maxWireBytes, 'OCR_ROUTE_MISMATCH','عقد دفعات الأسعار غير مؤهل');\n            var batchOutput=Math.max(512,256+batchPages.length*192+batchPages.reduce((n,p)=>n+p.rows,0)*100);\n            check_(batchOutput<=batchCap.maxOutputTokens && estimated+JSON.stringify(v553BatchSchema_()).length+256<=batchCap.maxInputTokens,'OCR_ROUTE_MISMATCH','تتجاوز الدفعة السعة الموثقة');\n            documentClass='PUBLIC_PRICES_BATCH';\n        }");
+ replace("function v552DocumentSchema_(kind) {","function v552DocumentSchema_(kind) {\n    if(kind==='PUBLIC_PRICES_BATCH')return v553BatchSchema_();");
+ replace("if (!v552DocumentResultOK_(JSON.parse(replay.text), documentClass, s.dir))","if (documentClass==='PUBLIC_PRICES_BATCH' ? !v553BatchNormalize_(JSON.parse(replay.text),batchPages,s.dir) : !v552DocumentResultOK_(JSON.parse(replay.text), documentClass, s.dir))");
+ replace("var cfg = { temperature: json ? 0.1 : 0.2, maxOutputTokens: 8192 };","var cfg = { temperature: json ? 0.1 : 0.2, maxOutputTokens: 8192 };\n            if(documentClass==='PUBLIC_PRICES_BATCH'){\n                if(model!==batchCap.model){result=ai542Error_('AI_POLICY_UNVERIFIED');break;}\n                cfg.maxOutputTokens=batchOutput;\n            }");
+ replace("if (documentClass && !v552DocumentResultOK_(parsed, documentClass, s.dir))\n                                reason = 'INVALID_DOCUMENT_SCHEMA';","if(documentClass==='PUBLIC_PRICES_BATCH'){\n                                var normalized=v553BatchNormalize_(parsed,batchPages,s.dir);\n                                if(!normalized)reason='INVALID_DOCUMENT_SCHEMA';else txt=JSON.stringify(normalized);\n                            }else if (documentClass && !v552DocumentResultOK_(parsed, documentClass, s.dir))\n                                reason = 'INVALID_DOCUMENT_SCHEMA';");
+ replace("if (a === 'ai_capabilities_v547') {\n        auth_(d);","if (a === 'ai_capabilities_v547') {\n        var batchSession=auth_(d);");
+ replace("gasDirect:'gas-public-v1'","gasDirect:'gas-public-v1', turboBatch:v553BatchCapability_(batchSession.dir)");
+ replace("out.batchEnabled = false; out.adaptiveModelSettings = false;","out.batchEnabled = false; out.batchPolicyConfigured = props_().getProperty('V553_TEXT_BATCH_POLICY') !== null; out.batchScopes = DIRS.filter(function(dir){return !!v553BatchCapability_(dir);}); out.batchEnabled = out.batchScopes.length>0; out.adaptiveModelSettings = false;");
+ new Function(s);return s;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={patch};if(require.main===module){const fs=require('node:fs'),p=process.argv[2],o=process.argv[3];if(!p||!o||require('node:path').resolve(p)===require('node:path').resolve(o))throw Error('Usage: node patch-v55.3-text-batch.cjs V553_DIAGNOSTICS.txt NEW_OUTPUT.txt');fs.writeFileSync(o,patch(fs.readFileSync(p,'utf8')),{encoding:'utf8',flag:'wx'});console.log('Candidate written. Flag remains off unless explicitly configured; zero provider calls.');}}
