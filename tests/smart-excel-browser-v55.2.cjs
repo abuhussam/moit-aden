@@ -36,7 +36,7 @@ const makeBytes=(w,options={})=>XLSX.write(w,{bookType:'xlsx',type:'buffer',comp
      return {items:getAllCommoditiesCatalog().map(x=>({id:x.id,name:x.name,unit:x.unit})),report:collectFullFormState()};
    },dir);
    const download=async()=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),page.locator('#v552PriceTemplateBtn').click()]);assert.equal(await d.failure(),null);const b=fs.readFileSync(await d.path());await page.waitForFunction(()=>!MoitVisual551.busy());return b;};
-   const choose=async b=>{await page.evaluate(()=>{document.getElementById('v552PriceStatus').textContent='';});const [f]=await Promise.all([page.waitForEvent('filechooser',{timeout:30000}),page.locator('#v552PriceImportBtn').click()]);await f.setFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:b});await page.waitForFunction(()=>!MoitVisual551.busy()&&document.getElementById('v552PriceStatus').textContent.length>0);};
+   const choose=async (b,duringPicker)=>{await page.evaluate(()=>{document.getElementById('v552PriceStatus').textContent='';});const [f]=await Promise.all([page.waitForEvent('filechooser',{timeout:30000}),page.locator('#v552PriceImportBtn').click()]);if(duringPicker)await duringPicker();await f.setFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:b});await page.waitForFunction(()=>!MoitVisual551.busy()&&document.getElementById('v552PriceStatus').textContent.length>0);};
    const get=()=>page.evaluate(()=>({state:collectFullFormState(),count:document.getElementById('kpiPricedCount').textContent,draft:JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')||'null'),text:document.getElementById('v552PriceStatus').textContent}));
    for(const [j,dir] of dirs.entries()){
      const fixture=await seed(dir);
@@ -72,7 +72,11 @@ const makeBytes=(w,options={})=>XLSX.write(w,{bookType:'xlsx',type:'buffer',comp
        const crc=makeBytes(clone(),{compression:false});const pos=crc.indexOf(Buffer.from(String(stable[id])));assert.ok(pos>=0,'fixture price in uncompressed OOXML');crc[pos]=crc[pos]===57?56:57;
        await reject(crc,/بيانات الملف تالفة/);
        // The same document with a different valid price must require explicit conflict review.
-       const conflict=clone();cell(conflict).D4={t:'n',v:43210.25};await choose(makeBytes(conflict));assert.match((await get()).text,/يوجد 1 سعرًا/);assert.deepEqual((await get()).state.prices,stable);
+       const conflict=clone();cell(conflict).D4={t:'n',v:43210.25};
+       await choose(makeBytes(conflict),()=>page.evaluate(()=>{document.getElementById('visitDateInput').value='2026-12-05';}));
+       assert.match((await get()).text,/تغيرت المديرية أو التاريخ/);assert.deepEqual((await get()).state.prices,stable);
+       await page.evaluate(()=>{document.getElementById('visitDateInput').value='2026-12-04';});
+       await choose(makeBytes(conflict));assert.match((await get()).text,/يوجد 1 سعرًا/);assert.deepEqual((await get()).state.prices,stable);
        await page.evaluate(dir=>moitClearDirSession(dir,moitDirSession(dir)),dir);
        await page.locator('#v552PriceConfirm').click();assert.match((await get()).text,/جلسة مديرية صالحة/);assert.deepEqual((await get()).state.prices,stable);
        await page.evaluate(dir=>moitRememberDirSession(dir,{status:'success',valid:true,sessionToken:'synthetic-reauth',directorate:dir,expiresAt:Date.now()+600000}),dir);
