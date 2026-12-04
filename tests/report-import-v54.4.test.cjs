@@ -85,6 +85,18 @@ async function acceptance(html){
  rr=await runRoute(digital,true);ok(rr.calls===1&&rr.job.pages[0].result.items[0].price===38000,"explicit cloud choice bypasses local extraction");
  rr=await runRoute({...digital,extractedText:"رقم الهوية"},true);ok(rr.calls===0&&rr.job.pages[0].state==="done","private page remains local");
  rr=await runRoute(digital,true,"AI_SESSION_REQUIRED");ok(rr.calls===0&&rr.job.pages[0].state==="waiting","explicit cloud pending does not silently use local");
+ // Gas OCR source scope is independent of the current UI selection.
+ const gasScope=JSON.stringify(["mock","المعلا","session","2026-12-04"]);
+ const gasResult={rows:[{agent:"وكيل تجريبي",qty:100,status:"صرف طبيعي"}],station:"جعولة",directorate:"المعلا",visitDate:"2026-12-04"};
+ const gasPage=(data,id="p1")=>({id,state:"done",result:engine.validate(data,"gas",[],false)});
+ const gasMerge=(...pages)=>engine.merge({scope:gasScope,mode:"gas",pages});
+ ok(gasMerge(gasPage(gasResult)).scopeMismatch.length===0,"gas correct source scope accepted");
+ ok(gasMerge(gasPage({...gasResult,directorate:"البريقة"})).scopeMismatch[0]==="p1","gas foreign source directorate blocked");
+ ok(gasMerge(gasPage({...gasResult,visitDate:"2026-12-03"})).scopeMismatch[0]==="p1","gas prior source date blocked");
+ ok(gasMerge(gasPage(gasResult),gasPage({...gasResult,visitDate:"2026-12-03"},"p2")).scopeMismatch.join()==="p2","gas multi-page scope mismatch retained");
+ ok(gasMerge(gasPage({...gasResult,directorate:null,visitDate:null})).scopeMismatch.length===0,"gas unknown source metadata not fabricated");
+ let invalidGasDate=false;try{gasPage({...gasResult,visitDate:"2026-02-30"})}catch(e){invalidGasDate=e.message==="INVALID_GAS_DATE"}ok(invalidGasDate,"invalid gas calendar date rejected");
+ ok(html.includes("complete=progress.complete===progress.total&&!parsed.stationConflict&&!parsed.scopeMismatch.length"),"gas source mismatch disables approval");
  // Fractional prices must be exact across the document and deterministic price form paths.
  const fractional=engine.validate({items:[{id:"f1",price:18000.25,conf:"high",sourceName:"قمح",sourceUnit:"50 كجم"}],fx:{}},"prices",catalog,true);
  ok(fractional.items[0].price===18000.25,"OCR price fractional parity with Excel");
