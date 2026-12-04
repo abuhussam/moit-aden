@@ -95,7 +95,7 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
    // Never bypass the production client, auth adapter or the review handlers.
    const directCtx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
    try{
-     const wire=[],dialogMessages=[],errors=[],receipts=new Map();let responseMode='ok';
+     const wire=[],dialogMessages=[],errors=[],receipts=new Map();let responseMode='ok',nativeFixture=null;
      const testDir=dirs[2],token='direct-fixture';
      let item=null;
      await directCtx.route('**/*',async route=>{
@@ -111,13 +111,18 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
        const d=JSON.parse(req.postData()||'{}');
        if(!['ai_capabilities_v547','gemini_vision','gemini_brief','ai_status_v547','ai_cancel_v547'].includes(d.action))return route.abort();
        assert.equal(d.sessionToken,token,'real authenticated transport');assert.equal(d.directorate,testDir);
-       wire.push({action:d.action,kind:d.ocrDocumentClass,route:d.ocrGasRoute,request:d.aiRequestId,page:d.aiPageId,job:d.aiJobId});
+       wire.push({action:d.action,kind:d.ocrDocumentClass,route:d.ocrGasRoute,request:d.aiRequestId,page:d.aiPageId,job:d.aiJobId,batchKind:d.ocrBatchKind});
        let r;
-       if(d.action==='ai_capabilities_v547')r={status:'success',contract:'v54.7',enabled:true,documentContract:'v55.2.4',publicOcrEnabled:true,publicWorkflowPolicy:'DIRECT',gasRedaction:'gas-allowlist-v1',gasDirect:'gas-public-v1'};
+       if(d.action==='ai_capabilities_v547')r={status:'success',contract:'v54.7',enabled:true,documentContract:'v55.2.4',publicOcrEnabled:true,publicWorkflowPolicy:'DIRECT',gasRedaction:'gas-allowlist-v1',gasDirect:'gas-public-v1',...(responseMode==='native'?{turboBatch:{contract:'moit-v553-batch-1',enabled:true,freeOnly:true,quotaVerified:true,structuredOutput:false,schemaMode:'JSON_MODE_STRICT_VALIDATION',model:'gemini-test',maxPages:4,maxWireBytes:4*1024*1024,maxInputTokens:50000,maxOutputTokens:8192,textBatch:true,visionBatch:true,nativePdf:true}}:{})};
        else if(d.action==='ai_cancel_v547'||d.action==='ai_status_v547'){
          assert.ok(receipts.has(d.aiRequestId),'control request must refer to an existing generation');
          assert.ok(!d.imageBase64&&!d.files&&!d.prompt,'control request must not resend document');
          r=d.action==='ai_cancel_v547'?{status:'success',aiRequestId:d.aiRequestId,state:'NOT_CANCELLED',executionUnknown:true}:{status:'success',aiRequestId:d.aiRequestId,state:'COMPLETED',result:receipts.get(d.aiRequestId)};
+       }else if(d.ocrBatchKind==='native-pdf'){
+         assert.equal(responseMode,'native');assert.equal(d.action,'gemini_vision');assert.equal(d.ocrBatchContract,'moit-v553-batch-1');assert.equal(d.files.length,1);assert.equal(d.files[0].mimeType,'application/pdf');assert.equal(d.files[0].base64,nativeFixture.toString('base64'),'exact original PDF bytes');
+         const manifest=JSON.parse(d.prompt.split('\n=== صفحات PDF أصلية V553_BATCH ===\n')[1]);assert.deepEqual(manifest.map(p=>p.pageNumber),[1,2]);assert.deepEqual(manifest.map(p=>p.pageId),['page-1','page-2']);
+         const data={pages:[{pageId:'page-1',state:'complete',result:{items:[{id:item.id,price:37000,conf:'high',sourceName:item.name,sourceUnit:item.unit,row:1}],fx:{}}}]};
+         r={status:'success',aiRequestId:d.aiRequestId,aiJobId:d.aiJobId,aiPageId:d.aiPageId,text:JSON.stringify(data),providerCalls:0,model:'gemini-test',ocrQuotaVerified:true,ocrWorkerLimit:3};receipts.set(d.aiRequestId,r);
        }else{
          assert.equal(d.action,'gemini_vision');assert.match(d.imageBase64,/^[A-Za-z0-9+/]+={0,2}$/);assert.ok(d.imageBase64.length>100);
          assert.equal(d.mimeType,'image/jpeg');assert.equal(d.ocrPrivacyConfirmed,true);assert.equal(d.aiPrivacyConfirmed,true);assert.equal(d.aiDataClass,'PUBLIC_REDACTED');assert.match(d.aiRequestId,/^AI-\d{13}-/);
@@ -207,6 +212,23 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      assert.deepEqual(generation().map(x=>x.kind),['PUBLIC_GAS','PUBLIC_GAS','PUBLIC_PRICES','PUBLIC_PRICES','PUBLIC_GAS']);
      assert.equal(new Set(generation().map(x=>x.request)).size,5);assert.ok(generation().every(x=>x.job&&x.page));
      assert.deepEqual(wire.filter(x=>x.action==='ai_cancel_v547').map(x=>x.request),[generation().at(-1).request],'quota cleanup only; never regenerate');assert.equal(wire.filter(x=>x.action==='ai_status_v547').length,0,'no status polling for a definite reply');
+     // Real multi-page scanned PDF, verified native capability, partial reply, then enhanced singleton recovery.
+     const grid=new (require('pngjs').PNG)({width:600,height:800});grid.data.fill(255);
+     for(let y=70;y<=730;y+=55)for(let dy=0;dy<6;dy++)for(let x=20;x<580;x++){const k=((y+dy)*600+x)*4;grid.data[k]=grid.data[k+1]=grid.data[k+2]=0;}
+     const gridBytes=require('pngjs').PNG.sync.write(grid),nativeDoc=await PDFDocument.create(),gridImg=await nativeDoc.embedPng(gridBytes);
+     for(let i=0;i<2;i++){const np=nativeDoc.addPage([600,800]);np.drawImage(gridImg,{x:0,y:0,width:600,height:800});}
+     nativeFixture=Buffer.from(await nativeDoc.save());assert.ok(nativeFixture.length<60000);
+     responseMode='native';await dp.evaluate(()=>ai547Clients.clear());
+     const nativeBefore=generation().length;await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');
+     await preparedPrice({name:'public-native-fixture.pdf',mimeType:'application/pdf',buffer:nativeFixture});
+     await $('dirPriceOcrRunBtn').click();
+     await dp.waitForFunction(()=>!document.getElementById('dirPriceOcrRunBtn').disabled&&document.getElementById('dirPriceOcrStatus').textContent.includes('نتيجة جزئية'),null,{timeout:30000});
+     assert.equal(generation().length,nativeBefore+1);assert.equal(generation().at(-1).batchKind,'native-pdf');assert.equal(await $('dirPriceOcrApplyBtn').isDisabled(),true);assert.equal(await target.inputValue(),'39000');
+     await $('dirPriceOcrRunBtn').click();await donePrice();
+     assert.equal(generation().length,nativeBefore+2);assert.equal(generation().at(-1).page,'page-2');assert.equal(generation().at(-1).batchKind,undefined);
+     assert.equal(await target.inputValue(),'39000');await dp.screenshot({path:path.join(out,name+'-v553-native-recovery.png')});
+     await $('dirPriceOcrCancelBtn').click();assert.equal(await target.inputValue(),'39000');
+     console.log(name+' real two-page native PDF and enhanced singleton recovery: PASS (intercepted GAS only)');
      assert.deepEqual(dialogMessages,[]);assert.deepEqual(errors,[]);
      console.log(name+' real transport gas/price image/PDF upload/edit/approve/quota: PASS (intercepted GAS only, zero provider calls)');
    }finally{await directCtx.close();}
