@@ -22,7 +22,7 @@ function v553BatchManifest_(prompt) {
         if(!Array.isArray(pages)||pages.length<2||pages.length>4)return null;
         var seen=new Set();
         for(var page of pages){
-            if(!page||Object.keys(page).length!==3||!/^page-[1-9][0-9]?$/.test(page.pageId)||seen.has(page.pageId)||typeof page.text!=='string'||page.text.length<60||page.text.length>40000||!Number.isSafeInteger(page.rows)||page.rows<1||page.rows>500)return null;
+            if(!page||Object.keys(page).length!==3||!/^page-[1-9][0-9]?$/.test(page.pageId)||seen.has(page.pageId)||typeof page.text!=='string'||page.text.length<60||page.text.length>40000||!Number.isSafeInteger(page.rows)||page.rows<1||page.rows>500||page.rows!==page.text.split('\\n').length)return null;
             seen.add(page.pageId);
         }
         return pages;
@@ -47,6 +47,7 @@ function v553BatchSchema_(){
  replace("function v552PublicRouteClass_(d, s, parts) {",helpers+"\nfunction v552PublicRouteClass_(d, s, parts) {");
  // Existing public classifier/privacy check runs first. Batch class cannot bypass it.
  replace("        documentClass = v552RequireApprovedVision_(d, s, parts);","        documentClass = v552RequireApprovedVision_(d, s, parts);\n        if(d.ocrBatchContract!==undefined){\n            var batchCap=v553BatchCapability_(s.dir), batchPages=v553BatchManifest_(prompt);\n            check_(d.ocrBatchContract==='moit-v553-batch-1' && batchCap && batchPages && documentClass==='PUBLIC_PRICES' && d.action==='gemini_brief' && batchPages.length<=batchCap.maxPages && prompt.length*3<=batchCap.maxWireBytes, 'OCR_ROUTE_MISMATCH','عقد دفعات الأسعار غير مؤهل');\n            var batchOutput=Math.max(512,256+batchPages.length*192+batchPages.reduce((n,p)=>n+p.rows,0)*100);\n            check_(batchOutput<=batchCap.maxOutputTokens && estimated+JSON.stringify(v553BatchSchema_()).length+256<=batchCap.maxInputTokens,'OCR_ROUTE_MISMATCH','تتجاوز الدفعة السعة الموثقة');\n            documentClass='PUBLIC_PRICES_BATCH';\n        }");
+ replace("dataClass: d.aiDataClass } : { action: d.action, parts: parts, json: json }","dataClass: d.aiDataClass, ...(documentClass==='PUBLIC_PRICES_BATCH'?{batchContract:'moit-v553-batch-1'}:{}) } : { action: d.action, parts: parts, json: json }");
  replace("function v552DocumentSchema_(kind) {","function v552DocumentSchema_(kind) {\n    if(kind==='PUBLIC_PRICES_BATCH')return v553BatchSchema_();");
  replace("if (!v552DocumentResultOK_(JSON.parse(replay.text), documentClass, s.dir))","if (documentClass==='PUBLIC_PRICES_BATCH' ? !v553BatchNormalize_(JSON.parse(replay.text),batchPages,s.dir) : !v552DocumentResultOK_(JSON.parse(replay.text), documentClass, s.dir))");
  replace("var cfg = { temperature: json ? 0.1 : 0.2, maxOutputTokens: 8192 };","var cfg = { temperature: json ? 0.1 : 0.2, maxOutputTokens: 8192 };\n            if(documentClass==='PUBLIC_PRICES_BATCH'){\n                if(model!==batchCap.model){result=ai542Error_('AI_POLICY_UNVERIFIED');break;}\n                cfg.maxOutputTokens=batchOutput;\n            }");
