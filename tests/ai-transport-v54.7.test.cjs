@@ -40,6 +40,27 @@ function safetyAcceptance(html,ops,shared){
   ok(ambiguous.rows[0]?.qty===null,'ambiguous numeric cells not accepted');
   // Keep the structural fail-closed boundary and exercise the actual registered handler.
   ok(ops.includes('MoitAi547.prepareGasView554(p,')&&ops.includes('if(!navigator.onLine)throw Error(')&&ops.includes('if(!current())return;\n          const dir = cleanDirName(parsed.directorate'), 'gas cloud consent and stale response gates');
+  const fileHandler=slice(ops,"document.getElementById('gasOcrFileInput')?.addEventListener('change'","document.getElementById('runGasOcrBtn')?.addEventListener('click'");
+  async function selectionCase({changeSession=false,close=false,invalid=false,missing=false,pdf=false}={}){
+    let handler,starts=0,resets=0;const win={__moitOpsToken:'session'};
+    const run={disabled:true,click(){starts++;this.disabled=true}},status={textContent:''};
+    const document={getElementById:id=>id==='runGasOcrBtn'?run:id==='gasOcrStatusText'?status:id==='gasOcrFileInput'?{addEventListener:(event,fn)=>{handler=fn}}:null};
+    const ocrModal={classList:{contains:()=>close}};
+    const prepared=[{id:1,base64:'A',text:'',route:'vision',mime:'image/jpeg'},{id:2,base64:'B',text:'',route:'vision',mime:'image/jpeg'}];
+    const finish=()=>{if(changeSession)win.__moitOpsToken='other';if(invalid)throw Error('bad source');};
+    if(pdf)win.pdfjsLib={getDocument:()=>({promise:Promise.resolve({numPages:2})})};
+    const params={document,window:win,ocrModal,MoitAi547:{startPreparedDocument56:shared.startPreparedDocument56,prepareGasPdf:async()=>{finish();return prepared}},compressImageForOcr:async()=>{finish();return {base64:'A',dataUrl:'data:image/jpeg;base64,A',mimeType:'image/jpeg'}},moitUUID:()=>'fixture',showToast:()=>{},explainOpsErrorSmart:e=>e.message,onReset:()=>{resets++;run.disabled=true;}};
+    const getPages=new Function(...Object.keys(params),"let gasOcrGeneration=0,gasOcrJobId='',gasOcrPages=[],_gasOcrCompressedB64='',_gasOcrMimeType='';const resetGasOcrSource=()=>{gasOcrGeneration++;gasOcrPages=[];onReset();};"+fileHandler+";return ()=>gasOcrPages;")(...Object.values(params));
+    await handler({target:{files:missing?[]:[{name:pdf?'test.pdf':'test.jpg',type:pdf?'application/pdf':'image/jpeg',arrayBuffer:async()=>new ArrayBuffer(1)}]}});
+    return {starts,resets,count:getPages().length,disabled:run.disabled,status:status.textContent};
+  }
+  let sc=await selectionCase();ok(sc.starts===1&&sc.count===1&&sc.disabled,'actual selected public image begins once');
+  sc=await selectionCase({pdf:true});ok(sc.starts===1&&sc.count===2,'actual PDF selection starts only after all pages are prepared');
+  sc=await selectionCase({changeSession:true});ok(sc.starts===0,'selection cannot auto-start across a session change');
+  sc=await selectionCase({close:true});ok(sc.starts===0,'closed modal cannot auto-start');
+  sc=await selectionCase({invalid:true});ok(sc.starts===0&&sc.count===0&&sc.disabled&&sc.resets===2,'invalid preparation clears source without dispatch');
+  sc=await selectionCase({missing:true});ok(sc.starts===0&&sc.resets===0,'empty file selection does not dispatch');
+  ok(html.includes("MoitAi547.startPreparedDocument56(runBtn,()=>preparingGeneration===ocrGeneration")&&html.includes("MoitAi547.startPreparedDocument56(runBtn,()=>preparingGeneration===gasOcrGeneration")&&html.includes("if(runBtn.disabled||gasAuthPending)return;"),'both district file handlers connect guarded auto-start');
   const gasHandler=slice(ops,"document.getElementById('runGasOcrBtn')?.addEventListener('click', async () => {","document.getElementById('commitGasOcrBtn')?.addEventListener");
   async function gasCase({consent=true,text='كشف عام | 100',late=false,local=null,online=true,blocked=false,gasMode='redacted',partial=false,recoverLate=false,neverReady=false}={}){
     let handler,calls=0,confirmations=0,rendered=0,capabilities=0,preparations=0,statusCalls=0;
