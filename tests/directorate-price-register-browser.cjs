@@ -55,17 +55,31 @@ async function main(){
    const district=sc.querySelector('#prMatrix tbody td.pr-district');
    if(!cell||!head||!district)throw Error('Price matrix geometry elements missing');
    const cs=getComputedStyle(cell),hs=getComputedStyle(head),ds=getComputedStyle(district);
+   // CSSOM resolves relative auto insets to 0px in some engines. Measure
+   // actual displacement instead of requiring a particular serialized inset.
+   const original={x:sc.scrollLeft,y:sc.scrollTop};
+   const measure=()=>({table:sc.querySelector('#prMatrix').getBoundingClientRect().x,body:cell.getBoundingClientRect().x,head:head.getBoundingClientRect().x,headY:head.getBoundingClientRect().y,cellY:cell.getBoundingClientRect().y});
+   sc.scrollLeft=0;sc.scrollTop=0;const a=measure();
+   sc.scrollLeft=-120;if(Math.abs(sc.scrollLeft)<80)sc.scrollLeft=120;
+   const b=measure();const dx=b.table-a.table;
+   sc.scrollTop=120;const c=measure();const dy=sc.scrollTop;
+   sc.scrollLeft=original.x;sc.scrollTop=original.y;
+   const movement={dx,bodyDx:b.body-a.body,headDx:b.head-a.head,dy,headDy:c.headY-b.headY,cellDy:c.cellY-b.cellY};
    return {viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth,inner:sc.clientWidth,table:sc.scrollWidth,
-     cellTag:cell.tagName,headTag:head.tagName,bodyPosition:cs.position,bodyRight:cs.right,
+     cellTag:cell.tagName,headTag:head.tagName,bodyPosition:cs.position,movement,
      headPosition:hs.position,headRight:hs.right,headTop:hs.top,headerPosition:getComputedStyle(document.querySelector('body > header')).position,
      districtWidth:district.getBoundingClientRect().width,districtRole:district.getAttribute('role'),districtTouch:ds.touchAction};
  });
  assert.ok(layout.table>layout.inner,'horizontal scrolling preserved');
  assert.equal(layout.cellTag,'TD');assert.equal(layout.headTag,'TH');
  assert.equal(layout.bodyPosition,'relative','mobile commodity body must not cover price targets');
- assert.equal(layout.bodyRight,'auto');
+ assert.ok(Math.abs(layout.movement.dx)>=80,'actual horizontal scroll '+JSON.stringify(layout.movement));
+ assert.ok(Math.abs(layout.movement.bodyDx-layout.movement.dx)<=2,'commodity body follows table '+JSON.stringify(layout.movement));
+ assert.ok(Math.abs(layout.movement.headDx-layout.movement.dx)<=2,'commodity heading follows table horizontally '+JSON.stringify(layout.movement));
  assert.equal(layout.headPosition,'sticky','mobile vertical heading must remain sticky');
- assert.equal(layout.headTop,'0px');assert.equal(layout.headRight,'auto','mobile heading must not freeze horizontally');
+ assert.equal(layout.headTop,'0px');
+ assert.ok(layout.movement.dy>=80,'actual vertical scroll '+JSON.stringify(layout.movement));
+ assert.ok(Math.abs(layout.movement.headDy)<=2&&Math.abs(layout.movement.cellDy+layout.movement.dy)<=2,'vertical heading stays pinned while rows move '+JSON.stringify(layout.movement));
  assert.equal(layout.headerPosition,'relative','page header must not cover price targets');
  assert.equal(layout.districtRole,'button');assert.ok(layout.districtWidth>=88,'district target width');
  assert.ok(layout.body<=layout.viewport+2,'page horizontal overflow '+JSON.stringify(layout));
