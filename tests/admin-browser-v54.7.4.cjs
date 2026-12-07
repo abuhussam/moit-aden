@@ -77,6 +77,14 @@ async function main(){
     return send({status:'error',code:'UNKNOWN_ACTION'});
    });
    const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(25000);
+   // A deterministic fixture lifecycle: seed before authentication, let the
+   // application's own initial sync finish, and only then drive the UI.
+   const navigations=[],documentRequests=[],failedResources=[];
+   page.on('framenavigated',f=>{if(f===page.mainFrame())navigations.push(f.url());});
+   page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())documentRequests.push(new URL(r.url()).pathname);});
+   page.on('requestfailed',r=>{const u=new URL(r.url());if(r.isNavigationRequest()||u.origin===origin)failedResources.push({path:u.pathname,reason:r.failure()?.errorText||''});});
+   const syncReady=()=>page.waitForFunction(()=>window.__moitOpsToken==='fixture-session'&&document.getElementById('syncDot')?.classList.contains('bg-emerald-400')&&!document.getElementById('btnCloudSync')?.disabled&&document.getElementById('syncStatusText')?.textContent.includes('تمت المزامنة'));
+   const assertNav=(expected,stage)=>{check(navigations.length===expected,'unexpected page navigation '+stage+' '+JSON.stringify(navigations));check(documentRequests.length===expected,'unexpected document request '+stage+' '+JSON.stringify(documentRequests));};
    const click=id=>page.evaluate(id=>document.getElementById(id).click(),id);
    const waitText=(id,part)=>page.waitForFunction(([id,part])=>document.getElementById(id)?.textContent.includes(part),[id,part]);
    const waitIdle=()=>page.waitForFunction(()=>!opsAdminJobs.keys&&!opsAdminJobs.pins);
@@ -86,13 +94,22 @@ async function main(){
     await page.waitForFunction(()=>typeof MoitAi547==='object'&&typeof MoitAnalytics==='object'&&typeof tailwind==='object'&&typeof loadOpsGeminiKeysPool==='function',null,{timeout:20000});
     dirs=await page.evaluate(()=>ADEN_8_DIRS.slice());check(dirs.length===8,'eight districts '+name);
     await click('btnOpenOpsPins');check(await page.locator('#opsPinsModal').evaluate(e=>e.classList.contains('hidden')),'unauthenticated modal denied');
+    const district=dirs[0],date='2026-12-02',key=district+'|'+date;
+    if(sectionOnly){
+      page.on('dialog',d=>d.accept());
+      sectionRows.set(key,{directorate:district,visitDate:date,reportId:'REP-FIXTURE-OLD',revision:1,prices:{f1:37000,f2:40000},gasTotal:123,gasRows:[{agent:'existing',qty:123,status:'صرف طبيعي'}],gasStation:'روان',notes:'preserve me',extraDataJson:'{"priceCatalogRevision":"v54.9"}'});
+    }
     await page.locator('#opsEntryPinInput').fill('2468');await click('opsEntryUnlockBtn');
     await page.waitForFunction(()=>window.__moitOpsToken==='fixture-session');
     if(sectionOnly){
-      page.on('dialog',d=>d.accept());
-      const district=dirs[0],date='2026-12-02',key=district+'|'+date,fixture={directorate:district,visitDate:date,reportId:'REP-FIXTURE-OLD',revision:1,prices:{f1:37000,f2:40000},gasTotal:123,gasRows:[{agent:'existing',qty:123,status:'صرف طبيعي'}],gasStation:'روان',notes:'preserve me',extraDataJson:'{"priceCatalogRevision":"v54.9"}'};
-      sectionRows.set(key,fixture);
-      await page.evaluate(async()=>{await syncFromCloud();document.getElementById('prMode').value='day';document.getElementById('prFrom').value='2026-12-02';switchTab('price-register');});
+      await syncReady();
+      assertNav(1,'initial synchronization');
+      check(await page.evaluate(([d,t])=>allReports.some(r=>r.directorate===d&&r.visitDate===t&&r.prices.f1===37000),[district,date]),'initial sync has exact fixture');
+      await page.locator('[data-tab="price-register"]').click();
+      await page.locator('#prMode').selectOption('day');
+      await page.locator('#prFrom').fill(date);
+      await page.waitForFunction(()=>document.querySelector('#prMatrix tbody td.pr-district')?.textContent.includes('37,000'));
+      assertNav(1,'before first price interaction');
       // Real pointer interaction: no forced click and no DOM click fallback.
       const firstCell=page.locator('#prMatrix tbody tr').first().locator('td.pr-district').first();
       await firstCell.click();
@@ -127,7 +144,10 @@ async function main(){
       await page.locator('#v562FullRows [data-price-id="f1"]').fill('39000');loseAck=true;
       await page.locator('#v562FullSave').click();await page.waitForFunction(()=>sessionStorage.getItem('MOIT_V562_ADMIN_PENDING_V1')&&document.getElementById('v562FullSave').textContent.includes('التحقق')&&!document.getElementById('v562FullSave').disabled);
       check(sectionRows.get(district+'|2026-12-03').prices.f1===39000,'lost ACK committed once');const nWrites=sectionWrites;
-      await page.reload({waitUntil:'load'});await page.locator('#opsEntryPinInput').fill('2468');await click('opsEntryUnlockBtn');await page.waitForFunction(()=>window.__moitOpsToken==='fixture-session');
+      assertNav(1,'before intentional recovery reload');
+      await page.reload({waitUntil:'load'});
+      await page.locator('#opsEntryPinInput').fill('2468');await click('opsEntryUnlockBtn');await syncReady();
+      assertNav(2,'after intentional recovery reload');
       await page.locator('#v562PendingRetry').click();await page.waitForFunction(()=>!sessionStorage.getItem('MOIT_V562_ADMIN_PENDING_V1'));
       check(sectionWrites===nWrites,'reload recovery status only');
       await page.locator('[data-tab="admin-sections"]').click();await page.locator('#v562FullDir').selectOption(district);await page.locator('#v562FullDate').fill(date);await page.locator('#v562FullLoad').click();await page.waitForFunction(()=>document.querySelectorAll('#v562FullRows input').length===89);
@@ -147,7 +167,9 @@ async function main(){
       await page.locator('#commitGasOcrBtn').click();await page.waitForFunction(()=>document.getElementById('gasOcrModal').classList.contains('hidden'));
       check(sectionRows.get(key).gasTotal===0&&sectionRows.get(key).prices.f1===38000&&sectionRows.get(key).notes==='preserve me','gas replaced only gas');
       check(!actions.some(a=>a==='gemini_vision'||a==='gemini_brief'||a==='verify_dir_pin'),'no live AI or district auth');
-      check(errors.length===0,'no page errors '+errors.join(';'));console.log('v56.2 actual admin sections PASS',name,width,height);continue;
+      assertNav(2,'end of scenario');
+      check(errors.length===0,'no page errors '+errors.join(';'));
+      console.log('v56.2 actual admin sections PASS',name,width,height,'document navigations:',navigations.length);continue;
     }
     if(process.env.MOIT_PADDLE_ONLY==='1'){
       const png=new (require('pngjs').PNG)({width:320,height:420});png.data.fill(255);
@@ -220,7 +242,7 @@ async function main(){
     }else await click('opsPinsCloseBtn');
     check(errors.length===0,'no uncaught page errors '+name+' '+width+'x'+height+': '+errors.join('; '));
     console.log('Admin browser PASS',name,width,height);
-   }catch(e){if(sectionOnly){fs.mkdirSync('price-register-acceptance',{recursive:true});await page.screenshot({path:'price-register-acceptance/admin-failure-'+name+'-'+width+'.png',fullPage:true}).catch(()=>{});console.error('Admin browser failing viewport',name,width,height,await page.evaluate(()=>({header:document.querySelector('body>header')?.getBoundingClientRect().toJSON(),matrix:document.getElementById('prMatrix')?.getBoundingClientRect().toJSON(),scroll:document.querySelector('.pr-scroll')?.getBoundingClientRect().toJSON(),pageErrors:[]})).catch(()=>null));}throw e;}finally{if(hold)hold.release();await context.close();}
+   }catch(e){if(sectionOnly){fs.mkdirSync('price-register-acceptance',{recursive:true});await page.screenshot({path:'price-register-acceptance/admin-failure-'+name+'-'+width+'.png',fullPage:true}).catch(()=>{});console.error('Admin browser failing viewport',name,width,height,await page.evaluate(()=>({header:document.querySelector('body>header')?.getBoundingClientRect().toJSON(),matrix:document.getElementById('prMatrix')?.getBoundingClientRect().toJSON(),scroll:document.querySelector('.pr-scroll')?.getBoundingClientRect().toJSON(),pageErrors:[]})).catch(()=>null));console.error('Admin lifecycle diagnostic',JSON.stringify({navigations,documentRequests,failedResources,actions,errors}));}throw e;}finally{if(hold)hold.release();await context.close();}
   }
   }finally{await browser.close();}
  }

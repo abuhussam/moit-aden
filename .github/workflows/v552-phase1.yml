@@ -90,6 +90,7 @@ jobs:
       - name: Build verified local hosting assets (no deploy)
         run: bash prepare-hosting.sh
       - name: Install pinned browser and export dependencies
+        id: browser_setup
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 xlsx-js-style@1.2.0 chart.js@4.4.4 pdfjs-dist@3.11.174 html2pdf.js@0.10.1
           python3 -m venv "$RUNNER_TEMP/moit-xlsx-venv"
@@ -100,12 +101,16 @@ jobs:
       - name: v56.2 admin sections actual browser acceptance (mocked transport)
         run: MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs
       - name: v56 real IndexedDB restart and dispatch checkpoint (no provider calls)
+        if: ${{ !cancelled() && steps.browser_setup.conclusion == 'success' }}
         run: node tests/v56-task-journal-browser.cjs
       - name: Real district download and import in eight directorates
+        if: ${{ !cancelled() && steps.browser_setup.conclusion == 'success' }}
         run: node tests/smart-excel-browser-v55.2.cjs
       - name: Actual operations gas JSON review (Chromium and Firefox)
+        if: ${{ !cancelled() && steps.browser_setup.conclusion == 'success' }}
         run: MOIT_PADDLE_ONLY=1 node tests/admin-browser-v54.7.4.cjs
       - name: Existing worker, catalog, CSS and export regression
+        if: ${{ !cancelled() && steps.browser_setup.conclusion == 'success' }}
         run: |
           node tests/turbocore-worker-browser-v55.cjs
           node tests/catalog-output-contract-v54.9.1.cjs
