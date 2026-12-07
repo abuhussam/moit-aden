@@ -46,7 +46,40 @@ async function main(){
  await page.evaluate(()=>document.body.classList.add('dark-mode'));assert.equal(await first.locator('td.pr-district.pr-alert').count(),1);await page.screenshot({path:path.join(out,name+'-dark.png')});await page.evaluate(()=>document.body.classList.remove('dark-mode'));
  assert.equal(await page.locator('#prMatrix tbody td.pr-item').first().evaluate(e=>getComputedStyle(e).position),'sticky');
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>document.getElementById('tab-price-register').scrollIntoView());
- const layout=await page.evaluate(()=>{const sc=document.querySelector('#tab-price-register .pr-scroll'),cell=document.querySelector('#prMatrix .pr-item');return {viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth,inner:sc.clientWidth,table:sc.scrollWidth,sticky:getComputedStyle(cell).position};});assert.ok(layout.table>layout.inner);assert.equal(layout.sticky,'relative');assert.equal(await page.locator('#prMatrix thead th.pr-item').evaluate(e=>getComputedStyle(e).position),'sticky');assert.equal(await page.locator('body > header').evaluate(e=>getComputedStyle(e).position),'relative');assert.ok(layout.body<=layout.viewport+2,'page horizontal overflow '+JSON.stringify(layout));await page.screenshot({path:path.join(out,name+'-mobile.png')});
+ // Distinguish the commodity body cell from its header: the shared pr-item
+ // class intentionally has different positioning in tbody and thead on phones.
+ const layout=await page.evaluate(()=>{
+   const sc=document.querySelector('#tab-price-register .pr-scroll');
+   const cell=sc.querySelector('#prMatrix tbody td.pr-item');
+   const head=sc.querySelector('#prMatrix thead th.pr-item');
+   const district=sc.querySelector('#prMatrix tbody td.pr-district');
+   if(!cell||!head||!district)throw Error('Price matrix geometry elements missing');
+   const cs=getComputedStyle(cell),hs=getComputedStyle(head),ds=getComputedStyle(district);
+   return {viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth,inner:sc.clientWidth,table:sc.scrollWidth,
+     cellTag:cell.tagName,headTag:head.tagName,bodyPosition:cs.position,bodyRight:cs.right,
+     headPosition:hs.position,headRight:hs.right,headTop:hs.top,headerPosition:getComputedStyle(document.querySelector('body > header')).position,
+     districtWidth:district.getBoundingClientRect().width,districtRole:district.getAttribute('role'),districtTouch:ds.touchAction};
+ });
+ assert.ok(layout.table>layout.inner,'horizontal scrolling preserved');
+ assert.equal(layout.cellTag,'TD');assert.equal(layout.headTag,'TH');
+ assert.equal(layout.bodyPosition,'relative','mobile commodity body must not cover price targets');
+ assert.equal(layout.bodyRight,'auto');
+ assert.equal(layout.headPosition,'sticky','mobile vertical heading must remain sticky');
+ assert.equal(layout.headTop,'0px');assert.equal(layout.headRight,'auto','mobile heading must not freeze horizontally');
+ assert.equal(layout.headerPosition,'relative','page header must not cover price targets');
+ assert.equal(layout.districtRole,'button');assert.ok(layout.districtWidth>=88,'district target width');
+ assert.ok(layout.body<=layout.viewport+2,'page horizontal overflow '+JSON.stringify(layout));
+ // Exercise actual user hit-testing separately from style contracts, without
+ // forced clicks or replacing click with evaluate. The dedicated admin suite
+ // additionally covers every district and both extreme rows at four sizes.
+ const mobilePrice=page.locator('#prMatrix tbody tr').first().locator('td.pr-district').first();
+ await mobilePrice.click();assert.equal(await page.locator('#v562CellDialog').isVisible(),true);
+ assert.equal(await page.locator('#v562CellDir').inputValue(),await page.evaluate(()=>ADEN_8_DIRS[0]));
+ // This export suite intentionally denies all POST transport, so only verify
+ // opening/closing the editor here. The dedicated admin suite tests actual writes.
+ await page.waitForFunction(()=>!document.getElementById('v562CellClose').disabled&&document.getElementById('v562CellStatus').textContent!=='جارٍ جلب البيانات...');
+ await page.locator('#v562CellClose').click();assert.equal(await page.locator('#v562CellDialog').isVisible(),false);
+ await page.screenshot({path:path.join(out,name+'-mobile.png')});
  // Exercise the actual RC4 monitor renderer and its new dedicated view with a synthetic session.
  await page.evaluate(()=>{
   const modal=document.getElementById('opsPinsModal');modal.classList.remove('hidden');modal.classList.add('flex');document.getElementById('opsAdminGateView').classList.add('hidden');document.getElementById('opsPinsUnlockedView').classList.remove('hidden');opsAdminView551('gemini');
