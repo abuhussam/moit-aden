@@ -154,13 +154,74 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      const pdfUpload={name:'public-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())};
      const $=id=>dp.locator('#'+id);
      const clickOpen=async(id,modal)=>{await dp.evaluate(id=>document.getElementById(id).click(),id);await $(modal).waitFor({state:'visible'})};
-     const preparedGas=async file=>{await $('dirGasOcrFileInput').setInputFiles(file);await $('dirGasOcrP2Pages').getByRole('button',{name:'معاينة صفحة 1'}).waitFor();assert.ok(await $('dirRunGasOcrBtn').isEnabled());};
-     const preparedPrice=async file=>{await $('dirPriceOcrFilesInput').setInputFiles(file);await dp.waitForFunction(()=>document.getElementById('dirPriceOcrFileCount').textContent.includes('جاهز')&&!document.getElementById('dirPriceOcrRunBtn').disabled,null,{timeout:30000});};
+     const preparedGas=async file=>{await $('dirGasOcrFileInput').setInputFiles(file);await $('dirGasOcrP2Pages').getByRole('button',{name:'معاينة صفحة 1'}).waitFor();};
+     const preparedPrice=async file=>{await $('dirPriceOcrFilesInput').setInputFiles(file);};
      const doneGas=()=>dp.waitForFunction(()=>document.querySelectorAll('#dirGasOcrBody [data-p2-gas-qty]').length===2&&!document.getElementById('dirCommitGasOcrBtn').disabled,null,{timeout:30000});
      const donePrice=()=>dp.waitForFunction(()=>document.querySelectorAll('#dirPriceOcrTbody [data-v54-ocr-price]').length===1&&!document.getElementById('dirPriceOcrApplyBtn').disabled,null,{timeout:30000});
      const generation=()=>wire.filter(x=>x.action==='gemini_vision'||x.action==='gemini_brief');
-     await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');await preparedGas(upload);assert.equal(generation().length,0);
-     await $('dirRunGasOcrBtn').click();await doneGas();
+
+     // Real district JSON-only price review path. No AI transport, explicit selection.
+     await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');
+     await $('pricePaddleMode56').check();
+     await preparedPrice(upload);
+     await dp.waitForFunction(()=>!document.getElementById('pricePaddleJson56').disabled);
+     assert.equal(generation().length,0);
+     const escapePaddle=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+     const paddleRaw={res:{parsing_res_list:[{block_label:'table',block_content:'<table><tr><td>الصنف</td><td>الوحدة</td><td>السعر الحالي</td></tr><tr><td>'+escapePaddle(item.name)+'</td><td>'+escapePaddle(item.unit)+'</td><td>٣٧٠٠٠</td></tr></table>'}]}};
+     await $('pricePaddleJson56').setInputFiles({name:'paddle.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(paddleRaw))});
+     await dp.waitForFunction(()=>document.querySelectorAll('#dirPriceOcrTbody [data-v54-ocr-price]').length===1);
+     assert.equal(await $('dirPriceOcrTbody').locator('[data-v54-ocr-price]').inputValue(),'37000');
+     assert.equal(await $('dirPriceOcrTbody').locator('[data-v54-ocr-check]').isChecked(),false);
+     assert.equal(await $('dirPriceOcrApplyBtn').isDisabled(),true);
+     await $('dirPriceOcrTbody').locator('[data-v54-ocr-check]').check();
+     assert.equal(await $('dirPriceOcrApplyBtn').isEnabled(),true);
+     dp.removeAllListeners('dialog');
+     dp.once('dialog',d=>{assert.match(d.message(),/طابقت الأسعار/);return d.accept();});
+     await $('dirPriceOcrApplyBtn').click();
+     dp.on('dialog',d=>{dialogMessages.push(d.message());return d.dismiss()});
+     assert.equal(await dp.locator('[data-price-id="'+item.id+'"]').inputValue(),'37000');
+     assert.equal(generation().length,0);
+     await dp.evaluate(id=>{document.querySelector('[data-price-id="'+id+'"]').value='12000';},item.id);
+     await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');
+     await $('pricePaddleMode56').uncheck();
+     await $('dirPriceOcrCancelBtn').click();
+
+     // Real report JSON path: explicit field, no cloud, no auto-selection.
+     await clickOpen('openDirFullReportBtn','dirFullReportModal');
+     await $('reportPaddleMode56').check();
+     await $('dirFullReportFile').setInputFiles(upload);
+     await dp.waitForFunction(()=>!document.getElementById('reportPaddleJson56').disabled);
+     const reportRaw={res:{parsing_res_list:[{block_label:'table',block_content:'<table><tr><td>البيان</td><td>العدد</td></tr><tr><td>عدد المنشآت المخالفة</td><td>٧</td></tr></table>'}]}};
+     await $('reportPaddleJson56').setInputFiles({name:'paddle-report.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(reportRaw))});
+     const reportRow=dp.locator('[data-report-review-row="n:violatingFirms"]');
+     await reportRow.waitFor({state:'visible'});
+     assert.equal(await reportRow.locator('input[type=checkbox]').isChecked(),false);
+     assert.equal(await $('dirFullReportApply').isDisabled(),true);
+     assert.equal(await $('dirFullReportRun').isDisabled(),true);
+     assert.equal(generation().length,0);
+     await $('dirFullReportCancel').click();
+
+     // Real district gas JSON: exact source cells and zero retained, no cloud or automatic selection.
+     await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');
+     await $('dirGasPaddleMode56').check();
+     await $('dirGasOcrFileInput').setInputFiles(upload);
+     await dp.waitForFunction(()=>!document.getElementById('dirGasPaddleJson56').disabled);
+     const paddleGas={res:{parsing_res_list:[{block_label:'text',block_content:'محطة (روان)'},{block_label:'table',block_content:'<table><tr><td>اسم الوكيل</td><td>العنوان</td><td>الجوال</td><td>الكمية</td><td>الحالة</td></tr><tr><td>وكيل اختبار مستقل</td><td>موقع اختبار</td><td>٧٠٠٠٠٠٠٠٠</td><td>٠</td><td>موقف</td></tr><tr><td colspan="3">الإجمالي</td><td>٠</td><td></td></tr></table>'}]}};
+     await $('dirGasPaddleJson56').setInputFiles({name:'paddle-gas.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(paddleGas))});
+     await $('dirGasOcrBody').locator('[data-p2-gas-qty]').waitFor();
+     assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-qty]').inputValue(),'0');
+     assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-edit-phone]').inputValue(),'٧٠٠٠٠٠٠٠٠');
+     assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-select]').isChecked(),false);
+     assert.equal(await $('dirCommitGasOcrBtn').isDisabled(),true);
+     await $('dirGasOcrBody').locator('[data-p2-gas-select]').check();
+     assert.equal(await $('dirCommitGasOcrBtn').isEnabled(),true);
+     assert.equal(generation().length,0);
+     await $('dirCancelGasOcrBtn').click();
+     await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');
+     await $('dirGasPaddleMode56').uncheck();
+     await $('dirCancelGasOcrBtn').click();
+
+     await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');assert.equal(generation().length,0);await preparedGas(upload);await doneGas();assert.equal(generation().length,1,'selection automatically starts exactly one gas request');
      assert.equal(await $('dirGasOcrBody').locator('[data-p2-gas-select]:checked').count(),2);
      // At narrow phone widths every field is in the same scroll surface, with a wrapped full-name mirror.
      for(const dark of [false,true])for(const width of [320,360,390,540,768,1024,1440]){
@@ -189,8 +250,8 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      const edited=await dp.evaluate(()=>{const tr=[...document.querySelectorAll('#gasTbody tr')].find(r=>r.querySelector('.gas-agent')?.value==='وكيل اختبار ثاني');return {phone:tr.querySelector('.gas-phone').value,loc:tr.querySelector('.gas-loc').value,notes:tr.querySelector('.gas-notes').value};});
      assert.deepEqual(edited,{phone:'770000001',loc:'عنوان اختبار',notes:'مراجعة اختبار'});
      // Real scanned PDF preparation and review: no writes until explicit approval; cancel preserves draft.
-     await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');await preparedGas(pdfUpload);await $('dirRunGasOcrBtn').click();await doneGas();await $('dirCancelGasOcrBtn').click();assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'100');
-     await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');await preparedPrice(upload);await $('dirPriceOcrRunBtn').click();await donePrice();
+     await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');await preparedGas(pdfUpload);await doneGas();assert.equal(generation().length,2,'scanned PDF automatically starts one gas request');await $('dirCancelGasOcrBtn').click();assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'100');
+     await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');await preparedPrice(upload);await donePrice();assert.equal(generation().length,3,'selection automatically starts exactly one price request');
      const target=dp.locator('[data-price-id="'+item.id+'"]');assert.equal(await target.inputValue(),'12000','price unchanged before approval');
 
      for(const dark of [false,true])for(const width of [320,360,390,540,768,1024,1440]){
@@ -208,10 +269,9 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      assert.match(await $('dirPriceOcrGateReason').innerText(),/جاهزة للمراجعة/);
      await $('dirPriceOcrTbody').locator('[data-v54-ocr-price]').fill('39000');assert.equal(await $('dirPriceOcrTbody').locator('[data-v54-ocr-check]').isChecked(),true);
      await $('dirPriceOcrApplyBtn').click();await $('dirPriceOcrModal').waitFor({state:'hidden'});assert.equal(await target.inputValue(),'39000');
-     await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');await preparedPrice(pdfUpload);await $('dirPriceOcrRunBtn').click();await donePrice();await $('dirPriceOcrCancelBtn').click();assert.equal(await target.inputValue(),'39000');
+     await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');await preparedPrice(pdfUpload);await donePrice();assert.equal(generation().length,4,'scanned PDF automatically starts one price request');await $('dirPriceOcrCancelBtn').click();assert.equal(await target.inputValue(),'39000');
      // Explicit provider refusal: no auto re-generation, no approval, clear terminal state.
-     responseMode='quota';await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');await preparedGas(upload);
-     const before=generation().length;await $('dirRunGasOcrBtn').click();await dp.waitForFunction(()=>!document.getElementById('dirRunGasOcrBtn').disabled&&document.getElementById('dirGasOcrStatus').textContent.includes('QUOTA_DAILY'));
+     responseMode='quota';await clickOpen('dirOpenGasOcrBtn','dirGasOcrModal');const before=generation().length;await preparedGas(upload);await dp.waitForFunction(()=>!document.getElementById('dirRunGasOcrBtn').disabled&&document.getElementById('dirGasOcrStatus').textContent.includes('QUOTA_DAILY'));
      assert.equal(generation().length,before+1);assert.equal(await $('dirCommitGasOcrBtn').isDisabled(),true);assert.equal(await $('gasTbody').locator('.gas-qty').first().inputValue(),'100');await $('dirCancelGasOcrBtn').click();
      assert.deepEqual(generation().map(x=>x.kind),['PUBLIC_GAS','PUBLIC_GAS','PUBLIC_PRICES','PUBLIC_PRICES','PUBLIC_GAS']);
      assert.equal(new Set(generation().map(x=>x.request)).size,5);assert.ok(generation().every(x=>x.job&&x.page));
@@ -225,7 +285,6 @@ out=io.BytesIO(); w.save(out); sys.stdout.buffer.write(out.getvalue())`,String(d
      responseMode='native';await dp.evaluate(()=>ai547Clients.clear());
      const nativeBefore=generation().length;await clickOpen('openDirPriceOcrBtn','dirPriceOcrModal');
      await preparedPrice({name:'public-native-fixture.pdf',mimeType:'application/pdf',buffer:nativeFixture});
-     await $('dirPriceOcrRunBtn').click();
      await dp.waitForFunction(()=>!document.getElementById('dirPriceOcrRunBtn').disabled&&document.getElementById('dirPriceOcrStatus').textContent.includes('نتيجة جزئية'),null,{timeout:30000});
      assert.equal(generation().length,nativeBefore+1);assert.equal(generation().at(-1).batchKind,'native-pdf');assert.equal(await $('dirPriceOcrApplyBtn').isDisabled(),true);assert.equal(await target.inputValue(),'39000');
      await $('dirPriceOcrRunBtn').click();await donePrice();

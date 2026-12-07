@@ -32,12 +32,15 @@ function downloadReview(request){
   try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}return true;
 }
 // A scope-bound snapshot from the authenticated gateway is advisory; admission remains authoritative.
+function quotaDailyMessage56(source){
+  return ({LOCAL_GLOBAL_DAILY:'بلغ النظام الحد اليومي الداخلي العام؛ لم تُرسل الصورة',LOCAL_PROJECT_DAILY:'بلغت المديرية حدها اليومي المحلي؛ لم تُرسل الصورة',HISTORY_HOLD:'سجل الحصة السابق غير مكتمل؛ لم تُرسل الصورة',PROVIDER_OR_LEGACY_GLOBAL_DAILY:'يوجد حجب يومي عام مسجل؛ لم تُرسل الصورة',PROVIDER_PROJECT_DAILY:'نفدت حصة Gemini اليومية للمشروع المخصص؛ لم تُرسل الصورة'})[source]||'الحصة اليومية محجوبة؛ لم تُرسل الصورة للتحليل';
+}
 function readQuotaAdmission5533(v){
   if(!v||v.contract!=='moit-quota-admission-1'||v.code!=='QUOTA_DAILY'||!['LOCAL_GLOBAL_DAILY','LOCAL_PROJECT_DAILY','HISTORY_HOLD','PROVIDER_OR_LEGACY_GLOBAL_DAILY','PROVIDER_PROJECT_DAILY'].includes(v.quotaSource))return null;
   return Object.freeze({code:v.code,quotaSource:v.quotaSource});
 }
 function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}){
-  const caps=new Map();
+  const caps=new Map(),recoveryReceipts=new WeakMap();
   async function capabilities(session,current,scope=''){
     if(!session||!current())throw error('AUTH_REQUIRED','يلزم توثيق الجلسة');
     const key=JSON.stringify([session,scope]),old=caps.get(key);
@@ -61,6 +64,19 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     return m.gasRedaction==='gas-allowlist-v1'?'redacted':null;
   }
   async function documentBatchCapability(session,current,scope){if(!await capabilities(session,current,scope)||!current())return null;return caps.get(JSON.stringify([session,scope]))?.meta?.turboBatch||null;}
+  // Recovery handles are local to this authenticated client, never persisted.
+  async function recover(receipt,{session,scope='',current}){
+    const owner=receipt&&recoveryReceipts.get(receipt);
+    if(!owner||!session||owner.session!==session||owner.scope!==scope||!current())throw error('AUTH_REQUIRED','لا يمكن استرداد الطلب في جلسة أو نطاق مختلف');
+    let r;try{r=await post({action:'ai_status_v547',aiRequestId:receipt.requestId},8000);}catch(_){throw error('AI_RESULT_UNKNOWN','تعذر استعلام الحالة؛ لم يُرسل طلب توليد',true);}
+    if(!current())throw error('CANCELLED','تغيرت المهمة أثناء الاستعلام');
+    if(r?.status!=='success'||r.aiRequestId!==receipt.requestId)throw error('AI_RESULT_UNKNOWN','لم تتأكد هوية الطلب',true);
+    if(r.state!=='COMPLETED')return {state:['RUNNING','QUEUED','NOT_FOUND','OUTCOME_UNKNOWN','RESULT_EXPIRED','CANCELLED'].includes(r.state)?r.state:'OUTCOME_UNKNOWN',result:null};
+    const v=r.result;
+    if(!v||v.aiRequestId!==receipt.requestId||(v.aiJobId??null)!==receipt.jobId||(v.aiPageId??null)!==receipt.pageId)throw error('AI_RESULT_UNKNOWN','هوية النتيجة المستردة غير مطابقة',true);
+    if(v.status!=='success'||typeof v.text!=='string'||!v.text)return {state:'TERMINAL_ERROR',result:null,code:typeof v.code==='string'&&/^[A-Z_]{3,64}$/.test(v.code)?v.code:'AI_PROVIDER_ERROR'};
+    return {state:'COMPLETED',result:v};
+  }
   async function run(payload,opt){
     const began=clock(),m={route:'capability',capabilityMs:null,roundTripMs:0,waitMs:0,networkCalls:0,code:'UNKNOWN',serverMetrics:null,serverWallMs:null,providerCalls:null,generationCalls:null,ocrCacheHit:null,model:null,finishReason:null,usageMetadata:null};
     const elapsed=t=>Math.max(0,clock()-t);
@@ -84,7 +100,7 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
     if(!strict)return legacy();
     if(!await attest()||!current())throw error('PRIVACY_REQUIRED','يلزم مصدر عام منقح ومصرح به');
     const knownBlock=caps.get(JSON.stringify([session,scope]))?.meta?.quotaAdmission;
-    if(knownBlock){m.quotaSource=knownBlock.quotaSource;throw Object.assign(error('QUOTA_DAILY','الحصة اليومية محجوبة؛ لم تُرسل الصورة للتحليل',false,true),{quotaSource:knownBlock.quotaSource});}
+    if(knownBlock){m.quotaSource=knownBlock.quotaSource;throw Object.assign(error('QUOTA_DAILY',quotaDailyMessage56(knownBlock.quotaSource),false,true),{quotaSource:knownBlock.quotaSource});}
     const id='AI-'+clock()+'-'+uuid(),end=clock()+Math.min(115000,Math.max(3000,opt.timeoutMs||65000));
     const envelope={...payload,aiRequestId:id,aiDataClass:'PUBLIC_REDACTED',aiPrivacyConfirmed:true};
     const matches=r=>r&&r.aiRequestId===id&&(r.aiJobId==null||r.aiJobId===envelope.aiJobId)&&(r.aiPageId==null||r.aiPageId===envelope.aiPageId);
@@ -97,6 +113,12 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
       while(clock()<end-500){
         await guard();let r;
         const action=statusOnly?{action:'ai_status_v547',aiRequestId:id}:envelope;
+        if(!statusOnly&&!sent&&typeof opt.beforeDispatch==='function'){
+          // A durable caller can atomically record the exact identity before any generation.
+          await opt.beforeDispatch(Object.freeze({requestId:id,jobId:envelope.aiJobId??null,pageId:envelope.aiPageId??null}));
+          await guard();
+          if(clock()>=end-500)throw error('AI_DEADLINE_BEFORE_DISPATCH','انتهت المهلة قبل إرسال المستند',false,true);
+        }
         if(!statusOnly)sent=true;
         try{r=await transport(action,Math.min(statusOnly?8000:directGas?45000:30000,end-clock()));}
         catch(_){
@@ -137,9 +159,9 @@ function create({post,clock=Date.now,uuid=()=>root.crypto.randomUUID(),sleep=ms=
         throw Object.assign(error(r.code||'AI_RESULT_UNKNOWN',r.error||'تعذر إكمال التحليل',r.executionUnknown===true||/UNKNOWN|NETWORK|HTTP_ERROR/.test(r.code||'')),{quotaSource:source});
       }
       if(!directGas||!statusOnly)await cancel();throw error('AI_RESULT_UNKNOWN','انتهت نافذة الطلب؛ لم يُعَد توليده بهوية جديدة',sent);
-    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&!['AI_RESULT_UNKNOWN','QUOTA_DAILY','QUOTA_EXCEEDED','RATE_LIMIT','GEMINI_BACKOFF','GEMINI_SERVICE_BACKOFF'].includes(e.code)&&!e.preAdmission)await cancel();throw e;}
+    }catch(e){if(e.code!=='CANCELLED'&&sent&&!statusOnly&&sameSession()&&!['AI_RESULT_UNKNOWN','QUOTA_DAILY','QUOTA_EXCEEDED','RATE_LIMIT','GEMINI_BACKOFF','GEMINI_SERVICE_BACKOFF'].includes(e.code)&&!e.preAdmission)await cancel();if(sent&&e.executionUnknown===true&&sameSession()&&current()){const receipt=Object.freeze({requestId:id,jobId:envelope.aiJobId??null,pageId:envelope.aiPageId??null});recoveryReceipts.set(receipt,{session,scope});Object.defineProperty(e,'recoveryReceipt',{value:receipt,enumerable:false});}throw e;}
   }
-  return {capabilities,documentBatchCapability,gasImportMode,run};
+  return {capabilities,documentBatchCapability,gasImportMode,run,recover};
 }
 async function pages(items,work,current,capacity){
   let next=0;const active=new Set();
@@ -227,13 +249,46 @@ function localGasPage(p){
   return result;
 }
 
+// Printed totals belong to their source page. Do not silently discard a total on
+// a partially-totalled document or invent a document-wide total.
+function gasPrintedTotals56(pages){
+  const totals=[];
+  for(const p of pages){
+    const v=p.result?.declaredTotal;
+    if(v==null)continue;
+    if(!Number.isSafeInteger(v)||v<0)throw error('INVALID_DOCUMENT_SCHEMA','إجمالي مطبوع غير صالح');
+    totals.push({page:p.id,value:v});
+  }
+  const total=totals.reduce((sum,t)=>sum+t.value,0);
+  if(!Number.isSafeInteger(total))throw error('INVALID_DOCUMENT_SCHEMA','إجمالي خارج النطاق');
+  return {declaredTotals:totals,declaredTotal:totals.length===pages.length&&pages.length?total:null};
+}
+function gasPrintedTotalsMatch56(rows,totals){
+  return (totals||[]).every(t=>{
+    const source=rows.filter(r=>(r.sourcePage??r.page)===t.page);
+    if(source.some(r=>!Number.isSafeInteger(r.qty)||r.qty<0))return false;
+    const total=source.reduce((sum,r)=>sum+r.qty,0);
+    return Number.isSafeInteger(total)&&total===t.value;
+  });
+}
+
+// Read-only review of completed pages. Never treat a partial document as committable.
+function startPreparedDocument56(button,current,count){
+  if(!button||button.disabled||!Number.isSafeInteger(count)||count<1||!current())return false;
+  button.click();return true;
+}
+function gasReviewSnapshot56(pages){
+  const ready=pages.filter(p=>p.result!=null);
+  const complete=pages.length>0&&ready.length===pages.length;
+  return {complete,completed:ready.length,total:pages.length,pending:pages.filter(p=>p.result==null).map(p=>({page:p.id,code:p.errorCode||null,unknown:p.blocked===true})),data:ready.length?mergeGasPages(ready):null};
+}
 function mergeGasPages(pages){
-  const result={directorate:'',visitDate:'',station:'',rows:[],declaredTotal:null};let declared=0,allDeclared=true;
+  const result={directorate:'',visitDate:'',station:'',rows:[],declaredTotal:null};
   if(!pages.length)throw error('GAS_INCOMPLETE','لا صفحات');
   for(const p of pages){
     const v=p.result;
     if(!v||!Array.isArray(v.rows)||v.rows.length>500||(!v.rows.length&&v.noData!==true)||v.rows.length&&v.noData===true)throw error('GAS_INCOMPLETE','الصفحة '+p.id+' غير مكتملة');
-    if(v.declaredTotal==null)allDeclared=false;else{if(!Number.isSafeInteger(v.declaredTotal)||v.declaredTotal<0||v.rows.some(r=>!Number.isSafeInteger(r.qty)||r.qty<0)||v.rows.reduce((s,r)=>s+r.qty,0)!==v.declaredTotal)throw error('INVALID_DOCUMENT_SCHEMA','إجمالي الصفحة غير مطابق');declared+=v.declaredTotal;}
+    if(v.declaredTotal!=null&&(!Number.isSafeInteger(v.declaredTotal)||v.declaredTotal<0||p.directGas5533!==true&&(v.rows.some(r=>!Number.isSafeInteger(r.qty)||r.qty<0)||v.rows.reduce((s,r)=>s+r.qty,0)!==v.declaredTotal)))throw error('INVALID_DOCUMENT_SCHEMA','إجمالي الصفحة غير مطابق');
     for(const key of ['directorate','visitDate','station']){
       if(v[key]!=null&&typeof v[key]!=='string')throw error('GAS_SCHEMA','حقل نطاق غير صالح');
       const val=String(v[key]||'').normalize('NFKC').trim();
@@ -241,12 +296,12 @@ function mergeGasPages(pages){
       if(val)result[key]=val;
     }
     for(const row of v.rows){
-      if(!row||typeof row.agent!=='string'||!row.agent.trim()||row.agent.length>200)throw error('GAS_SCHEMA','صف غير صالح في الصفحة '+p.id);
+      if(!row||(p.directGas5533===true?(row.agent!=null&&(typeof row.agent!=='string'||row.agent.length>200)):(typeof row.agent!=='string'||!row.agent.trim()||row.agent.length>200)))throw error('GAS_SCHEMA','صف غير صالح في الصفحة '+p.id);
       result.rows.push({...row,sourcePage:p.id});
     }
   }
   if(result.rows.length>500)throw error('GAS_ROW_LIMIT','تجاوز 500 صف؛ قسّم الكشف دون اقتطاع');
-  result.declaredTotal=allDeclared?declared:null;return result;
+  return Object.assign(result,gasPrintedTotals56(pages));
 }
 
 
@@ -322,9 +377,15 @@ async function prepareGasView554(page,source,current=()=>true){
  });
 }
 
-function gasDirectIdentity556(row,registry,norm){const name=String(row?.agent||'').trim(),key=norm(name);if(!key||/^ROW-\d+$/i.test(name)||/^(UNREADABLE_AGENT|غير مقروء|غير واضح|غير محدد)$/i.test(name))return {agent:'',loc:'',phone:''};const hits=(registry||[]).filter(a=>a&&norm(a.name)===key);const m=hits.length===1?hits[0]:null;return {agent:m?.name||name,loc:String(row.loc||m?.addr||m?.loc||'').trim(),phone:publicGasPhone5531(row?.phone)||String(m?.phone||'')};}
-// Retain a syntactically valid source phone for review; never infer missing digits.
-function publicGasPhone5531(v){if(typeof v!=='string')return '';const raw=v.trim().normalize('NFKC').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));const n=raw.replace(/[\s()-]/g,'');return /^(?:\+967|00967|967)?7[01378]\d{7}$/.test(n)?n:'';}
+// v56: direct public gas review is a transcription, not a registry lookup.
+// Preserve source fields independently, even when the name cannot be read.
+// Registry names remain available in the existing review datalist.
+function gasDirectIdentity556(row){
+  const field=v=>typeof v==='string'?v.trim():'';
+  const name=field(row?.agent);
+  const agent=/^ROW-\d+$/i.test(name)||/^(UNREADABLE_AGENT|غير مقروء|غير واضح|غير محدد)$/i.test(name)?'':name;
+  return {agent,loc:field(row?.loc),phone:field(row?.phone)};
+}
 
 // v55.3 experimental document batching contract. No transport, no quota bypass.
 // The server must explicitly advertise this exact contract, limits and free policy.
@@ -502,5 +563,414 @@ const MoitDocumentTurboRouter=(()=>{
  }
  return Object.freeze({VERSION,capability,route,plan,decode,recovery,budget,thinking,priceBatchPayload,nativePdfPlan,nativePdfPayload});
 })();
-root.MoitAi547=Object.freeze({MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
+
+// v56 hybrid pilot. Only an authenticated gateway can supply qualification and
+// readiness. No default endpoint, provider key, or production route is enabled.
+// Opt-in client for the server-side v56 gateway. Mount only on an approved
+// same-origin HTTPS host. No device token, storage, redirects, or automatic retries.
+function createLocalGateway56({getSession,current,timeoutMs=15000}={}){
+  if(typeof getSession!=='function'||typeof current!=='function'||!Number.isFinite(timeoutMs)||timeoutMs<1000||timeoutMs>60000)throw error('LOCAL_GATEWAY_CONFIG');
+  const origin=root.location?.origin;
+  if(root.location?.protocol!=='https:'||!origin||typeof root.fetch!=='function')throw error('LOCAL_GATEWAY_HTTPS_REQUIRED');
+  const contract='moit-hybrid-gateway-v1',model='PaddleOCR-VL-1.8';
+  const kinds=['PUBLIC_PRICES','PUBLIC_GAS','PUBLIC_REPORT'];
+  const scopes=['ADMIN','صيرة (كريتر)','خور مكسر','المعلا','التواهي','المنصورة','الشيخ عثمان','دار سعد','البريقة'];
+  const keys=['scope','kind','jobId','pageId','requestId','sourceHash'];
+  const guard=()=>{if(!current())throw error('AUTH_REQUIRED');};
+  const id=x=>{
+    if(!x||!scopes.includes(x.scope)||!kinds.includes(x.kind)||!['jobId','pageId','requestId'].every(k=>typeof x[k]==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x[k]))||!x.requestId.startsWith('LOCAL-')||typeof x.sourceHash!=='string'||!(/^[a-f0-9]{64}$/.test(x.sourceHash)))throw error('LOCAL_GATEWAY_IDENTITY');
+    return Object.fromEntries(keys.map(k=>[k,x[k]]));
+  };
+  const bound=(r,i)=>r&&r.contract===contract&&r.model===model&&Object.keys(i).every(k=>r[k]===i[k]);
+  async function post(action,data){
+    guard();const session=await getSession();guard();
+    if(typeof session!=='string'||!(/^[!-~]{1,2048}$/.test(session)))throw error('AUTH_REQUIRED');
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+    const unknown=action==='submit';
+    try{
+      const r=await root.fetch(origin+'/v56/'+action,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session},body:JSON.stringify(data),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+      guard();
+      if(r.url!==origin+'/v56/'+action||r.redirected||!r.ok||!/^application\/json(?:\s*;|$)/i.test(r.headers.get('Content-Type')||''))throw error('LOCAL_GATEWAY_RESPONSE',null,unknown);
+      const max=action==='capability'?8192:4*1024*1024+16384;
+      const reader=r.body?.getReader();if(!reader)throw error('LOCAL_GATEWAY_RESPONSE',null,unknown);
+      let n=0,chunks=[];try{while(true){const item=await reader.read();if(item.done)break;n+=item.value.byteLength;if(n>max)throw error('LOCAL_GATEWAY_RESPONSE_LIMIT',null,unknown);chunks.push(item.value);}}finally{try{await reader.cancel();}catch(_){}}
+      const bytes=new Uint8Array(n);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.byteLength;}
+      const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));guard();
+      if(!value||typeof value!=='object'||Array.isArray(value)||value.contract!==contract)throw error('LOCAL_GATEWAY_CONTRACT',null,unknown);
+      return value;
+    }catch(e){guard();throw error(e?.code||'LOCAL_GATEWAY_UNCONFIRMED',null,unknown);}
+    finally{clearTimeout(timer);}
+  }
+  const outcome=(r,i,unknown)=>{if(!bound(r,i)||!['pending','running','complete','failed','unknown'].includes(r.state))throw error('LOCAL_GATEWAY_BINDING',null,unknown);return r;};
+  return Object.freeze({
+    async capability(x){guard();if(!x||!scopes.includes(x.scope)||!kinds.includes(x.kind))throw error('LOCAL_GATEWAY_IDENTITY');const r=await post('capability',{kind:x.kind});if(!bound(r,{scope:x.scope}))throw error('LOCAL_GATEWAY_BINDING');return r;},
+    async submit(x){
+      guard();const i=id(x),blob=x.blob;
+      if(!(blob instanceof Blob)||!['image/png','image/jpeg'].includes(blob.type)||blob.size<1||blob.size>16*1024*1024||!root.crypto?.subtle)throw error('LOCAL_GATEWAY_IMAGE');
+      const bytes=new Uint8Array(await blob.arrayBuffer()),hash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+      guard();if(hash!==i.sourceHash||bytes.byteLength!==blob.size)throw error('LOCAL_GATEWAY_SOURCE');
+      let binary='';for(let p=0;p<bytes.length;p+=8192)binary+=String.fromCharCode(...bytes.subarray(p,p+8192));
+      return outcome(await post('submit',{...i,image:btoa(binary)}),i,true);
+    },
+    async status(x){const i=id(x);return outcome(await post('status',i),i,false);}
+  });
+}
+
+function createHybrid56({journal,gemini,local,context,current,validateResult,clock=Date.now,uuid=()=>root.crypto.randomUUID()}){
+  const kinds=['PUBLIC_PRICES','PUBLIC_GAS','PUBLIC_REPORT'];
+  const quotaSources=['LOCAL_GLOBAL_DAILY','LOCAL_PROJECT_DAILY','HISTORY_HOLD','PROVIDER_OR_LEGACY_GLOBAL_DAILY','PROVIDER_PROJECT_DAILY'];
+  const model='PaddleOCR-VL-1.8',contract='moit-hybrid-gateway-v1';
+  const scope=context?.scope,kind=context?.kind;
+  if(!journal||typeof gemini?.run!=='function'||!kinds.includes(kind)||typeof current!=='function'||typeof validateResult!=='function'||!['ADMIN','صيرة (كريتر)','خور مكسر','المعلا','التواهي','المنصورة','الشيخ عثمان','دار سعد','البريقة'].includes(scope))throw error('HYBRID_CONFIG');
+  const guard=()=>{if(!current())throw error('AUTH_REQUIRED');};
+  const pageOf=(j,id)=>{if(!j||j.scope!==scope||j.kind!==kind||j.commit)throw error('HYBRID_SCOPE');const p=j.pages.find(p=>p.id===id);if(!p)throw error('HYBRID_PAGE');return p;};
+  const identity=(j,p,requestId)=>Object.freeze({scope,kind,jobId:j.id,pageId:p.id,sourceHash:p.sourceHash,requestId});
+  const same=(r,i)=>r&&Object.keys(i).every(k=>r[k]===i[k]);
+  const ready=(cap,p)=>{
+    const now=clock();
+    return !!(local&&typeof local.submit==='function'&&typeof local.status==='function'&&cap&&cap.contract===contract&&cap.scope===scope&&cap.model===model&&cap.enabled===true&&cap.freeOnly===true&&cap.ready===true&&cap.qualificationState==='PASS'&&/^[a-f0-9]{64}$/.test(cap.qualificationHash||'')&&Array.isArray(cap.qualifiedKinds)&&cap.qualifiedKinds.includes(kind)&&Number.isFinite(cap.observedAt)&&Number.isFinite(cap.expiresAt)&&cap.observedAt<=now&&now-cap.observedAt<=30000&&cap.expiresAt>now&&cap.expiresAt-cap.observedAt<=30000&&['image/png','image/jpeg'].includes(p.blob.type)&&p.blob.size<=16*1024*1024);
+  };
+  async function localReady(p){
+    if(typeof local?.capability!=='function')return false;
+    try{const c=await local.capability({scope,kind});guard();return ready(c,p);}catch(e){guard();return false;}
+  }
+  async function persistUnknown(j,p,i,code='HYBRID_OUTCOME_UNKNOWN'){
+    guard();
+    const saved=await journal.outcome(j.id,j.rev,p.id,i,{state:'unknown',code});
+    return {state:'unknown',engine:p.engine,job:saved};
+  }
+  async function finish(j,p,i,engine,raw){
+    guard();
+    // Domain validation is mandatory; raw OCR text is not a result that can be committed.
+    let result;
+    try{result=await validateResult({engine,identity:i,raw});}
+    catch(_){result=null;}
+    guard();
+    if(!result||Object.getPrototypeOf(result)!==Object.prototype||result.valid!==true||!result.value||Object.getPrototypeOf(result.value)!==Object.prototype){
+      const saved=await journal.outcome(j.id,j.rev,p.id,i,{state:'failed',code:'HYBRID_VALIDATION_REQUIRED'});
+      return {state:'failed',engine,job:saved};
+    }
+    const saved=await journal.outcome(j.id,j.rev,p.id,i,{state:'complete',result:result.value});
+    return {state:'complete',engine,job:saved};
+  }
+  async function consumeLocal(j,p,i,r){
+    if(!same(r,i)||r.contract!==contract||r.model!==model)return persistUnknown(j,p,i);
+    if(r.state==='pending'||r.state==='running')return persistUnknown(j,p,i);
+    if(r.state==='failed'){
+      const saved=await journal.outcome(j.id,j.rev,p.id,i,{state:'failed',code:'LOCAL_INFERENCE_FAILED'});
+      return {state:'failed',engine:'local',job:saved};
+    }
+    const raw=r.receipt;
+    if(r.state!=='complete'||!raw||raw.contract!=='moit-local-document-page-v1'||raw.model!==model||raw.scope!==scope||raw.kind!==kind||raw.job!==i.jobId||raw.page!==i.pageId||raw.sourceSha256!==i.sourceHash||raw.reviewRequired!==true||!Array.isArray(raw.blocks)||!raw.blocks.length)return persistUnknown(j,p,i);
+    return finish(j,p,i,'local',raw);
+  }
+  async function runLocal(j,p){
+    guard();const i=identity(j,p,'LOCAL-'+uuid());
+    j=await journal.beforeDispatch(j.id,j.rev,p.id,i.requestId,'local');p=pageOf(j,p.id);guard();
+    let r;try{r=await local.submit({...i,blob:p.blob});}catch(_){return persistUnknown(j,p,i);}
+    guard();return consumeLocal(j,p,i,r);
+  }
+  // The caller provides the existing workflow prompt/options, never the image.
+  // Reconstruct the request from the verified journal page, and bind the source.
+  async function runGemini(j,p,opt){
+    if(p.blob.size>16*1024*1024||!['image/png','image/jpeg','image/webp'].includes(p.blob.type))throw error('HYBRID_IMAGE_REQUIRED');
+    const template=opt?.payload;
+    if(!template||template.action!=='gemini_vision'||template.ocrDocumentClass!==kind||template.ocrWorkflowVersion!=='v55.2.4'||typeof template.prompt!=='string'||!template.prompt||template.prompt.length>200000||template.ocrBatchContract!==undefined)throw error('HYBRID_PAYLOAD');
+    const bytes=new Uint8Array(await p.blob.arrayBuffer());
+    let binary='';for(let k=0;k<bytes.length;k+=8192)binary+=String.fromCharCode(...bytes.subarray(k,k+8192));
+    const payload={action:'gemini_vision',fastJson:true,prompt:template.prompt,ocrDocumentVersion:'v54.2-p2',ocrWorkflowVersion:'v55.2.4',ocrDocumentClass:kind,ocrPrivacyConfirmed:true,files:[{mimeType:p.blob.type,base64:btoa(binary)}],aiJobId:j.id,aiPageId:p.id};
+    if(kind==='PUBLIC_GAS'){
+      if(template.ocrGasRoute!=='gas-public-v1'||template.ocrPublicSource!==true)throw error('HYBRID_GAS_ROUTE');
+      payload.ocrGasRoute='gas-public-v1';payload.ocrPublicSource=true;
+    }
+    let i=null,r;
+    guard();
+    try{
+      r=await gemini.run(payload,{session:opt.session,scope,current,sameSession:opt.sameSession||current,attest:opt.attest,timeoutMs:opt.timeoutMs,legacy:()=>{throw error('HYBRID_LEGACY_DISABLED');},beforeDispatch:async receipt=>{
+        guard();
+        if(i||receipt.jobId!==j.id||receipt.pageId!==p.id)throw error('HYBRID_DISPATCH_IDENTITY');
+        const next=await journal.beforeDispatch(j.id,j.rev,p.id,receipt.requestId,'gemini');
+        i=identity(j,p,receipt.requestId);j=next;p=pageOf(j,p.id);
+      }});
+    }catch(e){
+      guard();
+      // Only the existing capability gate proves this daily refusal occurred BEFORE dispatch.
+      // An unconfirmed network failure, quota reply after send, or privacy denial never switches engines.
+      if(!i&&e?.code==='QUOTA_DAILY'&&e.preAdmission===true&&e.executionUnknown!==true&&quotaSources.includes(e.quotaSource)&&await localReady(p))return runLocal(j,p);
+      if(!i)throw e;
+      return persistUnknown(j,p,i);
+    }
+    guard();
+    if(!i)throw error('HYBRID_UNBOUND_RESPONSE');
+    if(r?.aiRequestId!==i.requestId||r.aiJobId!==i.jobId||r.aiPageId!==i.pageId||r.status!=='success'||typeof r.text!=='string'||!r.text)return persistUnknown(j,p,i);
+    return finish(j,p,i,'gemini',r);
+  }
+  async function run(jobId,pageId,opt){
+    guard();if(typeof opt?.attest!=='function'||await opt.attest()!==true)throw error('HYBRID_PUBLIC_SOURCE_REQUIRED');guard();const j=await journal.load(jobId),p=pageOf(j,pageId);
+    if(p.state!=='pending')throw error('HYBRID_DISPATCH_BLOCKED');
+    if(await localReady(p))return runLocal(j,p);
+    return runGemini(j,p,opt);
+  }
+  async function recoverLocal(jobId,pageId){
+    guard();const j=await journal.load(jobId),p=pageOf(j,pageId);
+    if(!['running','unknown'].includes(p.state)||p.engine!=='local'||typeof local?.status!=='function')throw error('HYBRID_RECOVERY_BLOCKED');
+    const i=identity(j,p,p.requestId);
+    let r;try{r=await local.status(i);}catch(_){return {state:'unknown',engine:'local',job:j};}
+    guard();return consumeLocal(j,p,i,r);
+  }
+  return Object.freeze({run,recoverLocal});
+}
+
+
+// v56 Paddle document adapter. Untrusted document HTML is parsed in an inert template,
+// never inserted into the application. All mappings use explicit headers, not guesses.
+const PaddleDocument56=(()=>{
+ const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
+ const fail=code=>{throw error(code,'نتيجة PaddleOCR غير قابلة للمطابقة: '+code);};
+ const digit=s=>String(s??'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+ const norm=s=>digit(s).normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+ const txt=(s,max=4000)=>{if(typeof s!=='string'||s.length>max)fail('PADDLE_TEXT_LIMIT');return s.trim();};
+ function number(s,integer=false){
+   let v=digit(s).trim().replace(/[\u200e\u200f]/g,'').replace(/٬/g,',').replace(/٫/g,'.');
+   if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(v))v=v.replace(/,/g,'');
+   if(!(integer?/^\d+$/:/^\d+(?:\.\d{1,2})?$/).test(v))return null;
+   const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER/100&&(!integer||Number.isSafeInteger(n))?n:null;
+ }
+ const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
+ function blocks(raw){
+   const value=raw?.res??raw;
+   const b=Array.isArray(value?.parsing_res_list)?value.parsing_res_list.map((x,i)=>({ordinal:i,label:x?.block_label,content:x?.block_content})):value?.contract==='moit-local-document-page-v1'&&value.model==='PaddleOCR-VL-1.8'?value.blocks:null;
+   if(!Array.isArray(b)||!b.length||b.length>1500)fail('PADDLE_BLOCK_SCHEMA');
+   return b.map((x,i)=>{if(!x||x.ordinal!==i||typeof x.label!=='string'||x.label.length>100||typeof x.content!=='string'||x.content.length>500000)fail('PADDLE_BLOCK_SCHEMA');return {ordinal:i,label:x.label,content:x.content};});
+ }
+ function pages(data,expected){
+   if(!Number.isSafeInteger(expected)||expected<1||expected>30)fail('PADDLE_PAGE_COUNT');
+   let a=Array.isArray(data)?data:Array.isArray(data?.result?.layoutParsingResults)?data.result.layoutParsingResults.map(x=>x?.prunedResult):[data];
+   if(a.length!==expected)fail('PADDLE_PAGE_COUNT');
+   const receipts=a.filter(x=>x?.contract==='moit-local-document-page-v1');
+   if(receipts.length&&(receipts.length!==a.length||!receipts.every((x,i)=>x.page==='page-'+(i+1)&&x.scope===receipts[0].scope&&x.job===receipts[0].job&&x.kind===receipts[0].kind&&/^[a-f0-9]{64}$/.test(x.sourceSha256||''))))fail('PADDLE_RECEIPT_ORDER');
+   const indices=a.map(x=>(x?.res??x)?.page_index);
+   if(indices.some(x=>x!=null)&&!indices.every((x,i)=>x===i))fail('PADDLE_PAGE_ORDER');
+   return a.map((x,i)=>({id:i+1,blocks:blocks(x)}));
+ }
+ const header=(s,map)=>Object.keys(map).find(k=>map[k].includes(norm(s)))||'';
+ const gasHeaders={agent:['اسم المسوق','اسم الوكيل','اسم المعرض','اسم المسوق / الوكيل'],qty:['الكميه','عدد الاسطوانات','كميه الغاز'],loc:['العنوان','الموقع','المربع','المنطقه'],phone:['رقم الجوال','الجوال','الهاتف','رقم الهاتف'],status:['الحاله','حاله الصرف'],notes:['ملاحظات','الملاحظات'],row:['م','مسلسل','الرقم','رقم الصف']};
+ const fxHeaders={currency:['العمله','نوع العمله'],sell:['بيع','سعر البيع'],buy:['شراء','سعر الشراء'],row:['م','مسلسل','الرقم'],notes:['ملاحظات','الملاحظات']};
+ const priceHeaders={name:['الصنف','اسم الصنف','السلعه','اسم السلعه','الماده'],unit:['الوحده','الوزن','الحجم','العبوه'],price:['السعر','سعر البيع','سعر المستهلك','السعر الحالي','الحالي','سعر اليوم'],previous:['السعر السابق','السابق'],category:['القسم','المجموعه'],id:['معرف الصنف','كود الصنف','رمز الصنف'],row:['م','مسلسل','الرقم'],notes:['ملاحظات','الملاحظات']};
+ function table(content){
+   if(typeof document==='undefined'||!document.createElement)fail('PADDLE_DOM_REQUIRED');
+   if(content.length>500000||/<!|<\?|<\s*\/?\s*(?:script|iframe|img|svg|math|object|embed|link|style|form|input|audio|video|base)\b/i.test(content))fail('PADDLE_UNSAFE_TABLE');
+   const t=document.createElement('template');t.innerHTML=content;
+   const allowed=new Set(['TABLE','THEAD','TBODY','TFOOT','TR','TD','TH','BR','P','SPAN','DIV','B','STRONG','EM']);
+   for(const el of t.content.querySelectorAll('*')){
+     if(!allowed.has(el.tagName))fail('PADDLE_UNSAFE_TABLE');
+     for(const a of el.attributes){if(!['colspan','rowspan','dir','align','class','style'].includes(a.name)||/url\s*\(|expression\s*\(|@import/i.test(a.value))fail('PADDLE_UNSAFE_TABLE');}
+   }
+   const tables=t.content.querySelectorAll('table');
+   if(tables.length!==1||tables[0].querySelector('table'))fail('PADDLE_TABLE_SCHEMA');
+   // No free text outside the table (otherwise source data could be silently dropped).
+   const outside=t.content.cloneNode(true);outside.querySelector('table').remove();
+   if(outside.textContent.trim())fail('PADDLE_TABLE_SCHEMA');
+   return [...tables[0].rows].map(r=>{
+     if(!r.cells.length||r.cells.length>30)fail('PADDLE_TABLE_SCHEMA');
+     return [...r.cells].map(c=>({text:txt(c.textContent),span:c.colSpan,rowspan:c.rowSpan}));
+   });
+ }
+ function metadata(texts){
+   const out={directorate:null,visitDate:null,station:null};
+   const set=(k,v)=>{if(out[k]&&out[k]!==v)fail('PADDLE_SCOPE_CONFLICT');out[k]=v;};
+   for(const raw of texts){
+     const s=norm(raw);
+     const d=/مديريه\s*[:：]?\s*\(?\s*(صيره(?:\s*\(كريتر\))?|كريتر|خور مكسر|المعلا|التواهي|الشيخ عثمان|المنصوره|دار سعد|البريقه)/g;
+     for(const m of s.matchAll(d)){const v=/^(?:صيره|كريتر)/.test(m[1])?dirs[0]:dirs.find(x=>norm(x)===m[1]);if(v)set('directorate',v);}
+     // Numeric ISO or explicit day/month/year, never swap an ambiguous date.
+     for(const m of s.matchAll(/(?:^|[^\d])(\d{4})[-/]\s*(\d{1,2})[-/]\s*(\d{1,2})(?!\d)|(?:^|[^\d])(\d{1,2})\s*[/]\s*(\d{1,2})\s*[/]\s*(\d{4})(?!\d)/g)){
+       const [y,mo,da]=m[1]?[m[1],m[2],m[3]]:[m[6],m[5],m[4]];
+       const iso=y+'-'+mo.padStart(2,'0')+'-'+da.padStart(2,'0'),dt=new Date(iso+'T00:00:00Z');
+       if(Number.isFinite(+dt)&&dt.toISOString().slice(0,10)===iso)set('visitDate',iso);else fail('PADDLE_DATE_INVALID');
+     }
+     const st=/(?:محط[ةه]|منش[أا][ةه])\s*[:：]?\s*\(([^()]{1,100})\)/.exec(raw);
+     if(st)set('station',txt(st[1],100));
+     else {const m=/(?:محطة|منشأة)\s*[:：]\s*([^\r\n]{1,100})/.exec(raw);if(m)set('station',txt(m[1],100));}
+   }
+   return out;
+ }
+ function extract(b,map,required){
+   let headers=null,data=[],texts=[],total=null,unmapped=[];
+   for(const block of b){
+     if(block.label!=='table'){if(block.content.trim())texts.push(block.content);continue;}
+     const grid=table(block.content);
+     if(!grid.length||grid.length>520)fail('PADDLE_TABLE_SCHEMA');
+     let cols=null;
+     for(const cells of grid){
+       const vals=cells.map(c=>c.text),keys=vals.map(s=>header(s,map));
+       if(required.every(k=>keys.includes(k))){
+         if(keys.some(k=>!k)||new Set(keys).size!==keys.length||cells.some(c=>c.span!==1||c.rowspan!==1))fail('PADDLE_HEADER_AMBIGUOUS');
+         cols=keys;headers=keys;continue;
+       }
+       if(!cols){
+         if(cells.length===1&&cells[0].rowspan===1){texts.push(vals[0]);continue;}
+         fail('PADDLE_UNMAPPED_TABLE');
+       }
+       if(vals.some(s=>/^(الاجمالي|اجمالي|المجموع|الاجمالي الكلي|المجموع الكلي)$/.test(norm(s)))){
+         if(total!==null)fail('PADDLE_TOTAL_CONFLICT');
+         const candidates=vals.filter(s=>s.trim()&&!/^(الاجمالي|اجمالي|المجموع|الاجمالي الكلي|المجموع الكلي)$/.test(norm(s)));
+         if(candidates.length!==1||(total=number(candidates[0],true))===null)fail('PADDLE_TOTAL_INVALID');
+         continue;
+       }
+       if(total!==null)fail('PADDLE_ROWS_AFTER_TOTAL');
+       if(cells.length!==cols.length||cells.some(c=>c.span!==1||c.rowspan!==1))fail('PADDLE_ROW_SHAPE');
+       if(vals.every(x=>!x.trim()))fail('PADDLE_EMPTY_ROW');
+       data.push(Object.fromEntries(cols.map((k,i)=>[k,vals[i]])));
+     }
+   }
+   if(!headers||!data.length||data.length>500)fail('PADDLE_NO_DATA_TABLE');
+   return {data,texts,total,unmapped};
+ }
+ function gas(b){
+   const x=extract(b,gasHeaders,['agent','qty']),meta=metadata(x.texts);
+   const rows=x.data.map(r=>{
+     const statusText=norm(r.status||r.notes||'');
+     let status=['صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة'].find(s=>norm(s)===statusText)||'غير محدد';
+     if(status==='غير محدد'&&!r.status&&/^تغطيه مربع الوكيل(?:\s|$)/.test(statusText))status='تغطية مربع وكيل';
+     return {agent:txt(r.agent,200)||null,qty:number(r.qty,true),loc:txt(r.loc||'',240),phone:txt(r.phone||'',80),status,notes:txt(r.notes||'',500),row:number(r.row,true)};
+   });
+   return {...meta,noData:false,declaredTotal:x.total,rows};
+ }
+ function prices(b,catalog){
+   if(!Array.isArray(catalog)||!catalog.length)fail('PADDLE_CATALOG_REQUIRED');
+   const priceBlocks=[],fxBlocks=[],other=b.filter(x=>x.label!=='table'),items=[],unmatched=[],fx={},fxSources={};
+   for(const block of b.filter(x=>x.label==='table')){
+     const grid=table(block.content);
+     const isPrice=grid.some(r=>{const h=r.map(c=>header(c.text,priceHeaders));return h.includes('name')&&h.includes('price');});
+     const isFx=grid.some(r=>{const h=r.map(c=>header(c.text,fxHeaders));return h.includes('currency')&&h.includes('sell')&&h.includes('buy');});
+     if(isPrice===isFx)fail('PADDLE_UNMAPPED_TABLE');
+     (isPrice?priceBlocks:fxBlocks).push(block);
+   }
+   if(!priceBlocks.length&&!fxBlocks.length)fail('PADDLE_NO_DATA_TABLE');
+   const x=priceBlocks.length?extract([...other,...priceBlocks],priceHeaders,['name','price']):{data:[],texts:other.map(x=>x.content),total:null};
+   if(x.total!==null)fail('PADDLE_PRICE_TOTAL_UNSUPPORTED');
+   if(fxBlocks.length){
+     const f=extract(fxBlocks,fxHeaders,['currency','sell','buy']);
+     if(f.total!==null)fail('PADDLE_FX_TOTAL_UNSUPPORTED');
+     x.texts.push(...f.texts);
+     const seen=new Set();
+     for(const r of f.data){
+       const v=norm(r.currency),prefix=/^(دولار|الدولار|دولار امريكي|الدولار الامريكي)$/.test(v)?'usd':/^(سعودي|ريال سعودي|الريال السعودي)$/.test(v)?'sar':null;
+       if(!prefix||seen.has(prefix))fail('PADDLE_FX_IDENTITY');
+       seen.add(prefix);
+       for(const [field,key] of [['sell',prefix+'Sell'],['buy',prefix+'Buy']]){
+         const n=number(r[field]);
+         if(n===null||n<=0)fail('PADDLE_FX_UNREADABLE');
+         fx[key]=n;fxSources[key]=[r.currency,field==='sell'?'بيع':'شراء',r[field]].join(' | ');
+       }
+     }
+   }
+   for(const r of x.data){
+     const name=norm(r.name),unit=norm(r.unit||'');
+     let candidates=catalog.filter(c=>norm(c.name)===name&&!!unit&&norm(c.unit||'')===unit&&(!r.category||norm(c.cat||'')===norm(r.category)));
+     if(r.id)candidates=candidates.filter(c=>String(c.id)===r.id);
+     const price=number(r.price);
+     const row={name:txt(r.name,200),unit:txt(r.unit||'',100),price:price>0?price:null,row:number(r.row,true),note:txt(r.notes||'',500)};
+     if(candidates.length!==1){unmatched.push(row);continue;}
+     items.push({...row,sourceText:[r.name,r.unit,r.price].join(' | '),id:String(candidates[0].id),conf:row.price===null?'unclear':'medium',sourceName:row.name,sourceUnit:row.unit,note:row.note||'نتيجة PaddleOCR خارجية؛ طابق السعر مع المصدر'});
+   }
+   return {items,unmatched,metadata:metadata(x.texts),fx,fxSources,sourceTexts:x.texts,reviewRequired:true};
+ }
+
+ // Strict explicit report tables. Never convert unsupported narrative into noData.
+ function report(b,catalog,reportFields){
+   if(!Array.isArray(reportFields)||!reportFields.length)fail('PADDLE_REPORT_FIELDS_REQUIRED');
+   const aliases=new Map(),add=(label,key,kind)=>{const n=norm(label),old=aliases.get(n);if(old===null||old&&old.key!==key)aliases.set(n,null);else aliases.set(n,{key,kind});};
+   for(const f of reportFields)if(f&&typeof f.key==='string'&&typeof f.label==='string'&&['count','fx'].includes(f.kind))add(f.label,f.key,f.kind);
+   for(const [label,key] of [['عدد المنشآت المشمولة بالنزول','firmsCovered'],['عدد المنشآت المخالفة','violatingFirms'],['إجمالي المخالفات','reportedViolations'],['إجمالي الإجراءات','reportedActions'],['عدد الزيارات','visits']])if(reportFields.some(f=>f.key===key))add(label,key,'count');
+   const countHeader={name:['البيان','البند','نوع المخالفه','نوع الاجراء'],value:['العدد','القيمه'],row:['م','مسلسل','الرقم']};
+   const logsHeader={firm:['اسم المنشاه','المنشاه','المنشات'],type:['نوع المخالفه','المخالفه'],proc:['الاجراء','الاجراء المتخذ','رقم المحضر'],status:['الحاله','حاله المتابعه'],row:['م','مسلسل','الرقم']};
+   const seizeHeader={item:['الصنف','اسم الصنف','الماده'],size:['الوحده','الحجم','العبوه','الوزن'],qty:['الكميه','العدد'],action:['الاجراء','نوع الاجراء'],date:['التاريخ','تاريخ الضبط','تاريخ الاتلاف'],firm:['المنشاه','اسم المنشاه'],row:['م','مسلسل','الرقم']};
+   const groups={count:[],logs:[],seizures:[],prices:[]},texts=[],fields=[],logs=[],seizures=[];
+   const matches=(grid,map,keys)=>grid.some(row=>{const h=row.map(c=>header(c.text,map));return keys.every(k=>h.includes(k));});
+   for(const block of b){
+     if(block.label!=='table'){if(block.content.trim())texts.push(block.content);continue;}
+     const grid=table(block.content);
+     const hits=[];
+     if(matches(grid,countHeader,['name','value']))hits.push('count');
+     if(matches(grid,logsHeader,['firm','type','status']))hits.push('logs');
+     if(matches(grid,seizeHeader,['item','qty','action']))hits.push('seizures');
+     if(matches(grid,priceHeaders,['name','price'])||matches(grid,fxHeaders,['currency','sell','buy']))hits.push('prices');
+     if(hits.length!==1)fail('PADDLE_REPORT_UNKNOWN_TABLE');
+     groups[hits[0]].push(block);
+   }
+   const source=r=>Object.values(r).filter(Boolean).join(' | ').slice(0,300);
+   const consume=(key,map,required)=>{
+     if(!groups[key].length)return [];
+     const x=extract(groups[key],map,required);
+     if(x.total!==null)fail('PADDLE_REPORT_UNMAPPED_TOTAL');
+     texts.push(...x.texts);
+     return x.data;
+   };
+   for(const r of consume('count',countHeader,['name','value'])){
+     const f=aliases.get(norm(r.name));if(!f)fail('PADDLE_REPORT_UNKNOWN_FIELD');
+     const v=number(r.value,f.kind==='count');
+     if(v===null||f.kind==='fx'&&v===0)fail('PADDLE_REPORT_UNREADABLE_FIELD');
+     fields.push({key:f.key,value:v,source:source(r)});
+   }
+   for(const r of consume('logs',logsHeader,['firm','type','status'])){
+     const status=['قيد المتابعة','أُنجز','أُحيل للنيابة'].find(x=>norm(x)===norm(r.status));
+     if(r.status&&!status||!r.firm||!r.type)fail('PADDLE_REPORT_LOG_FIELD');
+     logs.push({firm:txt(r.firm,240),type:txt(r.type,240),proc:txt(r.proc||'',240),status:status||'',source:source(r)});
+   }
+   for(const r of consume('seizures',seizeHeader,['item','qty','action'])){
+     const action=['تحريز','إتلاف'].find(x=>norm(x)===norm(r.action));
+     if(!r.item||!action)fail('PADDLE_REPORT_SEIZURE_FIELD');
+     const date=r.date?metadata(['التاريخ '+r.date]).visitDate:null;
+     if(r.date&&!date)fail('PADDLE_REPORT_SEIZURE_DATE');
+     seizures.push({item:txt(r.item,240),size:txt(r.size||'',120),qty:number(r.qty),action,date,firm:txt(r.firm||'',240),source:source(r)});
+   }
+   if(groups.prices.length){
+     const x=prices(groups.prices,catalog);
+     if(x.unmatched.length)fail('PADDLE_REPORT_CATALOG_MISMATCH');
+     texts.push(...x.sourceTexts);
+     for(const it of x.items)fields.push({key:'price:'+it.id,value:it.price,source:it.sourceText.slice(0,300),sourceName:it.sourceName,sourceUnit:it.sourceUnit});
+     for(const [key,value] of Object.entries(x.fx))fields.push({key:'fx:'+key,value,source:x.fxSources[key].slice(0,300)});
+   }
+   // Unknown text can contain a violation/quantity. Do not silently discard it.
+   const knownHead=/^(?:الجمهوريه اليمنيه|وزاره الصناعه والتجاره|مكتب الصناعه والتجاره|التقرير الميداني|التقرير الميداني اليومي|التقرير اليومي|جدول المخالفات|جدول الاجراءات|سجل المخالفات|جدول الضبطيات|جدول اسعار السلع|جدول اسعار الصرف)$/;
+   for(const raw of texts){
+     for(const line of raw.split(/\r?\n/).filter(x=>x.trim())){
+       const n=norm(line);
+       if(knownHead.test(n))continue;
+       const m=metadata([line]);
+       if(!/^(?:المديريه|مديريه|التاريخ|تاريخ التقرير|تاريخ النزول)(?:\s|[:：])/.test(n))fail('PADDLE_REPORT_UNMAPPED_TEXT');
+       if(!m.directorate&&!m.visitDate||m.station)fail('PADDLE_REPORT_METADATA');
+     }
+   }
+   const meta=metadata(texts);
+   if(!fields.length&&!logs.length&&!seizures.length)fail('PADDLE_REPORT_EMPTY');
+   if(fields.length>200||logs.length>100||seizures.length>100)fail('PADDLE_REPORT_LIMIT');
+   return {kind:'data',meta:{directorate:meta.directorate,date:meta.visitDate},fields,logs,seizures};
+ }
+
+ async function verifyImport(data,source,expected,kind,scope){
+   if(!source||typeof source.arrayBuffer!=='function'||!Number.isSafeInteger(expected)||expected<1||expected>30)fail('PADDLE_SOURCE_REQUIRED');
+   if(data?.contract==='moit-local-document-export-v1'){
+     if(!Array.isArray(data.pages)||data.pageCount!==expected||data.pages.length!==expected||data.scope!==scope||data.kind!==kind||typeof data.job!=='string'||!data.pages.every(r=>r?.contract==='moit-local-document-page-v1'&&r.scope===scope&&r.job===data.job&&r.kind===kind&&r.reviewRequired===true)||!(/^[a-f0-9]{64}$/.test(data.originalSha256||'')))fail('PADDLE_MANIFEST_MISMATCH');
+     if(!Number.isSafeInteger(source.size)||source.size<1||source.size>28*1024*1024||!root.crypto?.subtle)fail('PADDLE_SOURCE_HASH_UNAVAILABLE');
+     const bytes=await source.arrayBuffer();
+     const hash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+     if(bytes.byteLength!==source.size||hash!==data.originalSha256)fail('PADDLE_SOURCE_HASH_MISMATCH');
+     pages(data.pages,expected);
+     return data.pages;
+   }
+   const input=Array.isArray(data)?data:[data];
+   if(input.some(x=>x?.contract==='moit-local-document-page-v1'&&x.scope!==scope))fail('PADDLE_RECEIPT_SCOPE');
+   return data; // legacy/site JSON has no cryptographic source evidence; manual comparison only
+ }
+ function parse(data,expected,kind,catalog,reportFields){
+   const input=Array.isArray(data)?data:[data];if(input.some(x=>x?.contract==='moit-local-document-page-v1'&&x.kind!==kind))fail('PADDLE_RECEIPT_KIND');
+   return pages(data,expected).map(p=>({id:p.id,result:kind==='PUBLIC_GAS'?gas(p.blocks):kind==='PUBLIC_PRICES'?prices(p.blocks,catalog):kind==='PUBLIC_REPORT'?report(p.blocks,catalog,reportFields):fail('PADDLE_KIND_NOT_MAPPED')}));
+ }
+ return Object.freeze({pages,gas,prices,report,parse,number,verifyImport});
+})();
+
+root.MoitAi547=Object.freeze({PaddleDocument56,createLocalGateway56,createHybrid56,MoitAdaptiveVisionEngine,MoitDocumentTurboRouter,gasDirectIdentity556,gasPrintedTotals56,gasPrintedTotalsMatch56,gasReviewSnapshot56,startPreparedDocument56,quotaDailyMessage56,create,pages,privateText,prepareGasPdf,mergeGasPages,localGasPage,reviewRequest,downloadReview,gasRects554,gasTemplate554,gasSimpleTemplate555,gasBlankNotes555,gasIdentity554,prepareGasView554});
 })(typeof globalThis!=='undefined'?globalThis:window);

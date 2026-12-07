@@ -1,0 +1,77 @@
+name: v56 local PaddleOCR qualification core
+on:
+  push:
+    branches: [feature/v56-architecture-first-multi-engine-document-intelligence]
+    paths: ['local-ai/**', 'docs/V56_*.cjs', '.github/workflows/v56-local-ai.yml']
+  pull_request:
+    paths: ['local-ai/**', 'docs/V56_*.cjs', '.github/workflows/v56-local-ai.yml']
+permissions:
+  contents: read
+jobs:
+  local-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: local-ai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install PDF rendering fixture dependencies only
+        run: |
+          python -m pip install --only-binary=:all: pypdfium2==5.15.2 Pillow
+      - name: Compile and fixture-only SQLite tests (zero AI calls)
+        run: |
+          python -m py_compile worker.py test_worker.py bridge.py relay.py test_bridge.py relay_http.py test_relay_https.py gateway.py test_gateway.py gateway_http.py test_gateway_http.py test_full_integration.py pilot.py test_pilot.py document.py test_document.py
+          python -m unittest -v test_worker test_bridge test_relay_https test_gateway test_gateway_http test_full_integration test_pilot test_document
+
+  windows-pilot-fixtures:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: local-ai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate PowerShell installer syntax without installing packages
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'Install-LocalAI.ps1'),[ref]$tokens,[ref]$errors) | Out-Null
+          if($errors.Count){$errors | ForEach-Object {Write-Error $_};exit 1}
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'Run-LocalAI.ps1'),[ref]$tokens,[ref]$errors) | Out-Null
+          if($errors.Count){$errors | ForEach-Object {Write-Error $_};exit 1}
+      - name: Install PDF rendering fixture dependencies only
+        run: |
+          python -m pip install --only-binary=:all: pypdfium2==5.15.2 Pillow
+      - name: Windows queue and export fixtures (no model download)
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8='1'
+          python -m py_compile worker.py pilot.py test_pilot.py document.py test_document.py gateway_http.py test_gateway_http.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest -v test_worker test_pilot test_document test_gateway_http
+
+  gold-master-evidence-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify strict field scoring and fail-closed release evidence contract (fixtures only)
+        run: |
+          node docs/V56_PRODUCTION_ACCEPTANCE.cjs --self-test
+          node docs/V56_GOLD_MASTER.cjs --self-test

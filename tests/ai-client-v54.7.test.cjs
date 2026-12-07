@@ -32,6 +32,31 @@ function acceptance(ai){
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:null}]),'GAS_INCOMPLETE'),'partial merge forbidden');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{rows:[]}}]),'GAS_INCOMPLETE'),'empty page requires explicit noData');
  ok(rejects(()=>ai.mergeGasPages([{id:1,result:good},{id:2,result:{station:'العريش',rows:[{agent:'ج',qty:1}]}}]),'GAS_SCOPE_CONFLICT'),'scope conflict forbidden');
+ let starts=0;const button={disabled:false,click(){starts++;}};
+ ok(!ai.startPreparedDocument56(button,()=>false,1)&&starts===0,'stale preparation never starts analysis');
+ ok(!ai.startPreparedDocument56(button,()=>true,0)&&!ai.startPreparedDocument56(null,()=>true,1)&&starts===0,'empty or missing source never starts analysis');
+ button.disabled=true;ok(!ai.startPreparedDocument56(button,()=>true,1)&&starts===0,'busy analysis never duplicates dispatch');button.disabled=false;
+ ok(ai.startPreparedDocument56(button,()=>true,1)&&starts===1,'prepared public document uses existing handler once');
+ const dailySources=['LOCAL_GLOBAL_DAILY','LOCAL_PROJECT_DAILY','HISTORY_HOLD','PROVIDER_OR_LEGACY_GLOBAL_DAILY','PROVIDER_PROJECT_DAILY'];
+ ok(new Set(dailySources.map(ai.quotaDailyMessage56)).size===5&&dailySources.every(s=>ai.quotaDailyMessage56(s).includes('لم تُرسل الصورة')),'each confirmed daily source has a unique actionable message');
+ const partialReview=ai.gasReviewSnapshot56([{id:1,result:good},{id:2,result:null,errorCode:'QUOTA_DAILY'},{id:3,result:null,blocked:true}]);
+ ok(!partialReview.complete&&partialReview.completed===1&&partialReview.total===3&&partialReview.data.rows.length===2,'partial review shows successful rows without approval');
+ ok(partialReview.pending[0].code==='QUOTA_DAILY'&&partialReview.pending[1].unknown===true,'pending reason and unknown state retained');
+ ok(ai.gasReviewSnapshot56([{id:1,result:good},{id:2,result:{rows:[],noData:true}}]).complete,'explicit empty page counts as completed');
+ ok(ai.gasReviewSnapshot56([{id:1,result:null}]).data===null,'no fabricated data on total failure');
+ for(const count of [1,5,10,20,50]){
+   const pages=Array.from({length:count},(_,i)=>({id:i+1,result:i===count-1?null:{rows:[{agent:'وكيل',qty:i}]},errorCode:'QUOTA_DAILY'}));
+   const snapshot=ai.gasReviewSnapshot56(pages);
+   ok(snapshot.total===count&&snapshot.completed===count-1&&!snapshot.complete&&(snapshot.data?.rows.length||0)===count-1&&snapshot.pending.length===1,'coverage '+count+' pages, last failure retained');
+   pages[count-1].result={rows:[{agent:'وكيل',qty:0}]};const done=ai.gasReviewSnapshot56(pages);
+   ok(done.complete&&done.data.rows.length===count&&done.data.rows.every((row,i)=>row.sourcePage===i+1),'resume '+count+' pages in original order');
+ }
+ const partialTotals=ai.mergeGasPages([{id:1,directGas5533:true,result:{declaredTotal:10,rows:[{agent:null,qty:9,phone:'770'}]}},{id:2,directGas5533:true,result:{rows:[{agent:'ب',qty:0}]}}]);
+ ok(partialTotals.rows.length===2&&partialTotals.rows[0].phone==='770'&&partialTotals.declaredTotal===null&&partialTotals.declaredTotals.length===1,'direct partial totals and unreadable names survive');
+ ok(!ai.gasPrintedTotalsMatch56(partialTotals.rows,partialTotals.declaredTotals),'mismatch is a review gate not a dropped page');
+ partialTotals.rows[0].qty=10;ok(ai.gasPrintedTotalsMatch56(partialTotals.rows,partialTotals.declaredTotals),'corrected cell resolves per-page total');
+ ok(!ai.gasPrintedTotalsMatch56([{sourcePage:1,qty:9},{sourcePage:2,qty:11}],[{page:1,value:10},{page:2,value:10}]),'opposite page errors cannot cancel each other');
+ ok(rejects(()=>ai.mergeGasPages([{id:1,result:{declaredTotal:10,rows:[{agent:'ROW-1',qty:9}]}}]),'INVALID_DOCUMENT_SCHEMA'),'legacy redacted mismatch still rejected');
  return (async()=>{
    let t=1796120000000,calls=[],legacy=0,mode='legacy',session='fixture',seq=0,refusal='OCR_PRIVACY_REQUIRED';
    const client=ai.create({clock:()=>t,uuid:()=>('fixture-'+(++seq)),sleep:async n=>{t+=n},post:async d=>{calls.push(d);if(d.action==='ai_capabilities_v547'){if(mode==='legacy')return {status:'error',code:'FORBIDDEN',error:'يتطلب تصريح غرفة العمليات'};return {status:'success',contract:'v54.7',enabled:true};}
@@ -81,6 +106,27 @@ function acceptance(ai){
    }
    let dispatched=0;const direct=ai.create({clock:()=>t,uuid:()=>('fixture-direct'),post:async d=>{if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true,documentContract:'v55.2.4',publicWorkflowPolicy:'DIRECT',publicOcrEnabled:true,gasRedaction:'gas-allowlist-v1'};dispatched++;return {status:'error',code:'OCR_APPROVAL_REQUIRED',error:'unexpected old approval'};}});
    let de;try{await direct.run(newDoc,options)}catch(e){de=e}ok(dispatched===1&&de?.code==='OCR_APPROVAL_REQUIRED'&&!de.reviewRequest,'no routine review handoff on explicit route');
+   {
+   let recoveryCalls=[],rt=1796120000000,phase='lost',originalId='';
+   const rc=ai.create({clock:()=>rt,uuid:()=> 'recover-fixture',sleep:async n=>{rt+=n},post:async d=>{
+     recoveryCalls.push(d);
+     if(d.action==='ai_capabilities_v547')return {status:'success',contract:'v54.7',enabled:true};
+     if(d.action==='gemini_brief'){originalId=d.aiRequestId;throw Error('lost transport');}
+     if(phase==='lost')throw Error('status offline');
+     if(phase==='pending')return {status:'success',aiRequestId:originalId,state:'RUNNING'};
+     return {status:'success',aiRequestId:originalId,state:'COMPLETED',result:{status:'success',aiRequestId:originalId,aiJobId:'job-fixture',aiPageId:phase==='foreign'?'other':'p1',text:'{}'}};
+   }});
+   const ro={session:'fixture',scope:'المعلا',current:()=>true};let lost;
+   try{await rc.run({action:'gemini_brief',aiJobId:'job-fixture',aiPageId:'p1'},{...ro,attest:()=>true,legacy:()=>null})}catch(e){lost=e;}
+   ok(lost?.executionUnknown===true&&lost.recoveryReceipt?.requestId===originalId,'unknown result retains original request handle');
+   phase='pending';let recovered=await rc.recover(lost.recoveryReceipt,ro);ok(recovered.state==='RUNNING'&&!recovered.result,'later status keeps running request pending');
+   for(const opt of [{...ro,session:'other'},{...ro,scope:'ADMIN'},{...ro,current:()=>false}]){
+     const before=recoveryCalls.length;let e;try{await rc.recover(lost.recoveryReceipt,opt)}catch(x){e=x}ok(e?.code==='AUTH_REQUIRED'&&recoveryCalls.length===before,'recovery refuses other session/scope/cancelled context');
+   }
+   phase='foreign';let foreignRecovery;try{await rc.recover(lost.recoveryReceipt,ro)}catch(e){foreignRecovery=e;}ok(foreignRecovery?.code==='AI_RESULT_UNKNOWN','recovery rejects foreign page');
+   phase='done';recovered=await rc.recover(lost.recoveryReceipt,ro);ok(recovered.state==='COMPLETED'&&recovered.result.text==='{}'&&recoveryCalls.filter(d=>d.action==='gemini_brief').length===1,'late receipt recovered without another generation');
+   let forged;try{await rc.recover({...lost.recoveryReceipt},ro)}catch(e){forged=e;}ok(forged?.code==='AUTH_REQUIRED','forged recovery handle refused');
+   }
    let active=0,peak=0,done=[];await ai.pages(Array.from({length:30},(_,i)=>i),async i=>{active++;peak=Math.max(peak,active);await Promise.resolve();done[i]=i;active--},()=>true,()=>3);
    ok(peak===3&&done.length===30&&done.every((x,i)=>x===i),'bounded page dispatch and stable output indexing');
    // Real asynchronous dispatch with deferred completions, not a sequential loop.

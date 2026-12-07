@@ -124,7 +124,8 @@ async function acceptance(html){
  ok(!core.sourceScope(reportText(["المديرية","التاريخ"])).invalid&&!core.sourceScope(reportText(["المديرية","التاريخ"])).meta.directorate,"column headings are not scope values");
  ok(html.includes("districtReportReviewSave=()=>saveReportInternally(false,false)")&&source.includes("districtReportReviewSave()!==true"),"actual scoped save bridge connected");
  // Execute actual OcrP2 batch routing with synthetic document rows and provider.
- const engine=new Function("parseNumStrict","moitUUID","MoitAdaptive55","moitOcrError542",html.slice(a,b)+";return OcrP2")(
+ const ai56box={};new Function("globalThis",fs.readFileSync(path.join(__dirname,"..","ai-client-v54.7.js"),"utf8"))(ai56box);
+ const engine=new Function("MoitAi547","parseNumStrict","moitUUID","MoitAdaptive55","moitOcrError542",html.slice(a,b)+";return OcrP2")(ai56box.MoitAi547,
    v=>({ok:v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v)),value:Number(v)}),()=>"route-test",{plan:()=>null,errorDelay:()=>null},(code,msg)=>Object.assign(Error(msg),{code}));
  const geometry=(...cells)=>cells.map((s,i)=>({s,x:600-i*100}));
  const digital={fromPdf:true,hasRaster:false,rotated:false,textRows:[geometry("اسم الصنف","الوزن","السعر الحالي"),geometry("قمح","50 كجم","37000")],extractedText:"known public table"};
@@ -151,7 +152,7 @@ async function acceptance(html){
  let invalidGasDate=false;try{gasPage({...gasResult,visitDate:"2026-02-30"})}catch(e){invalidGasDate=e.message==="INVALID_GAS_DATE"}ok(invalidGasDate,"invalid gas calendar date rejected");
  ok(html.includes("complete=progress.complete===progress.total&&!parsed.stationConflict&&!parsed.scopeMismatch.length"),"gas source mismatch disables approval");
  for(const station of ["روان","محطة روان","إنماء","الحسوة","محطة جعولة","محطة العريش","محطة بئر أحمد","منشأة البريقة"]){const q=engine.validate({...gasResult,station},"gas",[],false);ok(!!q.station,"station accepted "+station)}
- const r554={...gasResult,station:"روان",declaredTotal:900,rows:[26,27,28,19,29,30,31,32,33,34].map(n=>({agent:"ROW-"+n,row:n,qty:n===28?0:100,status:n===28?"موقف":n===19?"تغطية مربع وكيل":"صرف طبيعي"}))};const v554=engine.validate(r554,"gas",[],false);ok(v554.rows.length===10&&v554.declaredTotal===900&&v554.station==="محطة روان","Rawan 10/900 fixture");let bad554=false;try{engine.validate({...r554,declaredTotal:901},"gas",[],false)}catch(e){bad554=e.message==="INVALID_DOCUMENT_SCHEMA"}ok(bad554,"printed total mismatch blocks review");
+ const r554={...gasResult,station:"روان",declaredTotal:900,rows:[26,27,28,19,29,30,31,32,33,34].map(n=>({agent:"ROW-"+n,row:n,qty:n===28?0:100,status:n===28?"موقف":n===19?"تغطية مربع وكيل":"صرف طبيعي"}))};const v554=engine.validate(r554,"gas",[],false);ok(v554.rows.length===10&&v554.declaredTotal===900&&v554.station==="محطة روان","Rawan 10/900 fixture");const mismatch554=engine.validate({...r554,declaredTotal:901},"gas",[],false);ok(mismatch554.rows.length===10&&mismatch554.declaredTotal===901,"printed total mismatch preserves source for review; approval gate validates separately");
  // Fractional prices must be exact across the document and deterministic price form paths.
  const fractional=engine.validate({items:[{id:"f1",price:18000.25,conf:"high",sourceName:"قمح",sourceUnit:"50 كجم"}],fx:{}},"prices",catalog,true);
  ok(fractional.items[0].price===18000.25,"OCR price fractional parity with Excel");
