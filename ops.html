@@ -1221,6 +1221,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           <span id="tabBadgeArchive" class="bg-slate-200 text-slate-800 text-[11px] px-1.5 py-0.5 rounded-full font-bold">0</span>
         </button>
         <button data-tab="price-register" type="button" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0"><span>📋</span><span>كشف الأسعار الشامل للمديريات</span></button>
+        <button data-tab="admin-sections" type="button" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0">✎ إدارة أسعار وغاز المديريات</button>
         <button data-tab="comparator" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0">
           <span>⚖️</span><span>مقارن السلع المتقدم</span>
         </button>
@@ -2442,28 +2443,11 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
             <button id="closeGasOcrModalBtn" type="button" class="text-white/80 hover:text-white font-black text-lg">✕</button>
           </div>
           <div class="p-4 overflow-y-auto space-y-3.5 text-xs flex-1">
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center bg-indigo-50/60 border border-indigo-200 rounded-xl p-3">
-              <div class="md:col-span-5 space-y-2">
-                <label class="block font-extrabold text-[#102a4e]">1️⃣ اختر صورة كشف الغاز (JPG / PNG) أو ملف PDF:</label>
-                <input id="gasOcrFileInput" type="file" accept="image/*,application/pdf" class="w-full text-xs bg-white border border-slate-300 rounded-xl p-2 font-bold" />
-                <button id="runGasOcrBtn" type="button" class="w-full rounded-xl bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-[#0b1c36] font-black py-2.5 px-4 shadow transition">✨ قراءة وتحليل الصورة عبر Gemini AI</button>
-                <div id="gasOcrStatusText" class="text-[11px] font-bold text-indigo-800">اختر صورة كشف واضحة ثم اضغط «قراءة وتحليل الصورة».</div>
-                <div id="v552GasReviewRequests" class="space-y-1" hidden></div>
-                <label class="flex gap-2 items-center text-[11px] font-bold"><input id="gasPaddleMode56" type="checkbox"> استيراد نتيجة PaddleOCR JSON دون Gemini</label>
-                <div id="gasPaddlePanel56" class="space-y-1" hidden><label for="gasPaddleJson56" class="block text-[11px] font-bold">اختر الأصل أولاً، ثم ملف JSON المطابق من PaddleOCR (المراجعة اليدوية إلزامية).</label><input id="gasPaddleJson56" type="file" accept=".json,application/json" disabled class="w-full text-xs border rounded p-1"></div>
-              </div>
-              <div class="md:col-span-7 flex items-center justify-center bg-white border border-dashed border-slate-300 rounded-xl p-2 min-h-[140px]">
-                <img id="gasOcrPreviewImg" src="" alt="معاينة كشف الغاز" class="hidden max-h-48 object-contain rounded-lg" />
-                <span id="gasOcrPreviewPlaceholder" class="text-slate-400 font-bold">معاينة صورة كشف الغاز ستظهر هنا...</span>
-              </div>
-            </div>
-
-            <!-- Extracted Metadata & Editable Table -->
-            <div id="gasOcrResultWrap" class="hidden space-y-3">
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-amber-50/70 border border-amber-200 rounded-xl p-3">
                 <div>
-                  <label class="block text-[11px] font-extrabold text-slate-700 mb-1">المديرية المستخرجة:</label>
+                  <label class="block text-[11px] font-extrabold text-slate-700 mb-1">المديرية (حدد قبل التحليل):</label>
                   <select id="gasOcrDirSelect" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold">
+                    <option value="">اختر المديرية</option>
                     <option value="صيرة (كريتر)">صيرة (كريتر)</option>
                     <option value="خور مكسر">خور مكسر</option>
                     <option value="المعلا">المعلا</option>
@@ -2484,6 +2468,25 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
                 </div>
               </div>
 
+            <div id="v562GasScopeNote" class="text-xs font-bold text-amber-800" role="status"></div>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center bg-indigo-50/60 border border-indigo-200 rounded-xl p-3">
+              <div class="md:col-span-5 space-y-2">
+                <label class="block font-extrabold text-[#102a4e]">1️⃣ اختر صورة كشف الغاز (JPG / PNG) أو ملف PDF:</label>
+                <input id="gasOcrFileInput" type="file" accept="image/*,application/pdf" class="w-full text-xs bg-white border border-slate-300 rounded-xl p-2 font-bold" />
+                <button id="runGasOcrBtn" type="button" class="w-full rounded-xl bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-[#0b1c36] font-black py-2.5 px-4 shadow transition">✨ قراءة وتحليل الصورة عبر Gemini AI</button>
+                <div id="gasOcrStatusText" class="text-[11px] font-bold text-indigo-800">اختر صورة كشف واضحة ثم اضغط «قراءة وتحليل الصورة».</div>
+                <div id="v552GasReviewRequests" class="space-y-1" hidden></div>
+                <label class="flex gap-2 items-center text-[11px] font-bold"><input id="gasPaddleMode56" type="checkbox"> استيراد نتيجة PaddleOCR JSON دون Gemini</label>
+                <div id="gasPaddlePanel56" class="space-y-1" hidden><label for="gasPaddleJson56" class="block text-[11px] font-bold">اختر الأصل أولاً، ثم ملف JSON المطابق من PaddleOCR (المراجعة اليدوية إلزامية).</label><input id="gasPaddleJson56" type="file" accept=".json,application/json" disabled class="w-full text-xs border rounded p-1"></div>
+              </div>
+              <div class="md:col-span-7 flex items-center justify-center bg-white border border-dashed border-slate-300 rounded-xl p-2 min-h-[140px]">
+                <img id="gasOcrPreviewImg" src="" alt="معاينة كشف الغاز" class="hidden max-h-48 object-contain rounded-lg" />
+                <span id="gasOcrPreviewPlaceholder" class="text-slate-400 font-bold">معاينة صورة كشف الغاز ستظهر هنا...</span>
+              </div>
+            </div>
+
+            <!-- Extracted Metadata & Editable Table -->
+            <div id="gasOcrResultWrap" class="hidden space-y-3">
               <div class="flex items-center justify-between">
                 <span class="font-black text-[#102a4e]">2️⃣ راجع الصفوف المستخرجة (يمكنك التعديل قبل الحفظ):</span>
                 <span id="gasOcrTotalBadge" class="rounded-full bg-amber-100 text-amber-900 px-3 py-0.5 font-black">0 أسطوانة</span>
@@ -2508,8 +2511,8 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           </div>
           <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
-              <input id="gasOcrSyncToSheetChk" type="checkbox" checked class="rounded border-slate-300" />
-              <span>رفع وحفظ الكشف تلقائياً في Google Sheets أيضاً</span>
+              <input id="gasOcrSyncToSheetChk" type="checkbox" checked disabled class="rounded border-slate-300" />
+              <span>حفظ سحابي مباشر — كشف غرفة العمليات هو المعتمد</span>
             </label>
             <div class="flex items-center gap-2">
               <button id="cancelGasOcrBtn" type="button" class="rounded-xl bg-slate-200 hover:bg-slate-300 px-4 py-2 text-xs font-bold text-slate-800">إغلاق</button>
@@ -2877,11 +2880,13 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           <button id="prWord" type="button" class="bg-blue-700 text-white rounded-xl px-4 py-2 text-xs font-black">تصدير Word</button>
           <button id="prPdf" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-black">تصدير PDF</button>
         </div>
-        <p id="prScope" class="text-xs font-bold text-slate-600" role="status" aria-live="polite"></p><div id="prKpis" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center text-xs"></div>
+        <p class="text-xs font-bold text-emerald-700">✎ انقر على أي سعر في أعمدة المديريات لتعديله مباشرة. المؤشرات الإجمالية تحسب تلقائياً.</p><p id="prScope" class="text-xs font-bold text-slate-600" role="status" aria-live="polite"></p><div id="prKpis" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center text-xs"></div>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 min-w-0"><div class="pr-legend mb-3"><span>● أدنى سعر — أخضر</span><span>● أعلى سعر — أحمر</span><span>● متوسط — أزرق</span><span>● تنبيه سعري — كهرماني</span><span>↔ مرّر أفقياً لعرض المؤشرات</span></div><p id="prMethod" class="text-xs mb-3 text-slate-500"></p><div class="pr-scroll" tabindex="0" aria-label="جدول الأسعار الشامل"><table id="prMatrix"></table></div></div>
+      <dialog id="v562CellDialog" class="w-[min(94vw,540px)] rounded-2xl border border-slate-300 shadow-xl p-4" dir="rtl"><div class="flex justify-between items-center mb-3"><h3 class="font-black text-[#102a4e]">تعديل السعر مباشرة</h3><button id="v562CellClose" type="button" class="rounded-lg border px-3 py-1">إغلاق</button></div><div class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562CellDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562CellDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562CellLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button></div><p id="v562CellStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562CellRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562CellSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562CellCount" class="text-xs"></span></div></div></dialog>
       <div id="prDetailsWrap" class="hidden bg-white rounded-2xl border border-slate-200 p-3"><h3 class="font-black text-[#102a4e] mb-2">تفاصيل جميع القراءات المؤهلة خلال الفترة</h3><div id="prDetails" class="overflow-auto max-h-[65vh]" tabindex="0"></div></div>
     </section>
+    <section id="tab-admin-sections" class="tab-panel moit-reveal hidden space-y-4 min-w-0" dir="rtl"><div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4"><div class="pr-hero"><p class="text-xs text-amber-200">غرفة العمليات المركزية | الإدارة المباشرة</p><h2 class="text-xl font-black mt-1">إدارة أسعار وغاز المديريات</h2><p class="text-xs mt-1">حدد المديرية والتاريخ. يحفظ القسم المحدد فقط بصلاحية جلستك الحالية.</p></div><div class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562FullDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562FullDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562FullLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button><button id="v562FullGas" type="button" class="bg-indigo-700 text-white rounded-xl px-4 py-2 text-xs font-bold">📷 إضافة / استبدال كشف الغاز</button><input id="v562FullSearch" type="search" class="rounded-xl border p-2 text-xs" placeholder="بحث عن صنف أو وحدة"></div><p id="v562FullStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562FullRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562FullSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562FullCount" class="text-xs"></span></div></div></div></section>
     <section id="tab-comparator" class="tab-panel moit-reveal hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -6411,6 +6416,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         document.getElementById('prKpis').innerHTML=[['الأصناف',d.rows.length],['المديريات',d.dirs.length],['خانات الرصد',d.total],['مرصود',d.observed],['غير مرصود',d.missing],['أصناف عليها تنبيه',d.alertedRows]].map(([k,v])=>'<div class="pr-kpi"><span>'+k+'</span><strong>'+v+'</strong></div>').join('');
         document.getElementById('prMethod').textContent=PRICE_REGISTER_INSIGHT_METHOD;
         document.getElementById('prMatrix').innerHTML=priceRegisterMatrix(d,true);
+        v562BindPriceCells(d);
         document.getElementById('prDetailsWrap').classList.toggle('hidden',mode!=='all');
         document.getElementById('prDetails').innerHTML=mode==='all'?priceRegisterDetailHtml(d):'';
         buttons.forEach(b=>b.disabled=false);
@@ -6424,6 +6430,90 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         else if(kind==='pdf')openPdfPreview(title,priceRegisterSubtitle(d),priceRegisterDoc(d),filename+'.pdf');
       }catch(e){showToast('تعذر إعداد الكشف: '+e.message,'⚠️');}
     }
+
+    // V562_ADMIN_EDITOR_START
+    function v562PriceValue(value){
+      if(value==null||String(value).trim()==='')return null;
+      const raw=String(value).trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+      if(!/^\d+(\.\d+)?$/.test(raw)||!Number.isFinite(Number(raw))||Number(raw)<=0||Number(raw)>Number.MAX_SAFE_INTEGER)throw Error('أدخل سعراً موجباً أو اتركه فارغاً لغير المرصود');
+      return Number(raw);
+    }
+    function v562Changes(original,values){const out={};for(const [id,value] of Object.entries(values)){const n=v562PriceValue(value),old=Number(original[id])>0?Number(original[id]):null;if(n!==old)out[id]=n;}return out;}
+    function v562ReceiptOK(j,p,h){return !!j&&j.status==='success'&&j.state==='COMMITTED'&&j.operationId===p.operationId&&j.directorate===p.directorate&&j.visitDate===p.visitDate&&typeof j.reportId==='string'&&j.reportId.length>=8&&(!h.reportId||h.reportId===j.reportId)&&j.revision===p.baseRevision+1&&j.section===p.section&&/^[a-f0-9]{64}$/.test(j.payloadHash||'')&&j.auditLogged===true&&j.evidenceFailedCount===0;}
+    async function v562Post(body,token){
+      if(!token||token!==window.__moitOpsToken)throw Object.assign(Error('يلزم تسجيل الدخول إلى غرفة العمليات'),{code:'AUTH_REQUIRED'});
+      const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),45000);
+      try{const res=await fetch(getBakedUrl(),{method:'POST',body:JSON.stringify({...body,sessionToken:token}),signal:ac.signal});const j=await res.json();
+        if(token!==window.__moitOpsToken)throw Object.assign(Error('تغيرت الجلسة'),{code:'AUTH_REQUIRED'});
+        if(!res.ok||j.status!=='success')throw Object.assign(Error(j.code==='UNKNOWN_ACTION'?'يلزم نشر سكربت الإدارة المركزية v56.2 أولاً':j.error||j.code||'تعذر الطلب'),{code:j.code||'HTTP_ERROR'});return j;
+      }finally{clearTimeout(timer);}
+    }
+    async function v562SectionRead(dir,dt,token){
+      if(!ADEN_8_DIRS.includes(dir)||!dt||cleanIsoDate(dt)!==dt||dt>todayIso())throw Error('حدد مديرية وتاريخ رصد صحيحاً');
+      const j=await v562Post({action:'admin_section_read',directorate:dir,visitDate:dt},token);
+      if(j.contract!=='v56.2-admin-sections-v1'||j.directorate!==dir||j.visitDate!==dt||typeof j.found!=='boolean'||!Number.isSafeInteger(j.revision)||j.revision<0||j.found!==(j.revision>0)||j.found&&typeof j.reportId!=='string'||!j.prices||typeof j.prices!=='object'||Array.isArray(j.prices))throw Error('رد التقرير غير مطابق للنطاق');return j;
+    }
+    const v562DefiniteErrors=new Set(['REVISION_CONFLICT','VALIDATION_ERROR','FORBIDDEN','UNKNOWN_ACTION','INVALID_DATE','TOTAL_MISMATCH','OPERATION_CONFLICT','OPERATION_CANCELLED','REVISION_REQUIRED','UNKNOWN_DIRECTORATE','CELL_TOO_LARGE']);
+    async function v562Commit(p,h,token,retry){
+      if(retry){const j=await v562Post({action:'operation_status',operationId:p.operationId},token);
+        if(j.found===true&&j.state==='COMMITTED'){if(!v562ReceiptOK(j.receipt,p,h))throw Error('إيصال الاسترداد غير مطابق');return j.receipt;}
+        if(!(j.found===false&&j.state==='NOT_FOUND')&&!(j.found===true&&j.operationId===p.operationId&&['STAGED','PREPARED','PARTIAL_COMMIT'].includes(j.state)))throw Error('حالة العملية غير مؤكدة؛ لا ترسل عملية جديدة');
+      }
+      const j=await v562Post(p,token);if(!v562ReceiptOK(j,p,h))throw Error('لم يصل إيصال مطابق؛ تحقق من نفس العملية');return j;
+    }
+    const v562Editors=new Map();
+    function v562Editor(prefix,full){
+      if(v562Editors.has(prefix))return v562Editors.get(prefix);
+      const el=k=>document.getElementById(prefix+k),dir=el('Dir'),date=el('Date'),rows=el('Rows'),save=el('Save'),load=el('Load'),status=el('Status'),count=el('Count');
+      dir.innerHTML='<option value="">اختر المديرية</option>'+ADEN_8_DIRS.map(d=>'<option value="'+escHtml(d)+'">'+escHtml(d)+'</option>').join('');date.max=todayIso();date.value=todayIso();
+      let head=null,itemId=null,pending=null,busy=false,token='',gen=0,sourceDate='';
+      const delta=()=>v562Changes(head?.prices||{},Object.fromEntries([...rows.querySelectorAll('input[data-price-id]')].map(i=>[i.dataset.priceId,i.value])));
+      function update(){let n=0,valid=true;try{n=head?Object.keys(delta()).length:0;}catch(_){valid=false;}
+        const current=head&&token===window.__moitOpsToken&&dir.value===head.directorate&&date.value===head.visitDate;
+        save.disabled=busy||!current||!pending&&(!valid||!n);save.textContent=pending?'التحقق من الحفظ / إعادة المحاولة':'حفظ التعديلات';
+        count.textContent=pending?'عملية غير مؤكدة — لا تغيّر المحتوى':valid?n+' تعديل':'قيمة غير صالحة';
+        dir.disabled=date.disabled=load.disabled=busy||!!pending;for(const i of rows.querySelectorAll('input'))i.disabled=busy||!!pending;
+      }
+      function reset(){gen++;head=null;token='';sourceDate='';rows.replaceChildren();status.textContent='حمّل التقرير من المصدر.';update();}
+      async function read(){
+        if(busy||pending)return;const d=dir.value,t=date.value,s=window.__moitOpsToken,g=++gen;head=null;rows.replaceChildren();busy=true;status.textContent='جارٍ جلب البيانات...';update();
+        try{const j=await v562SectionRead(d,t,s);if(g!==gen||s!==window.__moitOpsToken||d!==dir.value||t!==date.value)return;
+          head=j;token=s;sourceDate=!j.found&&j.previous?.visitDate||'';const initial=j.found?j.prices:sourceDate?j.previous.prices:{};
+          for(const item of full?ALL_ITEMS:ALL_ITEMS.filter(i=>i.id===itemId)){
+            const tr=document.createElement('tr');tr.className='border-b odd:bg-white even:bg-slate-50';tr.dataset.search=item.name+' '+item.unit+' '+item.groupLabel;
+            const td=document.createElement('td');td.className='p-2 font-bold';td.textContent=item.name+' / '+item.unit;
+            const cell=document.createElement('td'),input=document.createElement('input');cell.className='p-2';input.type='text';input.inputMode='decimal';input.dataset.priceId=item.id;input.className='w-full border rounded-lg p-2 text-center font-bold';input.setAttribute('aria-label','سعر '+item.name+' '+item.unit);input.placeholder='غير مرصود';input.value=Number(initial[item.id])>0?String(initial[item.id]):'';input.addEventListener('input',update);cell.append(input);tr.append(td,cell);rows.append(tr);
+          }
+          status.textContent=j.found?'تم تحميل تقرير '+t+' — عدّل الأسعار المطلوبة فقط.':sourceDate?'يوم جديد — أسعار '+sourceDate+' معبأة للمراجعة، ولا تحفظ إلا بعد اعتمادك.':'يوم جديد — أدخل الأسعار المرصودة.';
+          if(!full)rows.querySelector('input')?.focus();
+        }catch(e){if(g===gen)status.textContent=e.message||'تعذر التحميل';}finally{if(g===gen){busy=false;update();}}
+      }
+      async function write(){
+        if(busy||!head||token!==window.__moitOpsToken)return;const s=token,retry=!!pending;
+        try{if(!pending){const changes=delta();if(!Object.keys(changes).length)return;if(!head.found&&sourceDate&&!confirm('سيحفظ رصد جديد بتاريخ '+head.visitDate+' بالقيم المعروضة. تأكد أنها أسعار هذا اليوم.'))return;
+          pending={action:'admin_section_patch',section:'prices',directorate:head.directorate,visitDate:head.visitDate,baseRevision:head.revision,operationId:'OP-'+moitUUID(),changes};}
+          busy=true;status.textContent='جارٍ التحقق والحفظ...';update();const j=await v562Commit(pending,head,s,retry);if(s!==window.__moitOpsToken)return;
+          pending=null;showToast('تم حفظ أسعار المديرية — إصدار '+j.revision,'✅');busy=false;await read();await syncFromCloud();if(!full&&s===window.__moitOpsToken)document.getElementById('v562CellDialog').close();
+        }catch(e){if(v562DefiniteErrors.has(e.code)){pending=null;if(e.code==='REVISION_CONFLICT'){head=null;rows.replaceChildren();}}status.textContent=(e.message||'تعذر تأكيد الحفظ')+(pending?' — أعد التحقق من نفس العملية.':'');}finally{busy=false;update();}
+      }
+      dir.addEventListener('change',reset);date.addEventListener('change',reset);load.addEventListener('click',read);save.addEventListener('click',write);
+      el('Search')?.addEventListener('input',e=>{for(const tr of rows.children)tr.hidden=!tr.dataset.search.includes(e.target.value.trim());});
+      const api={open(d,t,id){if(busy||pending)return false;itemId=id||null;dir.value=d||'';date.value=t||'';reset();if(d&&t)read();return true;},locked:()=>busy||!!pending};v562Editors.set(prefix,api);update();return api;
+    }
+    function v562BindPriceCells(d){
+      const trs=document.querySelectorAll('#prMatrix tbody tr');d.rows.forEach((r,i)=>r.cells.forEach((c,k)=>{
+        const td=trs[i]?.cells[k+2];if(!td)return;td.tabIndex=0;td.setAttribute('role','button');td.title='تعديل '+r.item.name+' — '+c.dir;td.style.cursor='pointer';
+        const edit=()=>{if(!window.__moitOpsToken){showToast('سجّل الدخول إلى غرفة العمليات','⚠️');return;}const dlg=document.getElementById('v562CellDialog');if(v562Editor('v562Cell',false).open(c.dir,c.latest?.date||(d.mode==='day'?d.from:''),r.item.id)&&!dlg.open)dlg.showModal();};
+        td.addEventListener('click',edit);td.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();edit();}});
+      }));
+    }
+    window.addEventListener('DOMContentLoaded',()=>{
+      v562Editor('v562Full',true);const cell=v562Editor('v562Cell',false),dlg=document.getElementById('v562CellDialog');
+      document.getElementById('v562CellClose').addEventListener('click',()=>{if(!cell.locked())dlg.close();});dlg.addEventListener('cancel',e=>{if(cell.locked())e.preventDefault();});
+      document.getElementById('v562FullGas').addEventListener('click',()=>{if(!window.__moitOpsToken){showToast('سجّل الدخول إلى غرفة العمليات','⚠️');return;}const d=document.getElementById('v562FullDir').value,t=document.getElementById('v562FullDate').value;switchTab('reports');switchSubReport('gas_analytics');document.getElementById('opsOpenGasOcrBtn')?.click();document.getElementById('gasOcrDirSelect').value=d;document.getElementById('gasOcrDateInput').value=t;});
+    });
+    // V562_ADMIN_EDITOR_END
+
     function switchTab(tabId) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById('tab-' + tabId)?.classList.remove('hidden');
@@ -7957,9 +8047,10 @@ ${txt}`;
         if(commit)commit.disabled=true;
         if(run){run.disabled=true;run.textContent='✨ قراءة وتحليل الكشف';}
       };
-      const closeOcr = () => { resetGasOcrSource(); const input=document.getElementById('gasOcrFileInput');if(input)input.value='';ocrModal?.classList.add('hidden'); ocrModal?.classList.remove('flex'); };
+      const closeOcr = () => { if(window.__gasPatchOp?.payload){showToast('تحقق من حفظ الغاز قبل الإغلاق','⚠️');return;} resetGasOcrSource(); const input=document.getElementById('gasOcrFileInput');if(input)input.value='';ocrModal?.classList.add('hidden'); ocrModal?.classList.remove('flex'); };
       document.getElementById('opsOpenGasOcrBtn')?.addEventListener('click', () => {
         resetGasOcrSource(); const input=document.getElementById('gasOcrFileInput');if(input)input.value='';
+        document.getElementById('gasOcrDirSelect').value='';document.getElementById('gasOcrDateInput').value='';document.getElementById('gasOcrStationInput').value='';document.getElementById('v562GasScopeNote').textContent='';
         document.getElementById('gasOcrStatusText').textContent = 'اختر كشف الغاز لبدء التحليل.';
         ocrModal?.classList.remove('hidden'); ocrModal?.classList.add('flex');
       });
@@ -8104,9 +8195,10 @@ ${txt}`;
           if(!current())return;
           const dir = cleanDirName(parsed.directorate||'');
           const dirSel = document.getElementById('gasOcrDirSelect');
-          if(dirSel)dirSel.value=ADEN_8_DIRS.includes(dir)?dir:'';
-          const dtInp = document.getElementById('gasOcrDateInput');
-          if (dtInp) dtInp.value = cleanIsoDate(parsed.visitDate)||'';
+          const dtInp=document.getElementById('gasOcrDateInput'),detectedDate=cleanIsoDate(parsed.visitDate)||'';
+          if(dirSel&&!dirSel.value)dirSel.value=ADEN_8_DIRS.includes(dir)?dir:'';
+          if(dtInp&&!dtInp.value)dtInp.value=detectedDate;
+          document.getElementById('v562GasScopeNote').textContent=(dir&&dirSel?.value!==dir||detectedDate&&dtInp?.value!==detectedDate)?'تنبيه: نطاق الكشف المستخرج ('+dir+' / '+detectedDate+') يختلف عن الاختيار. راجع قبل الحفظ.':'';
           const stInp = document.getElementById('gasOcrStationInput');
           if (stInp) stInp.value = parsed.station || '';
 
@@ -8163,22 +8255,21 @@ ${txt}`;
         });
         const duplicateAgents=new Set(),seenAgents=new Set();for(const r of _gasOcrExtractedRows){const k=normalizeFirmKey(r.agent);if(seenAgents.has(k))duplicateAgents.add(k);seenAgents.add(k);}
         if(duplicateAgents.size&&!confirm('توجد '+duplicateAgents.size+' أسماء جهات مكررة. تأكد من المصدر أن هذه مخصصات مستقلة وليست صفوفًا مكررة. إلغاء للمراجعة.'))return;
-        if (!confirm('هل طابقت جميع الصفوف والكميات والصفحات مع الكشف الأصلي؟ سيُستبدل قسم الغاز فقط في التقرير المحدد.'))return;
-        if (!document.getElementById('gasOcrSyncToSheetChk')?.checked || !navigator.onLine || !window.__moitOpsToken) {
-          showToast('الكشف غير معتمد — يلزم الاتصال وتقرير يومي موجود للحفظ الآمن','⚠️'); return;
-        }
-        const current=allReports.find(r=>r.directorate===dir&&r.visitDate===dt&&r._source==='cloud');
-        if(!current){showToast('لا يوجد تقرير يومي معتمد لهذا التاريخ؛ ارفع التقرير أولاً','⚠️');return;}
+        if(!navigator.onLine||!window.__moitOpsToken){showToast('يلزم اتصال وجلسة غرفة العمليات','⚠️');return;}
         const btn=document.getElementById('commitGasOcrBtn');btn.disabled=true;
         try{
-          const reviewedRows=_gasOcrExtractedRows.map(({reviewKey,...row})=>row);
-          const key=JSON.stringify([dir,dt,current.revision,station,reviewedRows]);
-          if(!window.__gasPatchOp||window.__gasPatchOp.key!==key)window.__gasPatchOp={key,id:'OP-'+moitUUID()};
-          const id=window.__gasPatchOp.id,token=window.__moitOpsToken;
-          const res=await fetch(getBakedUrl(),{method:'POST',body:JSON.stringify({action:'gas_patch',sessionToken:token,operationId:id,baseRevision:current.revision,directorate:dir,visitDate:dt,gasStation:station,gasRows:reviewedRows,gasTotal,gasObservationState:gasTotal===0?'observedZero':'observed'})});
-          const j=await res.json();if(token!==window.__moitOpsToken)return;if(!res.ok||j.status!=='success'||j.state!=='COMMITTED'||j.operationId!==id||j.directorate!==dir||j.visitDate!==dt||j.reportId!==current.reportId||j.revision!==current.revision+1||!(/^[a-f0-9]{64}$/.test(j.payloadHash||''))||j.auditLogged!==true||j.evidenceFailedCount!==0)throw new Error('لم يصل إيصال معتمد مطابق');
-          window.__gasPatchOp=null;await syncFromCloud();if(token!==window.__moitOpsToken)return;closeOcr();showToast('تم تحديث قسم الغاز دون المساس بباقي التقرير','✅');
-        }catch(e){showToast('لم يعتمد كشف الغاز: '+e.message,'⚠️');}finally{btn.disabled=false;}
+          const reviewedRows=_gasOcrExtractedRows.map(({reviewKey,...row})=>row),key=JSON.stringify([dir,dt,station,reviewedRows,gasTotal]),token=window.__moitOpsToken;
+          const retry=!!window.__gasPatchOp?.payload;
+          if(retry&&window.__gasPatchOp.key!==key)throw Error('توجد عملية سابقة غير مؤكدة؛ أعد نفس القيم للتحقق من الحفظ.');
+          if(!retry){
+            const head=await v562SectionRead(dir,dt,token);
+            const action=head.found&&head.gasRows?.length?'سيحل الكشف الجديد محل الكشف الحالي ('+head.gasRows.length+' وكيل)':'سيتم إضافة كشف الغاز دون تغيير بقية الأقسام';
+            if(!confirm('تأكيد المديرية: '+dir+' | التاريخ: '+dt+' | '+action+'، ويكون كشف غرفة العمليات هو المعتمد. هل راجعت الأصل؟'))return;
+            window.__gasPatchOp={key,head,payload:{action:'admin_section_patch',section:'gas',operationId:'OP-'+moitUUID(),baseRevision:head.revision,directorate:dir,visitDate:dt,gasStation:station,gasRows:reviewedRows,gasTotal}};
+          }
+          const pending=window.__gasPatchOp;await v562Commit(pending.payload,pending.head,token,retry);
+          if(token!==window.__moitOpsToken)return;window.__gasPatchOp=null;closeOcr();await syncFromCloud();showToast('تم اعتماد كشف غرفة العمليات دون المساس بباقي التقرير','✅');
+        }catch(e){if(v562DefiniteErrors.has(e.code))window.__gasPatchOp=null;showToast('لم يتأكد حفظ الكشف: '+e.message,'⚠️');}finally{btn.disabled=false;}
       });
     });
 
