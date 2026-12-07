@@ -22,7 +22,7 @@ async function main(){
  for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
   const browser=await engine.launch({headless:true});
   try{
-  for(const [width,height] of (sectionOnly?[[360,800],[1440,900]]:process.env.MOIT_PADDLE_ONLY==='1'?[[390,844]]:[[360,800],[390,844],[768,1024],[1440,900]])){
+  for(const [width,height] of (sectionOnly?[[360,800],[390,844],[768,1024],[1440,900]]:process.env.MOIT_PADDLE_ONLY==='1'?[[390,844]]:[[360,800],[390,844],[768,1024],[1440,900]])){
    const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
    let dirs=[],mode='legacy',keys=[{idx:0,masked:'••••ABCD'}],hold=null,pinSaved=false,added=false,removed=false,toggled=false,unsupported=false;
    const actions=[],errors=[];let sectionRows=new Map(),sectionReceipts=new Map(),sectionWrites=0,loseAck=false,conflict=false,badReceipt=false,lastPatch=null;
@@ -93,7 +93,11 @@ async function main(){
       const district=dirs[0],date='2026-12-02',key=district+'|'+date,fixture={directorate:district,visitDate:date,reportId:'REP-FIXTURE-OLD',revision:1,prices:{f1:37000,f2:40000},gasTotal:123,gasRows:[{agent:'existing',qty:123,status:'صرف طبيعي'}],gasStation:'روان',notes:'preserve me',extraDataJson:'{"priceCatalogRevision":"v54.9"}'};
       sectionRows.set(key,fixture);
       await page.evaluate(async()=>{await syncFromCloud();document.getElementById('prMode').value='day';document.getElementById('prFrom').value='2026-12-02';switchTab('price-register');});
-      await page.locator('#prMatrix tbody tr').first().locator('td.pr-district').first().click();
+      // Real pointer interaction: no forced click and no DOM click fallback.
+      const firstCell=page.locator('#prMatrix tbody tr').first().locator('td.pr-district').first();
+      await firstCell.click();
+      check(await page.locator('#v562CellDialog').isVisible(),'pointer opened exact cell');
+      check(await page.locator('#v562CellDir').inputValue()===district&&await page.locator('#v562CellDate').inputValue()===date,'first cell scope');
       await page.locator('#v562CellRows input').waitFor();
       check(await page.locator('#v562CellRows input').inputValue()==='37000','exact cell price '+name);
       check(await page.locator('#v562CellDir').isDisabled()&&await page.locator('#v562CellDate').isDisabled(),'scope immutable');
@@ -104,6 +108,18 @@ async function main(){
       await page.waitForFunction(()=>!document.getElementById('v562CellDialog').open);
       check(sectionRows.get(key).prices.f1===38000&&sectionRows.get(key).prices.f2===40000&&sectionRows.get(key).gasTotal===123,'exact price patch preserves gas');
       check(!lastPatch.pin&&!lastPatch.adminPin&&lastPatch.sessionToken===token,'admin session without district PIN');
+      // Every directorate column must be reachable with normal pointer clicks, including missing readings.
+      for(let k=1;k<dirs.length;k++){
+        const cell=page.locator('#prMatrix tbody tr').first().locator('td.pr-district').nth(k);
+        await cell.click();await page.locator('#v562CellRows input').waitFor();
+        check(await page.locator('#v562CellDir').inputValue()===dirs[k]&&await page.locator('#v562CellDate').inputValue()===date,'pointer scope column '+k);
+        check(await page.locator('#v562CellRows input').inputValue()==='','missing is not zero');
+        await page.locator('#v562CellClose').click();await page.waitForFunction(()=>!document.getElementById('v562CellDialog').open);
+      }
+      // A far row remains reachable after horizontal and vertical scrolling.
+      await page.locator('#prMatrix tbody tr').last().locator('td.pr-district').last().click();
+      await page.locator('#v562CellRows input').waitFor();check(await page.locator('#v562CellRows input').getAttribute('data-price-id')==='pf1','last row exact item');
+      await page.locator('#v562CellClose').click();await page.waitForFunction(()=>!document.getElementById('v562CellDialog').open);
       await page.locator('[data-tab="admin-sections"]').click();await page.locator('#v562FullDir').selectOption(district);await page.locator('#v562FullDate').fill('2026-12-03');await page.locator('#v562FullLoad').click();
       await page.waitForFunction(()=>document.querySelectorAll('#v562FullRows input').length===89);
       check(await page.locator('#v562FullRows [data-price-id="f1"]').inputValue()==='38000','new day previous price');
@@ -204,7 +220,7 @@ async function main(){
     }else await click('opsPinsCloseBtn');
     check(errors.length===0,'no uncaught page errors '+name+' '+width+'x'+height+': '+errors.join('; '));
     console.log('Admin browser PASS',name,width,height);
-   }finally{if(hold)hold.release();await context.close();}
+   }catch(e){if(sectionOnly){fs.mkdirSync('price-register-acceptance',{recursive:true});await page.screenshot({path:'price-register-acceptance/admin-failure-'+name+'-'+width+'.png',fullPage:true}).catch(()=>{});console.error('Admin browser failing viewport',name,width,height,await page.evaluate(()=>({header:document.querySelector('body>header')?.getBoundingClientRect().toJSON(),matrix:document.getElementById('prMatrix')?.getBoundingClientRect().toJSON(),scroll:document.querySelector('.pr-scroll')?.getBoundingClientRect().toJSON(),pageErrors:[]})).catch(()=>null));}throw e;}finally{if(hold)hold.release();await context.close();}
   }
   }finally{await browser.close();}
  }

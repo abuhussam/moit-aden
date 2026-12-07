@@ -1023,7 +1023,7 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
 #tab-price-register .pr-kpi{background:var(--pr-paper);color:var(--pr-ink);border:1px solid var(--pr-line);border-radius:13px;padding:10px;box-shadow:0 3px 12px #102a4e0b;transition:transform .18s,box-shadow .18s}
 #tab-price-register .pr-kpi:hover{transform:translateY(-2px);box-shadow:0 6px 16px #102a4e22}
 #tab-price-register .pr-kpi strong{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums}
-#tab-price-register .pr-scroll{max-width:100%;max-height:72vh;overflow:auto;isolation:isolate;border:1px solid var(--pr-line);border-radius:14px;overscroll-behavior:contain;scrollbar-color:#a6b7cc var(--pr-soft)}
+#tab-price-register .pr-scroll{max-width:100%;max-height:72vh;overflow:auto;isolation:isolate;border:1px solid var(--pr-line);border-radius:14px;overscroll-behavior:contain;scrollbar-color:#a6b7cc var(--pr-soft);scroll-padding-block-start:52px;scroll-padding-inline-start:158px;scroll-padding-inline-end:8px}
 #prMatrix{width:100%;min-width:1580px;border-collapse:separate;border-spacing:0;font-size:12px;color:var(--pr-ink);background:var(--pr-paper)}
 #prMatrix th{position:sticky;top:0;z-index:3;background:#102a4e;color:#fff;padding:12px 9px;border-bottom:2px solid #c89d3c;border-inline-end:1px solid #ffffff20;font-weight:800}
 #prMatrix th.pr-summary{background:#18405e}
@@ -1033,6 +1033,11 @@ function moitUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6
 #prMatrix td.pr-item,#prMatrix th.pr-item{position:sticky;right:0;z-index:2;min-width:158px;text-align:right;box-shadow:-4px 0 9px #102a4e12}
 #prMatrix th.pr-item{z-index:4}
 #prMatrix .pr-value{font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
+#prMatrix td.pr-district[role="button"]{cursor:pointer;touch-action:manipulation;outline-offset:-3px;min-width:88px}
+#prMatrix td.pr-district[role="button"]:focus-visible{outline:2px solid #c89d3c}
+@media(hover:hover){#prMatrix td.pr-district[role="button"]:hover{box-shadow:inset 0 0 0 2px #c89d3c}}
+#prMatrix td.pr-district[role="button"]:active{box-shadow:inset 0 0 0 2px #17633b}
+#tab-price-register .v562-mobile-hint{display:none}
 #prMatrix small{display:block;font-size:10px;line-height:1.5;color:var(--pr-muted)}
 #prMatrix .pr-missing{color:var(--pr-muted);font-size:10px}
 #prMatrix td.pr-low{background:#e6f5ec;color:#17633b}
@@ -1049,7 +1054,21 @@ body.dark-mode #prMatrix td.pr-low{background:#164337;color:#b0f2cc}
 body.dark-mode #prMatrix td.pr-high{background:#4b2938;color:#ffc1c8}
 body.dark-mode #prMatrix td.pr-avg{background:#223d62;color:#c5ddff}
 body.dark-mode #prMatrix td.pr-alert{background:#543a23;color:#ffda9e}
-@media(max-width:640px){#tab-price-register .pr-hero{padding:16px 12px}#tab-price-register .pr-scroll{max-height:65vh}#prMatrix td.pr-item,#prMatrix th.pr-item{min-width:124px;max-width:135px}}
+/* Narrow screens: a frozen horizontal column can mask the only visible price cell.
+   Keep the vertical table headings, but let the commodity column travel with the
+   table. Scope the non-sticky page header to the two editing panels on phones. */
+@media(max-width:640px){
+ #tab-price-register .pr-hero{padding:16px 12px}
+ #tab-price-register .pr-scroll{max-height:65vh;scroll-padding-inline-start:8px}
+ #prMatrix td.pr-item,#prMatrix th.pr-item{min-width:124px;max-width:135px;right:auto;inset-inline-start:auto;box-shadow:none}
+ #prMatrix td.pr-item{position:relative;z-index:auto}
+ #prMatrix th.pr-item{z-index:3}
+ body:has(#tab-price-register:not(.hidden))>header,body:has(#tab-admin-sections:not(.hidden))>header{position:relative;top:auto}
+ #tab-price-register .v562-mobile-hint{display:block}
+}
+@media(max-height:480px){
+ body:has(#tab-price-register:not(.hidden))>header,body:has(#tab-admin-sections:not(.hidden))>header{position:relative;top:auto}
+}
 @media(prefers-reduced-motion:reduce){#tab-price-register *{transition:none!important;animation:none!important}}
 #pdfPreviewModal.pr-wide-preview>div{max-width:1220px}
 #pdfPreviewModal.pr-wide-preview #pdfPreviewPaper{max-width:1122px;width:1122px;min-width:1122px;flex-shrink:0}
@@ -2880,7 +2899,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           <button id="prWord" type="button" class="bg-blue-700 text-white rounded-xl px-4 py-2 text-xs font-black">تصدير Word</button>
           <button id="prPdf" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-black">تصدير PDF</button>
         </div>
-        <p class="text-xs font-bold text-emerald-700">✎ انقر على أي سعر في أعمدة المديريات لتعديله مباشرة. المؤشرات الإجمالية تحسب تلقائياً.</p><p id="prScope" class="text-xs font-bold text-slate-600" role="status" aria-live="polite"></p><div id="prKpis" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center text-xs"></div>
+        <p class="text-xs font-bold text-emerald-700">✎ انقر على أي سعر في أعمدة المديريات لتعديله مباشرة. المؤشرات الإجمالية تحسب تلقائياً.</p><p class="v562-mobile-hint text-xs text-slate-600">على الهاتف: مرّر الجدول أفقياً لعرض المديريات. يظهر اسم الصنف والمديرية والتاريخ في نافذة التعديل قبل الحفظ.</p><p id="prScope" class="text-xs font-bold text-slate-600" role="status" aria-live="polite"></p><div id="prKpis" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center text-xs"></div>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 min-w-0"><div class="pr-legend mb-3"><span>● أدنى سعر — أخضر</span><span>● أعلى سعر — أحمر</span><span>● متوسط — أزرق</span><span>● تنبيه سعري — كهرماني</span><span>↔ مرّر أفقياً لعرض المؤشرات</span></div><p id="prMethod" class="text-xs mb-3 text-slate-500"></p><div class="pr-scroll" tabindex="0" aria-label="جدول الأسعار الشامل"><table id="prMatrix"></table></div></div>
       <dialog id="v562CellDialog" aria-labelledby="v562CellTitle" class="w-[min(94vw,540px)] rounded-2xl border border-slate-300 shadow-xl p-4 max-h-[90vh] overflow-y-auto" dir="rtl"><div class="flex justify-between items-center mb-3"><h3 id="v562CellTitle" class="font-black text-[#102a4e]">تعديل السعر مباشرة</h3><button id="v562CellClose" type="button" class="rounded-lg border px-3 py-1">إغلاق</button></div><div class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562CellDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562CellDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562CellLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button></div><p id="v562CellStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562CellRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562CellSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562CellCount" class="text-xs"></span></div></div></dialog>
@@ -6453,7 +6472,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const j=await v562Post({action:'admin_section_read',directorate:dir,visitDate:dt},token);
       if(j.contract!=='v56.2-admin-sections-v1'||j.directorate!==dir||j.visitDate!==dt||typeof j.found!=='boolean'||!Number.isSafeInteger(j.revision)||j.revision<0||j.found!==(j.revision>0)||j.found&&typeof j.reportId!=='string'||!j.prices||typeof j.prices!=='object'||Array.isArray(j.prices))throw Error('رد التقرير غير مطابق للنطاق');return j;
     }
-    const v562DefiniteErrors=new Set(['REVISION_CONFLICT','VALIDATION_ERROR','FORBIDDEN','UNKNOWN_ACTION','INVALID_DATE','TOTAL_MISMATCH','OPERATION_CONFLICT','OPERATION_CANCELLED','REVISION_REQUIRED','UNKNOWN_DIRECTORATE','CELL_TOO_LARGE']);
+    const v562DefiniteErrors=new Set(['REVISION_CONFLICT','VALIDATION_ERROR','FORBIDDEN','UNKNOWN_ACTION','INVALID_DATE','TOTAL_MISMATCH','OPERATION_CONFLICT','OPERATION_CANCELLED','REVISION_REQUIRED','UNKNOWN_DIRECTORATE','CELL_TOO_LARGE','LIMIT','PENDING_OPERATION','REPORT_REQUIRED']);
     const V562_PENDING_KEY='MOIT_V562_ADMIN_PENDING_V1';
     let v562CommitBusy=false,v562PendingMemory=null;
     function v562Pending(){
@@ -6538,12 +6557,12 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       }
       const scopeChange=()=>{if(dirty()&&!confirm('توجد تعديلات غير محفوظة. هل تريد تغيير النطاق؟')){dir.value=head.directorate;date.value=head.visitDate;return;}reset();};dir.addEventListener('change',scopeChange);date.addEventListener('change',scopeChange);load.addEventListener('click',()=>{if(!dirty()||confirm('إعادة التحميل ستلغي التعديلات غير المحفوظة. متابعة؟'))read();});save.addEventListener('click',write);
       el('Search')?.addEventListener('input',e=>{for(const tr of rows.children)tr.hidden=!tr.dataset.search.includes(e.target.value.trim());});
-      const api={open(d,t,id){if(busy||pending)return false;itemId=id||null;dir.value=d||'';date.value=t||'';reset();if(d&&t)read();return true;},locked:()=>busy||!!pending,canClose:()=>!busy&&(!dirty()||confirm('إغلاق دون حفظ التعديلات؟')),clear(){busy=false;pending=null;reset();},update};v562Editors.set(prefix,api);update();return api;
+      const api={open(d,t,id){if(busy||pending)return false;itemId=id||null;dir.value=d||'';date.value=t||'';reset();if(d&&t)read();else status.textContent='حدد تاريخ الرصد المطلوب ثم اضغط تحميل البيانات.';return true;},locked:()=>busy||!!pending,canClose:()=>!busy&&(!dirty()||confirm('إغلاق دون حفظ التعديلات؟')),clear(){busy=false;pending=null;reset();},update};v562Editors.set(prefix,api);update();return api;
     }
     function v562BindPriceCells(d){
       const trs=document.querySelectorAll('#prMatrix tbody tr');d.rows.forEach((r,i)=>r.cells.forEach((c,k)=>{
-        const td=trs[i]?.cells[k+2];if(!td)return;td.tabIndex=0;td.setAttribute('role','button');td.title='تعديل '+r.item.name+' — '+c.dir;td.style.cursor='pointer';
-        const edit=()=>{if(!window.__moitOpsToken){showToast('سجّل الدخول إلى غرفة العمليات','⚠️');return;}const dlg=document.getElementById('v562CellDialog');if(v562Editor('v562Cell',false).open(c.dir,c.latest?.date||(d.mode==='day'?d.from:''),r.item.id)&&!dlg.open)dlg.showModal();};
+        const td=trs[i]?.cells[k+2];if(!td)return;td.tabIndex=0;td.setAttribute('role','button');const date=c.latest?.date||(d.mode==='day'?d.from:'');td.title='تعديل '+r.item.name+' / '+r.item.unit+' — '+c.dir+(date?' — '+date:' — اختر التاريخ');td.setAttribute('aria-label',td.title+' — '+td.textContent.trim());td.dataset.priceItem=r.item.id;td.dataset.priceDir=c.dir;td.dataset.priceDate=date;
+        const edit=()=>{if(!window.__moitOpsToken){showToast('سجّل الدخول إلى غرفة العمليات','⚠️');return;}const dlg=document.getElementById('v562CellDialog');if(v562Editor('v562Cell',false).open(c.dir,date,r.item.id)&&!dlg.open)dlg.showModal();};
         td.addEventListener('click',edit);td.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();edit();}});
       }));
     }

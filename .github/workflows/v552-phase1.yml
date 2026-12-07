@@ -97,14 +97,14 @@ jobs:
           echo "$RUNNER_TEMP/moit-xlsx-venv/bin" >> "$GITHUB_PATH"
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: v56.2 admin sections actual browser acceptance (mocked transport)
+        run: MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs
       - name: v56 real IndexedDB restart and dispatch checkpoint (no provider calls)
         run: node tests/v56-task-journal-browser.cjs
       - name: Real district download and import in eight directorates
         run: node tests/smart-excel-browser-v55.2.cjs
       - name: Actual operations gas JSON review (Chromium and Firefox)
         run: MOIT_PADDLE_ONLY=1 node tests/admin-browser-v54.7.4.cjs
-      - name: v56.2 admin sections actual browser acceptance (mocked transport)
-        run: MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs
       - name: Existing worker, catalog, CSS and export regression
         run: |
           node tests/turbocore-worker-browser-v55.cjs
