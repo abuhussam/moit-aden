@@ -73,6 +73,29 @@ const payload='<script id="moit-xlsx-writer-verified" type="application/x-moit-l
 fs.writeFileSync(p,html.replace(marker,()=>payload+marker));
 console.log('Verified XLSX writer SHA-256:',digest);
 MOIT_XLSX
+# Preview-only branch: never substitute an endpoint for main or a production push.
+if [[ "${GITHUB_HEAD_REF:-}" == "test/v56-cloud-preview-20261207" ]]; then
+  [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && "${GITHUB_BASE_REF:-}" == "feature/v56-architecture-first-multi-engine-document-intelligence" ]] || { echo "Invalid test preview target"; exit 1; }
+  node <<'MOIT_TEST_PREVIEW'
+const fs=require('node:fs');
+function transformPreview(html) {
+ const prod="https://script.google.com/macros/s/AKfycbyXCIhaQynkJJ3J9xb5sPLXOFMgiu2OcPT4GubAXmQy6gBjDrVVSOzKlDxN8CEhmgTI/exec", trial="https://script.google.com/macros/s/AKfycbwF2rfn8Ou8eeN_ln0mhl4mHeLn53ZSL6WD2Ue8pxr8EyD5qXQZ8rEaZSh-d5IbQij8/exec";
+ if(html.split(prod).length!==3 || html.includes(trial))throw Error('Preview endpoint marker mismatch');
+ const anchor="if(!body||typeof body!=='object'||Array.isArray(body))";
+ if(html.split(anchor).length!==2)throw Error('Preview guard anchor mismatch');
+ const guard="if(body && typeof body==='object' && !Array.isArray(body) && !"+JSON.stringify(["verify_dir_pin","admin_verify_pin","logout","read_data","report_head","agent_registry_read","operation_status","ai_capabilities_v547","ai_status_v547","ai_cancel_v547","gemini_vision","gemini_brief"])+".includes(body.action))return new Response(JSON.stringify({status:'error',code:'PREVIEW_WRITE_DISABLED',error:'نسخة تجريبية: حفظ التقارير وتغيير الإعدادات غير متاحين'}),{status:403,headers:{'Content-Type':'application/json'}});\n ";
+ // The original URL validation and session authentication remain intact.
+ const label='<div role="status" style="background:#fff4ce;color:#503b00;padding:8px;text-align:center;font:600 13px Cairo,Arial,sans-serif" dir="rtl">نسخة اختبار v56 — للتحليل والمراجعة فقط، لا تحفظ التقارير</div>';
+ if(!/<body\b[^>]*>/i.test(html))throw Error('Missing body');
+ return html.replaceAll(prod,trial).replace(anchor,()=>guard+anchor).replace(/<body\b[^>]*>/i,m=>m+label);
+}
+for(const name of ['index.html','ops.html']){
+ const path='hosting-dist/'+name;
+ fs.writeFileSync(path,transformPreview(fs.readFileSync(path,'utf8')));
+}
+console.log('Test-only endpoint and UI write guard applied before build hashing.');
+MOIT_TEST_PREVIEW
+fi
 node <<'MOIT_BUILD'
 const fs=require('node:fs'),crypto=require('node:crypto'),path=require('node:path');
 const dir='hosting-dist',names=fs.readdirSync(dir).sort();
