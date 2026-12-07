@@ -3,6 +3,9 @@
 // locally with synthetic data. No Google API, Gemini or production mutation.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium,firefox}=require('playwright');
+const crypto=require('node:crypto');
+const sectionOnly=process.env.MOIT_ADMIN_SECTIONS_ONLY==='1';
+const stable=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(stable).join(',')+']':'{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
 const dist=path.resolve(__dirname,'../hosting-dist');
 const allow=new Set(fs.readdirSync(dist));
 const server=http.createServer((req,res)=>{
@@ -19,10 +22,10 @@ async function main(){
  for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
   const browser=await engine.launch({headless:true});
   try{
-  for(const [width,height] of (process.env.MOIT_PADDLE_ONLY==='1'?[[390,844]]:[[360,800],[390,844],[768,1024],[1440,900]])){
+  for(const [width,height] of (sectionOnly?[[360,800],[390,844],[768,1024],[1440,900]]:process.env.MOIT_PADDLE_ONLY==='1'?[[390,844]]:[[360,800],[390,844],[768,1024],[1440,900]])){
    const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
    let dirs=[],mode='legacy',keys=[{idx:0,masked:'••••ABCD'}],hold=null,pinSaved=false,added=false,removed=false,toggled=false,unsupported=false;
-   const actions=[],errors=[];
+   const actions=[],errors=[];let sectionRows=new Map(),sectionReceipts=new Map(),sectionWrites=0,loseAck=false,conflict=false,badReceipt=false,lastPatch=null;
    const token='fixture-session',syntheticKey='AQ.'+'S'.repeat(24);
    const pool=()=>({status:'success',count:keys.length,keys:keys.map((k,i)=>mode==='modern'?{idx:i,masked:k.masked,enabled:k.enabled!==false,keyRef:'fixture-ref-'+i}:{idx:i,masked:k.masked}),activeModel:'auto',...(mode==='modern'?{poolStatus:{configuredLimits:{rpm:5,rpd:20},observedGenerationRequestsLastMinute:4,observedGenerationRequestsToday:34,quotaVerified:false,telemetry:{completed:2,success:2,failed:0}}}:{})});
    const bounded=p=>{let t;return Promise.race([p,new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('synthetic request did not start')),15000);})]).finally(()=>clearTimeout(t));};
@@ -37,7 +40,26 @@ async function main(){
     const send=j=>route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(j)});
     if(d.action==='admin_verify_pin')return send(d.adminPin==='2468'?{status:'success',valid:true,sessionToken:token}:{status:'error',code:'INVALID_ADMIN_PIN'});
     if(d.sessionToken!==token)return send({status:'error',code:'FORBIDDEN'});
-    if(d.action==='read_data')return send({status:'success',schemaVersion:'v53-integrity',reports:[],evidenceRows:[],campaignRows:[],campaigns:[],exclusions:[],syncMeta:{days:d.days||'all'}});
+    if(d.action==='read_data')return send({status:'success',schemaVersion:'v53-integrity',reports:sectionOnly?[...sectionRows.values()]:[],evidenceRows:[],campaignRows:[],campaigns:[],exclusions:[],syncMeta:{days:d.days||'all'}});
+    if(sectionOnly&&d.action==='admin_section_read'){
+      const r=sectionRows.get(d.directorate+'|'+d.visitDate),prev=[...sectionRows.values()].filter(r=>r.directorate===d.directorate&&r.visitDate<d.visitDate).sort((a,b)=>b.visitDate.localeCompare(a.visitDate))[0];
+      return send({status:'success',contract:'v56.2-admin-sections-v1',directorate:d.directorate,visitDate:d.visitDate,found:!!r,revision:r?.revision||0,reportId:r?.reportId||null,prices:r?.prices||{},gasRows:r?.gasRows||[],gasStation:r?.gasStation||'',gasTotal:r?.gasTotal??null,previous:prev?{visitDate:prev.visitDate,prices:prev.prices}:null});
+    }
+    if(sectionOnly&&d.action==='operation_status'){
+      const j=sectionReceipts.get(d.operationId);return send(j?{status:'success',found:true,state:'COMMITTED',operationId:d.operationId,receipt:j,payloadHash:j.payloadHash}:{status:'success',found:false,state:'NOT_FOUND'});
+    }
+    if(sectionOnly&&d.action==='admin_section_patch'){
+      lastPatch=d;const key=d.directorate+'|'+d.visitDate,old=sectionRows.get(key),cached=sectionReceipts.get(d.operationId);
+      if(cached)return send(cached);
+      if(conflict||d.baseRevision!==(old?.revision||0)){conflict=false;return send({status:'error',code:'REVISION_CONFLICT',error:'تغير التقرير'});}
+      const canonical={action:d.action,section:d.section,directorate:d.directorate,visitDate:d.visitDate,baseRevision:d.baseRevision,...(d.section==='prices'?{changes:d.changes}:{gasStation:d.gasStation.trim(),gasRows:d.gasRows,gasTotal:d.gasTotal})};
+      const payloadHash=crypto.createHash('sha256').update(stable(canonical)).digest('hex');
+      const next={...(old||{directorate:d.directorate,visitDate:d.visitDate,reportId:'REP-FIXTURE-'+(sectionRows.size+1),prices:{},gasRows:[],gasTotal:null,notes:'preserve me',extraDataJson:'{"priceCatalogRevision":"v54.9"}'}),revision:d.baseRevision+1};
+      if(d.section==='prices')next.prices={...next.prices,...d.changes};else Object.assign(next,{gasRows:d.gasRows,gasStation:d.gasStation,gasTotal:d.gasTotal});
+      sectionRows.set(key,next);sectionWrites++;
+      const j={status:'success',state:'COMMITTED',operationId:d.operationId,reportId:next.reportId,revision:next.revision,directorate:d.directorate,visitDate:d.visitDate,section:d.section,payloadHash,auditLogged:true,evidenceFailedCount:0};
+      sectionReceipts.set(d.operationId,j);if(loseAck){loseAck=false;return route.abort();}if(badReceipt){badReceipt=false;return send({...j,payloadHash:'0'.repeat(64)});}return send(j);
+    }
     if(d.action==='admin_get_dir_pins')return send({status:'success',dirPins:Object.fromEntries(dirs.map(x=>[x,'CONFIGURED']))});
     if(d.action==='admin_set_dir_pin'){pinSaved=d.newPin==='4567'&&d.directorate===dirs[0];return send(pinSaved?{status:'success',dirPins:Object.fromEntries(dirs.map(x=>[x,'CONFIGURED']))}:{status:'error',code:'INVALID_PIN'});}
     if(d.action==='admin_get_gemini_keys'){
@@ -55,6 +77,14 @@ async function main(){
     return send({status:'error',code:'UNKNOWN_ACTION'});
    });
    const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(25000);
+   // A deterministic fixture lifecycle: seed before authentication, let the
+   // application's own initial sync finish, and only then drive the UI.
+   const navigations=[],documentRequests=[],failedResources=[];
+   page.on('framenavigated',f=>{if(f===page.mainFrame())navigations.push(f.url());});
+   page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())documentRequests.push(new URL(r.url()).pathname);});
+   page.on('requestfailed',r=>{const u=new URL(r.url());if(r.isNavigationRequest()||u.origin===origin)failedResources.push({path:u.pathname,reason:r.failure()?.errorText||''});});
+   const syncReady=()=>page.waitForFunction(()=>window.__moitOpsToken==='fixture-session'&&document.getElementById('syncDot')?.classList.contains('bg-emerald-400')&&!document.getElementById('btnCloudSync')?.disabled&&document.getElementById('syncStatusText')?.textContent.includes('تمت المزامنة'));
+   const assertNav=(expected,stage)=>{check(navigations.length===expected,'unexpected page navigation '+stage+' '+JSON.stringify(navigations));check(documentRequests.length===expected,'unexpected document request '+stage+' '+JSON.stringify(documentRequests));};
    const click=id=>page.evaluate(id=>document.getElementById(id).click(),id);
    const waitText=(id,part)=>page.waitForFunction(([id,part])=>document.getElementById(id)?.textContent.includes(part),[id,part]);
    const waitIdle=()=>page.waitForFunction(()=>!opsAdminJobs.keys&&!opsAdminJobs.pins);
@@ -64,8 +94,83 @@ async function main(){
     await page.waitForFunction(()=>typeof MoitAi547==='object'&&typeof MoitAnalytics==='object'&&typeof tailwind==='object'&&typeof loadOpsGeminiKeysPool==='function',null,{timeout:20000});
     dirs=await page.evaluate(()=>ADEN_8_DIRS.slice());check(dirs.length===8,'eight districts '+name);
     await click('btnOpenOpsPins');check(await page.locator('#opsPinsModal').evaluate(e=>e.classList.contains('hidden')),'unauthenticated modal denied');
+    const district=dirs[0],date='2026-12-02',key=district+'|'+date;
+    if(sectionOnly){
+      page.on('dialog',d=>d.accept());
+      sectionRows.set(key,{directorate:district,visitDate:date,reportId:'REP-FIXTURE-OLD',revision:1,prices:{f1:37000,f2:40000},gasTotal:123,gasRows:[{agent:'existing',qty:123,status:'صرف طبيعي'}],gasStation:'روان',notes:'preserve me',extraDataJson:'{"priceCatalogRevision":"v54.9"}'});
+    }
     await page.locator('#opsEntryPinInput').fill('2468');await click('opsEntryUnlockBtn');
     await page.waitForFunction(()=>window.__moitOpsToken==='fixture-session');
+    if(sectionOnly){
+      await syncReady();
+      assertNav(1,'initial synchronization');
+      check(await page.evaluate(([d,t])=>allReports.some(r=>r.directorate===d&&r.visitDate===t&&r.prices.f1===37000),[district,date]),'initial sync has exact fixture');
+      await page.locator('[data-tab="price-register"]').click();
+      await page.locator('#prMode').selectOption('day');
+      await page.locator('#prFrom').fill(date);
+      await page.waitForFunction(()=>document.querySelector('#prMatrix tbody td.pr-district')?.textContent.includes('37,000'));
+      assertNav(1,'before first price interaction');
+      // Real pointer interaction: no forced click and no DOM click fallback.
+      const firstCell=page.locator('#prMatrix tbody tr').first().locator('td.pr-district').first();
+      await firstCell.click();
+      check(await page.locator('#v562CellDialog').isVisible(),'pointer opened exact cell');
+      check(await page.locator('#v562CellDir').inputValue()===district&&await page.locator('#v562CellDate').inputValue()===date,'first cell scope');
+      await page.locator('#v562CellRows input').waitFor();
+      check(await page.locator('#v562CellRows input').inputValue()==='37000','exact cell price '+name);
+      check(await page.locator('#v562CellDir').isDisabled()&&await page.locator('#v562CellDate').isDisabled(),'scope immutable');
+      const geometry=await page.locator('#v562CellDialog').evaluate(e=>{const b=e.getBoundingClientRect();return {x:b.x,r:b.right,y:b.y,b:b.bottom,w:innerWidth,h:innerHeight};});
+      check(geometry.x>=-1&&geometry.r<=geometry.w+1&&geometry.y>=-1&&geometry.b<=geometry.h+1,'dialog fits viewport');
+      await page.locator('#v562CellRows input').fill('0');check(await page.locator('#v562CellSave').isDisabled(),'zero invalid');
+      await page.locator('#v562CellRows input').fill('٣٨٬٠٠٠');await page.locator('#v562CellSave').click();
+      await page.waitForFunction(()=>!document.getElementById('v562CellDialog').open);
+      check(sectionRows.get(key).prices.f1===38000&&sectionRows.get(key).prices.f2===40000&&sectionRows.get(key).gasTotal===123,'exact price patch preserves gas');
+      check(!lastPatch.pin&&!lastPatch.adminPin&&lastPatch.sessionToken===token,'admin session without district PIN');
+      // Every directorate column must be reachable with normal pointer clicks, including missing readings.
+      for(let k=1;k<dirs.length;k++){
+        const cell=page.locator('#prMatrix tbody tr').first().locator('td.pr-district').nth(k);
+        await cell.click();await page.locator('#v562CellRows input').waitFor();
+        check(await page.locator('#v562CellDir').inputValue()===dirs[k]&&await page.locator('#v562CellDate').inputValue()===date,'pointer scope column '+k);
+        check(await page.locator('#v562CellRows input').inputValue()==='','missing is not zero');
+        await page.locator('#v562CellClose').click();await page.waitForFunction(()=>!document.getElementById('v562CellDialog').open);
+      }
+      // A far row remains reachable after horizontal and vertical scrolling.
+      await page.locator('#prMatrix tbody tr').last().locator('td.pr-district').last().click();
+      await page.locator('#v562CellRows input').waitFor();check(await page.locator('#v562CellRows input').getAttribute('data-price-id')==='pf1','last row exact item');
+      await page.locator('#v562CellClose').click();await page.waitForFunction(()=>!document.getElementById('v562CellDialog').open);
+      await page.locator('[data-tab="admin-sections"]').click();await page.locator('#v562FullDir').selectOption(district);await page.locator('#v562FullDate').fill('2026-12-03');await page.locator('#v562FullLoad').click();
+      await page.waitForFunction(()=>document.querySelectorAll('#v562FullRows input').length===89);
+      check(await page.locator('#v562FullRows [data-price-id="f1"]').inputValue()==='38000','new day previous price');
+      await page.locator('#v562FullSearch').fill('السنابل');check(await page.locator('#v562FullRows tr:visible').count()===5,'search filter');await page.locator('#v562FullSearch').fill('');
+      await page.locator('#v562FullRows [data-price-id="f1"]').fill('39000');loseAck=true;
+      await page.locator('#v562FullSave').click();await page.waitForFunction(()=>sessionStorage.getItem('MOIT_V562_ADMIN_PENDING_V1')&&document.getElementById('v562FullSave').textContent.includes('التحقق')&&!document.getElementById('v562FullSave').disabled);
+      check(sectionRows.get(district+'|2026-12-03').prices.f1===39000,'lost ACK committed once');const nWrites=sectionWrites;
+      assertNav(1,'before intentional recovery reload');
+      await page.reload({waitUntil:'load'});
+      await page.locator('#opsEntryPinInput').fill('2468');await click('opsEntryUnlockBtn');await syncReady();
+      assertNav(2,'after intentional recovery reload');
+      await page.locator('#v562PendingRetry').click();await page.waitForFunction(()=>!sessionStorage.getItem('MOIT_V562_ADMIN_PENDING_V1'));
+      check(sectionWrites===nWrites,'reload recovery status only');
+      await page.locator('[data-tab="admin-sections"]').click();await page.locator('#v562FullDir').selectOption(district);await page.locator('#v562FullDate').fill(date);await page.locator('#v562FullLoad').click();await page.waitForFunction(()=>document.querySelectorAll('#v562FullRows input').length===89);
+      await page.locator('#v562FullRows [data-price-id="f1"]').fill('41000');conflict=true;await page.locator('#v562FullSave').click();
+      await page.waitForFunction(()=>document.getElementById('v562FullStatus').textContent.includes('تغير التقرير'));
+      check(sectionRows.get(key).prices.f1===38000&&!await page.evaluate(()=>sessionStorage.getItem('MOIT_V562_ADMIN_PENDING_V1')),'stale revision rejected');
+      await page.locator('#v562FullGas').click();await page.locator('#gasOcrModal').waitFor({state:'visible'});
+      check(await page.locator('#gasOcrDirSelect').inputValue()===district&&await page.locator('#gasOcrDateInput').inputValue()===date,'gas scope selected before file');
+      const png=new (require('pngjs').PNG)({width:320,height:420});png.data.fill(255);
+      await page.locator('#gasPaddleMode56').check();await page.locator('#gasOcrFileInput').setInputFiles({name:'test.png',mimeType:'image/png',buffer:require('pngjs').PNG.sync.write(png)});
+      await page.waitForFunction(()=>!document.getElementById('gasPaddleJson56').disabled);
+      const raw={res:{parsing_res_list:[{block_label:'text',block_content:'مديرية المعلا\nالتاريخ 2026-12-04\nمحطة (روان)'},{block_label:'table',block_content:'<table><tr><td>اسم الوكيل</td><td>الكمية</td><td>الحالة</td></tr><tr><td>وكيل اختبار</td><td>٠</td><td>موقف</td></tr><tr><td>الإجمالي</td><td>٠</td><td></td></tr></table>'}]}};
+      await page.locator('#gasPaddleJson56').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(raw))});
+      await page.waitForFunction(()=>document.querySelectorAll('#gasOcrRowsBody [data-ocr-f="qty"]').length===1);
+      check(await page.locator('#gasOcrDirSelect').inputValue()===district&&await page.locator('#gasOcrDateInput').inputValue()===date,'OCR cannot silently override selected scope');
+      check(await page.locator('#v562GasScopeNote').innerText().then(s=>s.includes('يختلف')),'scope mismatch visible');
+      await page.locator('#commitGasOcrBtn').click();await page.waitForFunction(()=>document.getElementById('gasOcrModal').classList.contains('hidden'));
+      check(sectionRows.get(key).gasTotal===0&&sectionRows.get(key).prices.f1===38000&&sectionRows.get(key).notes==='preserve me','gas replaced only gas');
+      check(!actions.some(a=>a==='gemini_vision'||a==='gemini_brief'||a==='verify_dir_pin'),'no live AI or district auth');
+      assertNav(2,'end of scenario');
+      check(errors.length===0,'no page errors '+errors.join(';'));
+      console.log('v56.2 actual admin sections PASS',name,width,height,'document navigations:',navigations.length);continue;
+    }
     if(process.env.MOIT_PADDLE_ONLY==='1'){
       const png=new (require('pngjs').PNG)({width:320,height:420});png.data.fill(255);
       await page.locator('.tab-btn[data-tab="reports"]').click();
@@ -137,7 +242,7 @@ async function main(){
     }else await click('opsPinsCloseBtn');
     check(errors.length===0,'no uncaught page errors '+name+' '+width+'x'+height+': '+errors.join('; '));
     console.log('Admin browser PASS',name,width,height);
-   }finally{if(hold)hold.release();await context.close();}
+   }catch(e){if(sectionOnly){fs.mkdirSync('price-register-acceptance',{recursive:true});await page.screenshot({path:'price-register-acceptance/admin-failure-'+name+'-'+width+'.png',fullPage:true}).catch(()=>{});console.error('Admin browser failing viewport',name,width,height,await page.evaluate(()=>({header:document.querySelector('body>header')?.getBoundingClientRect().toJSON(),matrix:document.getElementById('prMatrix')?.getBoundingClientRect().toJSON(),scroll:document.querySelector('.pr-scroll')?.getBoundingClientRect().toJSON(),pageErrors:[]})).catch(()=>null));console.error('Admin lifecycle diagnostic',JSON.stringify({navigations,documentRequests,failedResources,actions,errors}));}throw e;}finally{if(hold)hold.release();await context.close();}
   }
   }finally{await browser.close();}
  }

@@ -1,7 +1,7 @@
 name: v55.2 isolated Smart Excel phase 1
 on:
   push:
-    branches: [feature/v55.2-gemini-first-intelligence, fix/v55.2.1-report-review, fix/v55.2.2-public-workflows, fix/v55.2.3-unified-smart-import, fix/v55.2.4-document-routes, fix/v55.2.5-simple-document-import, fix/v55.2.6-direct-gemini-import, fix/v55.2.7-gas-review-turbo-diagnostics, feature/v55.3-gemini-document-turbocore, fix/v55.3.1-gas-recovery, fix/v55.3.3-clean-document-core, feature/v56-architecture-first-multi-engine-document-intelligence]
+    branches: [feature/v55.2-gemini-first-intelligence, fix/v55.2.1-report-review, fix/v55.2.2-public-workflows, fix/v55.2.3-unified-smart-import, fix/v55.2.4-document-routes, fix/v55.2.5-simple-document-import, fix/v55.2.6-direct-gemini-import, fix/v55.2.7-gas-review-turbo-diagnostics, feature/v55.3-gemini-document-turbocore, fix/v55.3.1-gas-recovery, fix/v55.3.3-clean-document-core, feature/v56-architecture-first-multi-engine-document-intelligence, feature/v56.2-central-admin-price-gas]
     paths-ignore:
       - 'docs/**'
 permissions:
@@ -23,6 +23,7 @@ jobs:
       - name: Existing mocked regression gates
         run: |
           set -euo pipefail
+          node tests/v562-admin-sections.cjs
           node tests/turbocore-cloud-v55.cjs
           node tests/auto-update-v54.4.1.test.cjs
           node tests/catalog-v54.9.test.cjs
@@ -89,6 +90,7 @@ jobs:
       - name: Build verified local hosting assets (no deploy)
         run: bash prepare-hosting.sh
       - name: Install pinned browser and export dependencies
+        id: browser_setup
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 xlsx-js-style@1.2.0 chart.js@4.4.4 pdfjs-dist@3.11.174 html2pdf.js@0.10.1
           python3 -m venv "$RUNNER_TEMP/moit-xlsx-venv"
@@ -96,13 +98,19 @@ jobs:
           echo "$RUNNER_TEMP/moit-xlsx-venv/bin" >> "$GITHUB_PATH"
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: v56.2 admin sections actual browser acceptance (mocked transport)
+        run: MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs
       - name: v56 real IndexedDB restart and dispatch checkpoint (no provider calls)
+        if: ${{ !cancelled() && steps.browser_setup.conclusion == 'success' }}
         run: node tests/v56-task-journal-browser.cjs
       - name: Real district download and import in eight directorates
+        if: ${{ !cancelled() && steps.browser_setup.conclusion == 'success' }}
         run: node tests/smart-excel-browser-v55.2.cjs
       - name: Actual operations gas JSON review (Chromium and Firefox)
+        if: ${{ !cancelled() && steps.browser_setup.conclusion == 'success' }}
         run: MOIT_PADDLE_ONLY=1 node tests/admin-browser-v54.7.4.cjs
       - name: Existing worker, catalog, CSS and export regression
+        if: ${{ !cancelled() && steps.browser_setup.conclusion == 'success' }}
         run: |
           node tests/turbocore-worker-browser-v55.cjs
           node tests/catalog-output-contract-v54.9.1.cjs

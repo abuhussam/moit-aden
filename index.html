@@ -9426,7 +9426,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if(!item)throw Error('OUTBOX_MISSING');
       item.attempted=true;item.attemptCount=(item.attemptCount||0)+1;item.updatedAt=Date.now();await saveOfflineOutbox(list);
     }
-    function outboxReviewRequired(code){return ['REVISION_CONFLICT','REVISION_REQUIRED','VALIDATION_ERROR','TOTAL_MISMATCH','INCOMPLETE_GAS','RECONCILIATION_REQUIRED','DUPLICATE_VIOLATION','OPERATION_CONFLICT','OPERATION_CANCELLED','EVIDENCE_OWNER_MISMATCH','INVALID_PHOTO','LIMIT'].includes(code);}
+    function outboxReviewRequired(code){return ['ADMIN_GAS_AUTHORITATIVE','REVISION_CONFLICT','REVISION_REQUIRED','VALIDATION_ERROR','TOTAL_MISMATCH','INCOMPLETE_GAS','RECONCILIATION_REQUIRED','DUPLICATE_VIOLATION','OPERATION_CONFLICT','OPERATION_CANCELLED','EVIDENCE_OWNER_MISMATCH','INVALID_PHOTO','LIMIT'].includes(code);}
     async function recordOutboxFailure(operationId,code,message){const list=getOfflineOutbox(),item=list.find(x=>x.operationId===operationId);if(!item)return;item.lastErrorCode=code;item.lastError=String(message||code).slice(0,300);item.needsReview=outboxReviewRequired(code)||code==='FORBIDDEN';item.nextRetryAt=MoitSyncPolicy.authCode(code)||item.needsReview?0:MoitSyncPolicy.retry(item.attemptCount||1);await saveOfflineOutbox(list);}
     async function enqueueOfflineReport(payload, webhookUrl, formDigest='', supersedeId=null) {
       const list = getOfflineOutbox();
