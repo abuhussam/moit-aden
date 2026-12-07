@@ -4667,7 +4667,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       reps.forEach(r => {
         const dStat = dirMap.get(r.directorate);
         if (dStat) dStat.reports++;
-        (r.gasRows || []).forEach(g => {
+        (r.gasRows || []).forEach((g,rowIndex) => {
           const nm = (g.agent || '').trim();
           const loc = (g.loc || '').trim();
           const phone = (g.phone || '').trim();
