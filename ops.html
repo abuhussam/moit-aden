@@ -5843,7 +5843,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
     function v549PdfSlices(host,maxHeight,headings=[]){
       const origin=host.getBoundingClientRect().top,total=host.scrollHeight;
       if(!Number.isFinite(maxHeight)||maxHeight<100||!total)throw Error('PDF_GEOMETRY');
-      const intervals=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);
+      const intervals=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,.report-title-band,.report-letterhead,.kpi-tbl,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);
       // Keep each section title and table heading with its first data row, when possible.
       for(const el of host.querySelectorAll('table.rep')){
         const rows=Array.from(el.rows),count=el.tHead?.rows.length||(rows[0]?.querySelector('th')?1:0);
@@ -5932,6 +5932,8 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
     }
 
     function printCurrentHtmlViaIframe() {
+      const source=currentPdfHtml,token=window.__moitOpsToken;
+      if(!source||!token){showToast('لا توجد معاينة موثقة أو جلسة صالحة','⚠️');return;}
       const iframe = document.createElement('iframe');
       iframe.style.cssText = 'position:fixed; width:0; height:0; border:0;';
       document.body.appendChild(iframe);
@@ -5945,12 +5947,14 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
     .pdf-doc table.rep td,.pdf-doc table.rep th{line-height:1.5;vertical-align:middle;}
     .pdf-doc img{max-width:100%;height:auto;}
     .pdf-doc table.pr-print td,.pdf-doc table.pr-print th{font-size:9px;padding:3px;}
-  </style></head><body>${currentPdfHtml}</body></html>`);
+  </style></head><body>${source}</body></html>`);
       doc.close();
       const win=iframe.contentWindow;
-      const ready=Promise.all([doc.fonts?.ready,...Array.from(doc.images,img=>img.decode?img.decode().catch(()=>{}):Promise.resolve())]);
-      let printed=false;const print=()=>{if(printed)return;printed=true;win.focus();win.addEventListener('afterprint',()=>iframe.remove(),{once:true});win.print();};
-      ready.then(print,print);setTimeout(print,2500);
+      let settled=false;
+      const fail=()=>{if(settled)return;settled=true;clearTimeout(timer);iframe.remove();showToast('تعذر تجهيز الطباعة كاملة؛ أعد فتح المعاينة وحاول مرة أخرى','⚠️');};
+      const timer=setTimeout(fail,15000);
+      const ready=Promise.all([doc.fonts?.ready,...Array.from(doc.images,img=>img.decode?img.decode():img.complete&&img.naturalWidth?Promise.resolve():new Promise((resolve,reject)=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',reject,{once:true});}))]);
+      ready.then(()=>{if(settled)return;if(source!==currentPdfHtml||token!==window.__moitOpsToken){fail();return;}settled=true;clearTimeout(timer);try{win.focus();win.addEventListener('afterprint',()=>iframe.remove(),{once:true});win.print();}catch(_){iframe.remove();showToast('تعذر فتح نافذة الطباعة','⚠️');}},fail);
     }
 
     // ==================== EXPORT HANDLERS ====================
