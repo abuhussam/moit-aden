@@ -6202,6 +6202,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             table { border-collapse: collapse; width: 100%; direction: rtl; }
             tr { page-break-inside: avoid; }
             thead { display: table-header-group; }
+            thead tr { mso-table-header:yes; }
+            td,th { letter-spacing:normal; word-wrap:break-word; }
+            td[dir="ltr"] { direction:ltr; unicode-bidi:embed; }
+            h1,h2,h3,h4 { page-break-after:avoid; }
           </style>
         </head>
         <body dir="rtl">
@@ -6529,7 +6533,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }
 
       moitVisualBind551(document.getElementById('exportWordBtn'),'word', () => {
-        const htmlContent = generateFormattedWordHtml().replace(/(<body\b[^>]*>)([\s\S]*?)(<\/body>)/i,(_,a,b,c)=>a+MoitClosure.safeReportHtml(b,document)+c);
+        const htmlContent = generateFormattedWordHtml().replace(/(<body\b[^>]*>)([\s\S]*?)(<\/body>)/i,(_,a,b,c)=>a+MoitClosure.reportHtml(MoitClosure.safeReportHtml(b,document),document)+c);
         const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword;charset=utf-8' });
         const dir = (document.getElementById('directorateSelect').value || 'عدن').replace(/[\\/:*?"<>|()]/g, '').replace(/\s+/g, '_');
         const dt = document.getElementById('visitDateInput').value || getLocalTodayIso();
