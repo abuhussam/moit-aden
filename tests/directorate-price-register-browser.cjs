@@ -64,6 +64,22 @@ async function main(){
  assert.equal(portraitImages.length,portraitPlan.length);
  for(const [i,part] of portraitPlan.entries()){if(part.header===null)continue;const im=PNG.sync.read(fs.readFileSync(path.join(out,portraitImages[i])));let found=false;for(let y=13;y<Math.min(49,im.height);y++){let navy=0;for(let x=0;x<im.width;x++){const j=(y*im.width+x)*4;if(im.data[j]<65&&im.data[j+1]<95&&im.data[j+2]>35&&im.data[j+2]<135)navy++;}if(navy>im.width*.55){found=true;break;}}assert.ok(found,'actual repeated navy header missing on portrait page '+(i+1));}
  console.log('PASS '+name+' portrait multi-table repeated headers, RTL numeric cells, exact rows and real PDF pixels');
+ // Exercise actual print-frame construction; intercept only the OS print dialog.
+ const printCheck=await page.evaluate(async()=>{
+  const body=document.body,append=body.appendChild,original=currentPdfHtml,token=window.__moitOpsToken;
+  let calls=0,frame=null,valid=false;
+  body.appendChild=function(node){const r=append.call(this,node);if(node.tagName==='IFRAME'){frame=node;node.contentWindow.print=()=>{calls++;const d=node.contentDocument;valid=d.querySelectorAll('table.rep thead').length===2&&d.querySelector('.report-title')?.textContent.includes('نوفمبر');node.contentWindow.dispatchEvent(new Event('afterprint'));};}return r;};
+  try{
+   printCurrentHtmlViaIframe();
+   for(let i=0;i<100&&!calls;i++)await new Promise(r=>setTimeout(r,100));
+   const normal=calls===1&&valid;
+   printCurrentHtmlViaIframe();currentPdfHtml=original+' ';
+   for(let i=0;i<100&&frame?.isConnected;i++)await new Promise(r=>setTimeout(r,100));
+   return {normal,staleBlocked:calls===1&&!frame?.isConnected};
+  }finally{body.appendChild=append;currentPdfHtml=original;window.__moitOpsToken=token;if(frame?.isConnected)frame.remove();}
+ });
+ assert.deepEqual(printCheck,{normal:true,staleBlocked:true},'complete print frame and stale report rejection');
+
  await page.evaluate(()=>{document.getElementById('pdfPreviewModal').classList.add('hidden');document.getElementById('prMode').value='day';document.getElementById('prFrom').value='2026-12-04';renderPriceRegister();});
  assert.equal(await page.locator('#prMatrix tbody td.pr-district').filter({hasText:'غير مرصود'}).count(),712);
  await page.evaluate(()=>{const id=ALL_ITEMS[0].id;allReports=[100,100,100,180].map((price,i)=>normalizeReport({directorate:ADEN_8_DIRS[i],visitDate:'2026-12-04',reportId:'alert'+i,prices:{[id]:price},extraDataJson:JSON.stringify({priceCatalogRevision:'v54.9'})}));renderPriceRegister();});
