@@ -105,6 +105,24 @@ const responsive=await page.evaluate(async()=>{const t=document.createElement('t
 ok(responsive.outer==='11px'&&responsive.isolated==='11.5px'&&responsive.viewport===794,name+' reproduces mobile CSS interference and proves isolated font/viewport');
 const decoded=await page.evaluate(async src=>{const i=new Image();i.src=src;await i.decode();return [i.naturalWidth,i.naturalHeight]},png);ok(decoded[0]===64&&decoded[1]===48,name+' generated evidence PNG decodes before pagination');
 if(name==='firefox'){const rejected=await page.evaluate(async src=>{const i=new Image();i.src=src;try{await i.decode();return false}catch(_){return true}},badPng);ok(rejected,name+' original invalid-CRC fixture reproduces decode error');}
+// Use the actual production paginator with additional synthetic report-only cases.
+const adaptive=await page.evaluate(async ({png})=>{
+ const ids=pdfTest.ids,receipt={status:'success',state:'COMMITTED',operationId:'adaptive',directorate:'المعلا',visitDate:'2026-12-01',reportId:'fixture-adaptive',revision:1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0};
+ const image=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.fillStyle='#123456';x.fillRect(1,1,w-2,h-2);return c.toDataURL('image/png')};
+ const images=[image(480,720),image(720,480),image(420,420),png,'data:image/png;base64,AA=='];
+ const p={...receipt,baseRevision:0,gasTotal:null,prices:Object.fromEntries(ids.map(id=>[id,1000])),gasRows:[{agent:'',loc:'',phone:'',qty:'',status:'صرف طبيعي',notes:''},{agent:'وكيل صفر',qty:0,status:'صرف طبيعي'},{phone:'0770000000',qty:'',notes:'جزئي'}],logRows:[{firm:'منشأة أ',type:'مخالفة',photos:images.slice(0,3)},{firm:'منشأة ب',type:'مخالفة',photos:images.slice(3)}],extraData:{priceCatalogRevision:'v54.9',violations:{},actions:{},seizRows:[]}};
+ const frame=pdfTest.createDistrictPdfFrame();
+ try{
+  const snap=pdfTest.committedPdfSnapshot(receipt,p);const original=JSON.stringify(snap);
+  await pdfTest.buildMeasuredDistrictPages(snap,frame.host);
+  const rows=[...frame.host.querySelectorAll('.pdf-gas-record')],cards=[...frame.host.querySelectorAll('.pdf-evidence-card')];
+  const refs=cards.map(c=>[...c.classList].find(k=>k.startsWith('pdf-evidence-ref-')));
+  const ratio=cards.slice(0,4).every(c=>{const i=c.querySelector('img'),r=i?.getBoundingClientRect();return r&&Math.abs((r.width/r.height)/(i.naturalWidth/i.naturalHeight)-1)<=0.001});
+  return {gas:rows.length===2&&rows[0].cells[4].textContent==='0'&&rows[1].cells[3].textContent==='0770000000'&&rows[1].cells[4].textContent==='غير مرصود',refs,ratio,unavailable:!!cards[4]?.querySelector('.pdf-evidence-unavailable'),sourceUnchanged:original===JSON.stringify(snap),geometry:[...frame.host.children].every(x=>pdfTest.districtPdfGeometry(x).ok)};
+ }finally{frame.dispose()}
+},{png});
+ok(adaptive.gas&&adaptive.sourceUnchanged,name+' output-only blank gas suppression preserves explicit zero and partial record');
+ok(adaptive.refs.join(',')==='pdf-evidence-ref-0-0,pdf-evidence-ref-0-1,pdf-evidence-ref-0-2,pdf-evidence-ref-1-0,pdf-evidence-ref-1-1'&&adaptive.ratio&&adaptive.unavailable&&adaptive.geometry,name+' mixed orientations, 3+ attachments, decode failure, reference order and aspect ratio');
 for(const [stress,width] of [[false,390],[true,390],[false,1440]]){const label=name+(stress?' stress':' sample')+' '+width;try{await page.setViewportSize({width,height:844});const ids=await page.evaluate(()=>pdfTest.ids);ok(ids.length===89&&new Set(ids).size===89,label+' catalog source');const p=payload(ids,stress);p.operationId+='-'+width;const receipt={status:'success',state:'COMMITTED',operationId:p.operationId,directorate:p.directorate,visitDate:p.visitDate,reportId:'fixture',revision:1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0};
 const result=await page.evaluate(async({p,receipt})=>{const snap=pdfTest.committedPdfSnapshot(receipt,p);const isolated=pdfTest.createDistrictPdfFrame(),host=isolated.host;try{const pages=await pdfTest.buildMeasuredDistrictPages(snap,host);const all=Array.from(host.querySelectorAll('.moit-pdf-page'));
 // Reproduce intrinsic image sizing on a new, initially undecoded clone of
@@ -115,9 +133,10 @@ const pre=probe.getBoundingClientRect().height;
 for(let i=0;i<imgs.length;i++)imgs[i].src=srcs[i];
 await Promise.all(imgs.map(i=>i.decode()));
 const post=probe.getBoundingClientRect().height;
-const stableEvidence=Math.abs(pre-post)<0.1&&imgs.every(i=>Math.abs(i.getBoundingClientRect().height-155)<1);
+const aspectOk=i=>{const b=i.getBoundingClientRect();return b.width>0&&b.height>0&&b.width<=724.01&&b.height<=620.01&&Math.abs((b.width/b.height)/(i.naturalWidth/i.naturalHeight)-1)<=0.001;};
+const stableEvidence=Math.abs(pre-post)<0.1&&imgs.every(aspectOk);
 probe.remove();
-const mountedEvidence=Array.from(host.querySelectorAll('.pdf-evidence-image')).every(i=>i.complete&&i.naturalWidth>0&&Math.abs(i.getBoundingClientRect().height-155)<1);
+const mountedEvidence=Array.from(host.querySelectorAll('.pdf-evidence-image')).every(i=>i.complete&&i.naturalWidth>0&&aspectOk(i));
 const regionChecks=all.map(x=>{const num=x.lastElementChild.lastElementChild,original=num.textContent,initial=pdfTest.districtPdfGeometry(x);let stable=true;
 for(const label of ['صفحة 1 من 9','صفحة 10 من 99','صفحة 100 من 999','صفحة 1000 من 9999']){
  num.textContent=label;const g=pdfTest.districtPdfGeometry(x);
