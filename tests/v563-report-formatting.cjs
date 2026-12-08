@@ -24,4 +24,11 @@ ok(pages.every((x,i)=>x.end-x.start+(x.header?.height||0)<=600&&(!i||x.start===p
 ok(pages.some(x=>x.header?.id===0)&&pages.some(x=>x.header?.id===1),'both independent headings repeat');
 ok(pages.every(x=>x.start%24===0&&x.end%24===0),'rows never cut');
 ok(pages.every(x=>!x.header||(x.start>=x.header.top+x.header.height-1&&x.start<x.header.end-1)),'repeat only correct heading');
-console.log('v56.3 report formatting assertions:',checks);
+const styled=xml([{text:'تقرير تنفيذي',heading:true,role:'title'},{rows:[[cell('المؤشر',true),cell('القيمة',true)],[cell('عدد المنشآت'),cell('41,500')],[{text:'الإجمالي',total:true},{text:'41,500',total:true}]]}],false);
+ok(styled.includes('<w:tblLayout w:type="fixed"/>')&&styled.includes('<w:tblCellMar>'),'fixed-width table with cell padding');
+ok(styled.includes('w:fill="102A4E"')&&styled.includes('w:color w:val="FFFFFF"')&&styled.includes('w:fill="FEF3C7"'),'official contrast and totals');
+ok(styled.includes('<w:vAlign w:val="center"/>')&&styled.includes('<w:keepNext/><w:keepLines/>'),'cell alignment and heading keep');
+ok(styled.includes('w:sz w:val="32"')&&styled.includes('تقرير تنفيذي'),'title hierarchy');
+ok((styled.match(/41,500/g)||[]).length===2,'exact numeric data preserved');
+ok((styled.match(/<w:tblHeader\/>/g)||[]).length===1,'no repeated totals');
+console.log('v56.3/v56.4 report formatting assertions:',checks);
