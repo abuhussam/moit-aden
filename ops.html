@@ -108,7 +108,11 @@
       font-family: 'Cairo', 'Arial', sans-serif;
       color: #0f172a;
       line-height: 1.55;
+      font-size: 13px;
+      overflow-wrap: break-word;
     }
+    .pdf-doc p { margin: 5px 0 9px; line-height: 1.65; }
+    .pdf-doc .report-title-band { break-inside:avoid; page-break-inside:avoid; }
     .pdf-doc h3 {
       color: #102a4e;
       font-size: 13.5px;
@@ -150,7 +154,9 @@
     .pdf-doc h1,.pdf-doc h2,.pdf-doc h3,.pdf-doc h4,.pdf-doc .pdf-sec-title{break-after:avoid;page-break-after:avoid;letter-spacing:normal}
     .pdf-doc table.rep td,.pdf-doc table.rep th{word-break:normal;overflow-wrap:break-word;letter-spacing:normal}
     .pdf-doc table.rep td[dir="ltr"]{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
-    .pdf-doc table.rep tr:nth-child(even) td {
+    .pdf-doc table.rep td,.pdf-doc table.rep th{line-height:1.5;}
+    .pdf-doc .pdf-sec-num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;}
+    .pdf-doc table.rep tbody tr:nth-child(even) td {
       background: #f8fafc;
     }
     .pdf-doc table.rep tr.total-row td,
@@ -238,8 +244,8 @@
       margin: 14px 0 8px 0;
       padding: 5px 10px;
       border-right: 4px solid #c89d3c;
-      background: linear-gradient(270deg, #f1f5f9 0%, #ffffff 100%);
-      border-radius: 6px;
+      background: #f1f5f9;
+      border-radius: 0;
     }
     .pdf-sec-num {
       background: #102a4e;
@@ -5650,7 +5656,8 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       // Enforce true Arabic Right-to-Left sheet direction in Microsoft Excel
       ws['!views'] = [{ RTL: true, rightToLeft: true, showGridLines: true }];
       ws['!cols'] = colWidths.map(w => ({ wch: Math.max(8, w) }));
-      ws['!rows'] = [{ hpt: 28 }, { hpt: 20 }, { hpt: 24 }];
+      ws['!rows'] = [{ hpt: 30 }, { hpt: 24 }, { hpt: 26 }];
+      ws['!rows'][headerRowIdx]={hpt:30};
       ws['!pageSetup'] = { paperSize: 9, orientation: colCount > 7 ? 'landscape' : 'portrait', fitToWidth: 1, fitToHeight: 0 };
       if (colCount > 1) {
         ws['!merges'] = [
@@ -5661,6 +5668,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       if (!ws['!ref']) return;
       const range = XLSX.utils.decode_range(ws['!ref']);
       for (let R = range.s.r; R <= range.e.r; ++R) {
+        if(R>headerRowIdx){let lines=1;for(let C=range.s.c;C<=range.e.c;++C){const cell=ws[XLSX.utils.encode_cell({r:R,c:C})];if(typeof cell?.v==='string'){const cap=Math.max(8,colWidths[C]||14);lines=Math.max(lines,...cell.v.split(/\r?\n/).map(t=>Math.ceil(t.length/cap)));}}ws['!rows'][R]={hpt:Math.max(20,Math.min(105,lines*15+6))};}
         const firstVal = String(ws[XLSX.utils.encode_cell({ r: R, c: 0 })]?.v ?? ws[XLSX.utils.encode_cell({ r: R, c: 1 })]?.v ?? '');
         const isTotalRow = R > headerRowIdx && (firstVal.includes('الإجمالي') || firstVal.includes('المجموع'));
         for (let C = range.s.c; C <= range.e.c; ++C) {
@@ -5685,7 +5693,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
             ws[addr].s = {
               font: { name: 'Cairo', sz: isH ? 11 : 10, bold: isH || isTotalRow, color: { rgb: isH ? 'FFFFFF' : (isTotalRow ? '0B1C36' : '0F172A') } },
               fill: { fgColor: { rgb: isH ? '102A4E' : (isTotalRow ? 'FEF3C7' : (R % 2 === 0 ? 'FFFFFF' : 'F8FAFC')) } },
-              alignment: { horizontal: 'center', vertical: 'center', wrapText: true, readingOrder: 2 },
+              alignment: { horizontal: 'center', vertical: 'center', wrapText: true, readingOrder: isNum ? 1 : 2 },
               border: {
                 top: { style: isTotalRow ? 'medium' : 'thin', color: { rgb: isTotalRow ? '102A4E' : 'CBD5E1' } },
                 bottom: { style: isTotalRow ? 'medium' : 'thin', color: { rgb: isTotalRow ? '102A4E' : 'CBD5E1' } },
@@ -5746,7 +5754,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
 
     function buildOfficialLetterheadHtml(title, subtitle) {
       return `
-        <table dir="rtl" style="width:100%; border-collapse:collapse; border-bottom:3px solid #c89d3c; margin-bottom:12px;">
+        <table class="report-letterhead" dir="rtl" style="width:100%; border-collapse:collapse; border-bottom:3px solid #c89d3c; margin-bottom:12px;">
           <tr>
             <td style="width:36%; text-align:right; font-size:11.5px; font-weight:800; line-height:1.65; border:none; color:#0b1c36; padding-bottom:8px;">
               الجمهورية اليمنية<br/>مكتب وزارة الصناعة والتجارة / العاصمة عدن<br/>إدارة الأسواق وحماية المستهلك<br/><span style="color:#b45309;">غرفة العمليات المركزية</span>
@@ -5759,9 +5767,9 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
             </td>
           </tr>
         </table>
-        <div dir="rtl" style="text-align:center; background:linear-gradient(135deg, #0b1c36 0%, #1b3b6f 100%); color:#ffffff; padding:11px 16px; border-radius:10px; border-bottom:3px solid #c89d3c; margin-bottom:14px;">
-          <div style="font-size:16px; font-weight:900; letter-spacing:normal;">${escHtml(title)}</div>
-          ${subtitle ? `<div style="font-size:11.5px; color:#f3d485; margin-top:4px; font-weight:700;">${escHtml(subtitle)}</div>` : ''}
+        <div class="report-title-band" dir="rtl" style="text-align:center; background:#102a4e; color:#ffffff; padding:10px 14px; border-bottom:3px solid #c89d3c; margin-bottom:14px;">
+          <div class="report-title" style="font-size:18px; font-weight:800; line-height:1.5; letter-spacing:normal;">${escHtml(title)}</div>
+          ${subtitle ? `<div class="report-subtitle" style="font-size:12px; color:#f3d485; margin-top:3px; font-weight:600; line-height:1.5;">${escHtml(subtitle)}</div>` : ''}
         </div>`;
     }
 
@@ -5785,7 +5793,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
   table.rep { width: 100%; border-collapse: collapse; margin: 8px 0 12px 0; direction: rtl; border: 1.5px solid #102a4e; }
   table.rep th { background: #102a4e; color: #ffffff; padding: 6px 5px; border: 1px solid #334155; font-size: 10.5pt; font-weight: bold; text-align: center; direction: rtl; }
   table.rep td { padding: 5px 6px; border: 1px solid #cbd5e1; font-size: 10pt; text-align: center; direction: rtl; }
-  table.rep tr:nth-child(even) td { background: #f8fafc; }
+  table.rep tbody tr:nth-child(even) td { background: #f8fafc; }
   thead{display:table-header-group;}
   thead tr{mso-table-header:yes;}
   tr,img{break-inside:avoid;page-break-inside:avoid;}
@@ -5794,6 +5802,9 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
   h3,.pdf-sec-title{page-break-after:avoid;}
   h3 { color: #102a4e; font-size: 12pt; font-weight: bold; margin: 12px 0 6px 0; border-right: 4px solid #c89d3c; padding-right: 8px; direction: rtl; text-align: right; }
   p, div { direction: rtl; }
+  p { margin: 4pt 0 7pt; line-height: 1.5; }
+  .report-title-band { page-break-inside:avoid; }
+  .pdf-sec-num { direction:ltr; unicode-bidi:embed; }
   .pdf-sec-title { color: #102a4e; font-size: 12pt; font-weight: bold; margin: 12px 0 6px 0; border-right: 4px solid #c89d3c; padding: 4px 8px; background: #f1f5f9; }
   .pdf-sec-num { background: #102a4e; color: #f3d485; padding: 1px 6px; margin-left: 6px; }
   .pdf-pill { padding: 2px 7px; font-weight: bold; font-size: 9.5pt; background: #dcfce7; color: #166534; }
@@ -5832,7 +5843,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
     function v549PdfSlices(host,maxHeight,headings=[]){
       const origin=host.getBoundingClientRect().top,total=host.scrollHeight;
       if(!Number.isFinite(maxHeight)||maxHeight<100||!total)throw Error('PDF_GEOMETRY');
-      const intervals=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);
+      const intervals=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,.report-title-band,.report-letterhead,.kpi-tbl,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);
       // Keep each section title and table heading with its first data row, when possible.
       for(const el of host.querySelectorAll('table.rep')){
         const rows=Array.from(el.rows),count=el.tHead?.rows.length||(rows[0]?.querySelector('th')?1:0);
@@ -5921,253 +5932,29 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
     }
 
     function printCurrentHtmlViaIframe() {
+      const source=currentPdfHtml,token=window.__moitOpsToken;
+      if(!source||!token){showToast('لا توجد معاينة موثقة أو جلسة صالحة','⚠️');return;}
       const iframe = document.createElement('iframe');
       iframe.style.cssText = 'position:fixed; width:0; height:0; border:0;';
       document.body.appendChild(iframe);
       const doc = iframe.contentWindow.document;
       doc.open();
       doc.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>@page{size:${currentPdfHtml.includes('class="rep pr-print"')?'A4 landscape':'A4'};margin:12mm;}table.pr-print{table-layout:fixed;}table.pr-print th,table.pr-print td{white-space:normal;overflow-wrap:anywhere;padding:3px;font-size:9px;}tr,img{break-inside:avoid;page-break-inside:avoid;}thead{display:table-header-group;}thead tr{mso-table-header:yes;}h3,.pdf-sec-title{break-after:avoid;letter-spacing:normal;}table.rep th,table.rep td{white-space:normal;word-wrap:break-word;letter-spacing:normal;}body{font-family:'Cairo',Arial,sans-serif;direction:rtl;margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact;}table.rep{width:100%;border-collapse:collapse;margin:8px 0;}table.rep th{background:#102a4e;color:#fff;padding:6px;border:1px solid #334155;font-size:11px;}table.rep{direction:rtl;border:1.5px solid #102a4e;}table.rep td{padding:6px 7px;border:1px solid #cbd5e1;font-size:11px;text-align:center;}table.rep tr:nth-child(even) td{background:#f8fafc;}h3{color:#102a4e;font-size:13px;font-weight:900;margin:12px 0 6px;border-right:4px solid #c89d3c;padding:3px 8px 3px 0;background:#f8fafc;}.pdf-sec-title{color:#102a4e;font-size:13px;font-weight:900;margin:12px 0 6px;padding:4px 8px;border-right:4px solid #c89d3c;background:#f1f5f9;}.pdf-sec-num{background:#102a4e;color:#f3d485;padding:1px 6px;border-radius:4px;margin-left:6px;}.total-row td{background:#fef3c7 !important;font-weight:900 !important;}
-    /* ===== v28: FUTURISTIC DATA-DRIVEN TELEMETRY TABS (HUD) ===== */
-    .hud-tab-track {
-      position: relative;
-      isolation: isolate;
-    }
-    .hud-liquid-pill {
-      position: absolute;
-      z-index: 0;
-      pointer-events: none;
-      border-radius: 0.78rem;
-      background: linear-gradient(135deg, rgba(16, 42, 78, 0.96), rgba(15, 76, 92, 0.94));
-      box-shadow: 0 6px 18px -4px rgba(16, 42, 78, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 1px rgba(212, 175, 55, 0.35);
-      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
-      opacity: 0;
-      top: 0;
-      left: 0;
-      will-change: transform, width;
-    }
-    .hud-tab-track .tab-btn,
-    .hud-tab-track .subtab-btn {
-      position: relative;
-      z-index: 1;
-      overflow: hidden;
-      padding-bottom: 10px !important;
-      transition: color 0.22s ease, border-color 0.22s ease, box-shadow 0.25s ease, transform 0.2s ease, background-color 0.22s ease;
-    }
-    .hud-tab-track.hud-pill-ready .tab-btn.active,
-    .hud-tab-track.hud-pill-ready .subtab-btn.active {
-      background: transparent !important;
-      border-color: rgba(212, 175, 55, 0.45) !important;
-      color: #ffffff !important;
-      box-shadow: none !important;
-    }
-    .hud-tab-bar-bottom {
-      position: absolute;
-      left: 8px;
-      right: 8px;
-      bottom: 2px;
-      height: 2.5px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.22);
-      overflow: hidden;
-      pointer-events: none;
-    }
-    .hud-tab-track .tab-btn.active .hud-tab-bar-bottom,
-    .hud-tab-track .subtab-btn.active .hud-tab-bar-bottom {
-      background: rgba(255, 255, 255, 0.16);
-    }
-    .hud-tab-bar-fill {
-      display: block;
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #10b981, #34d399);
-      transition: width 0.48s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
-    }
-    .hud-bar-gold { background: linear-gradient(90deg, #d4af37, #fde047) !important; }
-    .hud-bar-amber { background: linear-gradient(90deg, #f59e0b, #fbbf24) !important; }
-    .hud-bar-rose { background: linear-gradient(90deg, #e11d48, #fb7185) !important; }
-    .hud-bar-cyan { background: linear-gradient(90deg, #06b6d4, #38bdf8) !important; }
-    .hud-bar-emerald { background: linear-gradient(90deg, #059669, #34d399) !important; }
-
-    .hud-micro-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 10px;
-      font-weight: 900;
-      padding: 1.5px 6px;
-      border-radius: 999px;
-      line-height: 1.3;
-      background: rgba(15, 23, 42, 0.08);
-      color: #0f172a;
-      transition: all 0.25s ease;
-      white-space: nowrap;
-    }
-    .tab-btn.active .hud-micro-pill,
-    .subtab-btn.active .hud-micro-pill {
-      background: rgba(255, 255, 255, 0.16) !important;
-      color: #f8fafc !important;
-      border-color: rgba(255, 255, 255, 0.22) !important;
-    }
-    .hud-pill-ok { background: rgba(16, 185, 129, 0.14); color: #065f46; border: 1px solid rgba(16, 185, 129, 0.3); }
-    .hud-pill-warn { background: rgba(245, 158, 11, 0.16); color: #92400e; border: 1px solid rgba(245, 158, 11, 0.35); }
-    .hud-pill-crit { background: rgba(225, 29, 72, 0.14); color: #9f1239; border: 1px solid rgba(225, 29, 72, 0.35); }
-    .hud-pill-ai { background: rgba(79, 70, 229, 0.14); color: #3730a3; border: 1px solid rgba(99, 102, 241, 0.3); }
-
-    .hud-ring-svg {
-      width: 18px;
-      height: 18px;
-      transform: rotate(-90deg);
-      flex-shrink: 0;
-    }
-    .hud-ring-bg {
-      fill: none;
-      stroke: rgba(148, 163, 184, 0.32);
-      stroke-width: 2.6;
-    }
-    .tab-btn.active .hud-ring-bg {
-      stroke: rgba(255, 255, 255, 0.22);
-    }
-    .hud-ring-fg {
-      fill: none;
-      stroke: #10b981;
-      stroke-width: 2.8;
-      stroke-linecap: round;
-      transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
-    }
-
-    @keyframes hudBeaconPulse {
-      0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 currentColor; }
-      55% { transform: scale(1.15); opacity: 0.92; box-shadow: 0 0 0 5px transparent; }
-    }
-    .hud-live-beacon {
-      display: inline-block;
-      width: 6.5px;
-      height: 6.5px;
-      border-radius: 999px;
-      animation: hudBeaconPulse 2s ease-in-out infinite;
-      flex-shrink: 0;
-    }
-    .hud-beacon-emerald { background: #10b981; color: rgba(16, 185, 129, 0.55); }
-    .hud-beacon-amber { background: #f59e0b; color: rgba(245, 158, 11, 0.6); }
-    .hud-beacon-rose { background: #f43f5e; color: rgba(244, 63, 94, 0.6); }
-
-    .hud-ready-glow {
-      box-shadow: 0 0 0 1.5px rgba(212, 175, 55, 0.65), 0 4px 14px -2px rgba(16, 185, 129, 0.32) !important;
-    }
-
-    .hud-dot-matrix {
-      display: inline-grid;
-      grid-template-columns: repeat(4, 5.5px);
-      gap: 2px;
-      padding: 2.5px 4px;
-      border-radius: 6px;
-      background: rgba(15, 23, 42, 0.08);
-      align-items: center;
-    }
-    .tab-btn.active .hud-dot-matrix {
-      background: rgba(255, 255, 255, 0.14);
-    }
-    .hud-dir-dot {
-      width: 5.5px;
-      height: 5.5px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.45);
-      transition: background 0.3s ease, box-shadow 0.3s ease;
-    }
-    .hud-dir-dot.lit {
-      background: #10b981;
-      box-shadow: 0 0 5px rgba(16, 185, 129, 0.85);
-    }
-
-    .hud-sparkline {
-      width: 34px;
-      height: 14px;
-      overflow: visible;
-      flex-shrink: 0;
-    }
-
-    .hud-heat-track {
-      display: inline-block;
-      width: 28px;
-      height: 5px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.25);
-      overflow: hidden;
-      vertical-align: middle;
-    }
-    .hud-heat-fill {
-      display: block;
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.45s ease, background 0.3s ease;
-    }
-
-    /* Desktop HUD Quick-Peek Popover */
-    #opsHudQuickPeek {
-      position: fixed;
-      z-index: 95;
-      pointer-events: none;
-      opacity: 0;
-      transform: translateY(6px) scale(0.97);
-      transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-      min-width: 230px;
-      max-width: 300px;
-      background: linear-gradient(155deg, rgba(11, 27, 52, 0.96), rgba(15, 42, 68, 0.95));
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(212, 175, 55, 0.42);
-      border-radius: 14px;
-      padding: 10px 12px;
-      color: #f8fafc;
-      box-shadow: 0 18px 40px -10px rgba(2, 6, 23, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
-      direction: rtl;
-    }
-    #opsHudQuickPeek.visible {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-    @media (hover: none), (max-width: 768px) {
-      #opsHudQuickPeek { display: none !important; }
-    }
-
-  
-    /* ===== v42: GOLD MASTER DARK-MODE CONTRAST & CLEAN PRINT RULES ===== */
-    body.dark-mode .hud-micro-pill {
-      background: rgba(255, 255, 255, 0.12);
-      color: #e2e8f0;
-      border-color: rgba(148, 163, 184, 0.25);
-    }
-    body.dark-mode .hud-pill-ok { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
-    body.dark-mode .hud-pill-warn { background: rgba(245, 158, 11, 0.24); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
-    body.dark-mode .hud-pill-crit { background: rgba(244, 63, 94, 0.24); color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
-    body.dark-mode .hud-pill-ai { background: rgba(99, 102, 241, 0.24); color: #c7d2fe; border-color: rgba(129, 140, 248, 0.45); }
-    body.dark-mode #arcPaginationBar {
-      background-color: #131f33 !important;
-      border-color: #334155 !important;
-      color: #e2e8f0 !important;
-    }
-    body.dark-mode #arcPaginationBar button {
-      background-color: #1e293b !important;
-      border-color: #475569 !important;
-      color: #f8fafc !important;
-    }
-    body.dark-mode #opsGeminiKeysList > div {
-      background-color: #1e293b !important;
-      border-color: #334155 !important;
-      color: #f1f5f9 !important;
-    }
-    @media print {
-      #opsHudQuickPeek, #dirCloudUploadFxModal, #dirAutoDraftRestoreBar,
-      #dirLiveNetBanner, #opsLiveNetBanner, #moitSwUpdateBar, .hud-liquid-pill {
-        display: none !important;
-      }
-    }
-
-  </style></head><body>${currentPdfHtml}</body></html>`);
+    .pdf-doc{font-size:13px;line-height:1.55;color:#0f172a;}
+    .pdf-doc p{margin:5px 0 9px;line-height:1.65;}
+    .pdf-doc .report-title-band{break-inside:avoid;page-break-inside:avoid;}
+    .pdf-doc .pdf-sec-num,.pdf-doc td[dir="ltr"]{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;}
+    .pdf-doc table.rep td,.pdf-doc table.rep th{line-height:1.5;vertical-align:middle;}
+    .pdf-doc img{max-width:100%;height:auto;}
+    .pdf-doc table.pr-print td,.pdf-doc table.pr-print th{font-size:9px;padding:3px;}
+  </style></head><body>${source}</body></html>`);
       doc.close();
-      iframe.contentWindow.focus();
-      setTimeout(() => { iframe.contentWindow.print(); setTimeout(() => iframe.remove(), 1500); }, 300);
+      const win=iframe.contentWindow;
+      let settled=false;
+      const fail=()=>{if(settled)return;settled=true;clearTimeout(timer);iframe.remove();showToast('تعذر تجهيز الطباعة كاملة؛ أعد فتح المعاينة وحاول مرة أخرى','⚠️');};
+      const timer=setTimeout(fail,15000);
+      const ready=Promise.all([doc.fonts?.ready,...Array.from(doc.images,img=>img.decode?img.decode():img.complete&&img.naturalWidth?Promise.resolve():new Promise((resolve,reject)=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',reject,{once:true});}))]);
+      ready.then(()=>{if(settled)return;if(source!==currentPdfHtml||token!==window.__moitOpsToken){fail();return;}settled=true;clearTimeout(timer);try{win.focus();win.addEventListener('afterprint',()=>iframe.remove(),{once:true});win.print();}catch(_){iframe.remove();showToast('تعذر فتح نافذة الطباعة','⚠️');}},fail);
     }
 
     // ==================== EXPORT HANDLERS ====================

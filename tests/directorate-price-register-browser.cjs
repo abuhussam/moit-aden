@@ -44,6 +44,12 @@ async function main(){
   const b='<h3>الغاز والوكلاء</h3><table class="rep"><thead><tr><th>الوكيل</th><th>رقم الهاتف</th><th>الكمية</th></tr></thead><tbody>'+Array.from({length:65},(_,i)=>'<tr><td>وكيل '+(i+1)+'</td><td>0770000000</td><td>'+String(i)+'</td></tr>').join('')+'</tbody></table>';
   openPdfPreview('التقرير الشهري (نوفمبر 2026)','نموذج فحص التنسيق',a+b,'portrait-report.pdf');
   const paper=document.getElementById('pdfPreviewPaper'),tables=[...paper.querySelectorAll('table.rep')];
+  const titleBlock=paper.querySelector('.report-title'),blocks=MoitClosure.htmlBlocks(paper.innerHTML,document);
+  if(!titleBlock||!blocks.some(b=>b.role==='title'&&b.heading)||!blocks.some(b=>b.kind==='letterhead'))throw Error('v56.4 missing official report hierarchy in native Word');
+  const fixture=MoitClosure.reportHtml('<div class="pdf-sec-title"><span>01</span><span>المؤشرات</span></div><table class="rep"><tr><th>البيان</th><th>القيمة</th></tr><tr><td>اسم المنشأة التجارية وملاحظات المراقب الميداني</td><td>0770000000</td></tr><tr class="total-row"><td>الإجمالي</td><td>0</td></tr></table>',document);
+  const styled=MoitClosure.htmlBlocks(fixture,document);
+  if(!styled[0].heading||styled[0].text!=='01 — المؤشرات'||!styled[1].rows[2].every(c=>c.total)||styled[1].rows[1][1].text!=='0770000000'||styled[1].rows[2][1].text!=='0')throw Error('v56.4 structure or data preservation');
+
   const original=v549PdfSlices;window.__reportPlan=[];v549PdfSlices=(...args)=>{const x=original(...args);window.__reportPlan=x.map(y=>({start:y.start,end:y.end,header:y.header?.id??null}));return x;};
   return {heads:tables.map(t=>t.tHead?.rows.length),rows:tables.map(t=>t.rows.length),numeric:[...tables[0].rows[1].cells].map(c=>[c.textContent,c.dir]),title:paper.querySelector('h3')?.textContent};
  });
@@ -58,6 +64,22 @@ async function main(){
  assert.equal(portraitImages.length,portraitPlan.length);
  for(const [i,part] of portraitPlan.entries()){if(part.header===null)continue;const im=PNG.sync.read(fs.readFileSync(path.join(out,portraitImages[i])));let found=false;for(let y=13;y<Math.min(49,im.height);y++){let navy=0;for(let x=0;x<im.width;x++){const j=(y*im.width+x)*4;if(im.data[j]<65&&im.data[j+1]<95&&im.data[j+2]>35&&im.data[j+2]<135)navy++;}if(navy>im.width*.55){found=true;break;}}assert.ok(found,'actual repeated navy header missing on portrait page '+(i+1));}
  console.log('PASS '+name+' portrait multi-table repeated headers, RTL numeric cells, exact rows and real PDF pixels');
+ // Exercise actual print-frame construction; intercept only the OS print dialog.
+ const printCheck=await page.evaluate(async()=>{
+  const body=document.body,append=body.appendChild,original=currentPdfHtml,token=window.__moitOpsToken;
+  let calls=0,frame=null,valid=false;
+  body.appendChild=function(node){const r=append.call(this,node);if(node.tagName==='IFRAME'){frame=node;node.contentWindow.print=()=>{calls++;const d=node.contentDocument;valid=d.querySelectorAll('table.rep thead').length===2&&d.querySelector('.report-title')?.textContent.includes('نوفمبر');node.contentWindow.dispatchEvent(new Event('afterprint'));};}return r;};
+  try{
+   printCurrentHtmlViaIframe();
+   for(let i=0;i<100&&!calls;i++)await new Promise(r=>setTimeout(r,100));
+   const normal=calls===1&&valid;
+   printCurrentHtmlViaIframe();currentPdfHtml=original+' ';
+   for(let i=0;i<100&&frame?.isConnected;i++)await new Promise(r=>setTimeout(r,100));
+   return {normal,staleBlocked:calls===1&&!frame?.isConnected};
+  }finally{body.appendChild=append;currentPdfHtml=original;window.__moitOpsToken=token;if(frame?.isConnected)frame.remove();}
+ });
+ assert.deepEqual(printCheck,{normal:true,staleBlocked:true},'complete print frame and stale report rejection');
+
  await page.evaluate(()=>{document.getElementById('pdfPreviewModal').classList.add('hidden');document.getElementById('prMode').value='day';document.getElementById('prFrom').value='2026-12-04';renderPriceRegister();});
  assert.equal(await page.locator('#prMatrix tbody td.pr-district').filter({hasText:'غير مرصود'}).count(),712);
  await page.evaluate(()=>{const id=ALL_ITEMS[0].id;allReports=[100,100,100,180].map((price,i)=>normalizeReport({directorate:ADEN_8_DIRS[i],visitDate:'2026-12-04',reportId:'alert'+i,prices:{[id]:price},extraDataJson:JSON.stringify({priceCatalogRevision:'v54.9'})}));renderPriceRegister();});
