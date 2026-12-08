@@ -6869,14 +6869,20 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             const active=part?continuation(banner):banner;
             const make=rs=>wrap(active,makeTable(t,headers,rs));
             // Keep a grand total with the final data row whenever possible.
-            const min=(offset+1<data.length&&data[offset+1].classList.contains('pdf-total'))?2:1;
+            const totalPair=(offset+1<data.length&&data[offset+1].classList.contains('pdf-total'))?2:1;
+            // On a partly occupied page keep a new table with up to three rows.
+            // An empty page must still accept a single tall row to guarantee progress.
+            const min=body.children.length?Math.max(totalPair,Math.min(3,data.length-offset)):totalPair;
             let chosen=0,node=null;
             for(let n=min;offset+n<=data.length;n++){
               if(offset+n<data.length&&data[offset+n].classList.contains('pdf-total'))continue;
               const candidate=make(data.slice(offset,offset+n));if(!tryAdd(candidate))break;
               chosen=n;candidate.remove();
             }
-            if(chosen){node=make(data.slice(offset,offset+chosen));if(!tryAdd(node))throw Error('PDF_LAYOUT_CHANGED');offset+=chosen;part++;if(offset<data.length)newPage();continue}
+            if(chosen){
+              // Avoid a lone final non-total row when another row can move with it.
+              if(data.length-offset-chosen===1&&chosen>min&&!data.at(-1).classList.contains('pdf-total'))chosen--;
+              node=make(data.slice(offset,offset+chosen));if(!tryAdd(node))throw Error('PDF_LAYOUT_CHANGED');offset+=chosen;part++;if(offset<data.length)newPage();continue}
             if(body.children.length){newPage();continue}
             if(min===2){const one=make([data[offset]]);if(tryAdd(one)){offset++;part++;newPage();continue}}
             splitRow(data[offset],r=>make([r]));offset++;part++;if(offset<data.length)newPage();
