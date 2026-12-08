@@ -36,7 +36,33 @@ async function acceptance(html,ops){
  job=create();calls=[];waits=[];await E.run(job,{catalog:cat,current:()=>true,cloud:()=>false,send:async p=>{calls.push(p.id);return price}});ok(!calls.length&&!waits.length,"permission gate remains closed");
  job=create();calls=[];waits=[];cancelOnWait=true;live=true;let cancelled=false;try{await E.run(job,{catalog:cat,current:()=>live,cloud:()=>true,send:async p=>{calls.push(p.id);throw err("AI_RPM_LIMIT",65000)}})}catch(e){cancelled=e.code==="CANCELLED"}ok(cancelled&&calls.length===1,"scope cancellation during cooldown");cancelOnWait=false;live=true;
  const receiptSrc=html.split("\n").find(l=>l.startsWith("function moitReceiptOK("));
- const pdfSrc=segment("      // BEGIN V55_COMMITTED_PDF","      // Print button & Official A4 Print Preview Modal");
+ const evidenceSrc=segment("      function districtPdfOriginalOrientationSafe(","      async function captureDistrictPdfPage(");
+ const projectionSrc=segment("      function districtPdfGasRows(","      function buildFourA4PagesArray(");
+ const pdfSrc=evidenceSrc+"\n"+segment("      // BEGIN V55_COMMITTED_PDF","      // Print button & Official A4 Print Preview Modal");
+ const {districtPdfOriginalOrientationSafe:orientation,districtPdfIndependentEvidence:independent,districtPdfGasRows:gasRows,districtPdfEvidenceSize:size}=new Function(evidenceSrc+"\n"+projectionSrc+"\nreturn {districtPdfOriginalOrientationSafe,districtPdfIndependentEvidence,districtPdfGasRows,districtPdfEvidenceSize}")();
+ const blank={agent:'',loc:'',phone:'',qty:'',status:'صرف طبيعي',notes:''};
+ ok(gasRows([blank]).length===0,"report-only blank gas row excluded");
+ for(const fields of [{qty:0},{phone:'0770000000'},{notes:'جزئي'},{status:'موقف'},{recordId:'actual'}])ok(gasRows([{...blank,...fields}]).length===1,"partial or explicit gas field preserved: "+Object.keys(fields)[0]);
+ for(const [w,h] of [[1200,1800],[1800,1200],[100,100],[1,10000],[10000,1]]){const x=size(w,h);ok(x.width<=724.00001&&x.height<=620.00001&&Math.abs((x.width/x.height)/(w/h)-1)<1e-10,"evidence aspect ratio "+w+"x"+h)}
+ let invalidSize=false;try{size(0,5)}catch(_){invalidSize=true}ok(invalidSize,"invalid evidence dimensions rejected");
+ const encoded=(bytes,kind='jpeg')=>'data:image/'+kind+';base64,'+Buffer.from(bytes).toString('base64');
+ const jpeg=o=>encoded([255,216,255,225,0,34,69,120,105,102,0,0,73,73,42,0,8,0,0,0,1,0,18,1,3,0,1,0,0,0,o,0,0,0,0,0,0,0,255,218]);
+ ok(orientation(encoded([255,216,255,218]),'JPEG'),"plain JPEG eligible");
+ ok(orientation(jpeg(1),'JPEG'),"EXIF identity orientation eligible");
+ for(let o=2;o<=8;o++)ok(!orientation(jpeg(o),'JPEG'),"EXIF orientation "+o+" keeps browser raster");
+ ok(!orientation(encoded([255,216,255,225,0,3,0,255,218]),'JPEG'),"ambiguous APP1 not directly embedded");
+ ok(!orientation(encoded([255,216,255,225,0,99,0,255,218]),'JPEG'),"truncated metadata not directly embedded");
+ ok(!orientation(encoded([0,0]),'JPEG'),"invalid JPEG signature not directly embedded");
+ const png=exif=>encoded(Buffer.from('\x89PNG\r\n\x1a\n'+(exif?'\x00\x00\x00\x00eXIf\x00\x00\x00\x00':'')+'\x00\x00\x00\x00IEND\x00\x00\x00\x00','latin1'),'png');
+ ok(orientation(png(false),'PNG'),"plain PNG orientation eligible");
+ ok(!orientation(png(true),'PNG'),"PNG orientation metadata keeps browser raster");
+ ok(!orientation('data:image/png;base64,AA==','PNG'),"invalid PNG not directly embedded");
+ const fixtureSrc=jpeg(1),img={naturalWidth:100,naturalHeight:200,getAttribute:()=>fixtureSrc,closest:()=>({classList:['pdf-evidence-card','pdf-evidence-ref-0-0']}),getBoundingClientRect:()=>({left:20,top:30,width:100,height:200})};
+ const paper={getBoundingClientRect:()=>({left:0,top:0,width:794,height:1122}),querySelectorAll:()=>[img]};
+ const planned=independent(paper,{getImageProperties:()=>({width:100,height:200})});
+ ok(planned.length===1&&planned[0].src===fixtureSrc&&planned[0].ref==='pdf-evidence-ref-0-0'&&Math.abs(planned[0].w/planned[0].h-0.5)<1e-10,"independent source and physical ratio preserved");
+ ok(independent(paper,{getImageProperties:()=>({width:200,height:100})}).length===0,"orientation dimensions mismatch retains raster");
+ ok(independent(paper,{}).length===0,"legacy PDF constructor falls back safely");
  const payload={action:"report_upsert",operationId:"op-1",baseRevision:3,directorate:"صيرة (كريتر)",visitDate:"2026-12-01",usdSell:1582,usdBuy:null,sarSell:413,sarBuy:410,gasTotal:null,violationsTotal:2,actionsTotal:1,violatingFirms:1,firmsCovered:8,prices:{f1:37000,f2:0},gasRows:[],logRows:[{firm:"متجر",type:"مخالفة",photos:["data:image/jpeg;base64,AA=="]}],extraData:{violations:{v1:"2"},actions:{a1:"1"},seizRows:[{item:"زيت",qty:"1"}],poultryStatus:{x:"متوفر"}}};
  const receipt={status:"success",state:"COMMITTED",operationId:"op-1",directorate:payload.directorate,visitDate:payload.visitDate,reportId:"report-id",revision:4,payloadHash:"a".repeat(64),auditLogged:true,evidenceFailedCount:0};
  function harness({noEngine=false,failRender=false,failSave=false,failMount=false,fallback=false}={}){
