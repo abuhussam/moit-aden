@@ -31,4 +31,16 @@ ok(styled.includes('<w:vAlign w:val="center"/>')&&styled.includes('<w:keepNext/>
 ok(styled.includes('w:sz w:val="32"')&&styled.includes('تقرير تنفيذي'),'title hierarchy');
 ok((styled.match(/41,500/g)||[]).length===2,'exact numeric data preserved');
 ok((styled.match(/<w:tblHeader\/>/g)||[]).length===1,'no repeated totals');
+// Inspect every native package part independently, including no-image exports.
+function parts(blocks){const b=Buffer.from(C.docx(blocks)),out={};let p=0;while(b.readUInt32LE(p)===0x04034b50){const len=b.readUInt32LE(p+18),nl=b.readUInt16LE(p+26),el=b.readUInt16LE(p+28),name=b.toString('utf8',p+30,p+30+nl),start=p+30+nl+el;out[name]=b.subarray(start,start+len);p=start+len;}return out;}
+const noImage=parts([{text:'تقرير'}]),str=(p,n)=>p[n].toString('utf8');
+ok(str(noImage,'word/document.xml').includes('r:id="rIdFooter"'),'footer referenced even without images');
+ok(str(noImage,'word/footer1.xml').includes('w:instr="PAGE"')&&str(noImage,'word/footer1.xml').includes('w:instr="NUMPAGES"'),'dynamic page fields');
+ok(str(noImage,'word/_rels/document.xml.rels').includes('Target="footer1.xml"')&&str(noImage,'[Content_Types].xml').includes('/word/footer1.xml'),'valid footer package relationships');
+const icon='data:image/png;base64,'+fs.readFileSync('icon-512.png').toString('base64');
+const withImage=parts([{rows:[Array.from({length:10},(_,i)=>({text:String(i),images:i===0?[{src:icon}]:[]}))]}]);
+const imageXml=str(withImage,'word/document.xml'),cx=Number(imageXml.match(/<wp:extent cx="(\d+)"/)[1]),cw=Number(imageXml.match(/<w:tcW w:w="(\d+)"/)[1]);
+ok(cx<=(cw-170)*635,'embedded image cannot exceed narrow cell content width');
+ok(withImage['word/media/image1.png'].equals(fs.readFileSync('icon-512.png')),'image bytes unchanged');
+ok(str(withImage,'word/_rels/document.xml.rels').includes('rIdImg1')&&str(withImage,'word/_rels/document.xml.rels').includes('rIdFooter'),'image and footer relationships coexist');
 console.log('v56.3/v56.4 report formatting assertions:',checks);
