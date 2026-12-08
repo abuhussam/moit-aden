@@ -38,6 +38,26 @@ async function main(){
  const geometry=await page.evaluate(()=>{const t=document.querySelector('#pdfPreviewPaper table.rep');return {rows:t?.rows.length,width:t?.scrollWidth,available:t?.parentElement.clientWidth};});assert.equal(geometry.rows,90);assert.ok(geometry.width<=geometry.available+2,'PDF preview horizontal overflow '+JSON.stringify(geometry));
  const pdfBytes=await grab(()=>document.getElementById('pdfDownloadBtn').click(),'register.pdf');await page.waitForFunction(()=>!window.MoitVisual551.busy());const pdf=await PDFDocument.load(pdfBytes);assert.ok(pdf.getPageCount()>=2);assert.ok(pdf.getPages().every(p=>Math.abs(p.getWidth()-841.89)<1&&Math.abs(p.getHeight()-595.28)<1));
  execFileSync('pdftoppm',['-r','48','-png',path.join(out,name+'-register.pdf'),path.join(out,name+'-page')],{timeout:120000});const images=fs.readdirSync(out).filter(n=>n.startsWith(name+'-page-')&&n.endsWith('.png'));assert.equal(images.length,pdf.getPageCount());for(const file of images){const im=PNG.sync.read(fs.readFileSync(path.join(out,file)));let ink=0;for(let j=0;j<im.data.length;j+=4)if(im.data[j]<215||im.data[j+1]<215||im.data[j+2]<215)ink++;assert.ok(ink>im.width*im.height*.005,'blank page '+file);}
+ // Portrait multi-table regression: independently measure both table headers and inspect actual downloaded pages.
+ const reportFixture=await page.evaluate(()=>{
+  const a='<h3>الأسعار (نوفمبر 2026)</h3><table class="rep"><tr><th>الصنف</th><th>السعر الحالي</th><th>التاريخ</th></tr>'+Array.from({length:65},(_,i)=>'<tr><td>أرز شاهين '+(i+1)+' كجم</td><td>'+String(41500+i)+'</td><td>2026-12-07</td></tr>').join('')+'</table>';
+  const b='<h3>الغاز والوكلاء</h3><table class="rep"><thead><tr><th>الوكيل</th><th>رقم الهاتف</th><th>الكمية</th></tr></thead><tbody>'+Array.from({length:65},(_,i)=>'<tr><td>وكيل '+(i+1)+'</td><td>0770000000</td><td>'+String(i)+'</td></tr>').join('')+'</tbody></table>';
+  openPdfPreview('التقرير الشهري (نوفمبر 2026)','نموذج فحص التنسيق',a+b,'portrait-report.pdf');
+  const paper=document.getElementById('pdfPreviewPaper'),tables=[...paper.querySelectorAll('table.rep')];
+  const original=v549PdfSlices;window.__reportPlan=[];v549PdfSlices=(...args)=>{const x=original(...args);window.__reportPlan=x.map(y=>({start:y.start,end:y.end,header:y.header?.id??null}));return x;};
+  return {heads:tables.map(t=>t.tHead?.rows.length),rows:tables.map(t=>t.rows.length),numeric:[...tables[0].rows[1].cells].map(c=>[c.textContent,c.dir]),title:paper.querySelector('h3')?.textContent};
+ });
+ assert.deepEqual(reportFixture.heads,[1,1]);assert.deepEqual(reportFixture.rows,[66,66]);assert.equal(reportFixture.numeric[1][0],'41500');assert.equal(reportFixture.numeric[1][1],'ltr');assert.equal(reportFixture.numeric[2][0],'2026-12-07');assert.equal(reportFixture.title,'الأسعار — نوفمبر 2026');
+ const portraitBytes=await grab(()=>document.getElementById('pdfDownloadBtn').click(),'portrait-report.pdf');
+ const portrait=await PDFDocument.load(portraitBytes),portraitPlan=await page.evaluate(()=>window.__reportPlan);
+ assert.equal(portrait.getPageCount(),portraitPlan.length);assert.ok(portrait.getPageCount()>=4);
+ assert.ok(portrait.getPages().every(p=>Math.abs(p.getWidth()-595.28)<1&&Math.abs(p.getHeight()-841.89)<1));
+ assert.ok(portraitPlan.some(p=>p.header===0)&&portraitPlan.some(p=>p.header===1),'each portrait table repeats its own heading');
+ execFileSync('pdftoppm',['-r','48','-png',path.join(out,name+'-portrait-report.pdf'),path.join(out,name+'-portrait-page')],{timeout:120000});
+ const portraitImages=fs.readdirSync(out).filter(n=>n.startsWith(name+'-portrait-page-')&&n.endsWith('.png')).sort((a,b)=>Number(a.match(/-(\d+)\.png$/)[1])-Number(b.match(/-(\d+)\.png$/)[1]));
+ assert.equal(portraitImages.length,portraitPlan.length);
+ for(const [i,part] of portraitPlan.entries()){if(part.header===null)continue;const im=PNG.sync.read(fs.readFileSync(path.join(out,portraitImages[i])));let found=false;for(let y=13;y<Math.min(49,im.height);y++){let navy=0;for(let x=0;x<im.width;x++){const j=(y*im.width+x)*4;if(im.data[j]<65&&im.data[j+1]<95&&im.data[j+2]>35&&im.data[j+2]<135)navy++;}if(navy>im.width*.55){found=true;break;}}assert.ok(found,'actual repeated navy header missing on portrait page '+(i+1));}
+ console.log('PASS '+name+' portrait multi-table repeated headers, RTL numeric cells, exact rows and real PDF pixels');
  await page.evaluate(()=>{document.getElementById('pdfPreviewModal').classList.add('hidden');document.getElementById('prMode').value='day';document.getElementById('prFrom').value='2026-12-04';renderPriceRegister();});
  assert.equal(await page.locator('#prMatrix tbody td.pr-district').filter({hasText:'غير مرصود'}).count(),712);
  await page.evaluate(()=>{const id=ALL_ITEMS[0].id;allReports=[100,100,100,180].map((price,i)=>normalizeReport({directorate:ADEN_8_DIRS[i],visitDate:'2026-12-04',reportId:'alert'+i,prices:{[id]:price},extraDataJson:JSON.stringify({priceCatalogRevision:'v54.9'})}));renderPriceRegister();});

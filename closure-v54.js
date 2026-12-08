@@ -14,9 +14,9 @@ function zip(files){const chunks=[],central=[];let off=0,cs=0;const header=(n)=>
 // Keep logical Unicode order and use separate LTR runs for numbers and dates.
 function paragraph(text,heading=false){
  const value=String(text??''),rtl=/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/u.test(value),props=heading?'<w:b/><w:bCs/><w:color w:val="102A4E"/><w:sz w:val="28"/><w:szCs w:val="28"/>':'<w:sz w:val="22"/><w:szCs w:val="22"/>';
- const run=(s,dir)=>'<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:rtl w:val="'+(dir?'1':'0')+'"/><w:lang w:val="en-US" w:bidi="ar-YE"/>'+props+'</w:rPr><w:t xml:space="preserve">'+xml(s)+'</w:t></w:r>';
+ const run=(s,dir)=>'<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>'+props+'<w:rtl w:val="'+(dir?'1':'0')+'"/><w:lang w:val="en-US" w:bidi="ar-YE"/></w:rPr><w:t xml:space="preserve">'+xml(s)+'</w:t></w:r>';
  const lines=value.split(/\r?\n/).map(line=>{if(!rtl)return run(line,false);const re=/[+−-]?[A-Za-z0-9٠-٩۰-۹]+(?:[.,:/+%٪٫٬-][A-Za-z0-9٠-٩۰-۹]+)*[%٪]?/gu;let out='',last=0;for(const m of line.matchAll(re)){if(m.index>last)out+=run(line.slice(last,m.index),true);out+=run(m[0],false);last=m.index+m[0].length;}return out+(last<line.length||!out?run(line.slice(last),true):'');}).join('<w:r><w:br/></w:r>');
- return '<w:p><w:pPr><w:bidi w:val="'+(rtl?'1':'0')+'"/><w:jc w:val="'+(rtl?'right':'center')+'"/>'+(heading?'<w:keepNext/>':'')+'<w:spacing w:after="80" w:line="300" w:lineRule="auto"/></w:pPr>'+lines+'</w:p>';
+ return '<w:p><w:pPr>'+(heading?'<w:keepNext/>':'')+'<w:bidi w:val="'+(rtl?'1':'0')+'"/><w:spacing w:after="80" w:line="300" w:lineRule="auto"/><w:jc w:val="'+(rtl?'right':'center')+'"/></w:pPr>'+lines+'</w:p>';
 }
 function table(rows,renderImage=()=>'',landscape=false){if(!rows.length)return '';const columns=Math.max(...rows.map(r=>r.reduce((n,c)=>n+(c.span||1),0)));if(columns>100)throw Error('عدد أعمدة غير مدعوم');return '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(t=>'<w:'+t+' w:val="single" w:sz="4" w:color="CBD5E1"/>').join('')+'</w:tblBorders></w:tblPr><w:tblGrid>'+Array.from({length:columns},()=>'<w:gridCol w:w="'+Math.floor((landscape?15000:9500)/columns)+'"/>').join('')+'</w:tblGrid>'+rows.map((r,i)=>'<w:tr><w:trPr><w:cantSplit/>'+(r.length&&rows.slice(0,i+1).every(h=>h.length&&h.every(c=>c.header))?'<w:tblHeader/>':'')+'</w:trPr>'+r.map(c=>'<w:tc><w:tcPr>'+((c.span||1)>1?'<w:gridSpan w:val="'+c.span+'"/>':'')+(c.header?'<w:shd w:fill="E3EAF4"/>':'')+'</w:tcPr>'+(landscape&&columns>=12?paragraph(c.text,c.header).replace(/(<w:sz(?:Cs)? w:val=")(?:22|28)("\/>)/g,(_,a,b)=>a+(c.header?'18':'16')+b):paragraph(c.text,c.header))+(c.images||[]).map(renderImage).join('')+'</w:tc>').join('')+'</w:tr>').join('')+'</w:tbl>';}
 // Decode only embedded raster images; no remote fetching or executable SVG.
@@ -37,7 +37,7 @@ function reportHtml(html,document){
    const leading=[];for(const row of rows){if(!row.cells.length||!Array.from(row.cells).every(c=>c.tagName==='TH'))break;leading.push(row);}
    if(leading.length&&leading.length<rows.length){const head=table.createTHead();for(const row of leading)head.append(row);}
   }
-  if(table.tHead&&table.tHead.rows.length){table.tHead.style.display='table-header-group';for(const row of table.tHead.rows)row.setAttribute('style',row.style.cssText+';mso-table-header:yes');}
+  if(table.tHead&&table.tHead.rows.length)table.tHead.style.display='table-header-group';
   for(const row of table.rows){row.style.breakInside='avoid';row.style.pageBreakInside='avoid';for(const cell of row.cells){
    if(cell.querySelector('table'))continue;
    const value=cell.textContent.trim();
@@ -45,8 +45,12 @@ function reportHtml(html,document){
    else if(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/u.test(value)){cell.dir='rtl';cell.style.direction='rtl';}
    cell.style.letterSpacing='normal';if(cell.tagName==='TH')cell.style.whiteSpace='normal';
   }}
+  // Apply the Office-only declaration last, after CSSOM has serialized styles.
+  if(table.tHead)for(const row of table.tHead.rows)row.setAttribute('style',row.style.cssText+';mso-table-header:yes;');
  }
- for(const e of t.content.querySelectorAll('h1,h2,h3,h4,h5,h6,.pdf-sec-title')){e.style.letterSpacing='normal';e.style.breakAfter='avoid';e.style.pageBreakAfter='avoid';}
+ for(const e of t.content.querySelectorAll('h1,h2,h3,h4,h5,h6,.pdf-sec-title')){e.style.letterSpacing='normal';e.style.breakAfter='avoid';e.style.pageBreakAfter='avoid';
+  const walker=document.createTreeWalker(e,4);let node;while((node=walker.nextNode()))node.nodeValue=node.nodeValue.replace(/\s*\(([^()\n]+)\)/g,' — $1');
+ }
  return t.innerHTML;
 }
 function reportTitle(text){return String(text??'').replace(/\s*\(([^()\n]+)\)/g,' — $1').replace(/\s{2,}/g,' ').trim();}
