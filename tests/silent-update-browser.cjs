@@ -66,14 +66,23 @@ async function run(name,engine,origin){
  set('3333333333333333');x=await open(c,'/ops.html');check(await meta(x)==='3333333333333333','rollback to earlier compatible generation');await x.close();
  check(await a.locator('#draft').inputValue()==='legacy dirty','legacy session survived all deployments');check(await n.locator('#moitSwUpdateBar').count()===0,'no update banner after multiple deployments');// A page with the new safety gate updates automatically without user refresh.
  const mandatory=await open(c,'/');const oldId=await meta(mandatory);
- await mandatory.evaluate(()=>{window.moitPrepareMandatoryUpdate=()=>false;});
+ await mandatory.bringToFront();
+ await mandatory.evaluate(()=>{window.moitPrepareMandatoryUpdate=()=>false;Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'2g',saveData:true}});});
  set('9999999999999999');
  await mandatory.evaluate(()=>window.MoitUpdate54.enforce());
+ const staged=await mandatory.evaluate(()=>window.MoitUpdate54.status());
+ console.log('MANDATORY_STAGED',name,JSON.stringify(staged));
+ check(staged.pending==='9999999999999999'&&staged.phase==='pending'&&staged.reason==='PAGE_SAFETY_GATE','new release actually staged and blocked by unsaved work');
  check(await meta(mandatory)===oldId,'mandatory update respects unsaved page gate');
+ check(staged.interval===120000,'slow-link discovery interval is two minutes');
  await mandatory.evaluate(()=>{window.moitPrepareMandatoryUpdate=()=>true;});
- // No explicit enforce, navigation or refresh from the user after the gate opens.
- await mandatory.waitForFunction(()=>document.querySelector('meta[name="moit-build-id"]').content==='9999999999999999',{},{timeout:45000});
- check(await meta(mandatory)==='9999999999999999','mandatory periodic update applies verified release automatically');
+ // No explicit enforce, navigation or refresh after opening the gate.
+ // Use an actual navigation event rather than a polling predicate that can
+ // lose its execution context during the very reload being tested.
+ try{await mandatory.waitForFunction(()=>document.querySelector('meta[name="moit-build-id"]')?.content==='9999999999999999',null,{timeout:15000});}
+ catch(e){console.error('MANDATORY_TIMEOUT',name,await mandatory.evaluate(()=>({status:window.MoitUpdate54?.status(),visibility:document.visibilityState,online:navigator.onLine,marker:sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')})).catch(()=>null));throw e;}
+ check(await meta(mandatory)==='9999999999999999','mandatory local tick applies verified release automatically even on slow link');
+ check(await mandatory.evaluate(()=>JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')).to)==='9999999999999999','actual automatic reload handoff marker survives navigation');
  await mandatory.close();
  await c.close();
  }catch(e){failures.push({browser:name,error:String(e).slice(0,1500)});console.error(name,e)}finally{if(browser)await browser.close()}
