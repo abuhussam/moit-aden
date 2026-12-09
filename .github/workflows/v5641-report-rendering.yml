@@ -1,11 +1,11 @@
-name: v56.4.1 report rendering isolated certification
+name: v56.6 mandatory update isolated certification
 on:
   push:
-    branches: [fix/v56.4.1-dynamic-gas-report-rendering]
+    branches: [fix/v56.6-mandatory-update]
 permissions:
   contents: read
 concurrency:
-  group: v5641-report-rendering
+  group: v566-mandatory-update
   cancel-in-progress: true
 jobs:
   acceptance:
@@ -21,8 +21,8 @@ jobs:
       - name: Protected source and deterministic regression
         run: |
           set -euo pipefail
-          base=ab9807ccc95344c107d2276414596411bd2aceb1
-          if git diff --name-only "$base" HEAD | grep -vE '^((index|ops)\.html|closure-v54\.js|auto-update-v54\.js|tests/(reliability-v54\.9\.3|auto-update-v54\.4\.1\.test|silent-update-browser|adaptive-pdf-v54\.5\.test|report-rendering-v56\.4\.1\.test|optional-libraries-v54\.8\.test|report-integrity-v54\.8\.test|report-integrity-browser-v54\.8|smart-pdf-browser)\.cjs|\.github/workflows/v5641-report-rendering\.yml|docs/engineering/v56\.4\.1/ACCEPTANCE\.md)$'; then exit 1; fi
+          base=104eb2a18df544cd0a3090096901c5e2c3a8fb52
+          if git diff --name-only "$base" HEAD | grep -vE '^(sw\.js|auto-update-v54\.js|tests/(auto-update-v54\.4\.1\.test|silent-update-browser)\.cjs|\.github/workflows/v5641-report-rendering\.yml)$'; then exit 1; fi
           node tests/smart-outbox-recovery.test.cjs
           node tests/report-integrity-v54.8.test.cjs
           node tests/session-sync-v54.8.test.cjs
@@ -42,7 +42,7 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0 chart.js@4.4.4
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
-      - name: Mandatory update and exact district draft recovery (both browsers)
+      - name: Real v56.5 migration, coordinated updates and exact draft recovery (both browsers)
         run: |
           result=0
           node tests/report-integrity-browser-v54.8.cjs || result=1
@@ -65,7 +65,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: v5641-real-pdf-visual-evidence
+          name: v566-real-pdf-visual-evidence
           path: |
             pdf-acceptance/
             price-register-acceptance/
