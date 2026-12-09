@@ -57,6 +57,45 @@ function htmlBlocks(html,document){const t=document.createElement('template');t.
 function safeImageSrc(v){return typeof v==='string'&&v.length<=8*1024*1024&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(v)?v:'';}
 function safeReportHtml(html,document){const t=document.createElement('template');t.innerHTML=String(html);const tags=new Set('DIV SPAN P H1 H2 H3 H4 H5 H6 TABLE THEAD TBODY TFOOT TR TD TH COL COLGROUP UL OL LI BR HR B STRONG I EM SMALL IMG SECTION HEADER FOOTER'.split(' '));const attrs=new Set('class dir lang style colspan rowspan width height align valign alt title src'.split(' '));for(const e of Array.from(t.content.querySelectorAll('*'))){if(!tags.has(e.tagName)){e.remove();continue;}for(const a of Array.from(e.attributes)){const name=a.name.toLowerCase(),v=a.value;if(!attrs.has(name)||(name==='src'&&(e.tagName!=='IMG'||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(v)))||(name==='style'&&/url\s*\(|expression\s*\(|@import|behavior\s*:|binding\s*:|\\/i.test(v)))e.removeAttribute(a.name);}}return t.innerHTML;}
 function downloadDocx(html,filename,document,options={}){const blocks=htmlBlocks(html,document);if(!blocks.length)throw Error('لا محتوى صالح للتصدير');const blob=new Blob([docx(blocks,options)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=String(filename).replace(/\.docx?$/i,'').replace(/[\\/:*?"<>|]/g,'_')+'.docx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},1000);}
+// Shared read-only gas report presentation; never changes the saved report,
+// ingestion, analytics or dispatch totals.
+const reportHas=v=>String(v??'').trim()!=='';
+const reportGasNumber=(v,number)=>number(v,{integer:true});
+function reportGasKind(g,number){
+ if(!g||typeof g!=='object')return 'placeholder';
+ const qty=reportGasNumber(g.qty,number),status=String(g.status??'').trim();
+ if([g.agent,g.loc,g.phone,g.notes].some(reportHas)||(status&&status!=='صرف طبيعي'))return 'record';
+ if(qty.value===0)return 'anonymousZero';
+ return qty.value!==null||qty.state==='invalid'?'record':'placeholder';
+}
+function reportGasRows(rows,number){return (Array.isArray(rows)?rows:[]).filter(g=>reportGasKind(g,number)==='record');}
+function reportGasQty(g,number){
+ const n=reportGasNumber(g.qty,number);
+ return n.state==='invalid'?'قيمة غير صالحة: '+String(g.qty??''):n.value===null?'غير مرصود':n.value.toLocaleString('en-US');
+}
+function reportNarrative(value){
+ // Strip paired emphasis around Arabic text only; preserve literal symbols,
+ // multiplication, line breaks, and meaningful punctuation. Escape at render.
+ return String(value??'').replace(/(^|[\s(«])(?:\*\*([^*\n]+)\*\*|\*([^*\n]+)\*)(?=$|[\s.,،؛:!?؟)»])/gu,(m,b,a,c)=>/[\p{Script=Arabic}]/u.test(a??c)?b+(a??c):m);
+}
+function reportGasProjection(rows,{historical=false,unavailable=false,zeroConfirmed=false,observation,declared,station}={},number){
+ const source=Array.isArray(rows)?rows:[],gasRows=reportGasRows(source,number);
+ const anonymous=source.filter(g=>reportGasKind(g,number)==='anonymousZero').length,uncertain=historical&&anonymous>0;
+ const values=gasRows.map(g=>reportGasNumber(g.qty,number)),known=values.filter(n=>n.value!==null);
+ const sum=known.reduce((a,n)=>a+n.value,0),safe=Number.isSafeInteger(sum);
+ const complete=gasRows.length>0&&known.length===gasRows.length&&safe&&!uncertain;
+ const saved=reportGasNumber(declared,number),fmt=n=>n.toLocaleString('en-US');
+ const confirmed=!unavailable&&!uncertain&&(zeroConfirmed===true||(!gasRows.length&&observation==='observedZero'&&saved.value===0));
+ const messages=[];
+ if(!gasRows.length)messages.push(unavailable?'تفاصيل توزيع الغاز غير متاحة في السجل.':confirmed?'تم تأكيد عدم توزيع الغاز لهذا اليوم (0 أسطوانة).':'لم يتم رصد توزيع الغاز لهذا اليوم.');
+ if(uncertain)messages.push('يتضمن المصدر '+anonymous+' صفوفاً بلا بيانات تعريفية تحمل صفراً غير مؤكد؛ لم تُحتسب كرصد، وبقيت محفوظة في المصدر.');
+ let totalLabel='',totalText='';
+ if(complete){totalLabel='∑ الإجمالي العام للكميات المُشرف على توزيعها';totalText=fmt(sum)+' أسطوانة';}
+ else if(gasRows.length){totalLabel='مجموع الكميات المرصودة — البيانات غير مكتملة';totalText=known.length&&safe?fmt(sum)+' أسطوانة':'غير مرصود';}
+ if(historical&&saved.value!==null&&(!complete||saved.value!==sum)&&!(confirmed&&!gasRows.length&&saved.value===0))messages.push('الإجمالي المحفوظ في المصدر: '+fmt(saved.value)+' أسطوانة'+(complete?' — مختلف عن مجموع الصفوف المرصودة.':' — لا يمكن تأكيد مطابقته للتفاصيل المتاحة.'));
+ if(historical&&saved.state==='invalid'&&reportHas(declared)&&declared!=='غير مرصود')messages.push('الإجمالي المحفوظ غير صالح رقمياً: '+String(declared));
+ return {rows:gasRows,station:gasRows.length?String(station??'').trim():'',messages,totalLabel,totalText,complete,confirmed,value:complete?sum:confirmed&&!gasRows.length?0:null};
+}
 // Report presentation only; preserve original cell content and values.
 function reportHtml(html,document){
  const t=document.createElement('template');t.innerHTML=String(html??'');
@@ -85,5 +124,5 @@ function reportHtml(html,document){
  return t.innerHTML;
 }
 function reportTitle(text){return String(text??'').replace(/\s*\(([^()\n]+)\)/g,' — $1').replace(/\s{2,}/g,' ').trim();}
-return Object.freeze({agentChoices,gasObservation,gasOcrTotal,observationStates,docx,htmlBlocks,downloadDocx,raster,safeReportHtml,safeImageSrc,reportHtml,reportTitle});
+return Object.freeze({agentChoices,gasObservation,gasOcrTotal,observationStates,docx,htmlBlocks,downloadDocx,raster,safeReportHtml,safeImageSrc,reportHtml,reportTitle,reportGasRows,reportGasQty,reportGasProjection,reportNarrative});
 });
