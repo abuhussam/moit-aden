@@ -1,4 +1,4 @@
-/* MOIT v56.5: verified mandatory application updates with page-owned safety gate. */
+/* MOIT v56.6: coordinated verified updates; page-owned safety and visible diagnostics. */
 (function(){
 'use strict';
 if(!('serviceWorker' in navigator)||!(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))return;
@@ -13,7 +13,7 @@ function verify(){
   return new Promise(resolve=>{
    const ch=new MessageChannel();let finished=false,timer;
    const finish=result=>{if(finished)return;finished=true;clearTimeout(timer);ch.port1.close();resolve({...result,current:valid(build)?build:null});};
-   timer=setTimeout(()=>finish({state:'unavailable',remote:null,verified:null}),35000);
+   timer=setTimeout(()=>finish({state:'unavailable',remote:null,verified:null}),180000);
    ch.port1.onmessage=e=>{const v=e.data||{},remote=valid(v.remote)?v.remote:null,verified=valid(v.verified)?v.verified:null;
     if(worker!==sw.controller||v.state==='ready'&&(!remote||verified!==remote)||v.state==='fallback'&&!verified)return finish({state:'unavailable',remote:null,verified:null});
     finish({state:v.state==='ready'||v.state==='fallback'?v.state:'unavailable',remote,verified});
@@ -27,9 +27,21 @@ function verify(){
 // navigation on a legacy or partially initialized page that has no safety gate.
 let releaseFlight=null,reloading=false,lastReleaseCheck=-Infinity,lastInteraction=-Infinity,postCount=0,lastPost=-Infinity;
 let retryAfter=0,releaseFailures=0,verifiedRelease=null,observedSlowUntil=0;
-let phase='idle',reason='INITIAL';
-function mark(p,r){phase=p;reason=r;}
-function status(){return {current:valid(build)?build:null,pending:verifiedRelease?.id||null,phase,reason,retryAfter,interval:discoveryInterval()};}
+let phase='idle',reason='INITIAL',reloadStarted=0,indicator=null;
+function lastAutomaticUpdate(){try{const v=JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')||'null');return v?.to===build&&valid(v.from)&&Number.isFinite(v.at)?v.at:null;}catch(_){return null;}}
+function mark(p,r){phase=p;reason=r;renderStatus();}
+function status(){return {current:valid(build)?build:null,pending:verifiedRelease?.id||null,phase,reason,retryAfter,interval:discoveryInterval(),lastCheckedAt:Number.isFinite(lastReleaseCheck)?lastReleaseCheck:null,lastAutomaticUpdate:lastAutomaticUpdate()};}
+// A passive footer only: no overlays, buttons, user actions or network traffic.
+function renderStatus(){
+ if(!document.body||typeof document.createElement!=='function'||!valid(build))return;
+ try{
+  if(!indicator?.isConnected){indicator=document.createElement('div');indicator.id='moitReleaseStatus';indicator.dir='rtl';indicator.style.cssText='font:11px system-ui,sans-serif;color:#64748b;text-align:center;padding:5px 8px;overflow-wrap:anywhere';(document.querySelector('footer')||document.body).appendChild(indicator);}
+  const labels={CURRENT:'النظام محدث',INITIAL:'التحقق التلقائي جاهز',MANIFEST:'جارٍ التحقق من الإصدار',STAGING:'جارٍ تجهيز تحديث',VERIFIED:'التحديث جاهز',RELOAD_REQUESTED:'جارٍ تطبيق التحديث',PAGE_OR_CONNECTION_BUSY:'التحديث ينتظر انتهاء العمل',PAGE_SAFETY_GATE:'التحديث ينتظر حفظ العمل',PAGE_HANDOFF_FAILED:'التحديث ينتظر حفظ المسودة',SESSION_STORAGE_UNAVAILABLE:'التحديث مؤجل: التخزين غير متاح',RELOAD_COOLDOWN:'التحديث مؤجل لإعادة المحاولة',VERIFY_FAILED:'سيعاد التحقق من التحديث تلقائياً',DISCOVERY_FAILED:'سيعاد فحص الاتصال تلقائياً',OFFLINE:'بانتظار عودة الإنترنت',PAGE_BUSY:'التحديث ينتظر انتهاء العمل',UNCONTROLLED:'جارٍ تهيئة التحديث',GATE_UNAVAILABLE:'بانتظار اكتمال تهيئة الصفحة',RELOAD_FAILED:'سيعاد تطبيق التحديث تلقائياً'};
+  const at=lastAutomaticUpdate(),value=(labels[reason]||'التحديث التلقائي نشط')+' · '+build.slice(0,8)+(at?' · آخر تحديث تلقائي '+new Date(at).toLocaleString('ar-YE'): '');
+  if(indicator.textContent!==value)indicator.textContent=value;
+  indicator.title='Build: '+build+' | '+reason+(verifiedRelease?' | Pending: '+verifiedRelease.id:'');
+ }catch(_){}
+}
 const slowConnection=()=>{const c=navigator.connection;return Date.now()<observedSlowUntil||c?.saveData===true||['slow-2g','2g','3g'].includes(c?.effectiveType)||(Number.isFinite(c?.downlink)&&c.downlink<1)};
 const discoveryInterval=()=>document.visibilityState==='hidden'||slowConnection()?120000:30000;
 function releaseFailure(code){verifiedRelease=null;mark('backoff',code);releaseFailures=Math.min(5,releaseFailures+1);retryAfter=Date.now()+Math.min(300000,30000*2**(releaseFailures-1));}
@@ -69,15 +81,20 @@ function applyVerified(){
   sessionStorage.setItem(key,JSON.stringify({from:build,to:remote,at:now}));
   if(JSON.parse(sessionStorage.getItem(key)||'null')?.to!==remote){mark('pending','SESSION_STORAGE_UNAVAILABLE');return false;}
  }catch(_){mark('pending','PAGE_HANDOFF_FAILED');return false;}
- reloading=true;mark('applying','RELOAD_REQUESTED');
+ reloading=true;reloadStarted=Date.now();mark('applying','RELOAD_REQUESTED');
  try{location.reload();return true}catch(_){reloading=false;releaseFailure('RELOAD_FAILED');return false;}
 }
 function enforce(){
- if(reloading||releaseFlight||!valid(build)||!sw.controller||navigator.onLine===false||typeof window.moitPrepareMandatoryUpdate!=='function'||Date.now()<retryAfter||Date.now()-lastReleaseCheck<5000||!idle())return releaseFlight;
+ if(reloading||releaseFlight||!valid(build))return releaseFlight;
+ if(navigator.onLine===false){mark('idle','OFFLINE');return;}
+ if(!sw.controller){mark('idle','UNCONTROLLED');return;}
+ if(typeof window.moitPrepareMandatoryUpdate!=='function'){mark('idle','GATE_UNAVAILABLE');return;}
+ if(Date.now()<retryAfter||Date.now()-lastReleaseCheck<5000)return;
+ if(!idle()){mark('idle','PAGE_BUSY');return;}
  lastReleaseCheck=Date.now();
  releaseFlight=(async()=>{
   mark('discovering','MANIFEST');
-  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8000),started=Date.now();
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000),started=Date.now();
   let remote;
   try{const response=await window.fetch('./moit-build.json',{cache:'no-store',credentials:'same-origin',signal:ctrl.signal});if(!response.ok)throw Error('RELEASE_HTTP');remote=(await response.json()).id;if(!valid(remote))throw Error('RELEASE_ID')}
   finally{clearTimeout(timer);if(Date.now()-started>1500)observedSlowUntil=Date.now()+120000}
@@ -95,7 +112,11 @@ function enforce(){
  return releaseFlight;
 }
 function tick(){
- if(reloading||releaseFlight||navigator.onLine===false)return;
+ renderStatus();
+ // A cancelled or stalled navigation must not disable the scheduler forever.
+ if(reloading&&Date.now()-reloadStarted>=30000){reloading=false;mark('pending','RELOAD_COOLDOWN');}
+ if(reloading||releaseFlight)return;
+ if(navigator.onLine===false){mark('idle','OFFLINE');return;}
  if(pendingFresh()){applyVerified();return;}
  if(verifiedRelease)verifiedRelease=null;
  if(Date.now()-lastReleaseCheck>=discoveryInterval())void enforce();
@@ -113,7 +134,15 @@ function start(){
  void (async()=>{try{reg=await sw.register('./sw.js',{updateViaCache:'none'});pin();void check();return reg;}catch(_){return null;}})().then(result=>{starting=null;finish(result);});
  return pending;
 }
-sw.addEventListener('controllerchange',()=>{pin();void enforce()});
+// The active worker is the sole broadcaster of a fully verified generation.
+// It coordinates tabs without a second verification or repeated asset download.
+sw.addEventListener('message',e=>{
+ const d=e.data||{};
+ if(e.source!==sw.controller||d.type!=='MOIT_RELEASE_READY'||!valid(d.id)||!Number.isFinite(d.at)||Math.abs(Date.now()-d.at)>30000||reloading||releaseFlight||typeof window.moitPrepareMandatoryUpdate!=='function')return;
+ if(d.id===build){verifiedRelease=null;releaseSuccess();mark('idle','CURRENT');return;}
+ verifiedRelease={id:d.id,worker:sw.controller,at:Date.now()};lastReleaseCheck=Date.now();releaseSuccess();mark('pending','VERIFIED');applyVerified();
+});
+sw.addEventListener('controllerchange',()=>{verifiedRelease=null;lastReleaseCheck=-Infinity;retryAfter=0;pin();void enforce()});
 function wake(){if(reg)void check();else void start();tick()}
 window.addEventListener('online',()=>{retryAfter=0;releaseFailures=0;lastReleaseCheck=-Infinity;wake()});
 for(const k of ['focus','pageshow'])window.addEventListener(k,wake);

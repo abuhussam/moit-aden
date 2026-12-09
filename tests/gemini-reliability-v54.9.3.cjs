@@ -28,10 +28,22 @@ ok(sends===1&&job.pages[0].state==='failed'&&job.pages[1].state==='waiting'&&job
 const drain=async()=>{for(let n=0;n<100;n++)await Promise.resolve();};
 for(const count of [8,16,32]){
  const j=E.create([page],'["fixture","dir","session"]','prices');
- const pending=[];const opt={catalog:[],current:()=>true,cloud:()=>true,send:()=>new Promise(resolve=>pending.push(resolve))};
+ const pending=[];let signalDispatch;
+ const dispatched=new Promise(resolve=>{signalDispatch=resolve;});
+ const opt={catalog:[],current:()=>true,cloud:()=>true,send:()=>new Promise(resolve=>{pending.push(resolve);signalDispatch();})};
  const initial=E.run(j,opt);
- // Wait for the active provider dispatch; cache hashing may use native WebCrypto.
- for(let n=0;!pending.length&&n<200;n++)await new Promise(r=>setImmediate(r));
+ // Native WebCrypto runs outside the JS event loop. A fixed number of
+ // setImmediate iterations can finish before its completion on a healthy CPU.
+ // Wait for the actual synthetic send, fail on early completion or a bounded
+ // deadline; never retry, skip, mock the digest, or weaken the send count.
+ let dispatchDeadline;
+ try{
+   await Promise.race([
+     dispatched,
+     initial.then(()=>{throw Error('OCR job completed without dispatch '+count+'; state='+j.pages[0].state+'; code='+j.pages[0].code);}),
+     new Promise((_,reject)=>{dispatchDeadline=setTimeout(()=>reject(Error('OCR dispatch deadline 5000ms: '+count+'; state='+j.pages[0].state+'; attempts='+j.pages[0].attempts+'; code='+j.pages[0].code)),5000);})
+   ]);
+ }finally{clearTimeout(dispatchDeadline);}
  ok(pending.length===1,'initial dispatch '+count);
  const duplicates=Array.from({length:count-1},()=>E.run(j,opt));
  await drain();ok(duplicates.every(p=>p===initial)&&pending.length===1,'same OCR job single flight '+count);

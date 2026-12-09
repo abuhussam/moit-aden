@@ -1,7 +1,7 @@
-/* MOIT v54.7.1: silent verified generations; no page reload or multi-tab vote. */
+/* MOIT v56.6: shared release discovery and verified generations; clients own reload safety. */
 'use strict';
 // Stable across application deployments. Change only when the worker protocol changes.
-const WORKER_REV='silent-v4';
+const WORKER_REV='silent-v5';
 const PREFIX='moit-aden-gh-', META='moit-aden-update-meta-v2';
 const CORE=['index.html','ops.html','analytics-v54.js','hybrid-v54.js','closure-v54.js','auto-update-v54.js','ai-client-v54.7.js','manifest.json','manifest-ops.json','icon-192.png','icon-512.png'];
 const SCOPE=self.registration.scope, ROOT=new URL(SCOPE).pathname;
@@ -15,10 +15,22 @@ async function readJSON(cache,key){try{const r=await cache.match(key);return r?a
 const json=o=>new Response(JSON.stringify(o),{headers:{'Content-Type':'application/json'}});
 // Older WebViews may not implement AbortSignal.timeout. Cover body transfer as well as headers.
 async function load(p){
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8000);
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),p==='moit-build.json'?15000:120000);
  try{const r=await fetch(new Request(at(p),{cache:'no-store',credentials:'same-origin',redirect:'error',signal:ctrl.signal}));if(!r.ok||r.type==='opaque')throw Error('HTTP '+p);await r.clone().arrayBuffer();return r;}finally{clearTimeout(timer);}
 }
 async function manifest(){const m=await (await load('moit-build.json')).json();if(!valid(m.id)||!m.files||CORE.some(p=>!/^[a-f0-9]{64}$/.test(m.files[p]||'')))throw Error('MANIFEST');return m}
+// Coalesce simultaneous tab discovery; this short cache is only a network hint.
+// Verification and navigation still fetch and validate the authoritative manifest.
+let discoveryFlight=null,discoveryMemo=null;
+function discover(){
+ if(discoveryMemo&&Date.now()-discoveryMemo.at<2000)return Promise.resolve(discoveryMemo.value);
+ if(discoveryFlight)return discoveryFlight;
+ discoveryFlight=manifest().then(value=>{discoveryMemo={value,at:Date.now()};return value;}).finally(()=>{discoveryFlight=null});
+ return discoveryFlight;
+}
+async function announceVerified(id){
+ try{const clients=await self.clients.matchAll({type:'window',includeUncontrolled:false});for(const client of clients){try{const u=new URL(client.url);if(u.origin===self.location.origin&&u.pathname.startsWith(ROOT))client.postMessage({type:'MOIT_RELEASE_READY',id,at:Date.now()});}catch(_){}}}catch(_){}
+}
 async function complete(id){if(!valid(id)||!await caches.has(PREFIX+id))return false;const c=await caches.open(PREFIX+id);const m=await readJSON(c,marker);return m?.id===id&&(await Promise.all(CORE.map(p=>c.match(at(p))))).every(Boolean)}
 async function matchesBytes(r,hash){try{return !!r&&hex(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer()))===hash;}catch(_){return false;}}
 async function verifiedCache(id){
@@ -95,7 +107,7 @@ function verifyBuild(){
  if(verification)return verification;
  verification=ordered(async()=>{
   let remote=null;
-  try{const m=await manifest();remote=m.id;await stage(m,true);if(!await verifiedCache(m.id))throw Error('VERIFY');await publish(m.id);return {state:'ready',remote,verified:m.id};}
+  try{const m=await manifest();remote=m.id;await stage(m,true);if(!await verifiedCache(m.id))throw Error('VERIFY');await publish(m.id);discoveryMemo={value:m,at:Date.now()};await announceVerified(m.id);return {state:'ready',remote,verified:m.id};}
   catch(_){
    // Never label a damaged or merely present cache as verified.
    try{const candidates=[await lastComplete(),...(await caches.keys()).filter(k=>k.startsWith(PREFIX)).map(k=>k.slice(PREFIX.length))];for(const id of new Set(candidates)){if(!valid(id))continue;if(await verifiedCache(id)){try{await publish(id)}catch(_){}return {state:'fallback',remote,verified:id};}const c=await caches.open(PREFIX+id);await c.delete(marker);}}catch(_){}
@@ -105,9 +117,12 @@ function verifyBuild(){
  return verification;
 }
 let lastGC=0;
-self.addEventListener('message',e=>{const d=e.data||{};if(d.type==='MOIT_WORKER_ID'){e.ports?.[0]?.postMessage({worker:WORKER_REV,protocol:4});return;}if(d.type==='MOIT_VERIFY_BUILD'&&e.source?.id&&e.ports?.[0]){e.waitUntil(verifyBuild().then(result=>{try{e.ports[0].postMessage(result)}catch(_){}}));return;}if(d.type!=='MOIT_BUILD_PIN'||!valid(d.build)||!e.source?.id)return;e.waitUntil(ordered(async()=>{await pin(e.source.id,d.build);if(Date.now()-lastGC>60000){lastGC=Date.now();try{await collect()}catch(_){}}}))});
+self.addEventListener('message',e=>{const d=e.data||{};if(d.type==='MOIT_WORKER_ID'){e.ports?.[0]?.postMessage({worker:WORKER_REV,protocol:5});return;}if(d.type==='MOIT_VERIFY_BUILD'&&e.source?.id&&e.ports?.[0]){e.waitUntil(verifyBuild().then(result=>{try{e.ports[0].postMessage(result)}catch(_){}}));return;}if(d.type!=='MOIT_BUILD_PIN'||!valid(d.build)||!e.source?.id)return;e.waitUntil(ordered(async()=>{await pin(e.source.id,d.build);if(Date.now()-lastGC>60000){lastGC=Date.now();try{await collect()}catch(_){}}}))});
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;
+ // All v56.5+ clients already request this exact manifest; old clients also
+ // benefit after worker activation without changing their running script.
+ if(u.href===at('moit-build.json')&&e.request.cache==='no-store'){e.respondWith(discover().then(json,()=>Response.error()));return;}
  const p=paths.get(u.pathname===ROOT?new URL('index.html',SCOPE).pathname:u.pathname);if(!p)return;
  if(e.request.mode==='navigate'&&(p==='index.html'||p==='ops.html')){e.respondWith(ordered(()=>navigate(p,e.resultingClientId)));return}
  const id=u.searchParams.get('moit_build');if(u.search&&(!valid(id)||Array.from(u.searchParams).length!==1||!p.endsWith('.js')))return;
