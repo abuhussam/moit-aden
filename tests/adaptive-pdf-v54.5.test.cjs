@@ -39,7 +39,7 @@ async function acceptance(html,ops){
  const evidenceSrc=segment("      function districtPdfOriginalOrientationSafe(","      async function captureDistrictPdfPage(");
  const projectionSrc=segment("      // Read-only report projection:","      function buildFourA4PagesArray(");
  const pdfSrc=evidenceSrc+"\n"+segment("      // BEGIN V55_COMMITTED_PDF","      // Print button & Official A4 Print Preview Modal");
- const {districtPdfOriginalOrientationSafe:orientation,districtPdfIndependentEvidence:independent,districtPdfGasRows:gasRows,districtPdfEvidenceSize:size}=new Function(segment("    function parseNumStrict(","    function parseNum(val)")+"\n"+evidenceSrc+"\n"+projectionSrc+"\nreturn {districtPdfOriginalOrientationSafe,districtPdfIndependentEvidence,districtPdfGasRows,districtPdfEvidenceSize}")();
+ const {districtPdfOriginalOrientationSafe:orientation,districtPdfIndependentEvidence:independent,districtPdfGasRows:gasRows,districtPdfEvidenceSize:size}=new Function("MoitClosure","MoitAnalytics",segment("    function parseNumStrict(","    function parseNum(val)")+"\n"+evidenceSrc+"\n"+projectionSrc+"\nreturn {districtPdfOriginalOrientationSafe,districtPdfIndependentEvidence,districtPdfGasRows,districtPdfEvidenceSize}")(require('../closure-v54.js'),require('../analytics-v54.js'));
  const blank={agent:'',loc:'',phone:'',qty:'',status:'صرف طبيعي',notes:''};
  ok(gasRows([blank]).length===0,"report-only blank gas row excluded");
  for(const fields of [{agent:'وكيل',qty:0},{phone:'0770000000'},{notes:'جزئي'},{status:'موقف'},{qty:50}])ok(gasRows([{...blank,...fields}]).length===1,"partial or explicit gas field preserved: "+Object.keys(fields)[0]);
