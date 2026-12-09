@@ -70,9 +70,9 @@ async function acceptance(html,ops){
    let dir="rtl",mounted=[],saved=[],renders=[],pages=0,fail=failRender,mountFail=failMount,saveFail=failSave;
    const root={getAttribute:()=>dir,setAttribute:(_,v)=>{dir=v}};
    const body={appendChild:n=>{if(mountFail)throw Error("mount");mounted.push(n);n.parentNode=body},removeChild:n=>{mounted=mounted.filter(x=>x!==n);n.parentNode=null}};
-   const doc={documentElement:root,body,getElementById:id=>id==="directorateSelect"?{value:"مديرية مختلفة"}:id==="visitDateInput"?{value:"2099-01-01"}:null,createElement:()=>({style:{},setAttribute(){},get firstElementChild(){return {html:this.innerHTML}}})};
+   const doc={documentElement:root,body,getElementById:id=>id==="directorateSelect"?{value:"مديرية مختلفة"}:id==="visitDateInput"?{value:"2099-01-01"}:null,createElement:()=>({style:{},setAttribute(){},click(){if(saveFail)throw Error("save");saved.push(this.download)},remove(){this.parentNode?.removeChild(this)},get firstElementChild(){return {html:this.innerHTML}}})};
    class PDF{constructor(){pages++;this.n=1;this.internal={pageSize:{getWidth:()=>210,getHeight:()=>297}}}addPage(){pages++;this.n++}addImage(){}getNumberOfPages(){return this.n}output(){const x=new Uint8Array(120);x.set([37,80,68,70,45]);return x.buffer}async save(name){if(saveFail)throw Error("save");saved.push(name)}}
-   const win=noEngine||fallback?{}:{jspdf:{jsPDF:PDF}};
+   const win={addEventListener(){},...(noEngine||fallback?{}:{jspdf:{jsPDF:PDF}})};
    const canvas=async el=>{renders.push(el.html);if(fail)throw Error("render");return {width:1588,height:2244,toDataURL:()=>"data:image/jpeg;base64,AA=="}};
    const hp=fallback?()=>({set(){return this},from(c,kind){if(kind!=="canvas")throw Error("unsafe fallback");return this},toPdf(){return this},async get(key){if(key!=="pdf")throw Error("wrong key");return new PDF()}}):undefined;
    const createFrame=()=>{if(mountFail)throw Error("mount");const host={children:[],replaceChildren(...v){this.children=v}};mounted.push(host);return {host,dispose(){mounted=mounted.filter(x=>x!==host)}}};
