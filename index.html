@@ -50,21 +50,23 @@
       }
       const tag=document.createElement('script');
       tag.async=true;tag.src=spec[0];tag.dataset.moitOptional=key;
+      let settled=false,timer;
       const done=()=>{
+        if(settled)return;settled=true;clearTimeout(timer);
         const ok=spec[1]();
         tag.onload=tag.onerror=null;
-        pending.delete(key);
+        if(pending.get(key)===task)pending.delete(key);
         if(!ok)tag.remove();
         finish(ok);
       };
       tag.onload=tag.onerror=done;
+      // Expire the shared request itself, including background warmups. A later
+      // manual PDF retry must not attach to an indefinitely pending CDN script.
+      timer=setTimeout(done,20000);
       try{document.head.appendChild(tag);}catch(_){done();}
       return task;
     }
-    window.moitOptionalLoad=function(key){
-      let timer;
-      return Promise.race([load(key),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),20000);})]).finally(()=>clearTimeout(timer));
-    };
+    window.moitOptionalLoad=load;
     // Background downloads must not compete with the initial usable editor
     // or the next user interaction. On-demand consumers still load immediately.
     const warmKeys=Object.keys(specs),warmDelay=1500,warmSpacing=250,quietPeriod=500;
