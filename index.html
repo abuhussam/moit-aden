@@ -4053,9 +4053,17 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
           const raw=sessionStorage.getItem(updateDraftKey);
           if(raw){const handoff=JSON.parse(raw),state=handoff?.state;
             if(!state||typeof state!=='object'||Array.isArray(state))throw Error('UPDATE_DRAFT_INVALID');
-            applyFullFormState(state);window.__loadedCloudBase=handoff.base||null;
-            // Keep recovery data until the existing durable save is confirmed.
-            if(saveReportInternally(false,false))sessionStorage.removeItem(updateDraftKey);
+            // A local update handoff is not a cloud import: preserve its exact row structure.
+            applyFullFormState(state,{updateHandoff:true});window.__loadedCloudBase=handoff.base||null;
+            // Do not consume recovery data until the identity-bearing fields round-trip.
+            const restored=collectFullFormState();
+            const sameIdentity=['directorate','visitDate','cloudKey','cloudReportId','cloudRevision'].every(k=>restored[k]===state[k]);
+            const sameEvidence=JSON.stringify(restored.logRows)===JSON.stringify(state.logRows);
+            if(sameIdentity&&sameEvidence&&saveReportInternally(false,false)){
+              const saved=JSON.parse(localStorage.getItem(LS_LAST_REPORT_KEY)||'null');
+              if(saved&&['directorate','visitDate','cloudKey','cloudReportId','cloudRevision'].every(k=>saved[k]===state[k])&&JSON.stringify(saved.logRows)===JSON.stringify(state.logRows))sessionStorage.removeItem(updateDraftKey);
+            }
+            if(sessionStorage.getItem(updateDraftKey))showToast('تمت استعادة مسودة التحديث؛ بقيت نسخة الاسترداد حتى اكتمال التحقق من الحفظ','⚠️');
             updateSavedBadgeAndHeader('استعادة تلقائية بعد التحديث');return true;
           }
         }catch(_){showToast('تعذر استعادة مسودة التحديث؛ النسخة محفوظة في جلسة التبويب','⚠️');}
@@ -4964,7 +4972,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }
 
       window.applyFullFormState = applyFullFormState;
-      function applyFullFormState(state) {
+      function applyFullFormState(state, options={}) {
         if (!state || typeof state !== 'object') return;
         const fieldsById=attr=>{const fields=new Map();for(const el of document.querySelectorAll('['+attr+']')){const id=el.getAttribute(attr);if(!fields.has(id))fields.set(id,el);}return fields;};
         const selectHistorical=(el,val)=>{if(!el)return;const v=val==null?'':String(val);if(el.tagName==='SELECT'&&v&&!Array.from(el.options).some(o=>o.value===v)){const option=new Option(v,v);option.dataset.moitHistorical='true';el.add(option);}el.value=v;};
@@ -5023,7 +5031,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         }
         document.getElementById('v54GasZeroConfirmed').checked=state.gasZeroConfirmed===true;
         if (Array.isArray(state.gasRows)) {
-          renderGasRows(Math.max(7, state.gasRows.length));
+          renderGasRows(options.updateHandoff?state.gasRows.length:Math.max(7, state.gasRows.length));
           refreshDirectorateDropdowns();
           const trs = document.querySelectorAll('#gasTbody tr');
           state.gasRows.forEach((g, idx) => {
@@ -5062,7 +5070,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if (Array.isArray(state.logRows)) {
           const logTbody = document.getElementById('logTbody');
           logTbody.innerHTML = '';
-          const count = Math.max(6, state.logRows.length);
+          const count = options.updateHandoff?state.logRows.length:Math.max(6, state.logRows.length);
           for (let i = 1; i <= count; i++) appendLogRow(i);
           const trs = document.querySelectorAll('#logTbody tr');
           state.logRows.forEach((r, idx) => {
@@ -5106,7 +5114,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if (Array.isArray(state.seizRows)) {
           const seizTbody = document.getElementById('seizTbody');
           seizTbody.innerHTML = '';
-          const count = Math.max(6, state.seizRows.length);
+          const count = options.updateHandoff?state.seizRows.length:Math.max(6, state.seizRows.length);
           for (let i = 1; i <= count; i++) appendSeizRow(i);
           const trs = document.querySelectorAll('#seizTbody tr');
           state.seizRows.forEach((r, idx) => {
