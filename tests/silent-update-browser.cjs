@@ -32,6 +32,19 @@ function build(id,legacy=false){
 let state,checks=[],failures=[];
 const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
+ // Local HTTP fixture is deliberately isolated from any live Google endpoint.
+ if(req.method==='POST'&&p==='__fixture__/ops'){
+  let raw='';req.setEncoding('utf8');req.on('data',x=>raw+=x);req.on('end',()=>{
+   let d;try{d=JSON.parse(raw)}catch(_){res.writeHead(400);res.end();return;}
+   state.opsActions??=[];state.opsActions.push(String(d.action||''));
+   let body;
+   if(d.action==='admin_verify_pin')body=d.adminPin==='2468'?{status:'success',valid:true,sessionToken:'fixture-session'}:{status:'error',code:'INVALID_ADMIN_PIN'};
+   else if(d.sessionToken!=='fixture-session')body={status:'error',code:'AUTH_REQUIRED'};
+   else if(d.action==='read_data')body={status:'success',schemaVersion:'v53-integrity',reports:[],fxObservations:[],evidenceRows:[],campaignRows:[],campaigns:[],exclusions:[],syncMeta:{days:d.days||'all'}};
+   else body={status:'error',code:'FIXTURE_READ_ONLY'};
+   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body));
+  });return;
+ }
  if(req.method==='POST'&&p==='api/save'){state.posts++;req.resume();setTimeout(()=>{res.writeHead(200);res.end('OK')},2500);return}
  if(req.method!=='GET'||!state.files[p]){res.writeHead(404);return res.end()}
  const data=state.corrupt===p?Buffer.concat([state.files[p],Buffer.from('CORRUPT')]):state.files[p];
@@ -115,19 +128,28 @@ async function actualUpgrade(name,engine,origin){
  for(const type of ['district','ops']){
   state={files:actualBuild(productionId,true),corrupt:null,posts:0};const c=await browser.newContext({viewport:{width:1024,height:768}});
   try{
-   await c.addInitScript(()=>{try{Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'4g',downlink:10,saveData:false}})}catch(_){}});
+   // Install transport adapter BEFORE application's real fetch/auth wrappers.
+   // Use a real local HTTP response, independent of cross-engine SW routing.
+   await c.addInitScript(()=>{
+    try{Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'4g',downlink:10,saveData:false}})}catch(_){}
+    const nativeFetch=window.fetch.bind(window);
+    window.fetch=(input,init)=>{
+     const u=new URL(typeof input==='string'?input:input.url,location.href);
+     if(u.hostname==='script.google.com'){
+      if(u.protocol!=='https:'||!u.pathname.startsWith('/macros/s/')||!u.pathname.endsWith('/exec')||String(init?.method||'GET').toUpperCase()!=='POST')return Promise.reject(Error('FIXTURE_FORBIDDEN_GOOGLE_REQUEST'));
+      return nativeFetch(new URL('/__fixture__/ops',location.origin).href,init);
+     }
+     return nativeFetch(input,init);
+    };
+   });
    await c.route('**/*',route=>{
     const req=route.request(),u=new URL(req.url());
     if(u.origin===origin&&req.method()==='GET')return route.continue();
     if(req.method()==='GET'&&['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))return route.continue();
-    if(u.hostname==='script.google.com'&&req.method()==='POST'){
-     let d;try{d=JSON.parse(req.postData()||'{}')}catch(_){return route.abort();}
-     const body=d.action==='admin_verify_pin'?{status:'success',valid:true,sessionToken:'fixture-session'}:d.action==='read_data'?{status:'success',schemaVersion:'v53-integrity',reports:[],fxObservations:[],evidenceRows:[],campaignRows:[],campaigns:[],exclusions:[],syncMeta:{days:d.days||'all'}}:{status:'error',code:'FIXTURE_READ_ONLY'};
-     return route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(body)});
-    }
+    if(u.origin===origin&&u.pathname==='/__fixture__/ops'&&req.method()==='POST')return route.continue();
     return route.abort();
    });
-   const page=await c.newPage();await page.goto(origin+(type==='district'?'/index.html':'/ops.html'),{waitUntil:'load',timeout:60000});
+   const page=await c.newPage(),pageErrors=[],failedRequests=[];page.on('pageerror',e=>pageErrors.push(String(e).slice(0,220)));page.on('requestfailed',req=>{const u=new URL(req.url());failedRequests.push({path:u.origin===origin?u.pathname:u.hostname,error:req.failure()?.errorText});});await page.goto(origin+(type==='district'?'/index.html':'/ops.html'),{waitUntil:'load',timeout:60000});
    await page.waitForFunction(()=>!!navigator.serviceWorker.controller&&typeof window.moitPrepareMandatoryUpdate==='function',null,{timeout:60000});
    check(await meta(page)===productionId,'actual '+type+' starts on deployed v56.5');
    let before=null;
@@ -135,7 +157,17 @@ async function actualUpgrade(name,engine,origin){
     await page.waitForFunction(()=>typeof collectFullFormState==='function'&&moitQueueLoaded&&!window.__moitOutboxCorrupt&&!moitQueueLockPending&&!moitQueueLease,null,{timeout:30000});
     before=await page.evaluate(()=>{document.getElementById('notesTextarea').value='مسودة ميدانية غير مرسلة — تحديث تلقائي';return collectFullFormState();});
    }else{
-    await page.locator('#opsEntryPinInput').fill('2468');await page.locator('#opsEntryUnlockBtn').click();await page.waitForFunction(()=>window.__moitOpsToken==='fixture-session',null,{timeout:30000});
+    await page.locator('#opsFullLockOverlay').waitFor({state:'visible'});
+    await page.locator('#opsEntryPinInput').fill('2468');
+    await page.locator('#opsEntryUnlockBtn').click();
+    try{
+     await page.waitForFunction(()=>window.__moitOpsToken==='fixture-session'&&document.getElementById('opsFullLockOverlay').classList.contains('hidden'),null,{timeout:30000});
+    }catch(e){
+     console.error('REAL_OPS_AUTH_FAILURE',name,JSON.stringify({actions:state.opsActions||[],errors:pageErrors,failedRequests:failedRequests.slice(-15),page:await page.evaluate(()=>({auth:!!window.__moitOpsToken,entryError:document.getElementById('opsEntryPinErr')?.textContent,entryDisabled:document.getElementById('opsEntryUnlockBtn')?.disabled,ready:document.readyState,visible:document.visibilityState,lock:!document.getElementById('opsFullLockOverlay')?.classList.contains('hidden')})).catch(()=>null)}));throw e;
+    }
+    check((state.opsActions||[]).filter(a=>a==='admin_verify_pin').length===1,'real ops login completed through one isolated HTTP auth request');
+    await page.waitForFunction(()=>window.__OPS_SYNC_META?.days==='all',null,{timeout:30000});
+    check((state.opsActions||[]).includes('read_data'),'real ops session synchronized through actual authenticated read');
    }
    // The existing production scheduler is already running before publication.
    await page.waitForFunction(()=>window.MoitUpdate54?.status().reason==='CURRENT',null,{timeout:60000});
@@ -144,6 +176,11 @@ async function actualUpgrade(name,engine,origin){
    catch(e){console.error('REAL_UPGRADE_TIMEOUT',name,type,await page.evaluate(()=>({status:window.MoitUpdate54?.status(),online:navigator.onLine,visibility:document.visibilityState,gate:typeof window.moitPrepareMandatoryUpdate,dialogs:[...document.querySelectorAll('[aria-modal="true"],[id$="Modal"],dialog[open]')].filter(e=>e.getClientRects().length&&!e.hidden&&!e.classList.contains('hidden')).map(e=>e.id)})).catch(()=>null));throw e;}
    const applied=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')||'null'));
    check(applied?.from===productionId&&applied.to===next,'real '+type+' upgrades from v56.5 without user refresh');
+   if(type==='ops'){
+    await page.locator('#opsFullLockOverlay').waitFor({state:'visible'});
+    check(await page.evaluate(()=>!window.__moitOpsToken),'ops auto update preserves existing authentication policy');
+    check((state.opsActions||[]).every(a=>['admin_verify_pin','read_data'].includes(a)),'ops migration produced no mutation or AI request');
+   }
    if(type==='district'){
     await page.waitForFunction(()=>document.getElementById('notesTextarea')?.value==='مسودة ميدانية غير مرسلة — تحديث تلقائي',null,{timeout:30000});
     const after=await page.evaluate(()=>collectFullFormState());
