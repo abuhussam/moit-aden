@@ -3694,10 +3694,10 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
     function normalizeReport(r) {
       let prices = r.prices || {};
       if (typeof prices === 'string') { try { prices = JSON.parse(prices); } catch (_) { prices = {}; } }
-      let parsedGasRows = [];
-      if (Array.isArray(r.gasRows)) parsedGasRows = r.gasRows;
+      let parsedGasRows = [], gasDetailsAvailable=false;
+      if (Array.isArray(r.gasRows)) {parsedGasRows = r.gasRows;gasDetailsAvailable=r.pdfGasUnavailable!==true;}
       else if (typeof r.gasRows === 'string' && r.gasRows.trim().startsWith('[')) {
-        try { const arr = JSON.parse(r.gasRows); if (Array.isArray(arr)) parsedGasRows = arr; } catch (_) {}
+        try { const arr = JSON.parse(r.gasRows); if (Array.isArray(arr)) {parsedGasRows = arr;gasDetailsAvailable=true;} } catch (_) {}
       }
       let gasTotal = toNum(r.gasTotal);
       let violTotal = toNum(r.violTotal ?? r.violationsTotal);
@@ -3730,7 +3730,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         visitAreas: String(r.visitAreas || '').trim(),
         visitActivities: String(r.visitActivities || '').trim(),
         gasStation: String(r.gasStation || '').trim(),
-        gasRows: parsedGasRows,
+        gasRows: parsedGasRows,pdfGasUnavailable:!gasDetailsAvailable,
         prices: MoitAnalytics.catalogPriceMap(prices,r.extraDataJson??r.extraData??r.reportExtra)
       };
     }
@@ -6140,7 +6140,9 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
     function buildSingleReportHtml(r) {
       const snapshot=v54SelectedSnapshot([r],'archive selection');
       let extra=r.extraDataJson;try{if(typeof extra==='string')extra=JSON.parse(extra)}catch(_){extra=null;}
-      const gas=MoitClosure.reportGasProjection(r.gasRows,{historical:true,unavailable:!Array.isArray(r.gasRows)||r.missingFields?.includes('gasRows'),observation:extra?.observationStates?.gasTotal,declared:r.gasTotal,station:r.gasStation},MoitAnalytics.number);
+      const numeric=r._numericStates?.gasTotal;
+      const declared=r.missingFields?.includes('gasTotal')||numeric?.state==='missing'?null:numeric?.state==='invalid'?'غير صالح':numeric?.value??r.gasTotal;
+      const gas=MoitClosure.reportGasProjection(r.gasRows,{historical:true,unavailable:r.pdfGasUnavailable===true||!Array.isArray(r.gasRows)||r.missingFields?.includes('gasRows'),observation:extra?.observationStates?.gasTotal,declared,station:r.gasStation},MoitAnalytics.number);
       return `
         ${buildKpiCardsRow([
           { label: 'المنشآت المستهدفة', value: fmtNum(MoitAnalytics.metric(r,'firmsCovered').value), tone: 'emerald' },
