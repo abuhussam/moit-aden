@@ -3694,10 +3694,10 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
     function normalizeReport(r) {
       let prices = r.prices || {};
       if (typeof prices === 'string') { try { prices = JSON.parse(prices); } catch (_) { prices = {}; } }
-      let parsedGasRows = [];
-      if (Array.isArray(r.gasRows)) parsedGasRows = r.gasRows;
+      let parsedGasRows = [], gasDetailsAvailable=false;
+      if (Array.isArray(r.gasRows)) {parsedGasRows = r.gasRows;gasDetailsAvailable=r.pdfGasUnavailable!==true;}
       else if (typeof r.gasRows === 'string' && r.gasRows.trim().startsWith('[')) {
-        try { const arr = JSON.parse(r.gasRows); if (Array.isArray(arr)) parsedGasRows = arr; } catch (_) {}
+        try { const arr = JSON.parse(r.gasRows); if (Array.isArray(arr)) {parsedGasRows = arr;gasDetailsAvailable=true;} } catch (_) {}
       }
       let gasTotal = toNum(r.gasTotal);
       let violTotal = toNum(r.violTotal ?? r.violationsTotal);
@@ -3730,7 +3730,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         visitAreas: String(r.visitAreas || '').trim(),
         visitActivities: String(r.visitActivities || '').trim(),
         gasStation: String(r.gasStation || '').trim(),
-        gasRows: parsedGasRows,
+        gasRows: parsedGasRows,pdfGasUnavailable:!gasDetailsAvailable,
         prices: MoitAnalytics.catalogPriceMap(prices,r.extraDataJson??r.extraData??r.reportExtra)
       };
     }
@@ -4983,7 +4983,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       return { f, t, reps, byDir, totFirms, totGas, totViols, totActs, avgUsd, avgSar, prices, observedPrices, topSpread, snapshot:snap };
     }
 
-    let v54MergedDraftKey=null, v54MergedGeneratedText=null;
+    let v54MergedDraftKey=null, v54MergedGeneratedText=null, v56LocalNarrativeText=null;
     function mergedSnapshotKey(d){return d.snapshot.key;}
     function mergedExportReady(){
       const mf=document.getElementById('mergedDateFrom')?.value||'',mt=document.getElementById('mergedDateTo')?.value||'';if(mf&&mt&&mf>mt){showToast('فترة التقرير غير صالحة','⚠️');return false;}
@@ -5036,7 +5036,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       lines.push(``);
       lines.push(`وتفضلوا بقبول خالص التحية والتقدير،،،`);
 
-      editor.value=lines.join('\n');v54MergedDraftKey=key;v54MergedGeneratedText=editor.value;
+      editor.value=lines.join('\n');v54MergedDraftKey=key;v54MergedGeneratedText=editor.value;v56LocalNarrativeText=editor.value;
       document.getElementById('mergedAiStatusPill').textContent='تم توليد النص من نطاق الجدول الحالي — راجع اكتمال البيانات قبل الاعتماد.';
     }
 
@@ -6139,24 +6139,28 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
 
     function buildSingleReportHtml(r) {
       const snapshot=v54SelectedSnapshot([r],'archive selection');
+      let extra=r.extraDataJson;try{if(typeof extra==='string')extra=JSON.parse(extra)}catch(_){extra=null;}
+      const numeric=r._numericStates?.gasTotal;
+      const declared=r.missingFields?.includes('gasTotal')||numeric?.state==='missing'?null:numeric?.state==='invalid'?'غير صالح':numeric?.value??r.gasTotal;
+      const gas=MoitClosure.reportGasProjection(r.gasRows,{historical:true,unavailable:r.pdfGasUnavailable===true||!Array.isArray(r.gasRows)||r.missingFields?.includes('gasRows'),observation:extra?.observationStates?.gasTotal,declared,station:r.gasStation},MoitAnalytics.number);
       return `
         ${buildKpiCardsRow([
           { label: 'المنشآت المستهدفة', value: fmtNum(MoitAnalytics.metric(r,'firmsCovered').value), tone: 'emerald' },
-          { label: 'أسطوانات الغاز', value: fmtNum(MoitAnalytics.metric(r,'gasTotal').value), tone: 'amber' },
+          { label: 'أسطوانات الغاز', value: gas.value===null?'غير مرصود':fmtNum(gas.value), tone: 'amber' },
           { label: 'المخالفات / الإجراءات', value: `${fmtNum(MoitAnalytics.metric(r,'violTotal').value)} / ${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}`, tone: 'rose' },
           { label: 'الصرف (دولار / سعودي)', value: `${v564FxExact(MoitAnalytics.metric(r,'usdSell').value)} / ${v564FxExact(MoitAnalytics.metric(r,'sarSell').value)}`, tone: 'indigo' }
         ])}
         <div dir="rtl" style="background:#fffbeb; border:1px solid #fcd34d; border-right:4px solid #d97706; border-radius:8px; padding:8px 12px; margin-bottom:12px; font-size:11.5px; line-height:1.7;">
           <strong>الوضع التمويني:</strong> <span class="pdf-pill ok">${escHtml(r.supplyStatus)}</span> &nbsp;|&nbsp; <strong>رئيس الفريق:</strong> ${escHtml(r.inspectorName)} &nbsp;|&nbsp; <strong>مدير المكتب بالمديرية:</strong> ${escHtml(r.directorName || '-')}<br/>
-          ${r.visitAreas ? `<strong>مناطق النزول:</strong> ${escHtml(r.visitAreas)}<br/>` : ''}${r.visitIntro ? `<strong>مقدمة النزول اليومي:</strong> ${escHtml(r.visitIntro)}<br/>` : ''}<strong>ملاحظات وتوصيات الميدان:</strong> ${escHtml(r.notes || 'لا توجد ملاحظات مسجلة')}
+          ${r.visitAreas ? `<strong>مناطق النزول:</strong> ${escHtml(r.visitAreas)}<br/>` : ''}${r.visitIntro ? `<strong>مقدمة النزول اليومي:</strong> ${escHtml(MoitClosure.reportNarrative(r.visitIntro))}<br/>` : ''}<strong>ملاحظات وتوصيات الميدان:</strong> ${escHtml(MoitClosure.reportNarrative(r.notes || 'لا توجد ملاحظات مسجلة'))}
         </div>
         <div class="pdf-sec-title"><span class="pdf-sec-num">01</span><span>جدول أسعار السلع الشامل في التقرير</span></div>
         ${v549CatalogHtml(snapshot)}
-        ${Array.isArray(r.gasRows) && r.gasRows.length ? `
-        <div class="pdf-sec-title" style="margin-top:12px;"><span class="pdf-sec-num">02</span><span>كشف الإشراف على توزيع الغاز المنزلي${r.gasStation ? ' — المحطة: ' + escHtml(r.gasStation) : ''}</span></div>
-        <table class="rep"><tr><th>#</th><th>اسم المسوق / الوكيل</th><th>العنوان</th><th>الجوال</th><th>الكمية</th><th>الحالة والملاحظات</th></tr>
-          ${r.gasRows.map((g, i) => `<tr><td>${i + 1}</td><td><strong>${escHtml(g.agent || '-')}</strong></td><td>${escHtml(g.loc || '-')}</td><td>${escHtml(g.phone || '-')}</td><td><strong>${fmtNum(MoitAnalytics.number(g.qty,{integer:true}).value)}</strong></td><td>${escHtml(g.status || 'صرف طبيعي')}${g.notes ? ' — ' + escHtml(g.notes) : ''}</td></tr>`).join('')}
-        </table>` : ''}`;
+         <div class="pdf-sec-title" style="margin-top:12px;"><span class="pdf-sec-num">02</span><span>كشف الإشراف على توزيع الغاز المنزلي${gas.station ? ' — المحطة: ' + escHtml(gas.station) : ''}</span></div>
+        ${gas.rows.length ? `<table class="rep"><tr><th>#</th><th>اسم المسوق / الوكيل</th><th>العنوان</th><th>الجوال</th><th>الكمية</th><th>الحالة والملاحظات</th></tr>
+          ${gas.rows.map((g, i) => `<tr><td>${i + 1}</td><td><strong>${escHtml(g.agent || '-')}</strong></td><td>${escHtml(g.loc || '-')}</td><td dir="ltr" style="direction:ltr;unicode-bidi:isolate;">${escHtml(g.phone || '-')}</td><td><strong>${escHtml(MoitClosure.reportGasQty(g,MoitAnalytics.number))}</strong></td><td>${escHtml(g.status || 'غير مرصود')}${g.notes ? ' — ' + escHtml(g.notes) : ''}</td></tr>`).join('')}
+        <tr class="pdf-total"><td colspan="4">${escHtml(gas.totalLabel)}</td><td colspan="2">${escHtml(gas.totalText)}</td></tr></table>` : ''}
+        ${gas.messages.length?`<p dir="rtl" style="color:#475569;white-space:pre-wrap;">${escHtml(gas.messages.join(' '))}</p>`:''}`;
     }
 
     function exportSingleReportWord(idx) {
@@ -6490,7 +6494,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       }
       const scopeChange=()=>{if(dirty()&&!confirm('توجد تعديلات غير محفوظة. هل تريد تغيير النطاق؟')){dir.value=head.directorate;date.value=head.visitDate;return;}reset();};dir.addEventListener('change',scopeChange);date.addEventListener('change',scopeChange);load.addEventListener('click',()=>{if(!dirty()||confirm('إعادة التحميل ستلغي التعديلات غير المحفوظة. متابعة؟'))read();});save.addEventListener('click',write);
       el('Search')?.addEventListener('input',e=>{for(const tr of rows.children)tr.hidden=!tr.dataset.search.includes(e.target.value.trim());});
-      const api={open(d,t,id){if(busy||pending)return false;itemId=id||null;dir.value=d||'';date.value=t||'';reset();if(d&&t)read();else status.textContent='حدد تاريخ الرصد المطلوب ثم اضغط تحميل البيانات.';return true;},locked:()=>busy||!!pending,canClose:()=>!busy&&(!dirty()||confirm('إغلاق دون حفظ التعديلات؟')),clear(){busy=false;pending=null;reset();},update};v562Editors.set(prefix,api);update();return api;
+      const api={open(d,t,id){if(busy||pending)return false;itemId=id||null;dir.value=d||'';date.value=t||'';reset();if(d&&t)read();else status.textContent='حدد تاريخ الرصد المطلوب ثم اضغط تحميل البيانات.';return true;},locked:()=>busy||!!pending,updateBlocked:()=>busy||!!pending||dirty(),canClose:()=>!busy&&(!dirty()||confirm('إغلاق دون حفظ التعديلات؟')),clear(){busy=false;pending=null;reset();},update};v562Editors.set(prefix,api);update();return api;
     }
     function v562BindPriceCells(d){
       const trs=document.querySelectorAll('#prMatrix tbody tr');d.rows.forEach((r,i)=>r.cells.forEach((c,k)=>{
@@ -6626,6 +6630,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const lock=()=>{date.disabled=busy||!!editing||uncertain||!!verification;dir.disabled=date.disabled;load.disabled=busy||!!editing||uncertain;commodityTab.disabled=busy||!!editing||uncertain;tab.disabled=busy||uncertain;rows.setAttribute('aria-busy',String(busy));};
       function clear(){generation++;snapshot=null;token='';editing=null;busy=false;uncertain=false;verification=null;rows.replaceChildren();summary.replaceChildren();summary.hidden=true;averages.replaceChildren();averages.hidden=true;notify('');lock();}
       window.v564FxClear=clear;
+      window.v564FxUpdateBlocked=()=>blocked();
       function actionState(){for(const e of rows.querySelectorAll('[data-fx-action]'))e.disabled=blocked()||e.dataset.allowed!=='true';}
       window.v564FxPendingChanged=()=>{if(!editing)actionState();};
       const valueText=s=>s.state==='observed'?v564FxExact(s.value):s.state==='invalid'?'قيمة غير صالحة':'غير مرصود';
@@ -10836,7 +10841,18 @@ ${txt}`;
     })();
 
 
-    /* Service Worker updates are coordinated by auto-update-v54.js. */
+    /* Mandatory verified updates must preserve administrator work. */
+    window.moitPrepareMandatoryUpdate=()=>{
+      try{
+        if(v562CommitBusy||v562Pending()||window.__gasPatchOp||[...v562Editors.values()].some(ed=>ed.updateBlocked())||window.v564FxUpdateBlocked?.())return false;
+        // Only deterministic local narrative can be regenerated after reload.
+        // Preserve manual changes, AI-enriched narrative and AI analysis/session state.
+        const narrative=document.getElementById('mergedNarrativeEditor')?.value||'';
+        if(narrative!==v56LocalNarrativeText&&(narrative.trim()||v56LocalNarrativeText!==null))return false;
+        if(v541AiPending||document.getElementById('aiAnalystOutputEditor')?.value?.trim())return false;
+        return !document.querySelector('[aria-busy="true"]');
+      }catch(_){return false;}
+    };
 
   
 

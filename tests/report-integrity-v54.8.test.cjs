@@ -26,4 +26,12 @@ const p={...rec,operationId:'OP-FIXTURE',baseRevision:4,extraData:JSON.parse(rec
 const h={directorate:rec.directorate,visitDate:rec.visitDate,found:true,revision:4,reportId:rec.reportId};
 const recovered=m.pending(p,h,st);assert.equal(recovered.logRows[0].ownerReportId,rec.reportId);assert.equal(recovered.logRows[1].evidenceOwner,'');assert.throws(()=>m.checkEvidence(recovered),/EVIDENCE_OWNER_MISMATCH/);assert.throws(()=>m.pending({...p,baseRevision:3},h,st),/REVIEW_REVISION_CONFLICT/);
 const fresh=m.pending({...p,baseRevision:0},{directorate:p.directorate,visitDate:p.visitDate,found:false,revision:0},null);assert.equal(fresh.cloudRevision,0);assert.throws(()=>m.checkEvidence(fresh),/EVIDENCE_OWNER_MISMATCH/);
+const unknown=recovered.logRows[1],newId='VIO-01234567-1234-4567-8910-012345678901';
+const snapshotBefore=JSON.stringify(recovered);
+const fixed=m.independentEvidence(recovered,unknown,newId);
+assert.equal(fixed.violationId,newId);assert.equal(fixed.evidenceOwner,m.scope(rec.directorate,rec.visitDate));assert.equal(JSON.stringify(recovered),snapshotBefore);
+assert.equal(m.checkEvidence({...recovered,logRows:[recovered.logRows[0],fixed]}),true);
+for(const row of [{...unknown,ownerReportId:'REP-B'},{...unknown,cloudPhotoRefs:['cloud']},{...unknown,evidenceOwner:'other'},{...unknown,firm:''}])assert.throws(()=>m.independentEvidence(recovered,row,newId),/EVIDENCE_REVIEW_REQUIRED/);
+assert.throws(()=>m.independentEvidence({...recovered,requiredEvidenceIds:[unknown.violationId]},unknown,newId),/EVIDENCE_REVIEW_REQUIRED/);
+assert.throws(()=>m.independentEvidence({...recovered,logRows:[...recovered.logRows,{violationId:newId}]},unknown,newId),/EVIDENCE_REVIEW_REQUIRED/);
 console.log('v54.8 phase1 integrity contracts PASS');

@@ -50,21 +50,23 @@
       }
       const tag=document.createElement('script');
       tag.async=true;tag.src=spec[0];tag.dataset.moitOptional=key;
+      let settled=false,timer;
       const done=()=>{
+        if(settled)return;settled=true;clearTimeout(timer);
         const ok=spec[1]();
         tag.onload=tag.onerror=null;
-        pending.delete(key);
+        if(pending.get(key)===task)pending.delete(key);
         if(!ok)tag.remove();
         finish(ok);
       };
       tag.onload=tag.onerror=done;
+      // Expire the shared request itself, including background warmups. A later
+      // manual PDF retry must not attach to an indefinitely pending CDN script.
+      timer=setTimeout(done,20000);
       try{document.head.appendChild(tag);}catch(_){done();}
       return task;
     }
-    window.moitOptionalLoad=function(key){
-      let timer;
-      return Promise.race([load(key),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),20000);})]).finally(()=>clearTimeout(timer));
-    };
+    window.moitOptionalLoad=load;
     // Background downloads must not compete with the initial usable editor
     // or the next user interaction. On-demand consumers still load immediately.
     const warmKeys=Object.keys(specs),warmDelay=1500,warmSpacing=250,quietPeriod=500;
@@ -1007,7 +1009,14 @@ const MoitReportIntegrity=(()=>{
     snapshot.requiredEvidenceIds=previous.map(r=>r.violationId);
     return snapshot;
   }
-  return Object.freeze({cloud,pending,checkEvidence,canCancel,scope});
+  // Never reassign an existing cloud evidence record. An explicitly confirmed
+  // independent occurrence gets a new identity; the caller backs up the source.
+  function independentEvidence(state,row,newId){
+    const key=scope(state.directorate,state.visitDate);
+    if(!text(state.directorate).trim()||!date(state.visitDate)||!dict(row)||row.evidenceOwner!==''||row.ownerReportId||row.cloudPhotoRefs?.some(Boolean)||!text(row.firm).trim()||!text(row.type).trim()||(state.requiredEvidenceIds||[]).includes(row.violationId)||!/^VIO-[0-9a-f-]{36}$/i.test(newId)||newId===row.violationId||(state.logRows||[]).some(r=>r.violationId===newId))throw Error('EVIDENCE_REVIEW_REQUIRED');
+    return {...clone(row),violationId:newId,evidenceOwner:key,ownerReportId:'',cloudPhotoRefs:[]};
+  }
+  return Object.freeze({cloud,pending,checkEvidence,canCancel,scope,independentEvidence});
 })();
 window.MoitReportIntegrity=MoitReportIntegrity;
 // END V548_REPORT_INTEGRITY
@@ -1699,11 +1708,11 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
     <!-- Smart Offline Outbox Queue Banner (Auto-Sync on Reconnect + Anti-Duplicate Check) -->
     <div id="offlineOutboxBanner" class="no-print hidden rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-md">
       <div class="flex flex-wrap items-center justify-between gap-2.5">
-        <div class="flex items-start gap-2.5">
-          <span class="text-xl leading-none mt-0.5">⏳</span>
-          <div>
+        <div class="flex items-start gap-2.5 min-w-0 w-full">
+          <span class="text-xl leading-none mt-0.5 shrink-0">⏳</span>
+          <div class="min-w-0 flex-1">
             <div id="offlineOutboxTitle" class="text-xs sm:text-sm font-black text-amber-950">يوجد تقارير محفوظة بانتظار المزامنة عند توفر الإنترنت</div>
-            <div id="offlineOutboxList" class="mt-1 flex flex-wrap gap-1.5 text-[11px] font-bold text-amber-900"></div>
+            <div id="offlineOutboxList" class="mt-1 flex flex-col gap-2 text-xs font-bold text-amber-900 min-w-0"></div>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
@@ -2212,6 +2221,7 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
           <div>
             <label for="gasStationSelect" class="block font-extrabold text-[#0f2942] mb-1">🏭 المحطة المصدرية للغاز:</label>
             <select id="gasStationSelect" class="input-cell text-xs font-bold text-right">
+              <option value="">غير محددة — اختر المحطة عند الرصد</option>
               <option value="منشأة البريقة">منشأة البريقة</option>
               <option value="محطة جعولة">محطة جعولة</option>
               <option value="محطة روان">محطة روان</option>
@@ -3656,7 +3666,7 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
       document.getElementById('kpiPricedCount').textContent = priced;
 
       const gasRows=Array.from(document.querySelectorAll('#gasTbody tr')).map(tr=>Object.fromEntries(['agent','loc','phone','qty','status','notes'].map(k=>[k,tr.querySelector('.gas-'+k)?.value||''])));
-      const gas=MoitClosure.gasObservation(gasRows,document.getElementById('v54GasZeroConfirmed')?.checked===true,parseNumStrict);
+      const gas=MoitClosure.gasObservation(gasRows,document.getElementById('v54GasZeroConfirmed')?.checked===true,parseNumStrict,{preserveAnonymous:!!window.__loadedCloudReportId});
       const gasLabel=gas.total===null?'غير مرصود/ناقص':gas.total.toLocaleString('en-US');
       document.getElementById('kpiGasTotal').textContent = gasLabel;
       document.getElementById('gasFooterTotal').textContent = gasLabel;
@@ -4027,7 +4037,36 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
 
       districtReportReviewSave=()=>saveReportInternally(false,false);
 
+      const updateDraftKey='MOIT_MANDATORY_DISTRICT_DRAFT_V1';
+      window.moitPrepareMandatoryUpdate=()=>{
+        try{
+          if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||pdfExportInFlight||previewBuilding)return false;
+          // A per-tab handoff cannot overwrite another tab's locally saved report.
+          const state=collectFullFormState(),base=window.__loadedCloudBase;
+          const raw=JSON.stringify({state,base:base?.reportId===state.cloudReportId&&Number(base?.revision)===state.cloudRevision?base:null});
+          sessionStorage.setItem(updateDraftKey,raw);
+          return sessionStorage.getItem(updateDraftKey)===raw;
+        }catch(_){return false;}
+      };
       function loadLastSavedReportOnStartup() {
+        try {
+          const raw=sessionStorage.getItem(updateDraftKey);
+          if(raw){const handoff=JSON.parse(raw),state=handoff?.state;
+            if(!state||typeof state!=='object'||Array.isArray(state))throw Error('UPDATE_DRAFT_INVALID');
+            // A local update handoff is not a cloud import: preserve its exact row structure.
+            applyFullFormState(state,{updateHandoff:true});window.__loadedCloudBase=handoff.base||null;
+            // Do not consume recovery data until the identity-bearing fields round-trip.
+            const restored=collectFullFormState();
+            const sameIdentity=['directorate','visitDate','cloudKey','cloudReportId','cloudRevision'].every(k=>restored[k]===state[k]);
+            const sameEvidence=JSON.stringify(restored.logRows)===JSON.stringify(state.logRows);
+            if(sameIdentity&&sameEvidence&&saveReportInternally(false,false)){
+              const saved=JSON.parse(localStorage.getItem(LS_LAST_REPORT_KEY)||'null');
+              if(saved&&['directorate','visitDate','cloudKey','cloudReportId','cloudRevision'].every(k=>saved[k]===state[k])&&JSON.stringify(saved.logRows)===JSON.stringify(state.logRows))sessionStorage.removeItem(updateDraftKey);
+            }
+            if(sessionStorage.getItem(updateDraftKey))showToast('تمت استعادة مسودة التحديث؛ بقيت نسخة الاسترداد حتى اكتمال التحقق من الحفظ','⚠️');
+            updateSavedBadgeAndHeader('استعادة تلقائية بعد التحديث');return true;
+          }
+        }catch(_){showToast('تعذر استعادة مسودة التحديث؛ النسخة محفوظة في جلسة التبويب','⚠️');}
         try {
           const raw = localStorage.getItem(LS_LAST_REPORT_KEY);
           if (raw) {
@@ -4626,7 +4665,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const enrichedLogRows = (fullState.logRows || []).filter(r => (r.firm || r.type) && !r.autoSuggestion).map((r, i) => ({
           violationId:r.violationId,firm:r.firm,type:r.type,proc:r.proc,status:r.status,photos:r.photos||[]
         }));
-        const gasObservation=MoitClosure.gasObservation(fullState.gasRows,fullState.gasZeroConfirmed===true,parseNumStrict);
+        const gasObservation=MoitClosure.gasObservation(fullState.gasRows,fullState.gasZeroConfirmed===true,parseNumStrict,{preserveAnonymous:!!fullState.cloudReportId});
         const payload = {
           action: 'report_upsert',
           operationId: opIdNew,
@@ -4933,7 +4972,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }
 
       window.applyFullFormState = applyFullFormState;
-      function applyFullFormState(state) {
+      function applyFullFormState(state, options={}) {
         if (!state || typeof state !== 'object') return;
         const fieldsById=attr=>{const fields=new Map();for(const el of document.querySelectorAll('['+attr+']')){const id=el.getAttribute(attr);if(!fields.has(id))fields.set(id,el);}return fields;};
         const selectHistorical=(el,val)=>{if(!el)return;const v=val==null?'':String(val);if(el.tagName==='SELECT'&&v&&!Array.from(el.options).some(o=>o.value===v)){const option=new Option(v,v);option.dataset.moitHistorical='true';el.add(option);}el.value=v;};
@@ -4992,7 +5031,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         }
         document.getElementById('v54GasZeroConfirmed').checked=state.gasZeroConfirmed===true;
         if (Array.isArray(state.gasRows)) {
-          renderGasRows(Math.max(7, state.gasRows.length));
+          renderGasRows(options.updateHandoff?state.gasRows.length:Math.max(7, state.gasRows.length));
           refreshDirectorateDropdowns();
           const trs = document.querySelectorAll('#gasTbody tr');
           state.gasRows.forEach((g, idx) => {
@@ -5031,7 +5070,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if (Array.isArray(state.logRows)) {
           const logTbody = document.getElementById('logTbody');
           logTbody.innerHTML = '';
-          const count = Math.max(6, state.logRows.length);
+          const count = options.updateHandoff?state.logRows.length:Math.max(6, state.logRows.length);
           for (let i = 1; i <= count; i++) appendLogRow(i);
           const trs = document.querySelectorAll('#logTbody tr');
           state.logRows.forEach((r, idx) => {
@@ -5054,7 +5093,20 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             if (typeof tr._refreshEvidenceUI === 'function') tr._refreshEvidenceUI();
             if(r.evidenceOwner===''&&(r.firm||r.type||r.proc||r.photos?.length)){
               const note=document.createElement('button');note.type='button';note.className='text-xs text-rose-700 font-bold underline';note.textContent='دليل يحتاج مراجعة — فصل الصف من النموذج';
-              note.onclick=()=>{if(!confirm('سيبقى الصف وصوره في نسخة الاسترداد الأصلية. افصل هذا الصف من النموذج، ثم أضف مخالفة جديدة فقط إذا كانت واقعة مستقلة تخص هذا التقرير. هل تتابع؟'))return;if(!window.moitBackupDistrictSnapshot('evidence-review'))return;const i=[...tr.parentElement.children].indexOf(tr);tr.remove();if(!document.querySelector('#logTbody tr'))appendLogRow(i+1);recalculateKPIs();document.querySelector('main').dispatchEvent(new Event('change'));};tr.querySelector('.log-thumbs-wrap').append(note);tr.querySelector('.log-thumbs-wrap').classList.remove('hidden');
+              note.onclick=()=>{if(!confirm('سيبقى الصف وصوره في نسخة الاسترداد الأصلية. افصل هذا الصف من النموذج، ثم أضف مخالفة جديدة فقط إذا كانت واقعة مستقلة تخص هذا التقرير. هل تتابع؟'))return;if(!window.moitBackupDistrictSnapshot('evidence-review'))return;const i=[...tr.parentElement.children].indexOf(tr);tr.remove();if(!document.querySelector('#logTbody tr'))appendLogRow(i+1);recalculateKPIs();document.querySelector('main').dispatchEvent(new Event('change'));};
+              const repair=document.createElement('button');repair.type='button';repair.className='block text-xs text-emerald-800 font-bold underline';repair.textContent='تأكيد مخالفة مستقلة لهذا التقرير';
+              repair.onclick=()=>{
+                try{
+                  const current=collectFullFormState(false),row=current.logRows.find(x=>x.violationId===tr._violationId);
+                  const corrected=MoitReportIntegrity.independentEvidence(current,row,'VIO-'+moitUUID());
+                  if(!confirm('استخدم هذا الخيار فقط إذا كانت المخالفة وكل الصور المحلية تخص هذه المديرية وهذا التاريخ فعلاً، وليست أدلة من تقرير آخر. ستنشأ هوية جديدة للمخالفة، وتبقى النسخة الأصلية محفوظة. هل تؤكد؟'))return;
+                  if(!window.moitBackupDistrictSnapshot('evidence-independent-review'))return;
+                  tr._violationId=corrected.violationId;tr._evidenceOwner=corrected.evidenceOwner;tr._ownerReportId='';tr._freshEvidence=false;
+                  note.remove();repair.remove();recalculateKPIs();document.querySelector('main').dispatchEvent(new Event('change'));
+                  showToast('تم تصحيح هوية المخالفة بعد تأكيدك؛ راجع التقرير ثم أرسله بالزر المعتاد','✅');
+                }catch(_){showToast('لا يمكن تغيير ملكية دليل محفوظ أو مجهول؛ راجع السجل أو افصل الصف بعد حفظ النسخة','⚠️');}
+              };
+              tr.querySelector('.log-thumbs-wrap').append(note,repair);tr.querySelector('.log-thumbs-wrap').classList.remove('hidden');
             }
           });
         }
@@ -5062,7 +5114,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if (Array.isArray(state.seizRows)) {
           const seizTbody = document.getElementById('seizTbody');
           seizTbody.innerHTML = '';
-          const count = Math.max(6, state.seizRows.length);
+          const count = options.updateHandoff?state.seizRows.length:Math.max(6, state.seizRows.length);
           for (let i = 1; i <= count; i++) appendSeizRow(i);
           const trs = document.querySelectorAll('#seizTbody tr');
           state.seizRows.forEach((r, idx) => {
@@ -5662,20 +5714,34 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         return `<span>${unitStr}</span>`;
       }
 
-      // Output-only projection. Preserve archived or explicitly observed rows, including zero.
-      function districtPdfGasRows(rows){
-        return (rows||[]).filter(g=>g.agent||g.loc||g.phone||g.notes||String(g.qty??'').trim()!==''||(g.status&&g.status!=='صرف طبيعي')||Object.keys(g).some(k=>!['agent','loc','phone','qty','status','notes'].includes(k)&&g[k]!=null&&g[k]!==''));
+      // Read-only report projection: operational fields, not editor metadata.
+      const districtPdfHas=v=>String(v??'').trim()!=='';
+      const districtPdfGasNumber=v=>parseNumStrict(v,{nonNegative:true,integer:true});
+      function districtPdfGasRows(rows){return MoitClosure.reportGasRows(rows,MoitAnalytics.number);}
+      function districtPdfGasQty(g){return MoitClosure.reportGasQty(g,MoitAnalytics.number);}
+      function districtPdfNarrative(value){return MoitClosure.reportNarrative(value);}
+      function districtPdfProjection(snapshot){
+        const original=snapshot.state;
+        const gasDisplay=MoitClosure.reportGasProjection(original.gasRows,{
+          historical:!!snapshot.archive||!!snapshot.operationId||!!original.cloudReportId||!!original.archiveNotice,
+          observation:original.reportExtra?.observationStates?.gasTotal??original.observationStates?.gasTotal,
+          unavailable:!!original.pdfGasUnavailable||original.restoreWarnings?.some(x=>x==='GAS_DETAILS_MISSING'||x==='MISSING_GAS'),
+          zeroConfirmed:original.gasZeroConfirmed===true,declared:snapshot.totals?.gasTotal,station:original.gasStation
+        },MoitAnalytics.number);
+        const logRows=(original.logRows||[]).filter(r=>[r.firm,r.type,r.proc,r.photo1,r.photo2].some(districtPdfHas)||r.photos?.length||r.cloudPhotoRefs?.some(districtPdfHas)||(districtPdfHas(r.status)&&r.status!=='قيد المتابعة'));
+        const seizRows=(original.seizRows||[]).filter(r=>[r.item,r.size,r.firm].some(districtPdfHas)||(districtPdfHas(r.qty)&&districtPdfGasNumber(r.qty).value!==0)||(districtPdfHas(r.action)&&r.action!=='تحريز'));
+        return {...snapshot,state:{...original,gasRows:gasDisplay.rows,logRows,seizRows,gasStation:gasDisplay.station,visitIntro:districtPdfNarrative(original.visitIntro),notes:districtPdfNarrative(original.notes),supplyDetails:districtPdfNarrative(original.supplyDetails)},gasDisplay};
       }
       function districtPdfEvidenceSize(w,h,maxW=724,maxH=620){
         if(![w,h,maxW,maxH].every(n=>Number.isFinite(n)&&n>0))throw Error('PDF_EVIDENCE_DIMENSIONS');
         const scale=Math.min(maxW/w,maxH/h);return {width:w*scale,height:h*scale};
       }
-      function buildFourA4PagesArray(snapshot = null) {
-        const original = snapshot ? snapshot.state : collectFullFormState(false);
-        const st = {...original,gasRows:snapshot?.archive?original.gasRows:districtPdfGasRows(original.gasRows)};
+      function buildFourA4PagesArray(snapshot = null, prepared = null) {
+        const projection=prepared||districtPdfProjection(snapshot||{state:collectFullFormState(false),totals:{gasTotal:document.getElementById('kpiGasTotal')?.textContent}});
+        const st=projection.state,gas=projection.gasDisplay;
+        const emptySection=text=>`<table class="pdf-empty-section" dir="rtl" style="width:100%;border-collapse:collapse;border:1px solid #94a3b8;font-size:11.5px;line-height:1.4;"><tr><td style="padding:8px 10px;color:#475569;">${moitEsc(text)}</td></tr></table>`;
         const logoImg = document.querySelector('img[alt="شعار الجمهورية اليمنية"]');
         const logoSrc = logoImg ? logoImg.src : '';
-        const gasTotal = snapshot ? snapshot.totals.gasTotal : (document.getElementById('kpiGasTotal').textContent || '0');
         const violTotal = snapshot ? snapshot.totals.violTotal : (document.getElementById('kpiViolationsTotal').textContent || '0');
         const actTotal = snapshot ? snapshot.totals.actTotal : (document.getElementById('kpiActionsTotal').textContent || '0');
 
@@ -5914,8 +5980,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 
         const page3Blocks = [
           `<div>
-            ${sectionBanner('04', '🔥', `متابعة الإشراف على توزيع الغاز المنزلي — المحطة: ${moitEsc(st.gasStation || 'غير محدد')}`, 'كشف صرف الوكلاء والمسوقين المعتمدين ورصد الموقفين والتغطيات ومعارض الشركة', '#b45309')}
-            <table dir="rtl" style="width:100%;border-collapse:collapse;border:1.5px solid #0f2942;font-size:10.5px;line-height:1.35;">
+            ${sectionBanner('04', '🔥', 'متابعة الإشراف على توزيع الغاز المنزلي'+(st.gasStation?' — المحطة: '+moitEsc(st.gasStation):''), 'كشف صرف الوكلاء والمسوقين المعتمدين ورصد الموقفين والتغطيات ومعارض الشركة', '#b45309')}
+            ${!st.gasRows.length?emptySection(gas.messages.join(' ')):`<table dir="rtl" style="width:100%;border-collapse:collapse;border:1.5px solid #0f2942;font-size:10.5px;line-height:1.35;">
               <tr style="background:#0f2942;color:#ffffff;">
                 <th style="border:1px solid #334155;padding:4px 3px 8px 3px;width:5%;">م</th>
                 <th style="border:1px solid #334155;padding:4px 6px 8px 6px;width:25%;text-align:right;">اسم المسوق / الوكيل</th>
@@ -5924,19 +5990,19 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 <th style="border:1px solid #334155;padding:4px 4px 8px 4px;width:10%;">الكمية</th>
                 <th style="border:1px solid #334155;padding:4px 6px 8px 6px;width:22%;text-align:right;">الحالة / الملاحظات</th>
               </tr>
-              ${(() => { return (st.gasRows.length?'':'<tr><td colspan="6" style="text-align:center;padding:12px;">لم ترد سجلات توزيع الغاز</td></tr>')+st.gasRows.map((g, idx) => `<tr class="pdf-gas-record pdf-gas-${idx}" style="background:${g.status === 'موقف' ? '#fff1f2' : g.status === 'تغطية مربع وكيل' ? '#ecfdf5' : (idx % 2 === 1 ? '#f4f8fb' : '#ffffff')};">
+              ${st.gasRows.map((g, idx) => `<tr class="pdf-gas-record pdf-gas-${idx}" style="background:${g.status === 'موقف' ? '#fff1f2' : g.status === 'تغطية مربع وكيل' ? '#ecfdf5' : (idx % 2 === 1 ? '#f4f8fb' : '#ffffff')};">
                 <td style="border:1px solid #cbd5e1;padding:5px 3px 8px 3px;text-align:center;font-weight:800;background:#eaf2f8;font-family:Arial,sans-serif;">${idx + 1}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;">${moitEsc(g.agent || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:600;">${moitEsc(g.loc || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-family:Arial,sans-serif;direction:ltr;unicode-bidi:isolate;">${moitEsc(g.phone || '')}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:${g.status === 'موقف' ? '#be123c' : '#b45309'};font-family:Arial,sans-serif;">${g.qty==null||String(g.qty).trim()===''?'غير مرصود':pdfPrice(g.qty)}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 4px 8px 4px;text-align:center;font-weight:800;color:${g.status === 'موقف' ? '#be123c' : '#b45309'};font-family:Arial,sans-serif;">${moitEsc(districtPdfGasQty(g))}</td>
                 <td style="border:1px solid #cbd5e1;padding:5px 6px 8px 6px;font-weight:700;color:${g.status === 'موقف' ? '#be123c' : '#0f2942'};">${moitEsc(districtGasCell(g))}</td>
-              </tr>`).join(''); })()}
+              </tr>`).join('')}
               <tr class="pdf-total" style="background:#fef3c7;">
-                <td colspan="4" style="border:1px solid #0f2942;padding:5px 10px 9px 10px;text-align:center;font-weight:800;color:#0f2942;">∑ الإجمالي العام للكميات المُشرف على توزيعها</td>
-                <td colspan="2" style="border:1px solid #0f2942;padding:5px 6px 9px 6px;text-align:center;font-weight:900;color:#b45309;font-family:Arial,sans-serif;font-size:12.5px;">${moitEsc(gasTotal)} أسطوانة</td>
+                <td colspan="4" style="border:1px solid #0f2942;padding:5px 10px 9px 10px;text-align:center;font-weight:800;color:#0f2942;">${moitEsc(gas.totalLabel)}</td>
+                <td colspan="2" style="border:1px solid #0f2942;padding:5px 6px 9px 6px;text-align:center;font-weight:900;color:#b45309;font-family:Arial,sans-serif;font-size:12.5px;">${moitEsc(gas.totalText)}</td>
               </tr>
-            </table>
+            </table>${gas.messages.length?emptySection(gas.messages.join(' ')):''}`}
           </div>`,
           `<div>
             ${sectionBanner('05', '⚠️', 'حصر المخالفات التجارية والتموينية المرصودة', 'تصنيف المخالفات المضبوطة خلال النزول الميداني حسب النوع والعدد', '#9b1c1c')}
@@ -5971,7 +6037,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const page4Blocks = [
           `<div>
             ${sectionBanner('07', '📋', 'سجل المخالفات التفصيلي والمتابعة الميدانية', 'توثيق بيانات المنشآت المخالفة وأرقام محاضر الضبط ومستوى الإنجاز', '#4338ca')}
-            <table dir="rtl" style="width:100%;border-collapse:collapse;border:1.5px solid #0f2942;font-size:11.5px;line-height:1.4;">
+            ${!st.logRows.length?emptySection('لم ترد سجلات مخالفات تفصيلية.'):`<table dir="rtl" style="width:100%;border-collapse:collapse;border:1.5px solid #0f2942;font-size:11.5px;line-height:1.4;">
               <tr style="background:#0f2942;color:#ffffff;">
                 <th style="border:1px solid #334155;padding:5px 4px 9px 4px;width:6%;">م</th>
                 <th style="border:1px solid #334155;padding:5px 8px 9px 8px;width:29%;text-align:right;">اسم المنشأة / الموقع</th>
@@ -5986,11 +6052,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;">${moitEsc(r.proc || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 6px 10px 6px;text-align:center;font-weight:600;color:#475569;">${r.firm || r.type || r.proc || r.photos?.length || (r.status && r.status !== 'قيد المتابعة') ? moitEsc(r.status || '') : '☐ أُنجز &nbsp; ☐ متابعة'}</td>
               </tr>`).join('')}
-            </table>
+            </table>`}
           </div>`,
           `<div>
             ${sectionBanner('08', '🛡️', 'بيان الإتلافات والتحريزات', 'تفاصيل المواد والسلع المضبوطة أو المُتلفة وأحجام عبواتها والمنشآت المضبوطة لديها', '#9a3412')}
-            <table dir="rtl" style="width:100%;border-collapse:collapse;border:1.5px solid #0f2942;font-size:11.5px;line-height:1.4;">
+            ${!st.seizRows.length?emptySection('لم ترد سجلات إتلافات أو تحريزات.'):`<table dir="rtl" style="width:100%;border-collapse:collapse;border:1.5px solid #0f2942;font-size:11.5px;line-height:1.4;">
               <tr style="background:#0f2942;color:#ffffff;">
                 <th style="border:1px solid #334155;padding:5px 4px 9px 4px;width:6%;">م</th>
                 <th style="border:1px solid #334155;padding:5px 8px 9px 8px;width:20%;text-align:right;">نوع السلعة</th>
@@ -6006,10 +6072,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;">${moitEsc(r.size || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;font-family:Arial,sans-serif;">${moitEsc(r.qty ?? '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;color:#475569;">${r.item || r.firm || r.size || (r.qty!=null&&r.qty!=='') || r.date || (r.action&&r.action!=='تحريز') ? moitEsc(r.action || '') : '☐ تحريز &nbsp; ☐ إتلاف'}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-family:Arial,sans-serif;color:#475569;">${r.date ? moitEsc(fmtDateDMY(r.date)) : '.... / .... / 2026'}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-family:Arial,sans-serif;color:#475569;">${r.date ? moitEsc(fmtDateDMY(r.date)) : 'غير مرصود'}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${moitEsc(r.firm || '')}</td>
               </tr>`).join('')}
-            </table>
+            </table>`}
           </div>`,
           `<div>
             ${sectionBanner('09', '📊', 'ملخص نتائج النزول الميداني والتوصيات والاعتماد', 'المؤشرات الإجمالية وتقييم الوضع التمويني والملاحظات المرفوعة', '#15803d')}
@@ -6031,13 +6097,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 <td style="background:#e6f4f1;font-weight:800;padding:6px 10px 10px 10px;border:1px solid #0f2942;color:#0f2942;">💡 أولاً: أبرز الملاحظات الميدانية والاحتياجات والتوصيات:</td>
               </tr>
               <tr>
-                <td style="padding:8px 10px 12px 10px;border:1px solid #cbd5e1;">${(st.notes?moitEsc(st.notes):'1. .......................................................................................................................................................<br>2. .......................................................................................................................................................')}</td>
+                <td style="padding:8px 10px 12px 10px;border:1px solid #cbd5e1;">${moitEsc(st.notes||'لم ترد ملاحظات أو توصيات إضافية.')}</td>
               </tr>
               <tr>
                 <td style="background:#fcf8ec;font-weight:800;padding:6px 10px 10px 10px;border:1px solid #0f2942;color:#0f2942;">📦 ثانياً: تقييم الوضع التمويني العام: &nbsp; <span style="color:#0d6e6e;">${moitEsc(st.supplyStatus || 'غير مرصود')}</span></td>
               </tr>
               <tr>
-                <td style="padding:8px 10px 12px 10px;border:1px solid #cbd5e1;">${moitEsc(st.supplyDetails || '• .......................................................................................................................................................')}</td>
+                <td style="padding:8px 10px 12px 10px;border:1px solid #cbd5e1;">${moitEsc(st.supplyDetails || 'لم ترد تفاصيل إضافية.')}</td>
               </tr>
             </table>
 
@@ -6095,10 +6161,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }
 
       function generateFormattedWordHtml() {
-        const st = collectFullFormState(false);
+        const {state:st,gasDisplay:gas}=districtPdfProjection({state:collectFullFormState(false),totals:{gasTotal:document.getElementById('kpiGasTotal')?.textContent}});
+        const notice=t=>`<p dir="rtl" style="color:#475569;white-space:pre-wrap;">${moitEsc(t)}</p>`;
         const logoImg = document.querySelector('img[alt="شعار الجمهورية اليمنية"]');
         const logoSrc = logoImg ? logoImg.src : '';
-        const gasTotal = document.getElementById('kpiGasTotal').textContent || '0';
         const violTotal = document.getElementById('kpiViolationsTotal').textContent || '0';
         const actTotal = document.getElementById('kpiActionsTotal').textContent || '0';
 
@@ -6342,8 +6408,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             </table>
 
             <!-- Section 04 -->
-            ${wBanner('04', `متابعة الإشراف على توزيع الغاز المنزلي — المحطة: ${moitEsc(st.gasStation || 'غير محدد')}`, 'كشف صرف الوكلاء والمسوقين المعتمدين ورصد الموقفين والتغطيات ومعارض الشركة', '#b45309')}
-            <table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
+            ${wBanner('04', 'متابعة الإشراف على توزيع الغاز المنزلي'+(st.gasStation?' — المحطة: '+moitEsc(st.gasStation):''), 'كشف صرف الوكلاء والمسوقين المعتمدين ورصد الموقفين والتغطيات ومعارض الشركة', '#b45309')}
+            ${st.gasRows.length?`<table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
               <thead>
                 <tr>
                   <th width="5%" style="${thStyle}width:5%;">م</th>
@@ -6355,20 +6421,20 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 </tr>
               </thead>
               <tbody>
-                ${(() => { const list = st.gasRows.filter(g => g.agent || g.loc || Number(g.qty) > 0 || g.status === 'موقف'); return (list.length ? list : st.gasRows.slice(0, 7)).map((g, idx) => `<tr style="background:${g.status === 'موقف' ? '#fff1f2' : g.status === 'تغطية مربع وكيل' ? '#ecfdf5' : (idx % 2 === 1 ? '#f4f8fb' : '#ffffff')};">
+                ${st.gasRows.map((g, idx) => `<tr style="background:${g.status === 'موقف' ? '#fff1f2' : g.status === 'تغطية مربع وكيل' ? '#ecfdf5' : (idx % 2 === 1 ? '#f4f8fb' : '#ffffff')};">
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;background:#ffffff;">${idx + 1}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:8.5pt;">${moitEsc(g.agent || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-size:8.5pt;">${moitEsc(g.loc || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5pt;">${moitEsc(g.phone || '')}</td>
-                  <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;color:${g.status === 'موقف' ? '#be123c' : '#b45309'};">${g.qty !== '' ? fmtNum(g.qty) : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:8.5pt;color:${g.status === 'موقف' ? '#be123c' : '#0f2942'};">${g.notes ? ((g.status && g.status !== 'صرف طبيعي' && !g.notes.includes(g.status)) ? g.status + ' - ' + g.notes : g.notes) : (g.status && g.status !== 'صرف طبيعي' ? g.status : '')}</td>
-                </tr>`).join(''); })()}
-                <tr style="background:#ffffff;">
-                  <td colspan="4" style="border:1px solid #0f2942;padding:4px 8px;text-align:center;font-weight:bold;font-size:9.5pt;color:#0f2942;">∑ الإجمالي العام للكميات المُشرف على توزيعها</td>
-                  <td colspan="2" style="border:1px solid #0f2942;padding:4px;text-align:center;font-weight:bold;font-size:10pt;color:#b45309;">${gasTotal} أسطوانة</td>
+                  <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;color:${g.status === 'موقف' ? '#be123c' : '#b45309'};">${moitEsc(districtPdfGasQty(g))}</td>
+                  <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:8.5pt;color:${g.status === 'موقف' ? '#be123c' : '#0f2942'};">${moitEsc(districtGasCell(g))}</td>
+                </tr>`).join('')}
+                <tr class="pdf-total" style="background:#ffffff;">
+                  <td colspan="4" style="border:1px solid #0f2942;padding:4px 8px;text-align:center;font-weight:bold;font-size:9.5pt;color:#0f2942;">${moitEsc(gas.totalLabel)}</td>
+                  <td colspan="2" style="border:1px solid #0f2942;padding:4px;text-align:center;font-weight:bold;font-size:10pt;color:#b45309;">${moitEsc(gas.totalText)}</td>
                 </tr>
               </tbody>
-            </table>
+            </table>`:''}${gas.messages.length?notice(gas.messages.join(' ')):''}
 
             <!-- Section 05 -->
             <br clear="all" style="mso-special-character:line-break;page-break-before:always" />
@@ -6404,7 +6470,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 
             <!-- Section 07 -->
             ${wBanner('07', 'سجل المخالفات التفصيلي والمتابعة الميدانية', 'توثيق بيانات المنشآت المخالفة وأرقام محاضر الضبط ومستوى الإنجاز', '#4338ca')}
-            <table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
+            ${st.logRows.length?`<table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
               <thead>
                 <tr>
                   <th width="6%" style="${thStyle}width:6%;">م</th>
@@ -6415,7 +6481,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 </tr>
               </thead>
               <tbody>
-                ${(st.logRows.length > 6 ? st.logRows.filter(x => x.firm || x.type || x.proc) : st.logRows).map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
+                ${st.logRows.map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;background:#ffffff;">${idx + 1}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;">${moitEsc(r.firm || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;color:#9b1c1c;">${moitEsc(r.type || '')}</td>
@@ -6423,11 +6489,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5pt;">${r.firm || r.type ? (r.status || '') : '☐ أُنجز  ☐ متابعة'}</td>
                 </tr>`).join('')}
               </tbody>
-            </table>
+            </table>`:notice('لم ترد سجلات مخالفات تفصيلية.')}
 
             <!-- Section 08 -->
             ${wBanner('08', 'بيان الإتلافات والتحريزات', 'تفاصيل المواد والسلع المضبوطة أو المُتلفة وأحجام عبواتها والمنشآت المضبوطة لديها', '#9a3412')}
-            <table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
+            ${st.seizRows.length?`<table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
               <thead>
                 <tr>
                   <th width="6%" style="${thStyle}width:6%;">م</th>
@@ -6440,17 +6506,17 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 </tr>
               </thead>
               <tbody>
-                ${(st.seizRows.length > 6 ? st.seizRows.filter(x => x.item || x.firm || parseNum(x.qty) > 0) : st.seizRows).map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
+                ${st.seizRows.map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;background:#ffffff;">${idx + 1}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;">${moitEsc(r.item || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:9pt;">${moitEsc(r.size || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;">${moitEsc(r.qty || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5pt;">${r.item ? (r.action || '') : '☐ تحريز  ☐ إتلاف'}</td>
-                  <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5pt;">${r.item ? fmtDateDMY(r.date) : '.... / .... / 2026'}</td>
+                  <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5pt;">${r.date?moitEsc(fmtDateDMY(r.date)):'غير مرصود'}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;">${moitEsc(r.firm || '')}</td>
                 </tr>`).join('')}
               </tbody>
-            </table>
+            </table>`:notice('لم ترد سجلات إتلافات أو تحريزات.')}
 
             <!-- Section 09 -->
             <br clear="all" style="mso-special-character:line-break;page-break-before:always" />
@@ -6473,13 +6539,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 <td style="background:#ffffff;font-weight:bold;padding:4px 6px;border:1px solid #0f2942;color:#0f2942;">أولاً: أبرز الملاحظات الميدانية والاحتياجات والتوصيات:</td>
               </tr>
               <tr>
-                <td style="padding:5px 6px;border:1px solid #cbd5e1;">${(st.notes?moitEsc(st.notes):'1. .......................................................................................................................................................<br>2. .......................................................................................................................................................')}</td>
+                <td style="padding:5px 6px;border:1px solid #cbd5e1;">${moitEsc(st.notes||'لم ترد ملاحظات أو توصيات إضافية.')}</td>
               </tr>
               <tr>
                 <td style="background:#ffffff;font-weight:bold;padding:4px 6px;border:1px solid #0f2942;color:#0f2942;">ثانياً: تقييم الوضع التمويني العام: &nbsp; <span style="color:#0d6e6e;">${moitEsc(st.supplyStatus || 'غير مرصود')}</span></td>
               </tr>
               <tr>
-                <td style="padding:5px 6px;border:1px solid #cbd5e1;">${moitEsc(st.supplyDetails || '• .......................................................................................................................................................')}</td>
+                <td style="padding:5px 6px;border:1px solid #cbd5e1;">${moitEsc(st.supplyDetails || 'لم ترد تفاصيل إضافية.')}</td>
               </tr>
             </table>
 
@@ -6788,9 +6854,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if(item.unit&&!shortIds.has(item.id)&&norm(td.nextElementSibling?.textContent)!==norm(item.unit))throw Error('PDF_SOURCE_UNIT '+item.id);
         }
         for(const [kind,rows,expected] of [
-          ['gas',state.gasRows,(r,i)=>[String(i+1),String(r.agent||''),String(r.loc||''),String(r.phone||''),r.qty==null||String(r.qty).trim()===''?'غير مرصود':price(r.qty),districtGasCell(r)]],
+          ['gas',state.gasRows,(r,i)=>[String(i+1),String(r.agent||''),String(r.loc||''),String(r.phone||''),districtPdfGasQty(r),districtGasCell(r)]],
           ['log',state.logRows,(r,i)=>[String(i+1),String(r.firm||''),String(r.type||''),String(r.proc||''),r.firm||r.type||r.proc||r.photos?.length||(r.status&&r.status!=='قيد المتابعة')?String(r.status||''):'☐ أُنجز   ☐ متابعة']],
-          ['seiz',state.seizRows,(r,i)=>[String(i+1),String(r.item||''),String(r.size||''),String(r.qty??''),r.item||r.firm||r.size||(r.qty!=null&&r.qty!=='')||r.date||(r.action&&r.action!=='تحريز')?String(r.action||''):'☐ تحريز   ☐ إتلاف',r.date?fmtDateDMY(r.date):'.... / .... / 2026',String(r.firm||'')]]
+          ['seiz',state.seizRows,(r,i)=>[String(i+1),String(r.item||''),String(r.size||''),String(r.qty??''),r.item||r.firm||r.size||(r.qty!=null&&r.qty!=='')||r.date||(r.action&&r.action!=='تحريز')?String(r.action||''):'☐ تحريز   ☐ إتلاف',r.date?fmtDateDMY(r.date):'غير مرصود',String(r.firm||'')]]
         ]){
           const actual=Array.from(source.querySelectorAll('.pdf-'+kind+'-record'));
           if(actual.length!==rows.length)throw Error('PDF_SOURCE_RECORD_COUNT '+kind);
@@ -6876,7 +6942,28 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           page.append(h,body,f);mount.append(page);pages.push(page);
         }
         function fits(){return districtPdfGeometry(page,safety).ok}
-        function tryAdd(n){n.style.flexShrink='0';n.style.minWidth='0';n.style.overflowWrap='anywhere';body.append(n);if(fits())return true;n.remove();return false}
+        function prepareHeading(n){
+          // Only a real page transition may repeat a numbered heading.
+          const heading=n._pdfHeading||n.querySelector(':scope > .pdf-section-banner');
+          if(heading){
+            n._pdfHeading=heading;
+            const key=Array.from(heading.classList).find(c=>/^pdf-section-\d+$/.test(c));
+            if(key){
+              heading.querySelectorAll('.pdf-continuation-label').forEach(x=>x.remove());
+              if(body.querySelector('.'+key))heading.remove();
+              else{
+                n.prepend(heading);
+                if(pages.slice(0,-1).some(p=>p.querySelector('.'+key))){
+                  const label=d.createElement('span');label.className='pdf-continuation-label';label.textContent=' — تابع';heading.querySelector('td:last-child')?.append(label);
+                }
+              }
+            }
+          }
+        }
+        function tryAdd(n){
+          prepareHeading(n);
+          n.style.flexShrink='0';n.style.minWidth='0';n.style.overflowWrap='anywhere';body.append(n);if(fits())return true;n.remove();return false
+        }
         function addAtomic(n){if(tryAdd(n))return;if(body.children.length){newPage();if(tryAdd(n))return}throw Error('PDF_ATOMIC_OVERFLOW')}
         async function addEvidenceAtomic(n){
           // Do not measure an evidence card until its actual mounted images
@@ -6884,6 +6971,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           Object.assign(n.style,{flexShrink:'0',minWidth:'0',overflowWrap:'anywhere'});
           for(let attempt=0;attempt<2;attempt++){
             const hadContent=body.children.length>0;
+            prepareHeading(n);
             body.append(n);
             await settleDistrictPdfAssets(d,page);
             if(fits())return;
@@ -6894,7 +6982,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           }
           throw Error('PDF_EVIDENCE_CARD_OVERFLOW');
         }
-        function continuation(b){if(!b)return null;const n=clone(b);const td=n.querySelector('td:last-child');if(td){const suffix=d.createElement('span');suffix.textContent=' — تابع';td.append(suffix)}return n}
+        function continuation(b){return b?clone(b):null}
         function wrap(banner,content){const x=d.createElement('div');if(banner)x.append(clone(banner));x.append(content);return x}
         function makeTable(t,headers,rows){
           const n=t.cloneNode(false);n.style.tableLayout='fixed';n.style.width='100%';n.style.overflowWrap='anywhere';
@@ -6908,7 +6996,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         function rowKey(r){return Array.from(r.classList).find(c=>/^pdf-row-\d+$/.test(c))}
         // Split only a row taller than a complete usable page. Preserve the exact
         // text in each cell, keep catalog/row markers on its first fragment only.
-        function splitRow(row,make){
+        function splitRow(row,make,useRemaining=false){
           const cells=Array.from(row.cells),parts=cells.map(c=>Array.from(c.textContent)),offsets=parts.map(()=>0);
           if(row.querySelector('img'))throw Error('PDF_OVERSIZED_IMAGE_ROW');
           let first=true;
@@ -6924,7 +7012,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               if(!first){const key=rowKey(r);if(key){r.classList.remove(key);r.classList.add('pdf-cont-'+key)}for(const c of Array.from(r.classList))if(/^pdf-(gas|log|seiz)-(record|\d+)$/.test(c))r.classList.remove(c);for(const m of r.querySelectorAll('[class*="pdf-item-"]'))m.className=''}
               return r;
             }
-            if(!first||body.children.length)newPage();
+            if(!first||body.children.length&&!useRemaining)newPage();
+            else if(first&&useRemaining&&body.children.length){
+              // Narrative rows may use the remaining area, but only when a
+              // substantive fragment fits. Never split ordinary record rows.
+              const probe=make(fragment(Math.min(max,160)));
+              if(tryAdd(probe))probe.remove();else newPage();
+            }
             while(lo<=hi){const mid=Math.floor((lo+hi)/2),n=make(fragment(mid));if(tryAdd(n)){best=mid;n.remove();lo=mid+1}else hi=mid-1}
             if(!best)throw Error('PDF_ROW_OVERFLOW');
             const r=fragment(best);
@@ -6940,7 +7034,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if(t.classList.contains('pdf-notes')){
             for(let i=0;i<data.length;i+=2){const pair=data.slice(i,i+2);if(pair.length<2){addAtomic(wrap(banner,makeTable(t,[],pair)));continue}
               const make=r=>wrap(i?continuation(banner):banner,makeTable(t,[pair[0]],[r]));
-              const full=make(pair[1]);if(tryAdd(full))continue;if(body.children.length)newPage();if(tryAdd(full))continue;splitRow(pair[1],make);
+              const full=make(pair[1]);if(tryAdd(full))continue;
+              if(body.children.length&&pair[1].textContent.length>400){splitRow(pair[1],make,true);continue;}
+              if(body.children.length)newPage();if(tryAdd(full))continue;splitRow(pair[1],make);
             }return;
           }
           if(!h||!data.length){addAtomic(wrap(banner,clone(t)));return}
@@ -6950,9 +7046,14 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             const make=rs=>wrap(active,makeTable(t,headers,rs));
             // Keep a grand total with the final data row whenever possible.
             const totalPair=(offset+1<data.length&&data[offset+1].classList.contains('pdf-total'))?2:1;
-            // On a partly occupied page keep a new table with up to three rows.
-            // An empty page must still accept a single tall row to guarantee progress.
-            const min=body.children.length?Math.max(totalPair,Math.min(3,data.length-offset)):totalPair;
+            // Fit the available area instead of reserving three rows blindly.
+            // Prefer two rows on a partially occupied page; fall back to one
+            // only if the row fits and the final total stays with its last row.
+            let min=body.children.length?Math.max(totalPair,Math.min(2,data.length-offset)):totalPair;
+            if(min>totalPair){
+              const probe=make(data.slice(offset,offset+min));
+              if(tryAdd(probe))probe.remove();else min=totalPair;
+            }
             let chosen=0,node=null;
             for(let n=min;offset+n<=data.length;n++){
               if(offset+n<data.length&&data[offset+n].classList.contains('pdf-total'))continue;
@@ -6983,11 +7084,14 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           }
         }
         newPage();
+        let activeSection=null;
         for(const original of originals){
           for(const block of Array.from(original.children[1].children)){
             if(block.classList.contains('pdf-intro')){addIntro(block);continue}
-            const kids=Array.from(block.children),banner=kids[0]?.classList.contains('pdf-section-banner')?kids.shift():null;
+            const kids=Array.from(block.children),explicit=kids[0]?.classList.contains('pdf-section-banner')?kids.shift():null;
             if(block.tagName==='TABLE'){addAtomic(clone(block));continue}
+            if(explicit)activeSection=explicit;
+            const banner=explicit||activeSection;
             if(kids.length&&kids.every(x=>x.tagName==='TABLE'||x.classList.contains('pdf-evidence-grid'))){
               let first=true;
               for(const k of kids){
@@ -7048,10 +7152,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         try{
           if(!host.classList.contains('moit-pdf-host'))throw Error('PDF_NON_ISOLATED_HOST');
           const input=snapshot||{state:collectFullFormState(false),totals:{gasTotal:document.getElementById('kpiGasTotal')?.textContent||'غير مرصود',violTotal:document.getElementById('kpiViolationsTotal')?.textContent||'غير مرصود',actTotal:document.getElementById('kpiActionsTotal')?.textContent||'غير مرصود'}};
-          const source=buildFourA4PagesArray(input);
+          const prepared=districtPdfProjection(input);
+          const source=buildFourA4PagesArray(input,prepared);
           host.replaceChildren();
-          // The fixed isolated layout replaces the previous margin escalation.
-          return await paginateDistrictPdf(source,host,20,{...input.state,gasRows:input.archive?input.state.gasRows:districtPdfGasRows(input.state.gasRows)});
+          // The same read-only projection drives source validation and pagination.
+          return await paginateDistrictPdf(source,host,20,prepared.state);
         }finally{if(own)isolated.dispose()}
       }
 
@@ -7123,6 +7228,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         state.prices=MoitAnalytics.catalogPriceMap(map(rec.archiveRawPrices??rec.prices),extra);state.violations=map(extra.violations??rec.violations);state.actions=map(extra.actions??rec.actions);
         state.poultryWeights=map(extra.poultryWeights);state.poultryStatus=map(extra.poultryStatus);
         state.gasRows=structured(rec.gasRows,[],'array');state.seizRows=structured(extra.seizRows,[],'array');
+        state.reportExtra=extra;state.pdfGasUnavailable=rec.gasRows==null||rec.gasRows==='';
         const matched=structured(evidence,[],'array').filter(e=>e.directorate===rec.directorate&&e.visitDate===rec.visitDate&&(!rec.reportId||!e.reportId||String(e.reportId)===String(rec.reportId))&&(!rec.revision||!e.reportRevision||Number(e.reportRevision)===Number(rec.revision)));
         const saved=rec.logRows??extra.logRows;
         state.logRows=saved==null?matched:structured(saved,[],'array');
@@ -7160,21 +7266,39 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         for(const k of ['supplyDetails','inspectorTitle','directorStamp'])state[k]=asText(e[k]);
         state.prices=MoitAnalytics.catalogPriceMap(map(payload.prices),e);state.violations=map(e.violations);state.actions=map(e.actions);state.poultryWeights=map(e.poultryWeights);state.poultryStatus=map(e.poultryStatus);
         state.gasRows=rows(payload.gasRows);state.logRows=rows(payload.logRows);state.seizRows=rows(e.seizRows);
+        state.reportExtra=e;state.pdfGasUnavailable=!Array.isArray(payload.gasRows);
         const total=v=>v==null?'غير مرصود':String(v);
         return {state,totals:{gasTotal:total(payload.gasTotal),violTotal:total(payload.violationsTotal),actTotal:total(payload.actionsTotal)},operationId:payload.operationId,revision:receipt.revision};
       }
       let pdfExportInFlight=false;
       let lastCommittedPdf=null;
       const requestedPdfOperations=new Set();
-      let committedPdfInFlight=new Set();
+      const committedPdfInFlight=new Set();
+      let committedPdfFile=null, committedPdfFailure='';
+      function clearCommittedPdfFile(){
+        if(committedPdfFile)URL.revokeObjectURL(committedPdfFile.url);
+        committedPdfFile=null;
+      }
+      function requestCommittedPdfFile(file){
+        const link=document.createElement('a');link.href=file.url;link.download=file.name;link.style.display='none';
+        document.body.appendChild(link);try{link.click()}finally{link.remove()}
+      }
+      function cacheCommittedPdfFile(snapshot,bytes,name){
+        const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+        clearCommittedPdfFile();committedPdfFile={url,name,operationId:snapshot.operationId,revision:snapshot.revision};
+        return committedPdfFile;
+      }
+      window.addEventListener('pagehide',e=>{if(!e.persisted)clearCommittedPdfFile()});
       async function downloadCommittedPdf(receipt,payload){
         try{
           const snap=committedPdfSnapshot(receipt,payload);
-          if(!snap)return 'unverified';
+          if(!snap){committedPdfFailure='PDF_RECEIPT_UNVERIFIED';return 'unverified';}
           if(requestedPdfOperations.has(snap.operationId))return 'already_requested';
           if(committedPdfInFlight.has(snap.operationId))return 'failed';
           committedPdfInFlight.add(snap.operationId);
           try{
+            if(committedPdfFile&&(committedPdfFile.operationId!==snap.operationId||committedPdfFile.revision!==snap.revision))clearCommittedPdfFile();
+            committedPdfFailure='';
             if(!await exportA4PdfFile(null,snap))return 'failed';
             requestedPdfOperations.add(snap.operationId);
             if(requestedPdfOperations.size>100)requestedPdfOperations.delete(requestedPdfOperations.values().next().value);
@@ -7185,18 +7309,27 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       window.moitDownloadCommittedPdf=downloadCommittedPdf;
       function showCommittedPdfOutcome(outcome){
         const msg=document.getElementById('gsSuccessPdfStatus'),retry=document.getElementById('retryCommittedPdfBtn');
-        if(msg)msg.textContent=outcome==='download_requested'||outcome==='already_requested'?'تم طلب تنزيل PDF للتقرير المعتمد. تحقق من التنزيلات في المتصفح.':'تم إرسال التقرير بنجاح، لكن تعذر بدء تنزيل PDF. أعد تنزيل النسخة المعتمدة دون إعادة إرسال التقرير.';
-        if(retry)retry.hidden=outcome==='download_requested'||outcome==='already_requested';
+        const requested=outcome==='download_requested'||outcome==='already_requested';
+        const cached=committedPdfFile&&lastCommittedPdf&&committedPdfFile.operationId===lastCommittedPdf.receipt.operationId&&committedPdfFile.revision===lastCommittedPdf.receipt.revision;
+        if(msg)msg.textContent=requested?'تم تجهيز PDF وطلب تنزيله. إذا لم يظهر الملف في التنزيلات، استخدم الزر أدناه.':cached?'تم تجهيز PDF؛ لم يبدأ التنزيل التلقائي. اضغط لتنزيل الملف الجاهز.':'تم إرسال التقرير بنجاح، لكن تعذر تجهيز أو تنزيل PDF. أعد المحاولة دون إعادة إرسال التقرير.'+(committedPdfFailure?' — رمز التشخيص: '+committedPdfFailure:'');
+        if(retry){retry.hidden=!lastCommittedPdf;retry.textContent=cached?'تنزيل النسخة المعتمدة PDF (دون إعادة إرسال)':'إعادة تجهيز وتنزيل النسخة المعتمدة (دون إعادة إرسال)';}
       }
       document.getElementById('retryCommittedPdfBtn')?.addEventListener('click',async e=>{
         const b=e.currentTarget;if(!lastCommittedPdf||b.disabled)return;
-        b.disabled=true;try{showCommittedPdfOutcome(await downloadCommittedPdf(lastCommittedPdf.receipt,lastCommittedPdf.payload))}finally{b.disabled=false}
+        b.disabled=true;try{
+          const {receipt,payload}=lastCommittedPdf;
+          if(!moitReceiptOK(receipt,payload)){showCommittedPdfOutcome('unverified');return;}
+          if(committedPdfFile?.operationId===receipt.operationId&&committedPdfFile.revision===receipt.revision){
+            // A direct user gesture bypasses browser restrictions on delayed automatic downloads.
+            try{requestCommittedPdfFile(committedPdfFile);showCommittedPdfOutcome('download_requested')}catch(_){committedPdfFailure='PDF_DOWNLOAD_REQUEST';showCommittedPdfOutcome('failed')}
+          }else{requestedPdfOperations.delete(receipt.operationId);showCommittedPdfOutcome(await downloadCommittedPdf(receipt,payload))}
+        }finally{b.disabled=false}
       });
       // END V55_COMMITTED_PDF
 
       // Render each of the 4 A4 pages individually at full 794px width with LTR root so html2canvas NEVER clips on mobile RTL screens!
       async function exportA4PdfFile(triggerBtn, snapshot = null) {
-        if(pdfExportInFlight)return false;
+        if(pdfExportInFlight){if(snapshot?.operationId)committedPdfFailure='PDF_BUSY';return false;}
         const dir = ((snapshot ? snapshot.state.directorate : document.getElementById('directorateSelect').value) || 'عدن').replace(/[\\/:*?"<>|()]/g, '').replace(/\s+/g, '_');
         const dt = (snapshot ? snapshot.state.visitDate : document.getElementById('visitDateInput').value) || getLocalTodayIso();
         const fname = `تقرير_النزول_الميداني_${dir}_${dt}.pdf`;
@@ -7206,7 +7339,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const originalDisabled=triggerBtn?.disabled===true;
         if (triggerBtn) triggerBtn.disabled = true; // Preserve the button's geometry; overlay owns progress.
 
-        let isolated=null,progress=null;
+        let isolated=null,progress=null,stage='PDF_ENGINE_UNAVAILABLE';
         try {
           // Visual enhancement is non-essential: failure to mount it must not
           // turn a valid report into a failed download.
@@ -7222,6 +7355,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if(typeof html2canvas==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
           const jsPDFCtor=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF;
           if(!jsPDFCtor&&typeof html2pdf==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
+          stage='PDF_LAYOUT';
           isolated=createDistrictPdfFrame();
           const mount=isolated.host;
           const pagesHtml=await buildMeasuredDistrictPages(snapshot,mount);
@@ -7232,6 +7366,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           mount.replaceChildren();
           progress?.update('جارٍ معالجة صفحات التقرير',0,pages.length);
           if(progress)await districtPdfPaint();
+          stage='PDF_CAPTURE';
           let pdf=jsPDFCtor?new jsPDFCtor({orientation:'portrait',unit:'mm',format:'a4'}):null;
           for(let i=0;i<pages.length;i++){
             progress?.update('معالجة الصفحة '+(i+1)+' من '+pages.length,i,pages.length);
@@ -7265,14 +7400,21 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if(pdf.getNumberOfPages()!==pages.length)throw Error('PDF_OUTPUT_PAGE_COUNT');
           const size=pdf.internal.pageSize;
           if(Math.abs(size.getWidth()-210)>0.2||Math.abs(size.getHeight()-297)>0.2)throw Error('PDF_OUTPUT_PAGE_SIZE');
+          stage='PDF_OUTPUT';
           const bytes=pdf.output('arraybuffer');
           if(!(bytes.byteLength>100&&new Uint8Array(bytes,0,5).join(',')==='37,80,68,70,45'))throw Error('PDF_OUTPUT_INVALID');
-          await pdf.save(fname,{returnPromise:true});
+          stage='PDF_DOWNLOAD_REQUEST';
+          if(snapshot?.operationId&&!snapshot.archive){
+            const file=cacheCommittedPdfFile(snapshot,bytes,fname);
+            requestCommittedPdfFile(file);
+          }else await pdf.save(fname,{returnPromise:true});
           progress?.success(pages.length,pages.length);
           if(progress)await districtPdfPaint();
           showToast(`تم طلب تنزيل ملف PDF (${fname})`, '📄');
           return true;
         } catch (err) {
+          const code=String(err?.message||err).match(/^PDF_[A-Z_]+\b/)?.[0]||stage;
+          if(snapshot?.operationId&&!snapshot.archive)committedPdfFailure=code;
           console.error('PDF_EXPORT_FAILED',String(err?.message||err));
           showToast(snapshot?.archive?'تعذر تنزيل سجل الرفع؛ أعد المحاولة دون تغيير السجل':snapshot?'تعذر إنشاء PDF؛ التقرير المعتمد لا يحتاج إعادة إرسال':'تعذر إنشاء PDF، يمكنك استخدام الطباعة الرسمية', '⚠️');
           return false;
@@ -9443,7 +9585,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         }
         const snapshot=MoitReportIntegrity.pending(entry.payload,head,authoritative);
         if(entry.directorate!==document.getElementById('directorateSelect')?.value||!getOfflineOutbox().some(x=>JSON.stringify(x)===JSON.stringify(entry)))throw Error('OUTBOX_CHANGED');
-        if(!confirm('استعادة التقرير المعلق للمراجعة؟ تبقى النسخة المعلقة محفوظة، وستحتاج لفصل أي دليل مجهول الملكية قبل الإرسال.'))return;
+        if(!confirm('استعادة التقرير المعلق للمراجعة؟ تبقى النسخة الأصلية محفوظة. راجع المخالفات المعزولة، وأكد الواقعة المستقلة التي تخص هذا التقرير أو افصل الصف غير التابع له.'))return;
         if(!window.moitBackupDistrictSnapshot('pending-restore'))return;
         window.applyFullFormState(snapshot);window.__loadedCloudBase=rec;
         showToast('تمت استعادة نسخة المعلق للمراجعة؛ لم يرسل التقرير ولم تحذف النسخة الأصلية','⚠️');
@@ -9498,14 +9640,16 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }
       if (listEl) {
         listEl.innerHTML = list.map(item => `
-          <span class="inline-flex items-center gap-1 rounded-full bg-white border border-amber-300 px-2.5 py-0.5 text-amber-900">
+          <div class="flex flex-col gap-1.5 rounded-xl bg-white border border-amber-300 px-2.5 py-2 text-amber-900 w-full min-w-0" style="overflow-wrap:anywhere">
             📍 ${moitEsc(item.directorate)} — 📅 ${moitEsc(item.visitDate ? fmtDateDMY(item.visitDate) : '-')} (${moitEsc(item.queuedAt || '')})
             <small class="text-slate-600">${({NEEDS_REVIEW:'يحتاج مراجعة',WAITING_NETWORK:'بانتظار الاتصال',WAITING_AUTH:'بانتظار توثيق المديرية',RETRY_WAIT:'بانتظار إعادة المحاولة',VERIFYING_RECEIPT:'بانتظار التحقق من الاعتماد',READY:'جاهز للإرسال'})[MoitSyncPolicy.state(item,navigator.onLine,moitDirSession(item.directorate))]}</small>
-            ${item.lastErrorCode?`<small class="text-rose-800">${moitEsc(item.lastErrorCode)} — ${moitEsc(item.lastError||'')}</small>`:''}
+            ${item.lastErrorCode?`<small class="text-rose-800">${item.lastErrorCode==='EVIDENCE_OWNER_MISMATCH'?'تعارض هوية مخالفة أو دليل — استعد التقرير للمراجعة دون حذف البيانات.':moitEsc(item.lastErrorCode)+' — '+moitEsc(item.lastError||'')}</small>`:''}
+            <div class="flex flex-wrap gap-2 items-center">
             <button type="button" data-pending-export="${moitEsc(item.operationId)}" class="underline font-bold">تنزيل نسخة للمراجعة</button>
             ${item.needsReview?`<button type="button" data-pending-review="${moitEsc(item.operationId)}" ${reviewBusy?'disabled aria-disabled="true"':''} class="underline font-bold">استعادة للمراجعة</button>`:''}
             <button type="button" data-pending-cancel="${moitEsc(item.operationId)}" ${reviewBusy?'disabled aria-disabled="true"':''} class="underline font-bold text-rose-700">إلغاء هذا التقرير</button>
-          </span>
+            </div>
+          </div>
         `).join('');
         listEl.querySelectorAll('[data-pending-review]').forEach(btn=>btn.addEventListener('click',()=>reviewOutboxEntry(btn.dataset.pendingReview)));
         listEl.querySelectorAll('[data-pending-cancel]').forEach(btn=>btn.addEventListener('click',()=>cancelOutboxEntry(btn.dataset.pendingCancel)));

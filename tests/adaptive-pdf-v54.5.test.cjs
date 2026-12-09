@@ -37,12 +37,13 @@ async function acceptance(html,ops){
  job=create();calls=[];waits=[];cancelOnWait=true;live=true;let cancelled=false;try{await E.run(job,{catalog:cat,current:()=>live,cloud:()=>true,send:async p=>{calls.push(p.id);throw err("AI_RPM_LIMIT",65000)}})}catch(e){cancelled=e.code==="CANCELLED"}ok(cancelled&&calls.length===1,"scope cancellation during cooldown");cancelOnWait=false;live=true;
  const receiptSrc=html.split("\n").find(l=>l.startsWith("function moitReceiptOK("));
  const evidenceSrc=segment("      function districtPdfOriginalOrientationSafe(","      async function captureDistrictPdfPage(");
- const projectionSrc=segment("      function districtPdfGasRows(","      function buildFourA4PagesArray(");
+ const projectionSrc=segment("      // Read-only report projection:","      function buildFourA4PagesArray(");
  const pdfSrc=evidenceSrc+"\n"+segment("      // BEGIN V55_COMMITTED_PDF","      // Print button & Official A4 Print Preview Modal");
- const {districtPdfOriginalOrientationSafe:orientation,districtPdfIndependentEvidence:independent,districtPdfGasRows:gasRows,districtPdfEvidenceSize:size}=new Function(evidenceSrc+"\n"+projectionSrc+"\nreturn {districtPdfOriginalOrientationSafe,districtPdfIndependentEvidence,districtPdfGasRows,districtPdfEvidenceSize}")();
+ const {districtPdfOriginalOrientationSafe:orientation,districtPdfIndependentEvidence:independent,districtPdfGasRows:gasRows,districtPdfEvidenceSize:size}=new Function("MoitClosure","MoitAnalytics",segment("    function parseNumStrict(","    function parseNum(val)")+"\n"+evidenceSrc+"\n"+projectionSrc+"\nreturn {districtPdfOriginalOrientationSafe,districtPdfIndependentEvidence,districtPdfGasRows,districtPdfEvidenceSize}")(require('../closure-v54.js'),require('../analytics-v54.js'));
  const blank={agent:'',loc:'',phone:'',qty:'',status:'صرف طبيعي',notes:''};
  ok(gasRows([blank]).length===0,"report-only blank gas row excluded");
- for(const fields of [{qty:0},{phone:'0770000000'},{notes:'جزئي'},{status:'موقف'},{recordId:'actual'}])ok(gasRows([{...blank,...fields}]).length===1,"partial or explicit gas field preserved: "+Object.keys(fields)[0]);
+ for(const fields of [{agent:'وكيل',qty:0},{phone:'0770000000'},{notes:'جزئي'},{status:'موقف'},{qty:50}])ok(gasRows([{...blank,...fields}]).length===1,"partial or explicit gas field preserved: "+Object.keys(fields)[0]);
+ for(const fields of [{qty:0},{qty:'٠'},{recordId:'actual'}])ok(gasRows([{...blank,...fields}]).length===0,"anonymous default or technical metadata excluded: "+Object.keys(fields)[0]);
  for(const [w,h] of [[1200,1800],[1800,1200],[100,100],[1,10000],[10000,1]]){const x=size(w,h);ok(x.width<=724.00001&&x.height<=620.00001&&Math.abs((x.width/x.height)/(w/h)-1)<1e-10,"evidence aspect ratio "+w+"x"+h)}
  let invalidSize=false;try{size(0,5)}catch(_){invalidSize=true}ok(invalidSize,"invalid evidence dimensions rejected");
  const encoded=(bytes,kind='jpeg')=>'data:image/'+kind+';base64,'+Buffer.from(bytes).toString('base64');
@@ -69,9 +70,9 @@ async function acceptance(html,ops){
    let dir="rtl",mounted=[],saved=[],renders=[],pages=0,fail=failRender,mountFail=failMount,saveFail=failSave;
    const root={getAttribute:()=>dir,setAttribute:(_,v)=>{dir=v}};
    const body={appendChild:n=>{if(mountFail)throw Error("mount");mounted.push(n);n.parentNode=body},removeChild:n=>{mounted=mounted.filter(x=>x!==n);n.parentNode=null}};
-   const doc={documentElement:root,body,getElementById:id=>id==="directorateSelect"?{value:"مديرية مختلفة"}:id==="visitDateInput"?{value:"2099-01-01"}:null,createElement:()=>({style:{},setAttribute(){},get firstElementChild(){return {html:this.innerHTML}}})};
+   const doc={documentElement:root,body,getElementById:id=>id==="directorateSelect"?{value:"مديرية مختلفة"}:id==="visitDateInput"?{value:"2099-01-01"}:null,createElement:()=>({style:{},setAttribute(){},click(){if(saveFail)throw Error("save");saved.push(this.download)},remove(){this.parentNode?.removeChild(this)},get firstElementChild(){return {html:this.innerHTML}}})};
    class PDF{constructor(){pages++;this.n=1;this.internal={pageSize:{getWidth:()=>210,getHeight:()=>297}}}addPage(){pages++;this.n++}addImage(){}getNumberOfPages(){return this.n}output(){const x=new Uint8Array(120);x.set([37,80,68,70,45]);return x.buffer}async save(name){if(saveFail)throw Error("save");saved.push(name)}}
-   const win=noEngine||fallback?{}:{jspdf:{jsPDF:PDF}};
+   const win={addEventListener(){},...(noEngine||fallback?{}:{jspdf:{jsPDF:PDF}})};
    const canvas=async el=>{renders.push(el.html);if(fail)throw Error("render");return {width:1588,height:2244,toDataURL:()=>"data:image/jpeg;base64,AA=="}};
    const hp=fallback?()=>({set(){return this},from(c,kind){if(kind!=="canvas")throw Error("unsafe fallback");return this},toPdf(){return this},async get(key){if(key!=="pdf")throw Error("wrong key");return new PDF()}}):undefined;
    const createFrame=()=>{if(mountFail)throw Error("mount");const host={children:[],replaceChildren(...v){this.children=v}};mounted.push(host);return {host,dispose(){mounted=mounted.filter(x=>x!==host)}}};

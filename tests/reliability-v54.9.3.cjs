@@ -6,7 +6,7 @@ const delay=Function(O.slice(start,end)+'\nreturn opsAdminRetryDelay')();
 let checks=0;const ok=(v,m)=>{assert.ok(v,m);checks++};
 for(const [e,read,budget,expected] of [[{code:'SERVER_BUSY',retryAfterMs:500},true,25000,625],[{code:'SERVER_BUSY',retryAfterMs:0},true,25000,375],[{code:'SERVER_BUSY',retryAfterMs:500},false,25000,null],[{code:'SERVER_BUSY',retryAfterMs:25000},true,25000,null],[{code:'SERVER_BUSY'},true,25000,null],[{code:'TIMEOUT'},true,25000,null],[{code:'NETWORK_ERROR'},true,25000,null],[{code:'QUOTA_EXCEEDED',retryAfterMs:0},true,25000,null]])ok(delay(e,read,budget,()=>.5)===expected,'bounded read retry '+JSON.stringify(e));
 ok(!S.includes('signal:AbortSignal.timeout('),'portable timeout');
-ok(!/location\.reload|localStorage|sessionStorage|indexedDB/.test(U),'no reload or user-storage mutation');
+ok(!/localStorage|indexedDB/.test(U)&&U.includes('window.moitPrepareMandatoryUpdate(remote)!==true')&&U.includes('MOIT_MANDATORY_RELOAD_V1')&&U.includes('location.reload()'),'verified mandatory reload is gated; no destructive mutation of durable user storage');
 ok(S.includes('MOIT_VERIFY_BUILD')&&U.includes('MOIT_VERIFY_BUILD'),'explicit recovery handshake');
 ok(O.includes('UNKNOWN_OUTCOME')&&O.includes('opsAdminDiagnostics'),'read-only telemetry and uncertain writes');
 ok(O.includes("result.state==='ready'&&result.current!==result.remote"),'explicit new-tab only');

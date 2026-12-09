@@ -25,7 +25,8 @@ async function main(){
  ok(nodes.slice(3).map(n=>n.dataset.moitOptional).join(',')==='jspdf,pdfjs,html2pdf');
  const e=win.moitOptionalLoad('pdfjs');ok(nodes.length===6);win.pdfjsLib={};nodes.find(n=>n.dataset.moitOptional==='pdfjs').onload();ok(await e===true);
  const g=win.moitOptionalLoad('jspdf');[...timers.values()].filter(t=>t.ms===20000).forEach(t=>t.fn());ok(await g===false);
- const h=win.moitOptionalLoad('jspdf');ok(nodes.length===6);win.jspdf={jsPDF(){}};nodes.find(n=>n.dataset.moitOptional==='jspdf').onload();ok(await h===true);
+ const stale=nodes.find(n=>n.dataset.moitOptional==='jspdf');ok(stale.removed&&stale.onload===null);
+ const h=win.moitOptionalLoad('jspdf');ok(nodes.length===7&&nodes[6]!==stale&&nodes[6].dataset.moitOptional==='jspdf');win.jspdf={jsPDF(){}};nodes[6].onload();ok(await h===true);
  console.log('OPTIONAL_LIBRARY_ASSERTIONS='+checks);
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

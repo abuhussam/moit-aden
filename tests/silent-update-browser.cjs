@@ -64,7 +64,29 @@ async function run(name,engine,origin){
  await c.setOffline(true);x=await open(c,'/ops.html');check(await meta(x)==='6666666666666666','offline navigation fallback');await x.close();await c.setOffline(false);
  set('8888888888888888');x=await open(c,'/ops.html');check(await meta(x)==='8888888888888888','reconnect latest verified build');await x.close();
  set('3333333333333333');x=await open(c,'/ops.html');check(await meta(x)==='3333333333333333','rollback to earlier compatible generation');await x.close();
- check(await a.locator('#draft').inputValue()==='legacy dirty','legacy session survived all deployments');check(await n.locator('#moitSwUpdateBar').count()===0,'no update banner after multiple deployments');await c.close();
+ check(await a.locator('#draft').inputValue()==='legacy dirty','legacy session survived all deployments');check(await n.locator('#moitSwUpdateBar').count()===0,'no update banner after multiple deployments');// A page with the new safety gate updates automatically without user refresh.
+ const mandatory=await open(c,'/');const oldId=await meta(mandatory);
+ await mandatory.bringToFront();
+ set('9999999999999999');
+ await mandatory.evaluate(()=>{Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'2g',saveData:true}});window.moitPrepareMandatoryUpdate=()=>false;});
+ // The first discovery must be automatic, too: no enforce(), refresh or
+ // simulated user navigation. The page's normal scheduler discovers it.
+ try{await mandatory.waitForFunction(()=>window.MoitUpdate54?.status().pending==='9999999999999999'&&window.MoitUpdate54.status().reason==='PAGE_SAFETY_GATE',null,{timeout:20000});}
+ catch(e){console.error('MANDATORY_DISCOVERY_TIMEOUT',name,await mandatory.evaluate(()=>({status:window.MoitUpdate54?.status(),visibility:document.visibilityState,online:navigator.onLine,controlled:!!navigator.serviceWorker.controller})).catch(()=>null));throw e;}
+ const staged=await mandatory.evaluate(()=>window.MoitUpdate54.status());
+ console.log('MANDATORY_STAGED',name,JSON.stringify(staged));
+ check(staged.pending==='9999999999999999'&&staged.phase==='pending'&&staged.reason==='PAGE_SAFETY_GATE','new release actually staged and blocked by unsaved work');
+ check(await meta(mandatory)===oldId,'mandatory update respects unsaved page gate');
+ check(staged.interval===120000,'slow-link discovery interval is two minutes');
+ await mandatory.evaluate(()=>{window.moitPrepareMandatoryUpdate=()=>true;});
+ // No explicit enforce, navigation or refresh after opening the gate.
+ // Wait for the actual served build, not only the reload-request marker.
+ try{await mandatory.waitForFunction(()=>document.querySelector('meta[name="moit-build-id"]')?.content==='9999999999999999',null,{timeout:15000});}
+ catch(e){console.error('MANDATORY_TIMEOUT',name,await mandatory.evaluate(()=>({status:window.MoitUpdate54?.status(),visibility:document.visibilityState,online:navigator.onLine,marker:sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')})).catch(()=>null));throw e;}
+ check(await meta(mandatory)==='9999999999999999','mandatory local tick applies verified release automatically even on slow link');
+ check(await mandatory.evaluate(()=>JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')).to)==='9999999999999999','actual automatic reload handoff marker survives navigation');
+ await mandatory.close();
+ await c.close();
  }catch(e){failures.push({browser:name,error:String(e).slice(0,1500)});console.error(name,e)}finally{if(browser)await browser.close()}
 }
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]])await run(name,engine,origin)}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});

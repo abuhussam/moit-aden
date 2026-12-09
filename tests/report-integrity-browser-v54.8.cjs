@@ -81,6 +81,11 @@ async function main(){
    await page.locator('[data-pending-review]').click();await page.waitForFunction(()=>[...document.querySelectorAll('.log-firm')].some(x=>x.value==='صف مجهول'));
    check(await page.evaluate(()=>{try{MoitReportIntegrity.checkEvidence(collectFullFormState());return false}catch(e){return e.message==='EVIDENCE_OWNER_MISMATCH'}}),'unknown evidence quarantined');
    check(await page.evaluate(()=>getOfflineOutbox().length===1),'review never deletes original');
+   await page.getByRole('button',{name:'تأكيد مخالفة مستقلة لهذا التقرير'}).click();
+   check(await page.evaluate(()=>{const s=collectFullFormState(),r=s.logRows.find(x=>x.firm==='صف مجهول');return r.violationId!=='VIO-FOREIGN'&&r.evidenceOwner===MoitReportIntegrity.scope(s.directorate,s.visitDate)&&MoitReportIntegrity.checkEvidence(s)}),'confirmed independent evidence obtains new scoped identity');
+   check(await page.evaluate(()=>getOfflineOutbox().length===1),'original retained after identity correction');
+   await page.locator('[data-pending-review]').click();
+   await page.waitForFunction(()=>collectFullFormState().logRows.some(r=>r.violationId==='VIO-FOREIGN'));
    await page.getByRole('button',{name:'دليل يحتاج مراجعة — فصل الصف من النموذج'}).click();
    check(await page.evaluate(()=>MoitReportIntegrity.checkEvidence(collectFullFormState())),'review removes only explicitly detached row');
    check(await page.evaluate(()=>getOfflineOutbox().length===1),'original retained after detach');
@@ -107,6 +112,32 @@ async function main(){
      check(await page.evaluate(async()=>{let ran=false;await moitWithOutboxLock(()=>{ran=true;},{manual:false});return !ran;}),'cross-tab exclusion');
      await tab.evaluate(()=>window.lockRelease());await tab.close();
    }else throw Error('Required Web Locks unavailable in '+name);
+   // Exercise real district update handoff, not a synthetic updater gate.
+   await idle();await page.waitForFunction(()=>moitQueueLoaded&&!window.__moitOutboxCorrupt);
+   const handoff=await page.evaluate(()=>{
+     const key='MOIT_MANDATORY_DISTRICT_DRAFT_V1',notes=document.getElementById('notesTextarea');
+     notes.value='مسودة تحديث تلقائي — اختبار';
+     const state=collectFullFormState();
+     window.__moitDirectSubmitBusy=true;
+     let blocked;
+     try{blocked=window.moitPrepareMandatoryUpdate()===false;}finally{window.__moitDirectSubmitBusy=false;}
+     const saved=window.moitPrepareMandatoryUpdate()===true;
+     const data=JSON.parse(sessionStorage.getItem(key)||'null');
+     return {blocked,saved,exact:JSON.stringify(data?.state)===JSON.stringify(state),state};
+   });
+   check(handoff.blocked&&handoff.saved&&handoff.exact,'real district gate blocks active submission and saves exact per-tab handoff');
+   check(handoff.state.logRows.length===5,'reproduction: detached row leaves exactly five evidence rows, below normal six-row minimum');
+   await page.reload({waitUntil:'load',timeout:60000});
+   await page.waitForFunction(()=>typeof collectFullFormState==='function'&&document.getElementById('notesTextarea')?.value==='مسودة تحديث تلقائي — اختبار');
+   const after=await page.evaluate(()=>({state:collectFullFormState(),consumed:sessionStorage.getItem('MOIT_MANDATORY_DISTRICT_DRAFT_V1')===null}));
+   const before=handoff.state;
+   // Field-level diagnostics intentionally avoid dumping evidence/photos or credentials.
+   console.log('UPDATE_HANDOFF_TRACE',name,JSON.stringify({beforeRows:before.logRows.length,afterRows:after.state.logRows.length,scopeMatch:before.directorate===after.state.directorate&&before.visitDate===after.state.visitDate,revisionMatch:before.cloudRevision===after.state.cloudRevision,reportIdMatch:before.cloudReportId===after.state.cloudReportId,consumed:after.consumed,differentFields:Object.keys(before).filter(k=>JSON.stringify(before[k])!==JSON.stringify(after.state[k]))}));
+   for(const k of ['directorate','visitDate','cloudKey','cloudReportId','cloudRevision','notes'])equal(after.state[k],before[k],'update roundtrip '+k);
+   equal(after.state.logRows,before.logRows,'exact evidence rows after update; no fabricated identities or added rows');
+   equal(after.state.gasRows,before.gasRows,'exact gas rows after update');
+   equal(after.state.seizRows,before.seizRows,'exact seizure rows after update');
+   check(after.consumed,'verified durable handoff consumed');
    check(writes.length===0,'no report writes in recovery browser test');
    check(errors.length===0,'no uncaught page errors '+name+': '+errors.join('; '));
    console.log('phase1 browser PASS',name,'checks',checks);

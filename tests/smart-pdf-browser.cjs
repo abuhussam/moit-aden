@@ -4,14 +4,17 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const {chromium,firefox}=require('playwright'),{PDFDocument,PDFName}=require('pdf-lib'),{PNG}=require('pngjs');
 const root=path.resolve(__dirname,'..'),dist=path.join(root,'hosting-dist'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const out=path.join(root,'pdf-acceptance');fs.mkdirSync(out,{recursive:true});
+function buildTestSource(html){
 function segment(a,b){const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,'source '+a);return html.slice(i,j)}
 const names=['FLOUR_ITEMS','RICE_ITEMS','SUGAR_ITEMS','OIL_ITEMS','MILK_ITEMS','FISH1_ITEMS','FISH2_ITEMS','VEG_MEAT_ITEMS','POULTRY_ITEMS','FROZEN_POULTRY_ITEMS','VIOLATIONS_LIST','ACTIONS_LIST'];
 const defs=names.map(n=>{const m=html.match(new RegExp('const '+n+'\\s*=\\s*\\[[\\s\\S]*?\\];'));assert(m,n);return m[0]}).join('\n');
-const src='let districtHistoryPdfExport=null;\n'+defs+'\n'+html.split('\n').find(x=>x.startsWith('function moitEsc('))+'\n'+html.split('\n').find(x=>x.startsWith('function moitReceiptOK('))+'\n'+segment('    function parseNumStrict(','    function parseNum(val)')+'\n'+segment('    function fmtNum(val)','    // Feature 2:')+'\n'+segment('    function fmtDateDMY(','    function enhanceDateInputToDMY(')+'\n'+'\n(function initApp(){\n'+segment('      function formatUnitBadge(','      function generateFormattedWordHtml(')+'\n'+segment('      // BEGIN V5472_PAGINATION','      async function getA4ReportInnerHtml(')+'\n'+segment('      // BEGIN V55_COMMITTED_PDF','      // Print button & Official A4 Print Preview Modal')+'\n'+segment('      // BEGIN V5473_HISTORY_BRIDGE','      // END V5473_HISTORY_BRIDGE')+'\nwindow.pdfTest={archivedDistrictPdfSnapshot,beginDistrictPdfProgress,createDistrictPdfFrame,districtPdfDocument,districtPdfGeometry,buildFourA4PagesArray,buildMeasuredDistrictPages,paginateDistrictPdf,committedPdfSnapshot,downloadCommittedPdf,exportA4PdfFile,ids:['+names.slice(0,10).map(n=>'...'+n).join(',')+'].map(x=>x.id)};\n})();\n'+segment('    (function initDirCloudHistory() {','    window.addEventListener(\'DOMContentLoaded\', initApp);');
+return 'let districtHistoryPdfExport=null;\n'+defs+'\n'+html.split('\n').find(x=>x.startsWith('function moitEsc('))+'\n'+html.split('\n').find(x=>x.startsWith('function moitReceiptOK('))+'\n'+segment('    function parseNumStrict(','    function parseNum(val)')+'\n'+segment('    function fmtNum(val)','    // Feature 2:')+'\n'+segment('    function fmtDateDMY(','    function enhanceDateInputToDMY(')+'\n'+'\n(function initApp(){\n'+segment('      function formatUnitBadge(','      function generateFormattedWordHtml(')+'\n'+segment('      // BEGIN V5472_PAGINATION','      async function getA4ReportInnerHtml(')+'\n'+segment('      // BEGIN V55_COMMITTED_PDF','      // Print button & Official A4 Print Preview Modal')+'\n'+segment('      // BEGIN V5473_HISTORY_BRIDGE','      // END V5473_HISTORY_BRIDGE')+'\nwindow.pdfTest={archivedDistrictPdfSnapshot,beginDistrictPdfProgress,createDistrictPdfFrame,districtPdfDocument,districtPdfGeometry,buildFourA4PagesArray,buildMeasuredDistrictPages,paginateDistrictPdf,committedPdfSnapshot,downloadCommittedPdf,exportA4PdfFile,setCommittedForTest:(receipt,payload)=>{lastCommittedPdf={receipt,payload};},ids:['+names.slice(0,10).map(n=>'...'+n).join(',')+'].map(x=>x.id)};\n})();\n'+segment('    (function initDirCloudHistory() {','    window.addEventListener(\'DOMContentLoaded\', initApp);');
+}
+const src=buildTestSource(html),baseline=process.env.MOIT_BASELINE_HTML?buildTestSource(fs.readFileSync(process.env.MOIT_BASELINE_HTML,'utf8')):null;
 const deps={'canvas.js':require.resolve('html2canvas/dist/html2canvas.min.js'),'jspdf.js':require.resolve('jspdf/dist/jspdf.umd.min.js'),'html2pdf.js':require.resolve('html2pdf.js/dist/html2pdf.bundle.min.js')};
 const styles=Array.from(html.slice(0,html.indexOf('</head>')).matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi),m=>m[0]).join('\n');
-const fixture='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>*,::before,::after{box-sizing:border-box}body{margin:0}table{border-collapse:collapse;text-indent:0}img{display:inline-block;max-width:100%}</style>'+styles+'<script src="/closure-v54.js"></script><script src="/analytics-v54.js"></script><script src="/canvas.js"></script><script src="/jspdf.js"></script><script src="/html2pdf.js"></script></head><body><style>.hidden{display:none!important}.flex{display:flex}</style><div id="testForm" style="width:100%;max-width:340px"><select id="directorateSelect"><option value="المعلا">المعلا</option></select><input id="visitDateInput" value="2099-01-01"><input id="unsavedField" value="UNSAVED-DRAFT"><button id="openCloudHistoryBtn">History</button><input id="gsWebhookUrlInput" value="/history.json"></div><div id="dirCloudHistoryModal" class="hidden"><button id="closeCloudHistBtn">Close</button><button id="cloudHistRefreshBtn">Refresh</button><span id="cloudHistStatusBadge"></span><div id="cloudHistListWrap"></div></div><div style="height:1300px"></div><script>window.showToast=(msg)=>{window.__lastToast=msg};window.getLocalTodayIso=()=>"2026-12-01";window.__histToken="fixture-token";window.moitDirSession=()=>window.__histToken;window.promptCloudPinBeforeSubmit=async()=>true;</script><script src="/pdf-test-source.js"></script></body></html>';
-const server=http.createServer((req,res)=>{const key=new URL(req.url,'http://localhost').pathname.slice(1);if(req.method!=='GET'){res.writeHead(403);return res.end()}let data,type;if(key==='fixture.html'){data=fixture;type='text/html; charset=utf-8'}else if(key==='pdf-test-source.js'){data=src;type='application/javascript; charset=utf-8'}else if(deps[key]||['closure-v54.js','analytics-v54.js'].includes(key)){data=fs.readFileSync(deps[key]||path.join(dist,key));type='application/javascript'}else{res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});res.end(data)});
+const fixture='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>*,::before,::after{box-sizing:border-box}body{margin:0}table{border-collapse:collapse;text-indent:0}img{display:inline-block;max-width:100%}</style>'+styles+'<script src="/closure-v54.js"></script><script src="/analytics-v54.js"></script><script src="/canvas.js"></script><script src="/jspdf.js"></script><script src="/html2pdf.js"></script></head><body><style>.hidden{display:none!important}.flex{display:flex}</style><div id="testForm" style="width:100%;max-width:340px"><select id="directorateSelect"><option value="المعلا">المعلا</option></select><input id="visitDateInput" value="2099-01-01"><input id="unsavedField" value="UNSAVED-DRAFT"><button id="openCloudHistoryBtn">History</button><input id="gsWebhookUrlInput" value="/history.json"></div><div id="dirCloudHistoryModal" class="hidden"><button id="closeCloudHistBtn">Close</button><button id="cloudHistRefreshBtn">Refresh</button><span id="cloudHistStatusBadge"></span><div id="cloudHistListWrap"></div></div><p id="gsSuccessPdfStatus"></p><button id="retryCommittedPdfBtn" hidden>Retry PDF</button><div style="height:1300px"></div><script>window.showToast=(msg)=>{window.__lastToast=msg};window.getLocalTodayIso=()=>"2026-12-01";window.__histToken="fixture-token";window.moitDirSession=()=>window.__histToken;window.promptCloudPinBeforeSubmit=async()=>true;</script><script src="/pdf-test-source.js"></script></body></html>';
+const server=http.createServer((req,res)=>{const key=new URL(req.url,'http://localhost').pathname.slice(1);if(req.method!=='GET'){res.writeHead(403);return res.end()}let data,type;if(key==='fixture.html'||key==='baseline.html'&&baseline){data=key==='baseline.html'?fixture.replace('/pdf-test-source.js','/pdf-test-baseline.js'):fixture;type='text/html; charset=utf-8'}else if(key==='pdf-test-source.js'||key==='pdf-test-baseline.js'&&baseline){data=key==='pdf-test-baseline.js'?baseline:src;type='application/javascript; charset=utf-8'}else if(deps[key]||['closure-v54.js','analytics-v54.js'].includes(key)){data=fs.readFileSync(deps[key]||path.join(dist,key));type='application/javascript'}else{res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});res.end(data)});
 const checks=[],failures=[];const ok=(v,label)=>{assert.ok(v,label);checks.push(label);console.log('PASS '+label)};
 // Generate a standards-compliant PNG rather than using a malformed hard-coded fixture.
 const image=new PNG({width:64,height:48});
@@ -124,6 +127,73 @@ const adaptive=await page.evaluate(async ({png})=>{
 },{png});
 ok(adaptive.gas&&adaptive.sourceUnchanged,name+' output-only blank gas suppression preserves explicit zero and partial record');
 ok(adaptive.refs.join(',')==='pdf-evidence-ref-0-0,pdf-evidence-ref-0-1,pdf-evidence-ref-0-2,pdf-evidence-ref-1-0,pdf-evidence-ref-1-1'&&adaptive.ratio&&adaptive.unavailable&&adaptive.geometry,name+' mixed orientations, 3+ attachments, decode failure, reference order and aspect ratio');
+// v56.4.1 real PDF output fixtures and full report layout assertions.
+const dirs=['المنصورة','صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','دار سعد','البريقة'];
+const ids=await page.evaluate(()=>pdfTest.ids);
+const officialLogo=html.match(/<img\b[^>]*alt="شعار الجمهورية اليمنية"[^>]*>/)?.[0]?.match(/src="([^"]+)"/)?.[1];
+assert.ok(officialLogo,'actual government logo in source');
+async function installLogo(p){await p.evaluate(async src=>{const i=document.createElement('img');i.alt='شعار الجمهورية اليمنية';i.src=src;i.style.display='none';document.body.append(i);await i.decode();},officialLogo)}
+const blank=()=>({agent:'',loc:'',phone:'',qty:0,status:'صرف طبيعي',notes:'',recordId:'technical'});
+const gas=i=>({agent:'وكيل تجريبي '+(i+1),loc:'مربع تجريبي '+(i+1),phone:'0770000000',qty:i===0?0:100,status:i===0?'موقف':'صرف طبيعي',notes:i===0?'رصد توقف مؤكد':''});
+const plans=[{n:0,label:'no-gas'},{n:1,label:'one-agent'},{n:5,label:'five-agents'},{n:10,label:'ten-agents'},{n:21,label:'twenty-one'},{n:50,label:'large-gas'},{n:1,label:'archive',archive:true},{n:2,label:'evidence-and-notes',photos:true}];
+async function measureCase(p,snap){
+ return p.evaluate(async snap=>{
+  const frame=pdfTest.createDistrictPdfFrame(),before=JSON.stringify(snap),start=performance.now();
+  try{
+    const sourceStart=performance.now();const source=pdfTest.buildFourA4PagesArray(snap),sourceMs=performance.now()-sourceStart;
+    const pages=await pdfTest.buildMeasuredDistrictPages(snap,frame.host),layoutMs=performance.now()-start;
+    const all=[...frame.host.children],rows=[...frame.host.querySelectorAll('.pdf-gas-record')];
+    const sections=all.flatMap(p=>[...p.querySelectorAll('.pdf-section-banner')].map(b=>b.textContent));
+    const sectionCounts=all.map(p=>p.querySelectorAll('.pdf-section-09').length);
+    const data=rows.map(r=>[...r.cells].map(c=>c.textContent));
+    const totalRows=[...frame.host.querySelectorAll('.pdf-total')].filter(r=>r.closest('table')?.querySelector('.pdf-gas-record'));
+    const gasBlocks=all.flatMap(p=>[...p.querySelectorAll('.pdf-gas-record')]);
+    const gasHeader=gasBlocks.every(r=>r.closest('table').rows[0].querySelectorAll('th').length===6);
+    const texts=all.map(p=>p.textContent).join('\n');
+    return {pages:pages.length,rows:rows.length,data,sectionCounts,sections,totalRows:totalRows.length,gasHeader,sourceMs,layoutMs,sourceLength:source.join('').length,unchanged:before===JSON.stringify(snap),geometry:all.every(p=>pdfTest.districtPdfGeometry(p).ok),catalog:pdfTest.ids.every(id=>frame.host.querySelectorAll('.pdf-item-'+id).length===1),text:texts,logo:all.every(p=>p.children[0].querySelector('img')?.naturalWidth>0),emptyHeaders:[...frame.host.querySelectorAll('.pdf-page-body table')].filter(t=>t.rows.length===1&&t.rows[0].querySelectorAll('th').length>1).length,footers:all.every((p,i)=>p.lastElementChild.lastElementChild.textContent==='صفحة '+(i+1)+' من '+all.length)};
+  }finally{frame.dispose()}
+ },snap)
+}
+async function saveCase(p,snap,label,count){
+ const start=Date.now();const downloadPromise=p.waitForEvent('download',{timeout:180000});
+ const success=await p.evaluate(snap=>pdfTest.exportA4PdfFile(null,snap),snap);
+ ok(success,label+' actual PDF export');const download=await downloadPromise;
+ const file=path.join(out,label+'.pdf');await download.saveAs(file);
+ const pdf=await PDFDocument.load(fs.readFileSync(file));
+ ok(pdf.getPageCount()===count,label+' actual PDF page count');
+ verifyRaster(pdf,file,count,label);
+ return Date.now()-start;
+}
+await installLogo(page);
+let prior=null;
+if(baseline&&name==='chromium'){
+ prior=await ctx.newPage();await prior.goto(origin+'/baseline.html',{waitUntil:'load'});await prior.waitForFunction(()=>!!window.pdfTest);await installLogo(prior);
+}
+const matrix=[];
+for(let i=0;i<plans.length;i++){
+ const plan=plans[i],dir=dirs[i],p=payload(ids,false);
+ Object.assign(p,{directorate:dir,operationId:'render-fixture-'+plan.label,visitDate:'2026-12-09',gasStation:plan.n?'محطة روان':'محطة أخرى',gasTotal:plan.n?(plan.n-1)*100:0,gasRows:[...Array.from({length:plan.n},(_,j)=>gas(j)),...Array.from({length:Math.max(0,21-plan.n)},blank)],logRows:[],visitIntro:'*مقدمة النزول الميداني*\n**ملاحظات الرقابة**\nهذا تقرير تجريبي وليس بيانات إنتاجية.\n2 * 3 (مثال)',notes:plan.photos?('ملاحظات ميدانية طويلة للتأكد من استمرار النص على الصفحات. ').repeat(100):'ملاحظات اختبارية',supplyStatus:'مستقر',extraData:{...p.extraData,seizRows:[{action:'تحريز',date:'2026-12-09',qty:0}]}});
+ if(plan.photos){p.logRows=[{firm:'منشأة تجريبية',type:'مخالفة',proc:'إجراء',status:'قيد المتابعة',photos:[png]}];p.gasRows[1].qty=null;p.gasRows[1].loc=('عنوان ميداني طويل للتأكد من الالتفاف ').repeat(6);}
+ const receipt={status:'success',state:'COMMITTED',operationId:p.operationId,directorate:dir,visitDate:p.visitDate,reportId:'fixture-'+i,revision:1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0};
+ // Direct snapshots and archive snapshots use exactly the same source projection.
+ const snap=await page.evaluate(({p,receipt,archive})=>archive?pdfTest.archivedDistrictPdfSnapshot({...p,reportId:'archive-fixture',revision:1,extraDataJson:JSON.stringify(p.extraData)},[]):pdfTest.committedPdfSnapshot(receipt,p),{p,receipt,archive:!!plan.archive});
+ if(!plan.archive&&!plan.photos){delete snap.operationId;} // direct report view, not a committed receipt
+ const actual=await measureCase(page,snap),label=name+'-v5641-'+plan.label;
+ ok(actual.rows===plan.n&&actual.data.every((r,j)=>r[0]===String(j+1)&&r[1]===gas(j).agent&&r[3]==='0770000000'),label+' exact rows/order/phone');
+ ok(actual.sectionCounts.every(n=>n<=1)&&actual.sections.every(x=>!x.includes('تابع — تابع')),label+' one section heading per page');
+ ok(actual.geometry&&actual.unchanged&&actual.catalog&&actual.footers&&actual.logo&&actual.gasHeader&&!actual.emptyHeaders,label+' geometry, source, catalog, logo and headers');
+ ok(!actual.text.includes('*مقدمة')&&!actual.text.includes('**ملاحظات')&&actual.text.includes('2 * 3 (مثال)'),label+' safe Arabic narrative formatting');
+ if(plan.n===0)ok(actual.text.includes('لم يتم رصد توزيع الغاز لهذا اليوم')&&!actual.text.includes('محطة أخرى')&&actual.totalRows===0,label+' missing gas without fabricated totals/station');
+ else ok(actual.data[0][4]==='0'&&actual.totalRows===1,label+' observed zero and single total');
+ if(plan.photos)ok(actual.data[1][4]==='غير مرصود'&&actual.text.includes('غير مكتملة'),label+' incomplete amount stays missing');
+ if(i===0)ok(actual.text.includes('لم ترد سجلات إتلافات أو تحريزات')&&actual.text.includes('لم ترد سجلات مخالفات تفصيلية'),label+' empty sections with default dates use notices');
+ let before=null,pdfMs=null,beforePdfMs=null;
+ if(prior&&i===0){before=await measureCase(prior,snap);beforePdfMs=await saveCase(prior,snap,'chromium-v5641-before',before.pages);ok(before.rows===21&&actual.rows===0&&actual.pages<before.pages,label+' measured baseline reproduced and reduced');}
+ if(name==='chromium'&&[0,1,2,5,6,7].includes(i))pdfMs=await saveCase(page,snap,label,actual.pages);
+ matrix.push({label,dir,rows:actual.rows,pages:actual.pages,sourceMs:actual.sourceMs,layoutMs:actual.layoutMs,pdfMs,before:before?{rows:before.rows,pages:before.pages,sourceMs:before.sourceMs,layoutMs:before.layoutMs,pdfMs:beforePdfMs}:null});
+}
+if(prior)await prior.close();
+fs.writeFileSync(path.join(out,name+'-v5641-matrix.json'),JSON.stringify(matrix,null,2));console.log('V5641_MATRIX '+JSON.stringify(matrix));
 for(const [stress,width] of [[false,390],[true,390],[false,1440]]){const label=name+(stress?' stress':' sample')+' '+width;try{await page.setViewportSize({width,height:844});const ids=await page.evaluate(()=>pdfTest.ids);ok(ids.length===89&&new Set(ids).size===89,label+' catalog source');const p=payload(ids,stress);p.operationId+='-'+width;const receipt={status:'success',state:'COMMITTED',operationId:p.operationId,directorate:p.directorate,visitDate:p.visitDate,reportId:'fixture',revision:1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0};
 const result=await page.evaluate(async({p,receipt})=>{const snap=pdfTest.committedPdfSnapshot(receipt,p);const isolated=pdfTest.createDistrictPdfFrame(),host=isolated.host;try{const pages=await pdfTest.buildMeasuredDistrictPages(snap,host);const all=Array.from(host.querySelectorAll('.moit-pdf-page'));
 // Reproduce intrinsic image sizing on a new, initially undecoded clone of
@@ -162,6 +232,27 @@ if(!stress&&width===390){
  ok(outcome==='failed',label+' injected capture failure returns retryable failure');
  ok(await page.evaluate(()=>!document.querySelector('.moit-pdf-frame')),label+' failed capture releases frame');
  ok(await page.evaluate(()=>!document.querySelector('#moitPdfProgress,.moit-pdf-render-enclosure')),label+' failed capture releases overlay and enclosure');
+}
+if(!stress&&width===390){
+ const blocked=await page.evaluate(async({p,receipt})=>{
+   pdfTest.setCommittedForTest(receipt,p);
+   const click=HTMLAnchorElement.prototype.click;
+   HTMLAnchorElement.prototype.click=function(){if(this.href.startsWith('blob:'))throw Error('INJECTED_DOWNLOAD_BLOCK');return click.call(this)};
+   try{return await pdfTest.downloadCommittedPdf(receipt,p)}finally{HTMLAnchorElement.prototype.click=click}
+ },{p,receipt});
+ ok(blocked==='failed',label+' automatic download blocked after generating valid bytes');
+ // Call the actual manual button while the renderer is unavailable: the cached
+ // verified PDF must download without regenerating or dispatching a report.
+ await page.evaluate(()=>{window.__savedCanvas=window.html2canvas;window.html2canvas=async()=>{throw Error('MUST_NOT_REGENERATE')};document.querySelector('#retryCommittedPdfBtn').hidden=false});
+ try{
+   const event=page.waitForEvent('download',{timeout:30000});
+   await page.locator('#retryCommittedPdfBtn').click();
+   const manual=await event;
+   const manualFile=path.join(out,name+'-manual-committed-recovery.pdf');await manual.saveAs(manualFile);
+   const manualPdf=await PDFDocument.load(fs.readFileSync(manualFile));
+   ok(manualPdf.getPageCount()===result.count,label+' manual gesture downloads cached complete PDF');
+   ok(!(await page.locator('#retryCommittedPdfBtn').isHidden()),label+' manual download remains available after success');
+ }finally{await page.evaluate(()=>{window.html2canvas=window.__savedCanvas})}
 }
 const download=await committedDownload(page,p,receipt,label);const file=path.join(out,label.replace(/ /g,'-')+'.pdf');await download.saveAs(file);const pdf=await PDFDocument.load(fs.readFileSync(file));ok(pdf.getPageCount()===result.count&&pdf.getPages().every(x=>Math.abs(x.getWidth()-595.28)<1&&Math.abs(x.getHeight()-841.89)<1),label+' actual PDF page count and A4');ok(independentImage(pdf,64,48),label+' independent evidence image XObject preserves source pixel dimensions');verifyRaster(pdf,file,result.count,label);ok(await page.evaluate(({p,receipt})=>pdfTest.downloadCommittedPdf(receipt,p),{p,receipt})==='already_requested',label+' no duplicate committed download');ok(await page.evaluate(()=>document.documentElement.dir==='rtl'&&!document.querySelector('.moit-pdf-frame,#moitPdfProgress,.moit-pdf-render-enclosure')),label+' clean mount and RTL preserved');}catch(err){failures.push({browser:name,case:label,error:String(err)});console.error(label,err)}}
 try{await historyExperience(page,ctx,name,origin)}catch(err){failures.push({browser:name,case:'history experience',error:String(err)});console.error(name+' history experience',err)}
