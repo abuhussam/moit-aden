@@ -26,7 +26,7 @@ p=render([],{archive:true,pdfGasUnavailable:true,total:0});check(p.gasDisplay.me
 p=render([agent(1)],{archive:true,total:90});check(p.gasDisplay.messages.join(' ').includes('مختلف')&&p.gasDisplay.totalText==='50 أسطوانة','conflicting declared total retained and explained');
 p=render([{...blank,qty:' '},{...blank,qty:null},{...blank,qty:undefined},{...blank,qty:'۰'}]);check(p.state.gasRows.length===0,'whitespace and Arabic/Persian zero');
 p=render([{...agent(1),qty:'١٬٢٣٤'},agent(1)]);check(p.state.gasRows.length===2&&p.gasDisplay.totalText==='1,284 أسطوانة','Arabic thousands and duplicate records');
-p=render([],{logRows:[{status:'قيد المتابعة'},{firm:'منشأة',photos:['x']}],seizRows:[{action:'تحريز',qty:0},{item:'صنف',qty:0}]});check(p.state.logRows.length===1&&p.state.seizRows.length===1,'empty dynamic tables projected only');
+p=render([],{logRows:[{status:'قيد المتابعة'},{firm:'منشأة',photos:['x']}],seizRows:[{action:'تحريز',qty:0,date:'2026-12-09'},{item:'صنف',qty:0}]});check(p.state.logRows.length===1&&p.state.seizRows.length===1,'empty dynamic tables projected only');
 check(narrative('*عنوان عربي*\n**نص مهم**\n2 * 3 (رقم) <script>')==='عنوان عربي\nنص مهم\n2 * 3 (رقم) <script>','paired emphasis only; escaping stays in renderer');
 const ops=fs.readFileSync('ops.html','utf8'),oa=ops.indexOf('    function buildSingleReportHtml(r)'),ob=ops.indexOf('    function exportSingleReportWord(',oa);
 assert.ok(oa>=0&&ob>oa);
@@ -37,4 +37,6 @@ check(!view.includes('محطة أخرى')&&!view.includes('<th>اسم المسو
 check(JSON.stringify(record)===original,'ops source immutable');
 const filled=build({...record,gasRows:[agent(1),blank],gasTotal:50,gasStation:'محطة روان'});
 check(filled.includes('0770000000')&&filled.includes('وكيل 1')&&filled.includes('محطة روان')&&filled.includes('50 أسطوانة'),'ops individual report preserves agent and phone');
+const absent=build({...record,gasRows:[],gasTotal:0,pdfGasUnavailable:true,missingFields:['gasTotal'],_numericStates:{gasTotal:{state:'missing',value:null}}});
+check(absent.includes('تفاصيل توزيع الغاز غير متاحة')&&!absent.includes('الإجمالي المحفوظ في المصدر: 0'),'ops normalized missing total never becomes declared zero');
 console.log('REPORT_RENDERING_ASSERTIONS='+checks);
