@@ -5,7 +5,11 @@ const html=fs.readFileSync('ops.html','utf8');
 const start=html.indexOf('    let opsCloudDirPins = {}');
 const end=html.indexOf('    function cleanPinDigitsOps(',start);
 assert.ok(start>=0&&end>start);
-const src=html.slice(start,end);
+// The production reset now stops the v55.1 countdown; include the actual
+// production helper and its state, rather than stubbing away that call.
+const countdown=html.match(/    let opsCountdownTimer551=null;\n    function opsStopCountdown551\(\)\{[^\n]+\}/);
+assert.ok(countdown,'production countdown dependency');
+const src=countdown[0]+'\n'+html.slice(start,end);
 const nodes=new Map();
 const doc={getElementById(id){if(!nodes.has(id)){const set=new Set();nodes.set(id,{value:'',textContent:'',disabled:false,classList:{contains:x=>set.has(x),add:x=>set.add(x),remove:x=>set.delete(x)},querySelectorAll:()=>[],replaceChildren(){this.textContent='';}});}return nodes.get(id);}};
 const win={__moitOpsToken:'synthetic-session'};
