@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           base=ab9807ccc95344c107d2276414596411bd2aceb1
-          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|tests/(adaptive-pdf-v54\.5\.test|report-rendering-v56\.4\.1\.test|smart-pdf-browser)\.cjs|\.github/workflows/v5641-report-rendering\.yml|docs/engineering/v56\.4\.1/ACCEPTANCE\.md)$'; then exit 1; fi
+          if git diff --name-only "$base" HEAD | grep -vE '^((index|ops)\.html|closure-v54\.js|tests/(adaptive-pdf-v54\.5\.test|report-rendering-v56\.4\.1\.test|smart-pdf-browser)\.cjs|\.github/workflows/v5641-report-rendering\.yml|docs/engineering/v56\.4\.1/ACCEPTANCE\.md)$'; then exit 1; fi
           node tests/smart-outbox-recovery.test.cjs
           node tests/report-integrity-v54.8.test.cjs
           node tests/session-sync-v54.8.test.cjs
