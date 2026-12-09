@@ -9191,10 +9191,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     const moitQueueClone=v=>JSON.parse(JSON.stringify(v));
     // Bounded recovery of temporary storage failures. Never guess missing data.
     let moitRecoveryRetryAt=null,moitRecoveryAttempts=0;
-    function moitQueueFault(error){
+    function moitQueueErrorCode(error){
       const raw=String(error?.message||''),name=String(error?.name||'');
-      const code=/^(OUTBOX_[A-Z_]+|IDB_[A-Z_]+)$/.test(raw)?raw:
-        /^(QuotaExceededError|InvalidStateError|AbortError|UnknownError|SecurityError|NotReadableError|VersionError)$/.test(name)?name:'OUTBOX_STORAGE_UNAVAILABLE';
+      return /^(OUTBOX_[A-Z_]+|IDB_[A-Z_]+)$/.test(raw)?raw:
+        /^(QuotaExceededError|InvalidStateError|AbortError|UnknownError|SecurityError|NotReadableError|VersionError|NotFoundError)$/.test(name)?name:'OUTBOX_STORAGE_UNAVAILABLE';
+    }
+    function moitQueueFault(error){
+      const code=moitQueueErrorCode(error);
       window.__moitOutboxRecoveryCode=code;window.__moitOutboxCorrupt=true;moitQueueLoaded=true;
       if(['OUTBOX_CORRUPT','OUTBOX_IDB_MISSING','OUTBOX_LEGACY_CHANGED'].includes(code)){moitRecoveryRetryAt=null;return;}
       if(moitRecoveryRetryAt===null&&moitRecoveryAttempts<4){
@@ -9275,7 +9278,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       // or an empty legacy list cannot contribute a competing pending operation.
       const arr=moitValidateQueueRecord(rec);
       if(legacy!==MOIT_QUEUE_MARKER){
-        let compatible=observed===null||(migrated&&legacy==='[]')||await moitQueueDigest(legacy)===rec.legacyDigest;
+        let compatible=observed===null||legacy==='[]'||await moitQueueDigest(legacy)===rec.legacyDigest;
         if(!compatible){try{compatible=JSON.stringify(validateMoitQueue(legacy))===JSON.stringify(arr);}catch(_){}}
         if(!compatible||localStorage.getItem(OFFLINE_OUTBOX_KEY)!==observed)throw Error('OUTBOX_LEGACY_CHANGED');
         localStorage.setItem(OFFLINE_OUTBOX_KEY,MOIT_QUEUE_MARKER);
@@ -9285,6 +9288,22 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       // redundant flag must not block a verified IndexedDB queue.
       try{if(!migrated)localStorage.setItem(MOIT_QUEUE_MIGRATED,'1');}catch(_){}
       moitQueueCache=arr;moitQueueRevision=rec.revision;moitQueueLoaded=true;moitQueueHealthy();
+    }
+    async function moitLoadQueueForAction(owner){
+      // Retry only the pre-action read/migration, never the report callback.
+      // A one-shot browser failure must not consume the employee's Send click.
+      try{await moitLoadQueueUnderLease(owner);}
+      catch(e){
+        if(!['QuotaExceededError','InvalidStateError','AbortError','UnknownError','NotReadableError','IDB_ABORT','IDB_OPEN_TIMEOUT','OUTBOX_MARKER_FAILED','OUTBOX_MIGRATION_VERIFY'].includes(moitQueueErrorCode(e)))throw e;
+        await moitLoadQueueUnderLease(owner);
+      }
+    }
+    function moitReadLegacyQueue(){
+      const raw=localStorage.getItem(OFFLINE_OUTBOX_KEY);
+      if(moitQueueRevision>0||raw===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)){
+        moitQueueLocal=false;throw Error('OUTBOX_MARKER_REPAIR');
+      }
+      return raw??'[]';
     }
     async function moitRefreshQueue(){
       if(moitQueueLease)return;
@@ -9300,7 +9319,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }catch(e){if(!moitQueueLockPending&&!moitQueueLease){moitQueueFault(e);renderOfflineOutboxBanner();}}
     }
     function getOfflineOutbox(){
-      if(moitQueueLocal){try{moitQueueCache=validateMoitQueue(localStorage.getItem(OFFLINE_OUTBOX_KEY)||'[]');moitQueueHealthy();}catch(e){moitQueueFault(e);}}
+      if(moitQueueLocal){try{moitQueueCache=validateMoitQueue(moitReadLegacyQueue());moitQueueHealthy();}catch(e){moitQueueFault(e);}}
       else if(moitQueueLoaded&&!window.__moitOutboxCorrupt){try{if(localStorage.getItem(OFFLINE_OUTBOX_KEY)!==MOIT_QUEUE_MARKER)moitQueueFault(Error('OUTBOX_MARKER_REPAIR'));}catch(e){moitQueueFault(e);}}
       return window.__moitOutboxCorrupt?[]:moitQueueClone(moitQueueCache);
     }
@@ -9308,6 +9327,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if(!moitQueueLease||window.__moitOutboxCorrupt)throw Error('OUTBOX_STORAGE_UNAVAILABLE');
       const safe=validateMoitQueue(JSON.stringify(arr||[])),raw=JSON.stringify(safe);
       if(moitQueueLocal){
+        // A tab that migrated meanwhile must never have its marker overwritten.
+        // Compare the current legacy queue as well, before replacing its snapshot.
+        const current=validateMoitQueue(moitReadLegacyQueue());
+        if(JSON.stringify(current)!==JSON.stringify(moitQueueCache))throw Error('OUTBOX_CHANGED');
         localStorage.setItem(OFFLINE_OUTBOX_KEY,raw);if(localStorage.getItem(OFFLINE_OUTBOX_KEY)!==raw)throw Error('OUTBOX_STORAGE_VERIFY');
       }else{
         if(localStorage.getItem(OFFLINE_OUTBOX_KEY)!==MOIT_QUEUE_MARKER)throw Error('OUTBOX_LEGACY_CHANGED');
@@ -9511,25 +9534,25 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       const run=async()=>{
         if(moitQueueLease||moitQueueLockPending){if(manual)showToast('توجد عملية محلية قيد التنفيذ؛ أعد المحاولة','⚠️');return;}
         moitQueueLockPending=true;
-        let owner=null,timer=null;
+        let owner=null,timer=null,actionStarted=false;
         try{
           try{await moitOpenQueueDb();}catch(e){
             // Legacy fallback only when no migration marker and Web Locks are available.
-            if(localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)||typeof navigator.locks?.request!=='function')throw e;
+            if(moitQueueRevision>0||localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)||typeof navigator.locks?.request!=='function')throw e;
             moitQueueLocal=true;moitQueueLoaded=true;moitQueueLease='local-web-lock';getOfflineOutbox();
-            if(window.__moitOutboxCorrupt)throw Error('OUTBOX_CORRUPT');
-            return await fn();
+            if(window.__moitOutboxCorrupt)throw Error(window.__moitOutboxRecoveryCode||'OUTBOX_CORRUPT');
+            actionStarted=true;return await fn();
           }
           moitQueueLocal=false;owner=await moitAcquireQueueLease();
           if(!owner){if(manual)showToast('توجد عملية في تبويب آخر؛ التقرير محفوظ','⚠️');else scheduleMoitSync(2500);return;}
           moitQueueLease=owner;
           timer=setInterval(()=>{void moitRenewQueueLease(owner).catch(()=>{});},15000);
-          try{await moitLoadQueueUnderLease(owner);}catch(e){moitQueueFault(e);throw e;}
-          return await fn();
+          await moitLoadQueueForAction(owner);
+          actionStarted=true;return await fn();
         }catch(e){
           // A load failure cannot be treated as an empty queue. Keep the raw
           // records and retry recoverable storage errors without employee action.
-          if(!moitQueueLoaded||window.__moitOutboxCorrupt||/^(OUTBOX_|IDB_)/.test(String(e?.message||''))||/^(QuotaExceededError|InvalidStateError|AbortError|UnknownError|SecurityError|NotReadableError|VersionError)$/.test(String(e?.name||'')))moitQueueFault(e);
+          if(!actionStarted||!moitQueueLoaded||window.__moitOutboxCorrupt||/^(OUTBOX_|IDB_)/.test(String(e?.message||''))||/^(QuotaExceededError|InvalidStateError|AbortError|UnknownError|SecurityError|NotReadableError|VersionError|NotFoundError)$/.test(String(e?.name||'')))moitQueueFault(e);
           if(manual)showToast('تعذر الإرسال حالياً؛ أعد المحاولة دون مسح بيانات التقرير','⚠️');
         }finally{
           if(timer!==null)clearInterval(timer);if(owner)try{await moitRenewQueueLease(owner,true);}catch(_){}
