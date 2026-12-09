@@ -9206,11 +9206,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       moitRecoveryRetryAt=null;moitRecoveryAttempts=0;
     }
     function moitValidateQueueRecord(rec){
-      if(!rec||typeof rec.raw!=='string'||!Number.isSafeInteger(rec.revision)||rec.revision<1)throw Error('OUTBOX_CORRUPT');
+      if(!rec||typeof rec.raw!=='string'||!rec.raw.trim()||!Number.isSafeInteger(rec.revision)||rec.revision<1)throw Error('OUTBOX_CORRUPT');
       return validateMoitQueue(rec.raw);
     }
     function validateMoitQueue(raw){
-      const arr=JSON.parse(raw||'[]');
+      let arr;try{arr=JSON.parse(raw||'[]');}catch(_){throw Error('OUTBOX_CORRUPT');}
       if(!Array.isArray(arr)||arr.some(x=>!x||typeof x!=='object'||!x.payload||typeof x.payload!=='object'||Array.isArray(x.payload)||!x.operationId||x.operationId!==x.payload.operationId||x.directorate!==x.payload.directorate||x.visitDate!==x.payload.visitDate)||new Set(arr.map(x=>x.operationId)).size!==arr.length)throw Error('OUTBOX_CORRUPT');
       for(const x of arr){delete x.payload.dirPin;delete x.payload.sessionToken;delete x.dirPin;delete x.sessionToken;}
       return arr;
@@ -9458,7 +9458,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if(!moitQueueLoaded&&!window.__moitOutboxCorrupt){banner.classList.remove('hidden');if(titleEl)titleEl.textContent='جارٍ التحقق من التقارير المحفوظة';return;}
       if(window.__moitOutboxCorrupt){
         banner.classList.remove('hidden');
-        if(titleEl)titleEl.textContent=moitRecoveryRetryAt!==null?'جارٍ استعادة التقارير المحفوظة تلقائياً':'صندوق الانتظار يحتاج استرداداً — لم يتم حذف البيانات';
+        if(titleEl)titleEl.textContent=moitRecoveryRetryAt!==null?'جارٍ استرداد التقارير المحفوظة تلقائياً':'صندوق الانتظار يحتاج استرداداً — لم يتم حذف البيانات';
         if(listEl){listEl.replaceChildren();const b=document.createElement('button');b.type='button';b.textContent='تنزيل النسخة الخام للاسترداد';b.className='underline font-bold';b.onclick=()=>void moitExportQueueRecovery().catch(()=>showToast('تعذر قراءة التخزين المحلي','⚠️'));listEl.append(b);}
         return;
       }
@@ -9704,8 +9704,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     function scheduleMoitSync(delay=500){moitSyncWakeup.schedule(delay);}
     function moitNextRetry(){
       if(window.__moitOutboxCorrupt)return moitRecoveryRetryAt;
-      if(!moitQueueLoaded)return Date.now()+500;
-      return MoitSyncPolicy.nextWake(getOfflineOutbox(),navigator.onLine,moitDirSession,Date.now());
+      if(!moitQueueLoaded)return Date.now();
+      const list=getOfflineOutbox();
+      if(window.__moitOutboxCorrupt)return moitRecoveryRetryAt;
+      return MoitSyncPolicy.nextWake(list,navigator.onLine,moitDirSession,Date.now());
     }
     function moitArmNextRetry(minDelay=500){
       const next=moitNextRetry();
@@ -9730,11 +9732,17 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       finally{moitSyncDispatching=false;moitArmNextRetry(1000);}
     }
     // END V548_WAKE_LOOP
-    window.addEventListener('online',()=>scheduleMoitSync(800));
+    function moitWakeAfterStorageChange(){
+      if(window.__moitOutboxCorrupt&&moitRecoveryRetryAt===null&&!['OUTBOX_CORRUPT','OUTBOX_IDB_MISSING','OUTBOX_LEGACY_CHANGED'].includes(window.__moitOutboxRecoveryCode)){
+        moitRecoveryAttempts=0;moitRecoveryRetryAt=Date.now()+800;
+      }
+      scheduleMoitSync(800);
+    }
+    window.addEventListener('online',moitWakeAfterStorageChange);
     window.addEventListener('offline',()=>{moitSyncWakeup.cancel();renderOfflineOutboxBanner();});
     window.addEventListener('moit-session-ready',()=>scheduleMoitSync(800));
-    window.addEventListener('pageshow',()=>scheduleMoitSync(800));
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleMoitSync(800);});
+    window.addEventListener('pageshow',moitWakeAfterStorageChange);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)moitWakeAfterStorageChange();});
   
     // ==================== PHASE 1: LIVE SMART TYPO & RANGE GUARD (DIRECTORATES) ====================
     // V548 Phase 3: one synchronous scan, one snapshot of each historical source.
