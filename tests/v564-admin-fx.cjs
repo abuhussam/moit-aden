@@ -52,3 +52,16 @@ assert.equal(A.metric({usdSell:1234.5678,fxValueStates:{usdSell:{state:'observed
 assert.equal(A.fxMean([1000.1,1000.2,1000.3]),1000.2);
 assert.equal(A.aggregate([{directorate:'A',usdSell:100},{directorate:'A',usdSell:200},{directorate:'B',usdSell:300},{directorate:'C',usdSell:null}],'usdSell',true).value,225);
 console.log('PASS: decimal round-trip, Arabic/Persian grouping, exact display, marked average approximation and balanced FX counts');
+
+for(const raw of [[100],{},true,null])assert.throws(()=>precision.v564FxParse(raw));
+// Independent reference: integer 1/10000 ticks, exact BigInt summation.
+let seed=20261209;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};
+for(let n=0;n<250;n++){
+ const ticks=Array.from({length:1+rnd()%128},()=>1+rnd()%100000000);
+ const sum=ticks.reduce((acc,v)=>acc+BigInt(v),0n),expected=Number(sum)/ticks.length/10000;
+ const actual=A.fxMean(ticks.map(v=>v/10000));
+ assert.ok(Math.abs(actual-expected)<=Math.max(1e-12,Math.abs(expected)*Number.EPSILON*3));
+}
+assert.equal(A.fxMean([Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER]),Number.MAX_SAFE_INTEGER);
+assert.equal(A.fxMean([Number.MIN_VALUE]),Number.MIN_VALUE);
+console.log('PASS: 250 independent BigInt-tick decimal-average scenarios');

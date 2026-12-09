@@ -43,7 +43,10 @@ async function main(){
     const send=j=>route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(j)});
     if(d.action==='admin_verify_pin')return send(d.adminPin==='2468'?{status:'success',valid:true,sessionToken:token}:{status:'error',code:'INVALID_ADMIN_PIN'});
     if(d.sessionToken!==token)return send({status:'error',code:'FORBIDDEN'});
-    if(d.action==='read_data')return send({status:'success',schemaVersion:'v53-integrity',reports:sectionOnly?[...sectionRows.values()]:[],evidenceRows:[],campaignRows:[],campaigns:[],exclusions:[],syncMeta:{days:d.days||'all'}});
+    if(d.action==='read_data'){
+      const fxObservations=fxEnabled?[...fxRows.entries()].filter(([key,r])=>!sectionRows.has(key)&&fxKeys.some(k=>r.values[k].state==='observed')).map(([key,r])=>({directorate:r.directorate,visitDate:r.visitDate,fxRecordId:r.fxRecordId,revision:r.revision,source:'admin-fx',adminFields:r.adminFields,...Object.fromEntries(fxKeys.map(k=>[k,r.values[k].value]))})):[];
+      return send({status:'success',schemaVersion:'v53-integrity',reports:sectionOnly?[...sectionRows.values()]:[],fxObservations,evidenceRows:[],campaignRows:[],campaigns:[],exclusions:[],syncMeta:{days:d.days||'all'}});
+    }
     // Synthetic transport only: does not certify the private deployed server.
     if(sectionOnly&&d.action==='admin_fx_read'){
       if(!fxEnabled)return send({status:'error',code:'UNKNOWN_ACTION'});
@@ -65,7 +68,7 @@ async function main(){
       const canonical={action:d.action,directorate:d.directorate,visitDate:d.visitDate,baseRevision:d.baseRevision,section:d.section,fxRecordId:d.fxRecordId,changes:d.changes,reason:d.reason||'',restoreOf:d.restoreOf||null};
       const payloadHash=crypto.createHash('sha256').update(stable(canonical)).digest('hex'),before={},after={};
       for(const [k,v] of Object.entries(d.changes)){before[k]=r.values[k];after[k]=v===null?fxMissing():fxObs(v);}
-      const next={...r,revision:r.revision+1,fxRecordId:r.fxRecordId||'FX-FIXTURE-'+(fxRows.size+1),values:{...r.values,...after},adminFields:[...new Set([...r.adminFields,...Object.keys(after)])]};
+      const next={...r,revision:r.revision+1,fxRecordId:r.fxRecordId||'FX-'+crypto.createHash('sha256').update(key).digest('hex').slice(0,32),originalValues:r.originalValues||r.values,values:{...r.values,...after},adminFields:[...new Set([...r.adminFields,...Object.keys(after)])]};
       fxRows.set(key,next);fxWrites++;
       fxHistory.set(key,[...(fxHistory.get(key)||[]),{operationId:d.operationId,revision:next.revision,actor:'fixture admin',at:'2026-12-02T10:00:00Z',before,after}]);
       const report=sectionRows.get(key);if(report)for(const [k,v] of Object.entries(d.changes))report[k]=v;
@@ -203,24 +206,38 @@ async function main(){
       await waitText('v564FxStatus','غير مفعّلة');
       check(await page.locator('#v564FxRows article').count()===0&&fxWrites===0,'FX old server fails closed');
       fxEnabled=true;
-      fxRows.set(key,{...fxRow(district,date),reportState:'received',revision:1,fxRecordId:'FX-FIXTURE-BASE',values:{usdBuy:fxObs(1000),usdSell:fxObs(1100),sarBuy:fxMissing(),sarSell:fxObs(300)}});
+      const originalFx={usdBuy:fxObs(1000),usdSell:fxObs(1100.125),sarBuy:fxMissing(),sarSell:fxObs(300)};
+      fxRows.set(key,{...fxRow(district,date),reportState:'received',revision:1,fxRecordId:'FX-FIXTURE-BASE',values:originalFx,originalValues:originalFx});
+      const independentKey=dirs[1]+'|'+date;
+      fxRows.set(independentKey,{...fxRow(dirs[1],date),revision:1,fxRecordId:'FX-'+crypto.createHash('sha256').update(independentKey).digest('hex').slice(0,32),values:{usdBuy:fxMissing(),usdSell:fxObs(1300.375),sarBuy:fxMissing(),sarSell:fxMissing()},adminFields:['usdSell']});
+      sectionRows.get(key).usdSell=1100.125;sectionRows.get(key).usdBuy=1000;sectionRows.get(key).sarSell=300;
       await page.locator('#v564FxDate').fill(date);
       await page.waitForFunction(()=>document.querySelectorAll('#v564FxRows article').length===8);
       const firstFx=page.locator('#v564FxRows article').first();
       check(await firstFx.locator('[data-fx-field="sarBuy"]').innerText().then(s=>s.includes('غير مرصود')),'FX missing not zero');
       check(await page.locator('#v564FxSummary').isVisible(),'FX live summary');
+      const avgSell=page.locator('[data-fx-average="usdSell"]');
+      check(await avgSell.locator('strong').innerText()==='1,200.25'&&(await avgSell.locator('small').innerText()).includes('2 من 8'),'FX decimal average and independent denominator');
+      check(await firstFx.locator('[data-fx-field="usdSell"] .fx-number').innerText()==='1,100.125','FX exact visible decimals');
+      check(await page.locator('#v564FxAverages .fx-average').count()===4,'FX four independent currency cards');
+      check(await page.locator('#v564FxAverages').evaluate(e=>[...e.querySelectorAll('.fx-average')].every(c=>c.scrollWidth<=c.clientWidth+2)),'FX cards no horizontal overflow');
       const bounds=await page.locator('#v564FxPanel').evaluate(e=>{const b=e.getBoundingClientRect();return {left:b.left,right:b.right,w:innerWidth};});
       check(bounds.left>=-1&&bounds.right<=bounds.w+1,'FX panel fits viewport '+width);
       await page.locator('#v564FxDir').selectOption(district);check(await page.locator('#v564FxRows article').count()===1,'FX directorate filter');
       await firstFx.locator('[data-fx-action="edit"]').click();
       check(await page.locator('[data-fx-save]').isDisabled(),'FX no-op disabled');
       await page.locator('#v564FxEdit-usdSell').fill('0');check(await page.locator('[data-fx-save]').isDisabled()&&await page.locator('#v564FxEdit-usdSell').getAttribute('aria-invalid')==='true','FX invalid input blocked');
-      await page.locator('#v564FxEdit-usdSell').fill('١٢٠٠');check(await page.locator('[data-fx-save]').isEnabled(),'FX Arabic price accepted');
+      await page.locator('#v564FxEdit-usdSell').fill('1234.567890123456789');check(await page.locator('[data-fx-save]').isDisabled(),'FX silent precision loss blocked');
+      await page.locator('#v564FxEdit-usdSell').fill('١٬٢٠٠٫١٢٣٤');check(await page.locator('[data-fx-save]').isEnabled(),'FX Arabic grouped decimal accepted');
       fxStaleRead=true;await page.locator('[data-fx-save]').click();
       await waitText('v564FxStatus','قراءة المصدر غير مطابقة');
-      check(fxWrites===1&&fxLastPatch.changes.usdSell===1200&&Object.keys(fxLastPatch.changes).length===1&&fxRows.get(key).values.usdBuy.value===1000,'FX only selected field written');
+      check(fxWrites===1&&fxLastPatch.changes.usdSell===1200.1234&&Object.keys(fxLastPatch.changes).length===1&&fxRows.get(key).values.usdBuy.value===1000,'FX only selected field written');
       check(await firstFx.locator('[data-fx-action="edit"]').isDisabled(),'FX readback mismatch locks edits');
       await page.locator('#v564FxLoad').click();await waitText('v564FxStatus','التحقق من قراءته');
+      check(await firstFx.locator('[data-fx-field="usdSell"] .fx-number').innerText()==='1,200.1234','FX exact saved decimal visible');
+      check((await firstFx.locator('[data-fx-field="usdSell"] .fx-original').innerText()).includes('1,100.125'),'FX original value visible');
+      await page.waitForFunction(()=>Math.abs(getRealAvgUsdSell()-1250.2492)<1e-9);
+      check(await page.evaluate(()=>allReports.length)===sectionRows.size,'FX standalone included only in currency population');
       await firstFx.locator('[data-fx-action="edit"]').click();await page.locator('#v564FxEdit-sarBuy').fill('٢٩٥٫٥');
       fxLoseAck=true;await page.locator('[data-fx-save]').click();
       await page.waitForFunction(()=>document.getElementById('v562PendingText').textContent.includes('الصرف')&&!document.getElementById('v562PendingRetry').disabled);
