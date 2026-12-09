@@ -137,6 +137,18 @@ async function main(){
    check(await page.evaluate(op=>getOfflineOutbox().length===1&&getOfflineOutbox()[0].operationId===op,conflict.operationId),'independent conflict preserved');
    check(!actions.some(x=>x.op===conflict.operationId&&x.action==='report_upsert'),'permanent conflict never resent');
    await waitQueueIdle(page);
+   // Same Send button must resume the durable operation, not allocate a new ID.
+   const manualDate='2026-12-05';
+   const digest=await page.evaluate(async date=>{document.getElementById('visitDateInput').value=date;return moitFormDigest(collectFullFormState());},manualDate);
+   const manual={...first,operationId:'OP-SAME-SEND-'+name,visitDate:manualDate,key:dir+'|'+manualDate,payload:{...first.payload,operationId:'OP-SAME-SEND-'+name,visitDate:manualDate},attempted:false,formDigest:digest,nextRetryAt:Date.now()+600000};
+   await seedDurably(page,[manual]);
+   await waitQueueIdle(page);
+   await page.locator('#sendToGsBtn').evaluate(b=>b.click());
+   await page.waitForFunction(op=>!getOfflineOutbox().some(x=>x.operationId===op),manual.operationId,{timeout:30000});
+   check(committed.has(manual.operationId),'same Send click resumes saved operation');
+   check(actions.filter(x=>x.action==='report_upsert'&&x.op===manual.operationId).length===1,'same Send uses original ID exactly once');
+   check(await page.evaluate(()=>getOfflineOutbox().length===0),'no duplicate queue entry');
+   await waitQueueIdle(page);
    // Session rejected by backend; queue survives and waits for new authentication.
    const last={...next,operationId:'OP-EXPIRED-'+name,payload:{...next.payload,operationId:'OP-EXPIRED-'+name},attempted:false};
    authRejected=true;
