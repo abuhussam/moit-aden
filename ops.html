@@ -3526,7 +3526,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
  // دقيق السنابل 50 + أرز الفائق 20 + سكر برازيلي 50 + زيت ماليزي 8 + نيدو 2500
 
     // ==================== STATE ====================
-    let allReports = [];
+    let allReports = [], allFxObservations = [];
     let filteredOvReports = [];
     let allEvidence = [];
     let allCampaignRows = [];
@@ -3759,6 +3759,31 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       return result;
     }
 
+    // v56.4: standalone currency observations never enter allReports.
+    function v564FxCloudRows(data){return MoitAnalytics.fxObservationPayload(data.fxObservations,data.reports.map(r=>({directorate:cleanDirName(r.directorate),visitDate:cleanIsoDate(r.visitDate)})),ADEN_8_DIRS);}
+    function v564FxCloudOK(data){try{v564FxCloudRows(data);return true;}catch(_){return false;}}
+    function v564FxScope(from='',to='',dir=''){return MoitAnalytics.fxPopulation(allReports,allFxObservations,{from,to,...(dir?{dirs:[dir]}:{})});}
+    function v564FxLatestByDir(rows){const m=new Map();rows.forEach(r=>{const old=m.get(r.directorate);if(!old||r.visitDate>old.visitDate)m.set(r.directorate,r);});return [...m.values()];}
+    function v564FxOverviewRows(){
+      if(!allFxObservations.length)return getFilteredOverviewReports();
+      const mode=document.getElementById('ovPeriodSelect').value,spec=document.getElementById('ovSpecificDate').value,today=todayIso();
+      if(mode==='latest')return v564FxLatestByDir(v564FxScope());
+      if(mode==='today')return v564FxScope(today,today);
+      if(mode==='week')return v564FxScope(daysAgoIso(6),today);
+      if(mode==='month')return v564FxScope(daysAgoIso(29),today);
+      if(mode==='specific')return spec?v564FxScope(spec,spec):[];
+      if(mode==='range')return v564FxScope(document.getElementById('ovDateFrom')?.value||'',document.getElementById('ovDateTo')?.value||'');
+      return v564FxScope();
+    }
+    function v564FxAggRows(reports){
+      if(!allFxObservations.length)return reports;
+      const rows=v564FxScope(),dates=rows.map(r=>r.visitDate).sort().reverse(),ref=allReports.map(r=>r.visitDate).sort().pop()||dates[0];
+      if(aggSpecificDate)return v564FxLatestByDir(rows.filter(r=>r.visitDate===aggSpecificDate));
+      if(aggActivePeriod==='latest'&&ref)return v564FxLatestByDir(rows.filter(r=>r.visitDate===ref));
+      if(['7d','30d'].includes(aggActivePeriod)&&ref){const max=aggActivePeriod==='7d'?7:30,ms=Date.parse(ref);return v564FxLatestByDir(rows.filter(r=>Date.parse(r.visitDate)<=ms&&ms-Date.parse(r.visitDate)<=max*86400000));}
+      return v564FxLatestByDir(rows);
+    }
+
     let _cloudSyncSeq = 0;
     async function syncFromCloud() {
       const url = getBakedUrl();
@@ -3791,14 +3816,14 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       }
 
       if (mySeq !== _cloudSyncSeq || token!==window.__moitOpsToken || syncDays!==(document.getElementById('opsSyncDaysSelect')?.value||'all')) {if(mySeq===_cloudSyncSeq&&token===window.__moitOpsToken){btn.disabled=false;btn.innerHTML='<span>🔄</span><span>مزامنة فورية</span>';setSyncStatus('error','تغير نطاق المزامنة؛ أعد السحب.');}return;} // [P1 - T24] تجاهل الرد الأقدم عند وصول مزامنة أحدث
-      if (data && data.status === 'success' && data.schemaVersion==='v53-integrity' && Array.isArray(data.reports)&&Array.isArray(data.evidenceRows)&&Array.isArray(data.campaignRows)&&Array.isArray(data.campaigns)&&Array.isArray(data.exclusions)&&data.syncMeta?.days===syncDays) {
+      if (data && data.status === 'success' && data.schemaVersion==='v53-integrity' && Array.isArray(data.reports)&&Array.isArray(data.evidenceRows)&&Array.isArray(data.campaignRows)&&Array.isArray(data.campaigns)&&Array.isArray(data.exclusions)&&data.syncMeta?.days===syncDays&&v564FxCloudOK(data)) {
         window.__OPS_CHANGE_FP = String(data.changeFingerprint || '');if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(data.agentRegistry);
         if (Array.isArray(data.exclusions) && typeof saveExcludedOutliersSet === 'function') {
           saveExcludedOutliersSet(new Set(data.exclusions.map(x => String(x.key || '').trim()).filter(Boolean)));
         }
         if (Array.isArray(data.reports)) {
           // Keep locally imported Excel/JSON files, replace cloud records cleanly to prevent stale/deleted ghost rows
-          allReports = opsNormalizeCloudReports(data.reports);
+          allReports = opsNormalizeCloudReports(data.reports);allFxObservations=v564FxCloudRows(data);
           allReports.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
           window.__OPS_SYNC_META = data.syncMeta || null;
           if (typeof saveOpsEmergencySnapshot === 'function') setTimeout(saveOpsEmergencySnapshot, 250);
@@ -3916,7 +3941,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const ovDateSel = document.getElementById('ovSpecificDate');
       const prevOv = ovDateSel.value;
       ovDateSel.innerHTML = '<option value="">اختر التاريخ...</option>' +
-        dates.map(d => `<option value="${d}" ${d === prevOv ? 'selected' : ''}>${d}</option>`).join('');
+        [...new Set(dates.concat(allFxObservations.map(r=>r.visitDate)))].sort().reverse().map(d => `<option value="${d}" ${d === prevOv ? 'selected' : ''}>${d}</option>`).join('');
 
       const cmpDateSel = document.getElementById('cmpDateSelect');
       const prevCmp = cmpDateSel.value || 'latest';
@@ -3975,7 +4000,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
 
     function v54SelectedSnapshot(selected,source='overview selection') {
       const pairs=new Set(selected.map(r=>r.directorate+'|'+r.visitDate));
-      return MoitAnalytics.snapshot({reports:selected,catalog:ALL_ITEMS,dirs:ADEN_8_DIRS,evidence:allEvidence.filter(e=>pairs.has(e.directorate+'|'+e.visitDate)),recalls:allCampaignRows.filter(e=>pairs.has(e.directorate+'|'+e.date)),excluded:isOutlierExcluded,meta:{source}});
+      return MoitAnalytics.snapshot({reports:selected,catalog:ALL_ITEMS,dirs:ADEN_8_DIRS,evidence:allEvidence.filter(e=>pairs.has(e.directorate+'|'+e.visitDate)),recalls:allCampaignRows.filter(e=>pairs.has(e.directorate+'|'+e.date)),excluded:isOutlierExcluded,meta:{source},fxRows:allFxObservations.length?(source==='overview selection'?v564FxOverviewRows():source==='aggregator selection'?v564FxAggRows(selected):null):null});
     }
     function computeConsolidatedPrices(reports) {
       const excluded=getExcludedOutliersSet();
@@ -4005,10 +4030,9 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const gas = MoitAnalytics.aggregate(filteredOvReports,'gasTotal').value;
       const viols = MoitAnalytics.aggregate(filteredOvReports,'violTotal').value;
       const acts = MoitAnalytics.aggregate(filteredOvReports,'actTotal').value;
-      const usdVals = filteredOvReports.map(r => r.usdSell).filter(v => v > 0);
-      const sarVals = filteredOvReports.map(r => r.sarSell).filter(v => v > 0);
-      const usdAvg=MoitAnalytics.aggregate(filteredOvReports,'usdSell',true).value;
-      const sarAvg=MoitAnalytics.aggregate(filteredOvReports,'sarSell',true).value;
+      const fxRows=v564FxOverviewRows();
+      const usdAvg=MoitAnalytics.aggregate(fxRows,'usdSell',true).value;
+      const sarAvg=MoitAnalytics.aggregate(fxRows,'sarSell',true).value;
 
       document.getElementById('kpiReportsCount').textContent = fmtNum(filteredOvReports.length);
       document.getElementById('kpiDirsSub').textContent = `${reportedDirs.size} مديرية فريدة`;
@@ -4060,12 +4084,12 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
 
       // 3. Dual-Axis Line: USD & SAR Sell over time
       destroyChart('ovFx');
-      const dates = [...new Set(filteredOvReports.map(r => r.visitDate).filter(Boolean))].sort().slice(-14);
+      const fxRows=v564FxOverviewRows();const dates = [...new Set(fxRows.map(r => r.visitDate).filter(Boolean))].sort().slice(-14);
       const usdSeries = dates.map(dt => {
-        return MoitAnalytics.aggregate(filteredOvReports.filter(r=>r.visitDate===dt),'usdSell',true).value;
+        return MoitAnalytics.aggregate(fxRows.filter(r=>r.visitDate===dt),'usdSell',true).value;
       });
       const sarSeries = dates.map(dt => {
-        return MoitAnalytics.aggregate(filteredOvReports.filter(r=>r.visitDate===dt),'sarSell',true).value;
+        return MoitAnalytics.aggregate(fxRows.filter(r=>r.visitDate===dt),'sarSell',true).value;
       });
       charts.ovFx = new Chart(document.getElementById('ovFxLineChart').getContext('2d'), {
         type: 'line',
@@ -4169,7 +4193,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       if (dateSel) {
         const prev = aggSpecificDate;
         dateSel.innerHTML = '<option value="" class="text-slate-900">تلقائي حسب النطاق</option>' +
-          dates.map(d => `<option value="${d}" class="text-slate-900" ${d === prev ? 'selected' : ''}>${d}</option>`).join('');
+          [...new Set(dates.concat(allFxObservations.map(r=>r.visitDate)))].sort().reverse().map(d => `<option value="${d}" class="text-slate-900" ${d === prev ? 'selected' : ''}>${d}</option>`).join('');
       }
 
       let filtered = [...allReports];
@@ -4200,8 +4224,8 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const sumFirms=snapshot.metrics.firms.value,sumGas=snapshot.metrics.gas.value,sumViol=snapshot.metrics.violations.value,sumAct=snapshot.metrics.actions.value;
       const usdVals = reports.map(r => r.usdSell).filter(v => v > 0);
       const sarVals = reports.map(r => r.sarSell).filter(v => v > 0);
-      const avgUsd = fmtNum(MoitAnalytics.aggregate(reports,'usdSell',true).value);
-      const avgSar = fmtNum(MoitAnalytics.aggregate(reports,'sarSell',true).value);
+      const avgUsd = fmtNum(snapshot.metrics.usdSell.value);
+      const avgSar = fmtNum(snapshot.metrics.sarSell.value);
 
       document.getElementById('aggKpiDirs').textContent = `${snapshot.coverage.directorates.length} / 8`;
       document.getElementById('aggKpiGas').textContent = fmtNum(sumGas);
@@ -4415,7 +4439,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       }
 
       destroyChart('aggFx');
-      const series=computeFxBasketSeries(reports);
+      const series=computeFxBasketSeries(reports,snapshot.fxRows||reports);
       charts.aggFx = v541Chart('aggChartFxTrend', {
         type: 'line',data:{labels:series.map(x=>x.date),datasets:[{label:'السلة المقترحة المكتملة (ريال)',data:series.map(x=>x.basket),borderColor:'#0f2942',yAxisID:'y',spanGaps:false},{label:'دولار بيع',data:series.map(x=>x.usdAvg),borderColor:'#d97706',yAxisID:'y1',spanGaps:false}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{type:'linear',position:'right'},y1:{type:'linear',position:'left'}}}
       });
@@ -4517,12 +4541,12 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       }).sort((a,b)=>(b.firms??-1)-(a.firms??-1));
     }
 
-    function computeFxBasketSeries(source=allReports) {
-      const dates=[...new Set(source.map(r=>r.visitDate).filter(MoitAnalytics.validDate))].sort();
+    function computeFxBasketSeries(source=allReports,fxSource=source) {
+      const dates=[...new Set(source.concat(fxSource).map(r=>r.visitDate).filter(MoitAnalytics.validDate))].sort();
       return dates.map(date=>{
         const reps=source.filter(r=>r.visitDate===date);
         const b=MoitAnalytics.basket(computeConsolidatedPrices(reps));
-        return {date,count:reps.length,usdAvg:MoitAnalytics.aggregate(reps,'usdSell',true).value,sarAvg:MoitAnalytics.aggregate(reps,'sarSell',true).value,basket:b.cost,partialBasket:b.partial,covered:b.coveredCount,basketVersion:b.definition.version};
+        const fx=fxSource.filter(r=>r.visitDate===date);return {date,count:reps.length,usdAvg:MoitAnalytics.aggregate(fx,'usdSell',true).value,sarAvg:MoitAnalytics.aggregate(fx,'sarSell',true).value,usdBuy:MoitAnalytics.aggregate(fx,'usdBuy',true).value,sarBuy:MoitAnalytics.aggregate(fx,'sarBuy',true).value,basket:b.cost,partialBasket:b.partial,covered:b.coveredCount,basketVersion:b.definition.version};
       });
     }
 
@@ -4607,7 +4631,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         </tr>`).join('') : '<tr><td colspan="8" class="text-center py-6 text-slate-400 font-bold">لا توجد تفاوتات سعرية كافية بعد (يتطلب رصد مديريتين فأكثر).</td></tr>';
 
       // 3. FX vs Basket Report
-      const fxSeries = computeFxBasketSeries(snapshot.reports);
+      const fxSeries = computeFxBasketSeries(snapshot.reports,snapshot.fxRows||snapshot.reports);
       destroyChart('repFxBasket');
       charts.repFxBasket = v541Chart('repFxBasketChart', {
         type: 'line',
@@ -4929,7 +4953,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           acts: MoitAnalytics.aggregate(dReps,'actTotal').value
         };
       });
-      const snap=MoitAnalytics.snapshot({reports:reps,catalog:ALL_ITEMS,dirs:ADEN_8_DIRS,scope:{from:f,to:t},evidence:allEvidence,exclusions:[...getExcludedOutliersSet()],excluded:isOutlierExcluded});
+      const snap=MoitAnalytics.snapshot({reports:reps,catalog:ALL_ITEMS,dirs:ADEN_8_DIRS,scope:{from:f,to:t},evidence:allEvidence,exclusions:[...getExcludedOutliersSet()],excluded:isOutlierExcluded,fxRows:allFxObservations.length?v564FxScope(f,t):null});
       const {firms:totFirms,gas:totGas,violations:totViols,actions:totActs,usdSell:avgUsd,sarSell:avgSar}=Object.fromEntries(Object.entries(snap.metrics).map(([k,v])=>[k,v.value]));
       const prices = snap.prices;
       const observedPrices = prices.filter(p=>p.count>0);
@@ -6055,7 +6079,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const snapshot=v54SelectedSnapshot(filteredOvReports);
       const perf = computeDirectoratesPerformance(snapshot.reports,snapshot.evidence);
       const disp = snapshot.prices.filter(x=>x.uniqueDirCount>=2&&x.spread>0).sort((a,b)=>b.spreadPct-a.spreadPct||String(a.id).localeCompare(String(b.id))).slice(0,10);
-      const fx = computeFxBasketSeries(snapshot.reports);
+      const fx = computeFxBasketSeries(snapshot.reports,snapshot.fxRows||snapshot.reports);
       const campS = computeCampaignSummary(snapshot.recalls);
       saveStyledWorkbook([
         { name: '1_تقييم_المديريات', aoa: [['المديرية', 'التقارير', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات', 'نسبة المعالجة بين الأدلة المؤهلة المراجعة %'], ...perf.map(p => [p.dir, p.reports, p.firms, p.gas, p.viols, p.acts, p.actionRate===null?'غير قابل للاحتساب':fmtNum(p.actionRate,2)+'% ('+p.review.resolved+'/'+p.review.eligible+')'])], widths: [18, 10, 12, 12, 12, 12, 14] },
@@ -6572,7 +6596,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           const top=make('div','flex flex-wrap gap-2 items-center justify-between');top.append(make('h3','font-black text-[#102a4e]',r.directorate),make('span','fx-badge',r.reportState==='conflict'?'تعارض في السجلات — يلزم حسمه':r.reportState==='missing'?'لا يوجد تقرير ميداني':'تقرير ميداني موجود'));card.append(top);
           const grid=make('div','fx-values');
           for(const k of V564_FX_KEYS){const box=make('div','fx-value');box.dataset.currency=k.startsWith('usd')?'USD':'SAR';box.dataset.state=r.values[k].state;box.dataset.fxField=k;const number=make('div','fx-number',displayValue(r.values[k]));if(r.values[k].state==='observed')number.dir='ltr';box.append(make('div','text-xs font-bold text-slate-600',V564_FX_LABELS[k]),number);if(r.adminFields.includes(k))box.append(make('div','text-[11px] text-indigo-700 font-bold','معدل إداريًا'));grid.append(box);}
-          card.append(grid);const actions=make('div','flex flex-wrap gap-2');
+          card.append(grid);if(Array.isArray(r.incomingDifferences)&&r.incomingDifferences.length)card.append(make('p','text-xs font-bold text-amber-800','اختلاف عن تقرير المديرية: '+r.incomingDifferences.filter(k=>V564_FX_KEYS.includes(k)).map(k=>V564_FX_LABELS[k]).join('، ')+' — التصحيح الإداري هو النافذ.'));if(r.reportState==='conflict'&&Array.isArray(r.conflicts))for(const c of r.conflicts)card.append(make('p','text-xs text-amber-800 break-words','سجل متعارض: '+String(c.reportId||'غير محدد')+' • '+String(c.timestamp||'')+' • إصدار '+String(c.revision||'')));const actions=make('div','flex flex-wrap gap-2');
           const edit=button(V564_FX_KEYS.some(k=>r.values[k].state==='observed')?'تعديل':'إضافة',()=>openEdit(r,card),'fx-btn fx-primary');edit.dataset.fxAction='edit';edit.dataset.allowed=String(r.editable);
           const history=button('سجل التعديلات',()=>openHistory(r,card));history.dataset.fxAction='history';history.dataset.allowed=String(!!r.fxRecordId);
           actions.append(edit,history);card.append(actions);fragment.append(card);
@@ -6669,7 +6693,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           if(!v564FxHistoryOK(j,r))throw Error('سجل التعديلات تغير؛ أعد التحميل');
           msg.textContent=j.entries.length?'سجل التعديلات الموثقة':'لا توجد تعديلات مسجلة';
           for(const e of [...j.entries].sort((a,b)=>b.revision-a.revision)){
-            const item=make('div','rounded-lg border p-3 space-y-1 text-xs break-words');item.append(make('p','font-bold',e.at+' — '+e.actor));
+            const item=make('div','rounded-lg border p-3 space-y-1 text-xs break-words');item.append(make('p','font-bold',e.at+' — '+e.actor));if(e.reason)item.append(make('p','text-slate-600','الملاحظة: '+String(e.reason)));
             for(const k of Object.keys(e.before))item.append(make('p','',V564_FX_LABELS[k]+': '+valueText(e.before[k])+' ← '+valueText(e.after[k])));
             if(e.revision===r.revision&&r.editable){let safe=false;try{safe=Object.keys(v564FxRestoreChanges(r,e)).length>0;}catch(_){}if(safe)item.append(button('استعادة القيمة السابقة',async()=>{try{const changes=v564FxRestoreChanges(r,e);if(Object.keys(changes).length)await commit(r,changes,'استعادة تعديل سابق',e.operationId,box,msg);}catch(err){msg.textContent=err.message;}}));}
             box.append(item);
@@ -6965,7 +6989,7 @@ ${txt}`;
 
       // Sub-report 3: FX & Basket
       moitVisualBind551(document.getElementById('fxExcelBtn'),'excel', () => {
-        const fx = computeFxBasketSeries(v54SelectedSnapshot(filteredOvReports).reports);
+        const snap=v54SelectedSnapshot(filteredOvReports);const fx = computeFxBasketSeries(snap.reports,snap.fxRows||snap.reports);
         saveStyledWorkbook([{ name: 'الصرف_والسلة', aoa: [['التاريخ', 'عدد التقارير', 'دولار بيع', 'سعودي بيع', 'مؤشر السلة الأساسية'], ...fx.map(x => [x.date, x.count, x.usdAvg, x.sarAvg, x.basket])], widths: [14, 12, 14, 14, 18] }], `حركة_الصرف_والسلة_${todayIso()}.xlsx`);
       });
       moitVisualBind551(document.getElementById('fxWordBtn'),'word', () => downloadWordDoc('تقرير حركة الصرف وتكلفة السلة الغذائية', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repFxBasketChart', 'منحنى الصرف مقابل مؤشر السلة') + `<table class="rep">${document.getElementById('repFxTableBody').parentElement.innerHTML}</table>`, `حركة_الصرف_والسلة_${todayIso()}.doc`));
@@ -8730,7 +8754,7 @@ ${txt}`;
       return v >= 1000 ? Math.round(v / 50) * 50 : Math.round(v / 10) * 10;
     }
 
-    function getRealAvgUsdSell() { return MoitAnalytics.aggregate(allReports,'usdSell',true).value; }
+    function getRealAvgUsdSell() { return MoitAnalytics.aggregate(v564FxScope(),'usdSell',true).value; }
 
     function computeFxSimulationRows() {
       const rawBase=document.getElementById('fxSimBaseUsd')?.value||'';
@@ -9216,7 +9240,7 @@ ${txt}`;
       opsAiLocalMetrics542.length=0;ai547Clients.clear();
       const adminModal=opsAdminEl('opsPinsModal');adminModal?.classList.add('hidden');adminModal?.classList.remove('flex');opsAdminReset();
       ++_cloudSyncSeq;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(null);window.__OPS_SYNC_META=null;window.__OPS_STAGING_CONFLICTS=[];currentPdfHtml='';currentPdfFilename='';const preview=document.getElementById('pdfPreviewPaper');if(preview)preview.innerHTML='';if(typeof v54ClearAiSession==='function')v54ClearAiSession();opsSessionAdminPin = ''; const oldToken=window.__moitOpsToken;window.__moitOpsToken='';
-      if(typeof allReports!=='undefined'){allReports=[];allEvidence=[];allCampaignRows=[];managedCampaigns=[];try{refreshAllViews();}catch(_){}}
+      if(typeof allReports!=='undefined'){allReports=[];allFxObservations=[];allEvidence=[];allCampaignRows=[];managedCampaigns=[];try{refreshAllViews();}catch(_){}}
       try { sessionStorage.removeItem(OPS_ADMIN_SESSION_KEY); } catch (_) {}
       const ov = document.getElementById('opsFullLockOverlay');
       const inp = document.getElementById('opsEntryPinInput');
@@ -10733,7 +10757,7 @@ ${txt}`;
           const syncDays = document.getElementById('opsSyncDaysSelect')?.value || 'all';
           const reqUrl = url + (url.includes('?') ? '&' : '?') + 'days=' + encodeURIComponent(syncDays) + '&t=' + Date.now();
           const data = await opsCloudRead(reqUrl, 'background', 15000);
-          if (token!==window.__moitOpsToken||seq!==_cloudSyncSeq||syncDays!==(document.getElementById('opsSyncDaysSelect')?.value||'all')||!data||data.status!=='success'||data.schemaVersion!=='v53-integrity'||data.syncMeta?.days!==syncDays||!['reports','evidenceRows','campaigns','campaignRows','exclusions'].every(k=>Array.isArray(data[k])))return;
+          if (token!==window.__moitOpsToken||seq!==_cloudSyncSeq||syncDays!==(document.getElementById('opsSyncDaysSelect')?.value||'all')||!data||data.status!=='success'||data.schemaVersion!=='v53-integrity'||data.syncMeta?.days!==syncDays||!['reports','evidenceRows','campaigns','campaignRows','exclusions'].every(k=>Array.isArray(data[k]))||!v564FxCloudOK(data))return;
 
           // Detect genuinely new or updated cloud reports
           const oldSigMap = new Map();
@@ -10753,7 +10777,7 @@ ${txt}`;
             if (Array.isArray(data.exclusions) && typeof saveExcludedOutliersSet === 'function') {
               saveExcludedOutliersSet(new Set(data.exclusions.map(x => String(x.key || '').trim()).filter(Boolean)));
             }
-            allReports = opsNormalizeCloudReports(data.reports);
+            allReports = opsNormalizeCloudReports(data.reports);allFxObservations=v564FxCloudRows(data);
             allReports.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
             if (Array.isArray(data.evidenceRows)) allEvidence = data.evidenceRows.map(e => ({ ...e, directorate: cleanDirName(e.directorate), visitDate: cleanIsoDate(e.visitDate) }));
             if (Array.isArray(data.campaigns)) managedCampaigns = data.campaigns.map(c => ({ ...c, createdAt: cleanIsoDate(c.createdAt) }));
