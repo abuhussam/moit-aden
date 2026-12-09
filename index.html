@@ -5666,43 +5666,20 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       // Read-only report projection: operational fields, not editor metadata.
       const districtPdfHas=v=>String(v??'').trim()!=='';
       const districtPdfGasNumber=v=>parseNumStrict(v,{nonNegative:true,integer:true});
-      function districtPdfGasKind(g){
-        if(!g||typeof g!=='object')return 'placeholder';
-        const qty=districtPdfGasNumber(g.qty),status=String(g.status??'').trim();
-        if([g.agent,g.loc,g.phone,g.notes].some(districtPdfHas)||(status&&status!=='صرف طبيعي'))return 'record';
-        if(qty.ok&&qty.value===0)return 'anonymousZero';
-        return qty.value!==null||!qty.ok?'record':'placeholder';
-      }
-      function districtPdfGasRows(rows){return (rows||[]).filter(g=>districtPdfGasKind(g)==='record');}
-      function districtPdfGasQty(g){
-        const n=districtPdfGasNumber(g.qty);
-        return !n.ok?'قيمة غير صالحة: '+String(g.qty??''):n.value===null?'غير مرصود':fmtNum(n.value);
-      }
-      function districtPdfNarrative(value){
-        return String(value??'').replace(/(^|[\s(«])(?:\*\*([^*\n]+)\*\*|\*([^*\n]+)\*)(?=$|[\s.,،؛:!?؟)»])/gu,(m,b,a,c)=>/[\p{Script=Arabic}]/u.test(a??c)?b+(a??c):m);
-      }
+      function districtPdfGasRows(rows){return MoitClosure.reportGasRows(rows,MoitAnalytics.number);}
+      function districtPdfGasQty(g){return MoitClosure.reportGasQty(g,MoitAnalytics.number);}
+      function districtPdfNarrative(value){return MoitClosure.reportNarrative(value);}
       function districtPdfProjection(snapshot){
-        const original=snapshot.state,rows=original.gasRows||[],gasRows=districtPdfGasRows(rows);
-        const historical=!!snapshot.archive||!!snapshot.operationId||!!original.cloudReportId||!!original.archiveNotice;
-        const obs=original.reportExtra?.observationStates?.gasTotal??original.observationStates?.gasTotal;
-        const anonymous=rows.filter(g=>districtPdfGasKind(g)==='anonymousZero').length;
-        const uncertain=historical&&anonymous>0;
-        const unavailable=!!original.pdfGasUnavailable||original.restoreWarnings?.some(x=>x==='GAS_DETAILS_MISSING'||x==='MISSING_GAS');
-        const numbers=gasRows.map(g=>districtPdfGasNumber(g.qty)),known=numbers.filter(n=>n.ok&&n.value!==null);
-        const sum=known.reduce((a,n)=>a+n.value,0),safe=Number.isSafeInteger(sum);
-        const complete=gasRows.length>0&&known.length===gasRows.length&&safe&&!uncertain;
-        const declared=districtPdfGasNumber(snapshot.totals?.gasTotal);
-        const confirmed=!unavailable&&!uncertain&&(original.gasZeroConfirmed===true||(!gasRows.length&&obs==='observedZero'&&declared.ok&&declared.value===0));
-        const messages=[];
-        if(!gasRows.length)messages.push(unavailable?'تفاصيل توزيع الغاز غير متاحة في السجل.':confirmed?'تم تأكيد عدم توزيع الغاز لهذا اليوم (0 أسطوانة).':'لم يتم رصد توزيع الغاز لهذا اليوم.');
-        if(uncertain)messages.push('يتضمن المصدر '+anonymous+' صفوفاً بلا بيانات تعريفية تحمل صفراً غير مؤكد؛ لم تُحتسب كرصد، وبقيت محفوظة في المصدر.');
-        let totalLabel='',totalText='';
-        if(complete){totalLabel='∑ الإجمالي العام للكميات المُشرف على توزيعها';totalText=fmtNum(sum)+' أسطوانة';}
-        else if(gasRows.length){totalLabel='مجموع الكميات المرصودة — البيانات غير مكتملة';totalText=known.length&&safe?fmtNum(sum)+' أسطوانة':'غير مرصود';}
-        if(historical&&declared.ok&&declared.value!==null&&(!complete||declared.value!==sum)&&!(confirmed&&!gasRows.length&&declared.value===0))messages.push('الإجمالي المحفوظ في المصدر: '+fmtNum(declared.value)+' أسطوانة'+(complete?' — مختلف عن مجموع الصفوف المرصودة.':' — لا يمكن تأكيد مطابقته للتفاصيل المتاحة.'));
+        const original=snapshot.state;
+        const gasDisplay=MoitClosure.reportGasProjection(original.gasRows,{
+          historical:!!snapshot.archive||!!snapshot.operationId||!!original.cloudReportId||!!original.archiveNotice,
+          observation:original.reportExtra?.observationStates?.gasTotal??original.observationStates?.gasTotal,
+          unavailable:!!original.pdfGasUnavailable||original.restoreWarnings?.some(x=>x==='GAS_DETAILS_MISSING'||x==='MISSING_GAS'),
+          zeroConfirmed:original.gasZeroConfirmed===true,declared:snapshot.totals?.gasTotal,station:original.gasStation
+        },MoitAnalytics.number);
         const logRows=(original.logRows||[]).filter(r=>[r.firm,r.type,r.proc,r.photo1,r.photo2].some(districtPdfHas)||r.photos?.length||r.cloudPhotoRefs?.length||(districtPdfHas(r.status)&&r.status!=='قيد المتابعة'));
         const seizRows=(original.seizRows||[]).filter(r=>[r.item,r.size,r.firm,r.date].some(districtPdfHas)||(districtPdfHas(r.qty)&&districtPdfGasNumber(r.qty).value!==0)||(districtPdfHas(r.action)&&r.action!=='تحريز'));
-        return {...snapshot,state:{...original,gasRows,logRows,seizRows,gasStation:gasRows.length?String(original.gasStation??'').trim():'',visitIntro:districtPdfNarrative(original.visitIntro),notes:districtPdfNarrative(original.notes),supplyDetails:districtPdfNarrative(original.supplyDetails)},gasDisplay:{messages,totalLabel,totalText}};
+        return {...snapshot,state:{...original,gasRows:gasDisplay.rows,logRows,seizRows,gasStation:gasDisplay.station,visitIntro:districtPdfNarrative(original.visitIntro),notes:districtPdfNarrative(original.notes),supplyDetails:districtPdfNarrative(original.supplyDetails)},gasDisplay};
       }
       function districtPdfEvidenceSize(w,h,maxW=724,maxH=620){
         if(![w,h,maxW,maxH].every(n=>Number.isFinite(n)&&n>0))throw Error('PDF_EVIDENCE_DIMENSIONS');
