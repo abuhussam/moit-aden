@@ -2212,6 +2212,7 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
           <div>
             <label for="gasStationSelect" class="block font-extrabold text-[#0f2942] mb-1">🏭 المحطة المصدرية للغاز:</label>
             <select id="gasStationSelect" class="input-cell text-xs font-bold text-right">
+              <option value="">غير محددة — اختر المحطة عند الرصد</option>
               <option value="منشأة البريقة">منشأة البريقة</option>
               <option value="محطة جعولة">محطة جعولة</option>
               <option value="محطة روان">محطة روان</option>
@@ -5682,8 +5683,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }
       function districtPdfProjection(snapshot){
         const original=snapshot.state,rows=original.gasRows||[],gasRows=districtPdfGasRows(rows);
-        const historical=!!snapshot.archive||!!snapshot.operationId||!!original.cloudReportId;
-        const obs=original.reportExtra?.observationStates?.gasTotal;
+        const historical=!!snapshot.archive||!!snapshot.operationId||!!original.cloudReportId||!!original.archiveNotice;
+        const obs=original.reportExtra?.observationStates?.gasTotal??original.observationStates?.gasTotal;
         const anonymous=rows.filter(g=>districtPdfGasKind(g)==='anonymousZero').length;
         const uncertain=historical&&anonymous>0;
         const unavailable=!!original.pdfGasUnavailable||original.restoreWarnings?.some(x=>x==='GAS_DETAILS_MISSING'||x==='MISSING_GAS');
@@ -5691,7 +5692,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const sum=known.reduce((a,n)=>a+n.value,0),safe=Number.isSafeInteger(sum);
         const complete=gasRows.length>0&&known.length===gasRows.length&&safe&&!uncertain;
         const declared=districtPdfGasNumber(snapshot.totals?.gasTotal);
-        const confirmed=original.gasZeroConfirmed===true||(!rows.length&&!unavailable&&obs==='observedZero'&&declared.ok&&declared.value===0);
+        const confirmed=!unavailable&&!uncertain&&(original.gasZeroConfirmed===true||(!gasRows.length&&obs==='observedZero'&&declared.ok&&declared.value===0));
         const messages=[];
         if(!gasRows.length)messages.push(unavailable?'تفاصيل توزيع الغاز غير متاحة في السجل.':confirmed?'تم تأكيد عدم توزيع الغاز لهذا اليوم (0 أسطوانة).':'لم يتم رصد توزيع الغاز لهذا اليوم.');
         if(uncertain)messages.push('يتضمن المصدر '+anonymous+' صفوفاً بلا بيانات تعريفية تحمل صفراً غير مؤكد؛ لم تُحتسب كرصد، وبقيت محفوظة في المصدر.');
