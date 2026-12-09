@@ -2785,7 +2785,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           <table class="data-table w-full text-right border-collapse">
             <thead>
               <tr>
-                <th>التاريخ</th><th>عدد التقارير</th><th>متوسط دولار (بيع)</th><th>متوسط سعودي (بيع)</th>
+                <th>التاريخ</th><th>عدد التقارير</th><th>متوسط دولار (شراء)</th><th>متوسط دولار (بيع)</th><th>متوسط سعودي (شراء)</th><th>متوسط سعودي (بيع)</th>
                 <th>مؤشر السلة المقترحة غير المعتمدة (ر.ي)</th><th>التغير اليومي للسلة</th>
               </tr>
             </thead>
@@ -4657,12 +4657,14 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           <tr>
             <td class="font-bold">${escHtml(fmtDateDMY(x.date))}</td>
             <td class="text-center font-bold">${x.count}</td>
-            <td class="text-center font-black text-[#102a4e]">${x.usdAvg ? fmtNum(x.usdAvg) : '-'}</td>
-            <td class="text-center font-bold text-amber-800">${x.sarAvg ? fmtNum(x.sarAvg) : '-'}</td>
+            <td class="text-center font-bold text-[#102a4e]">${fmtNum(x.usdBuy,2)}</td>
+            <td class="text-center font-black text-[#102a4e]">${fmtNum(x.usdAvg,2)}</td>
+            <td class="text-center font-bold text-amber-800">${fmtNum(x.sarBuy,2)}</td>
+            <td class="text-center font-bold text-amber-800">${fmtNum(x.sarAvg,2)}</td>
             <td class="text-center font-black text-rose-700">${x.basket ? fmtNum(x.basket) : '-'}</td>
             <td class="text-center font-bold ${delta > 0 ? 'text-rose-700' : delta < 0 ? 'text-emerald-700' : 'text-slate-400'}">${delta!==null ? (delta > 0 ? '+' : '') + fmtNum(delta) : '-'}</td>
           </tr>`;
-      }).join('') : '<tr><td colspan="6" class="text-center py-6 text-slate-400 font-bold">لا توجد بيانات زمنية بعد.</td></tr>';
+      }).join('') : '<tr><td colspan="8" class="text-center py-6 text-slate-400 font-bold">لا توجد بيانات زمنية بعد.</td></tr>';
 
       // 4. Gas & Supply Status Report
       const supplyMap = Object.create(null);
@@ -4914,7 +4916,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const days=(f,t)=>Math.round((Date.parse(t+'T00:00:00Z')-Date.parse(f+'T00:00:00Z'))/86400000)+1;
       const days1=days(p1f,p1t),days2=days(p2f,p2t);
       const metrics=[{label:'عدد التقارير',v1:a.length,v2:b.length}];
-      for(const [label,key,avg] of [['المنشآت المستهدفة','firmsCovered'],['أسطوانات الغاز','gasTotal'],['المخالفات المرصودة','violTotal'],['الإجراءات المتخذة','actTotal'],['متوسط الدولار (بيع)','usdSell',true]])metrics.push({label,v1:MoitAnalytics.aggregate(a,key,avg).value,v2:MoitAnalytics.aggregate(b,key,avg).value});
+      for(const [label,key,avg] of [['المنشآت المستهدفة','firmsCovered'],['أسطوانات الغاز','gasTotal'],['المخالفات المرصودة','violTotal'],['الإجراءات المتخذة','actTotal'],['متوسط الدولار (بيع)','usdSell',true]])metrics.push({label,v1:MoitAnalytics.aggregate(avg?v564FxScope(p1f,p1t):a,key,avg).value,v2:MoitAnalytics.aggregate(avg?v564FxScope(p2f,p2t):b,key,avg).value});
       const pa=computeConsolidatedPrices(a),pb=computeConsolidatedPrices(b);
       MoitAnalytics.BASKET.items.forEach(({id})=>{const x=pa.find(p=>p.id===id),y=pb.find(p=>p.id===id);if(x&&y)metrics.push({label:`سعر ${x.name} (${x.unit})`,v1:x.avg,v2:y.avg});});
       if(days1!==days2)for(const m of metrics.slice(0,5))metrics.push({label:m.label+' / يوم تقويمي',v1:m.v1===null?null:m.v1/days1,v2:m.v2===null?null:m.v2/days2});
@@ -6085,7 +6087,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         { name: '1_تقييم_المديريات', aoa: [['المديرية', 'التقارير', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات', 'نسبة المعالجة بين الأدلة المؤهلة المراجعة %'], ...perf.map(p => [p.dir, p.reports, p.firms, p.gas, p.viols, p.acts, p.actionRate===null?'غير قابل للاحتساب':fmtNum(p.actionRate,2)+'% ('+p.review.resolved+'/'+p.review.eligible+')'])], widths: [18, 10, 12, 12, 12, 12, 14] },
         v549CatalogSheet(snapshot,'2_متوسطات_السلع_'+snapshot.catalog.length),
         { name: '3_أعلى_التفاوتات', aoa: [['السلعة', 'العبوة', 'أدنى سعر', 'أدنى مديرية', 'أعلى سعر', 'أعلى مديرية', 'الفارق', 'النسبة %'], ...disp.map(x => [x.name, x.unit, x.min, x.minDir, x.max, x.maxDir, x.spread, x.spreadPct])], widths: [20, 12, 12, 16, 12, 16, 12, 10] },
-        { name: '4_مسار_الصرف_والسلة', aoa: [['التاريخ', 'عدد التقارير', 'دولار بيع', 'سعودي بيع', 'مؤشر السلة'], ...fx.map(x => [x.date, x.count, x.usdAvg, x.sarAvg, x.basket])], widths: [14, 12, 14, 14, 16] },
+        { name: '4_مسار_الصرف_والسلة', aoa: [['التاريخ', 'عدد التقارير', 'دولار شراء', 'دولار بيع', 'سعودي شراء', 'سعودي بيع', 'مؤشر السلة'], ...fx.map(x => [x.date, x.count, x.usdBuy, x.usdAvg, x.sarBuy, x.sarAvg, x.basket])], widths: [14, 12, 14, 14, 14, 14, 16] },
         { name: '5_ملخص_الحملات', aoa: [['المديرية', 'الضبطيات', 'مجموع الوزن المتوفر (كجم)', 'مجموع الوزن المتوفر (طن)'], ...ADEN_8_DIRS.map(d => [d, snapshot.coverage.directorates.includes(d)?campS.byDir[d].count:null, campS.byDir[d]?.count?campS.byDir[d].kg:null, campS.byDir[d]?.kg!=null?Number((campS.byDir[d].kg/1000).toFixed(3)):null])], widths: [18, 12, 14, 14] },
         { name: '6_سجل_المخالفات', aoa: [['التاريخ', 'المديرية', 'المنشأة', 'نوع المخالفة', 'الإجراء', 'الحالة المصرح بها','حالة المراجعة الداخلية'], ...snapshot.evidence.map(e => [e.visitDate, e.directorate, e.firm, e.type, e.proc, e.status,e.reviewState||'UNREVIEWED'])], widths: [12, 16, 22, 20, 20, 14,22] }
       ].map(sh=>({...sh,snapshotId:snapshot.snapshotId})), `الحقيبة_التنفيذية_الشاملة_عدن_${todayIso()}.xlsx`);
@@ -6990,7 +6992,7 @@ ${txt}`;
       // Sub-report 3: FX & Basket
       moitVisualBind551(document.getElementById('fxExcelBtn'),'excel', () => {
         const snap=v54SelectedSnapshot(filteredOvReports);const fx = computeFxBasketSeries(snap.reports,snap.fxRows||snap.reports);
-        saveStyledWorkbook([{ name: 'الصرف_والسلة', aoa: [['التاريخ', 'عدد التقارير', 'دولار بيع', 'سعودي بيع', 'مؤشر السلة الأساسية'], ...fx.map(x => [x.date, x.count, x.usdAvg, x.sarAvg, x.basket])], widths: [14, 12, 14, 14, 18] }], `حركة_الصرف_والسلة_${todayIso()}.xlsx`);
+        saveStyledWorkbook([{ name: 'الصرف_والسلة', aoa: [['التاريخ', 'عدد التقارير', 'دولار شراء', 'دولار بيع', 'سعودي شراء', 'سعودي بيع', 'مؤشر السلة الأساسية'], ...fx.map(x => [x.date, x.count, x.usdBuy, x.usdAvg, x.sarBuy, x.sarAvg, x.basket])], widths: [14, 12, 14, 14, 14, 14, 18] }], `حركة_الصرف_والسلة_${todayIso()}.xlsx`);
       });
       moitVisualBind551(document.getElementById('fxWordBtn'),'word', () => downloadWordDoc('تقرير حركة الصرف وتكلفة السلة الغذائية', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repFxBasketChart', 'منحنى الصرف مقابل مؤشر السلة') + `<table class="rep">${document.getElementById('repFxTableBody').parentElement.innerHTML}</table>`, `حركة_الصرف_والسلة_${todayIso()}.doc`));
       moitVisualBind551(document.getElementById('fxPdfBtn'),'pdf', () => openPdfPreview('تقرير حركة الصرف وتكلفة السلة الغذائية', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, chartSnapshotHtml('repFxBasketChart', 'منحنى الصرف مقابل مؤشر السلة') + `<table class="rep">${document.getElementById('repFxTableBody').parentElement.innerHTML}</table>`, `حركة_الصرف_والسلة_${todayIso()}.pdf`));
@@ -7272,13 +7274,13 @@ ${txt}`;
       let totalCellsChecked = 0;
 
       // 1. FX check against real median across reports (or extreme impossible typo)
-      const scoped=periodReps.filter(r=>!dirF||r.directorate===dirF);
-      const allUsd = scoped.map(r=>MoitAnalytics.metric(r,'usdSell').value).filter(v=>v!==null);
-      const allSar = scoped.map(r=>MoitAnalytics.metric(r,'sarSell').value).filter(v=>v!==null);
+      const scoped=periodReps.filter(r=>!dirF||r.directorate===dirF),fxScoped=v564FxScope(f,t,dirF);
+      const allUsd = fxScoped.map(r=>MoitAnalytics.metric(r,'usdSell').value).filter(v=>v!==null);
+      const allSar = fxScoped.map(r=>MoitAnalytics.metric(r,'sarSell').value).filter(v=>v!==null);
       totalCellsChecked+=allUsd.length+allSar.length;
-      const fxByDay=new Map(); for(const row of scoped){if(!fxByDay.has(row.visitDate))fxByDay.set(row.visitDate,[]);fxByDay.get(row.visitDate).push(row);}
+      const fxByDay=new Map(); for(const row of fxScoped){if(!fxByDay.has(row.visitDate))fxByDay.set(row.visitDate,[]);fxByDay.get(row.visitDate).push(row);}
       function dayFxMedian(day,field){const groups=new Map();for(const row of fxByDay.get(day)||[]){const v=MoitAnalytics.metric(row,field).value;if(v===null)continue;if(!groups.has(row.directorate))groups.set(row.directorate,[]);groups.get(row.directorate).push(v);}return groups.size>=5?calcMedian([...groups.values()].map(v=>v.reduce((a,b)=>a+b,0)/v.length)):0;}
-      periodReps.forEach(r => {
+      fxScoped.forEach(r => {
         const medUsd=dayFxMedian(r.visitDate,"usdSell"),medSar=dayFxMedian(r.visitDate,"sarSell");
         if (dirF && r.directorate !== dirF) return;
         if (r.usdSell > 0 && medUsd > 0 && (r.usdSell >= medUsd * 2.2 || r.usdSell <= medUsd * 0.4)) {
@@ -7387,11 +7389,12 @@ ${txt}`;
       return {label:item.name+' ('+item.unit+')',ids:[x.id],quantity:x.quantity};
     });
 
-    function computeAdenBasketVsFx(customReps) {
+    function computeAdenBasketVsFx(customReps,customFxRows) {
       const f = document.getElementById('auditFrom')?.value || '';
       const t = document.getElementById('auditTo')?.value || '';
       const dirF=document.getElementById('auditDirFilter')?.value||'';
       const reps = Array.isArray(customReps) ? customReps : allReports.filter(r => (!dirF || r.directorate===dirF) && (!f || (r.visitDate && r.visitDate >= f)) && (!t || (r.visitDate && r.visitDate <= t)));
+      const fxRows=Array.isArray(customFxRows)?customFxRows:Array.isArray(customReps)?customReps:v564FxScope(f,t,dirF);
       const cons = computeConsolidatedPrices(reps);
       const consMap = new Map(cons.map(x => [x.id, x]));
 
@@ -7418,13 +7421,13 @@ ${txt}`;
         if (!byDate.has(r.visitDate)) byDate.set(r.visitDate, []);
         byDate.get(r.visitDate).push(r);
       });
-      const dates = Array.from(byDate.keys()).sort();
+      const dates = [...new Set([...byDate.keys(),...fxRows.map(r=>r.visitDate)])].sort();
       const series = dates.map(dt => {
-        const dReps = byDate.get(dt);
+        const dReps = byDate.get(dt)||[],dFx=fxRows.filter(r=>r.visitDate===dt);
         const prices=computeConsolidatedPrices(dReps),basket=MoitAnalytics.basket(prices);
-        const usdAvg=MoitAnalytics.aggregate(dReps,'usdSell',true).value;
+        const usdAvg=MoitAnalytics.aggregate(dFx,'usdSell',true).value;
         const basketBasis=MoitAnalytics.canonical(MoitAnalytics.BASKET.items.map(x=>[x.id,prices.find(p=>p.id===x.id).allDirs.slice().sort()]));
-        const fxBasis=MoitAnalytics.canonical([...new Set(dReps.filter(r=>MoitAnalytics.metric(r,'usdSell').value!==null).map(r=>r.directorate))].sort());
+        const fxBasis=MoitAnalytics.canonical([...new Set(dFx.filter(r=>MoitAnalytics.metric(r,'usdSell').value!==null).map(r=>r.directorate))].sort());
         return {date:dt,basket:basket.cost,partialSum:basket.partial,usd:usdAvg,covered:basket.coveredCount,complete:basket.complete,basketBasis,fxBasis};
       }).filter(x => x.covered > 0 || x.usd > 0);
 
@@ -8696,7 +8699,7 @@ ${txt}`;
 
       // 5) 48-Hour Risks: Basket-FX Gap + High Price Spread + Pending Violations
       if (typeof computeAdenBasketVsFx === 'function') {
-        const b = computeAdenBasketVsFx(reps.filter(r=>MoitAnalytics.validDate(r.visitDate)&&r.visitDate<=(activeReps[0]?.visitDate||today)));
+        const b = computeAdenBasketVsFx(reps.filter(r=>MoitAnalytics.validDate(r.visitDate)&&r.visitDate<=(activeReps[0]?.visitDate||today)),v564FxScope('',activeReps[0]?.visitDate||today));
         if (b.alignedCount >= 2 && b.gapPct!==null && b.gapPct >= 2.5) {
           riskItems.push(`🧺 فرق بين مؤشري السلة والصرف: ارتفاع السلة الغذائية يتجاوز تغيّر الصرف بفارق (+${fmtNum(b.gapPct,2)} نقطة مئوية) — الفترة ${b.alignedFrom} إلى ${b.alignedTo}؛ يستدعي مراجعة عوامل التكلفة؛ ليس إثباتاً لمخالفة.`);
         }
@@ -8731,7 +8734,7 @@ ${txt}`;
       const totViols=MoitAnalytics.aggregate(activeReps,'violTotal').value;
       const totActs=MoitAnalytics.aggregate(activeReps,'actTotal').value;
       const usds = activeReps.map(r => r.usdSell).filter(v => v > 0);
-      const avgUsd=MoitAnalytics.aggregate(activeReps,'usdSell',true).value;
+      const fxDate=activeReps[0]?.visitDate||today;const avgUsd=MoitAnalytics.aggregate(v564FxScope(fxDate,fxDate),'usdSell',true).value;
       const dirsCovered = new Set(activeReps.map(r => r.directorate)).size;
       const topSpreadLine = cons[0] ? `أعلى تفاوت سعري في (${cons[0].name}: ${fmtNum(cons[0].spreadPct,2)}%).` : 'لا تتوفر مقارنة سعرية كافية لإثبات الاستقرار.';
 
@@ -9377,8 +9380,8 @@ ${txt}`;
       const dirs = [...new Set(reps.map(r => r.directorate))];
       const usds = reps.map(r => r.usdSell).filter(v => v > 0);
       const sars = reps.map(r => r.sarSell).filter(v => v > 0);
-      const avgUsd=MoitAnalytics.aggregate(reps,'usdSell',true).value;
-      const avgSar = MoitAnalytics.aggregate(reps,'sarSell',true).value;
+      const fxRows=dt?v564FxScope(dt,dt):v564FxScope();const avgUsd=MoitAnalytics.aggregate(fxRows,'usdSell',true).value;
+      const avgSar = MoitAnalytics.aggregate(fxRows,'sarSell',true).value;
       const totGas = MoitAnalytics.aggregate(reps,'gasTotal').value;
       const items = computeConsolidatedPrices(reps).filter(p => p.count > 0);
       return { dt, reps, dirs, avgUsd, avgSar, totGas, items };
@@ -9914,9 +9917,9 @@ ${txt}`;
 
       // 2) Aggregator Real USD Sparkline (last up to 7 dates)
       const byDateFx = {};
-      allReps.forEach(r => {
+      v564FxScope().forEach(r => {
         const dt = r.visitDate || r.date || '';
-        const usd = Number(r.usdSell || 0);
+        const usd = MoitAnalytics.metric(r,'usdSell').value;
         if (dt && usd > 0) {
           if (!byDateFx[dt]) byDateFx[dt] = [];
           byDateFx[dt].push(usd);

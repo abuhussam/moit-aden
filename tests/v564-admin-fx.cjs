@@ -30,3 +30,14 @@ const corrected={...row,revision:2,values:{...values,usdSell:obs(1200)}};
 assert.equal(readback([corrected],payload,ack),'confirmed');assert.equal(readback([{...corrected,revision:3}],payload,ack),'advanced');assert.equal(readback([row],payload,ack),'mismatch');assert.equal(readback([{...corrected,fxRecordId:'FX-OTHER'}],payload,ack),'mismatch');assert.equal(readback([{...corrected,values}],payload,ack),'mismatch');
 eq(summary([row]),{districts:1,observed:2,modified:0,missing:2});
 console.log('PASS: FX pending-payload allowlist, post-commit readback and observed-state counters');
+
+const A=require('../analytics-v54.js');
+const real={directorate:dirs[0],visitDate:date,usdSell:1100,gasTotal:123,prices:{f1:250},firmsCovered:4};
+const independent={directorate:dirs[1],visitDate:date,source:'admin-fx',fxRecordId:'FX-'+'a'.repeat(32),revision:1,adminFields:['usdSell'],usdBuy:null,usdSell:1300,sarBuy:null,sarSell:null};
+const raw=A.fxObservationPayload([independent],[real],dirs);
+assert.equal(raw.length,1);assert.throws(()=>A.fxObservationPayload([{...independent,directorate:dirs[0]}],[real],dirs));assert.throws(()=>A.fxObservationPayload([independent,independent],[real],dirs));assert.throws(()=>A.fxObservationPayload([{...independent,usdSell:0}],[real],dirs));
+const joined=A.fxPopulation([real],raw,{from:date,to:date});assert.equal(joined.length,2);
+assert.equal(A.fxPopulation([real],raw,{dirs:[dirs[0]]}).length,1);assert.equal(A.fxPopulation([real],raw,{from:'2026-12-03'}).length,0);
+const ordinary=A.snapshot({reports:[real],catalog:[],dirs}),correctedSnap=A.snapshot({reports:[real],catalog:[],dirs,fxRows:joined});
+assert.equal(correctedSnap.reports.length,1);assert.equal(correctedSnap.metrics.gas.value,123);assert.equal(correctedSnap.metrics.firms.value,4);assert.equal(correctedSnap.metrics.usdSell.value,1200);assert.equal(correctedSnap.metrics.usdBuy.value,null);assert.notEqual(correctedSnap.key,ordinary.key);assert.equal(correctedSnap.fxRows.length,2);
+console.log('PASS: standalone FX source isolated from visit/report counts; weighted analytics and snapshot invalidation');
