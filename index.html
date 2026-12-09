@@ -4579,7 +4579,16 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const pendingForKey=getOfflineOutbox().filter(x=>x.key===currentKey);
         if(window.__moitOutboxCorrupt){renderOfflineOutboxBanner();showToast('استعد صندوق الانتظار قبل إرسال تقرير جديد','⚠️');return;}
         const replacePending=pendingForKey.length===1&&pendingForKey[0].needsReview===true?pendingForKey[0]:null;
-        if(pendingForKey.length&&!replacePending){showToast('يوجد تقرير معلّق لنفس التاريخ؛ استأنف مزامنته أو راجعه أولاً','⚠️');return;}
+        if(pendingForKey.length&&!replacePending){
+          // The same Send button resumes the exact saved snapshot; changed forms
+          // must not silently send a previous version or create another operation.
+          const pending=pendingForKey.length===1?pendingForKey[0]:null;
+          if(pending&&!pending.needsReview&&pending.formDigest&&await moitFormDigest(fullState)===pending.formDigest&&moitSameSubmissionState(fullState,collectFullFormState())){
+            window.__moitDirectSubmitBusy=false;
+            await processOfflineOutboxLocked(true,currentKey);
+          }else showToast('يوجد تقرير محفوظ لهذا التاريخ؛ راجع النسخة المعلقة قبل إرسال التعديلات','⚠️');
+          return;
+        }
         if(replacePending&&!moitQueueLease){showToast('استبدال المعلق يحتاج قفلاً آمناً بين التبويبات؛ المعلق محفوظ','⚠️');return;}
         if(replacePending&&!navigator.onLine){showToast('مراجعة الطلب المرفوض تحتاج الاتصال بالسحابة؛ المعلق محفوظ','⚠️');return;}
         const invalidLog=(fullState.logRows||[]).find(r=>!r.autoSuggestion&&(r.firm||r.type||r.proc||r.photos?.length)&&(!String(r.firm||'').trim()||!String(r.type||'').trim()));
@@ -9180,6 +9189,26 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     let moitQueueDb=null,moitQueueCache=[],moitQueueLoaded=false,moitQueueLease=null,moitQueueRevision=0,moitQueueLocal=false,moitQueueInit=null,moitQueueLockPending=false;
     const moitQueueChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('moit-v548-queue'):null;
     const moitQueueClone=v=>JSON.parse(JSON.stringify(v));
+    // Bounded recovery of temporary storage failures. Never guess missing data.
+    let moitRecoveryRetryAt=null,moitRecoveryAttempts=0;
+    function moitQueueFault(error){
+      const raw=String(error?.message||''),name=String(error?.name||'');
+      const code=/^(OUTBOX_[A-Z_]+|IDB_[A-Z_]+)$/.test(raw)?raw:
+        /^(QuotaExceededError|InvalidStateError|AbortError|UnknownError|SecurityError|NotReadableError|VersionError)$/.test(name)?name:'OUTBOX_STORAGE_UNAVAILABLE';
+      window.__moitOutboxRecoveryCode=code;window.__moitOutboxCorrupt=true;moitQueueLoaded=true;
+      if(['OUTBOX_CORRUPT','OUTBOX_IDB_MISSING','OUTBOX_LEGACY_CHANGED'].includes(code)){moitRecoveryRetryAt=null;return;}
+      if(moitRecoveryRetryAt===null&&moitRecoveryAttempts<4){
+        moitRecoveryRetryAt=Date.now()+[2000,5000,15000,30000][moitRecoveryAttempts++];
+      }
+    }
+    function moitQueueHealthy(){
+      window.__moitOutboxCorrupt=false;window.__moitOutboxRecoveryCode=null;
+      moitRecoveryRetryAt=null;moitRecoveryAttempts=0;
+    }
+    function moitValidateQueueRecord(rec){
+      if(!rec||typeof rec.raw!=='string'||!Number.isSafeInteger(rec.revision)||rec.revision<1)throw Error('OUTBOX_CORRUPT');
+      return validateMoitQueue(rec.raw);
+    }
     function validateMoitQueue(raw){
       const arr=JSON.parse(raw||'[]');
       if(!Array.isArray(arr)||arr.some(x=>!x||typeof x!=='object'||!x.payload||typeof x.payload!=='object'||Array.isArray(x.payload)||!x.operationId||x.operationId!==x.payload.operationId||x.directorate!==x.payload.directorate||x.visitDate!==x.payload.visitDate)||new Set(arr.map(x=>x.operationId)).size!==arr.length)throw Error('OUTBOX_CORRUPT');
@@ -9194,13 +9223,19 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const timer=setTimeout(()=>{done=true;reject(Error('IDB_OPEN_TIMEOUT'));},8000);
         req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('state'))req.result.createObjectStore('state',{keyPath:'id'});};
         req.onerror=()=>{clearTimeout(timer);if(!done){done=true;reject(req.error||Error('IDB_OPEN'));}};
-        req.onsuccess=()=>{clearTimeout(timer);if(done){req.result.close();return;}done=true;moitQueueDb=req.result;moitQueueDb.onversionchange=()=>{moitQueueDb?.close();moitQueueDb=null;};resolve(moitQueueDb);};
+        req.onsuccess=()=>{clearTimeout(timer);if(done){req.result.close();return;}done=true;const db=req.result;moitQueueDb=db;db.onversionchange=()=>{db.close();if(moitQueueDb===db)moitQueueDb=null;};db.onclose=()=>{if(moitQueueDb===db)moitQueueDb=null;};resolve(db);};
       });
     }
     async function moitQueueTransaction(mode,work){
-      const db=await moitOpenQueueDb();
+      let db=await moitOpenQueueDb(),tx;
+      try{tx=db.transaction('state',mode);}catch(e){
+        // Transaction creation failed before any work: reopen a stale connection once.
+        if(e?.name!=='InvalidStateError')throw e;
+        if(moitQueueDb===db)moitQueueDb=null;
+        db=await moitOpenQueueDb();tx=db.transaction('state',mode);
+      }
       return new Promise((resolve,reject)=>{
-        const tx=db.transaction('state',mode),store=tx.objectStore('state');let value,reason;
+        const store=tx.objectStore('state');let value,reason;
         const abort=e=>{reason=e;try{tx.abort()}catch(_){}};
         tx.oncomplete=()=>resolve(value);tx.onabort=()=>reject(reason||tx.error||Error('IDB_ABORT'));tx.onerror=()=>{};
         try{work(store,v=>{value=v},abort);}catch(e){abort(e);}
@@ -9225,7 +9260,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       });
     }
     async function moitLoadQueueUnderLease(owner){
-      const legacy=localStorage.getItem(OFFLINE_OUTBOX_KEY)||'[]';let rec=await moitReadQueueRecord();
+      const observed=localStorage.getItem(OFFLINE_OUTBOX_KEY),legacy=observed??'[]';
+      const migrated=localStorage.getItem(MOIT_QUEUE_MIGRATED)==='1';
+      let rec=await moitReadQueueRecord();
       if(!rec){
         if(legacy===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED))throw Error('OUTBOX_IDB_MISSING');
         const arr=validateMoitQueue(legacy),raw=JSON.stringify(arr);
@@ -9234,13 +9271,20 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const readback=await moitReadQueueRecord();
         if(!readback||readback.raw!==raw||readback.revision!==1)throw Error('OUTBOX_MIGRATION_VERIFY');
       }
+      // Validate the durable record BEFORE touching legacy data. A missing marker
+      // or an empty legacy list cannot contribute a competing pending operation.
+      const arr=moitValidateQueueRecord(rec);
       if(legacy!==MOIT_QUEUE_MARKER){
-        if(await moitQueueDigest(legacy)!==rec.legacyDigest|| (localStorage.getItem(OFFLINE_OUTBOX_KEY)||'[]')!==legacy)throw Error('OUTBOX_LEGACY_CHANGED');
+        let compatible=observed===null||(migrated&&legacy==='[]')||await moitQueueDigest(legacy)===rec.legacyDigest;
+        if(!compatible){try{compatible=JSON.stringify(validateMoitQueue(legacy))===JSON.stringify(arr);}catch(_){}}
+        if(!compatible||localStorage.getItem(OFFLINE_OUTBOX_KEY)!==observed)throw Error('OUTBOX_LEGACY_CHANGED');
         localStorage.setItem(OFFLINE_OUTBOX_KEY,MOIT_QUEUE_MARKER);
       }
       if(localStorage.getItem(OFFLINE_OUTBOX_KEY)!==MOIT_QUEUE_MARKER)throw Error('OUTBOX_MARKER_FAILED');
-      localStorage.setItem(MOIT_QUEUE_MIGRATED,'1');
-      moitQueueCache=validateMoitQueue(rec.raw);moitQueueRevision=rec.revision;moitQueueLoaded=true;window.__moitOutboxCorrupt=false;
+      // The primary marker already fences all legacy fallbacks. Failure of this
+      // redundant flag must not block a verified IndexedDB queue.
+      try{if(!migrated)localStorage.setItem(MOIT_QUEUE_MIGRATED,'1');}catch(_){}
+      moitQueueCache=arr;moitQueueRevision=rec.revision;moitQueueLoaded=true;moitQueueHealthy();
     }
     async function moitRefreshQueue(){
       if(moitQueueLease)return;
@@ -9248,14 +9292,16 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(moitQueueLocal){getOfflineOutbox();renderOfflineOutboxBanner();return;}
         const rec=await moitReadQueueRecord();
         if(moitQueueLockPending||moitQueueLease||rec&&rec.revision<moitQueueRevision)return;
-        if(rec&&localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER){moitQueueCache=validateMoitQueue(rec.raw);moitQueueRevision=rec.revision;moitQueueLoaded=true;window.__moitOutboxCorrupt=false;}
-        else if(rec||localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;}
+        const legacy=localStorage.getItem(OFFLINE_OUTBOX_KEY);
+        if(rec&&legacy===MOIT_QUEUE_MARKER){moitQueueCache=moitValidateQueueRecord(rec);moitQueueRevision=rec.revision;moitQueueLoaded=true;moitQueueHealthy();}
+        else if(rec){moitValidateQueueRecord(rec);moitQueueFault(Error('OUTBOX_MARKER_REPAIR'));}
+        else if(legacy===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)){moitQueueFault(Error('OUTBOX_IDB_MISSING'));}
         renderOfflineOutboxBanner();
-      }catch(_){if(!moitQueueLockPending&&!moitQueueLease){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;renderOfflineOutboxBanner();}}
+      }catch(e){if(!moitQueueLockPending&&!moitQueueLease){moitQueueFault(e);renderOfflineOutboxBanner();}}
     }
     function getOfflineOutbox(){
-      if(moitQueueLocal){try{moitQueueCache=validateMoitQueue(localStorage.getItem(OFFLINE_OUTBOX_KEY)||'[]');window.__moitOutboxCorrupt=false;}catch(_){window.__moitOutboxCorrupt=true;}}
-      else if(moitQueueLoaded){try{if(localStorage.getItem(OFFLINE_OUTBOX_KEY)!==MOIT_QUEUE_MARKER)window.__moitOutboxCorrupt=true;}catch(_){window.__moitOutboxCorrupt=true;}}
+      if(moitQueueLocal){try{moitQueueCache=validateMoitQueue(localStorage.getItem(OFFLINE_OUTBOX_KEY)||'[]');moitQueueHealthy();}catch(e){moitQueueFault(e);}}
+      else if(moitQueueLoaded&&!window.__moitOutboxCorrupt){try{if(localStorage.getItem(OFFLINE_OUTBOX_KEY)!==MOIT_QUEUE_MARKER)moitQueueFault(Error('OUTBOX_MARKER_REPAIR'));}catch(e){moitQueueFault(e);}}
       return window.__moitOutboxCorrupt?[]:moitQueueClone(moitQueueCache);
     }
     async function saveOfflineOutbox(arr){
@@ -9412,7 +9458,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if(!moitQueueLoaded&&!window.__moitOutboxCorrupt){banner.classList.remove('hidden');if(titleEl)titleEl.textContent='جارٍ التحقق من التقارير المحفوظة';return;}
       if(window.__moitOutboxCorrupt){
         banner.classList.remove('hidden');
-        if(titleEl)titleEl.textContent='صندوق الانتظار يحتاج استرداداً — لم يتم حذف البيانات';
+        if(titleEl)titleEl.textContent=moitRecoveryRetryAt!==null?'جارٍ استعادة التقارير المحفوظة تلقائياً':'صندوق الانتظار يحتاج استرداداً — لم يتم حذف البيانات';
         if(listEl){listEl.replaceChildren();const b=document.createElement('button');b.type='button';b.textContent='تنزيل النسخة الخام للاسترداد';b.className='underline font-bold';b.onclick=()=>void moitExportQueueRecovery().catch(()=>showToast('تعذر قراءة التخزين المحلي','⚠️'));listEl.append(b);}
         return;
       }
@@ -9471,17 +9517,20 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             // Legacy fallback only when no migration marker and Web Locks are available.
             if(localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)||typeof navigator.locks?.request!=='function')throw e;
             moitQueueLocal=true;moitQueueLoaded=true;moitQueueLease='local-web-lock';getOfflineOutbox();
+            if(window.__moitOutboxCorrupt)throw Error('OUTBOX_CORRUPT');
             return await fn();
           }
           moitQueueLocal=false;owner=await moitAcquireQueueLease();
           if(!owner){if(manual)showToast('توجد عملية في تبويب آخر؛ التقرير محفوظ','⚠️');else scheduleMoitSync(2500);return;}
           moitQueueLease=owner;
           timer=setInterval(()=>{void moitRenewQueueLease(owner).catch(()=>{});},15000);
-          try{await moitLoadQueueUnderLease(owner);}catch(e){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;throw e;}
+          try{await moitLoadQueueUnderLease(owner);}catch(e){moitQueueFault(e);throw e;}
           return await fn();
         }catch(e){
-          if(!moitQueueLoaded||String(e?.message||'').startsWith('OUTBOX_LEGACY')||String(e?.message||'').startsWith('OUTBOX_CORRUPT')){window.__moitOutboxCorrupt=true;moitQueueLoaded=true;renderOfflineOutboxBanner();}
-          if(manual)showToast('تعذر تأمين أو حفظ عملية صندوق الانتظار؛ لم يتم تأكيد الإجراء','⚠️');
+          // A load failure cannot be treated as an empty queue. Keep the raw
+          // records and retry recoverable storage errors without employee action.
+          if(!moitQueueLoaded||window.__moitOutboxCorrupt||/^(OUTBOX_|IDB_)/.test(String(e?.message||''))||/^(QuotaExceededError|InvalidStateError|AbortError|UnknownError|SecurityError|NotReadableError|VersionError)$/.test(String(e?.name||'')))moitQueueFault(e);
+          if(manual)showToast('تعذر الإرسال حالياً؛ أعد المحاولة دون مسح بيانات التقرير','⚠️');
         }finally{
           if(timer!==null)clearInterval(timer);if(owner)try{await moitRenewQueueLease(owner,true);}catch(_){}
           moitQueueLease=null;moitQueueLockPending=false;
@@ -9654,7 +9703,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     const moitSyncWakeup=moitCreateWakeup(()=>Date.now(),(f,ms)=>setTimeout(f,ms),id=>clearTimeout(id),()=>void moitSyncTick());
     function scheduleMoitSync(delay=500){moitSyncWakeup.schedule(delay);}
     function moitNextRetry(){
-      if(!moitQueueLoaded||window.__moitOutboxCorrupt)return null;
+      if(window.__moitOutboxCorrupt)return moitRecoveryRetryAt;
+      if(!moitQueueLoaded)return Date.now()+500;
       return MoitSyncPolicy.nextWake(getOfflineOutbox(),navigator.onLine,moitDirSession,Date.now());
     }
     function moitArmNextRetry(minDelay=500){
@@ -9668,7 +9718,14 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if(next>Date.now()){scheduleMoitSync(Math.max(1,next-Date.now()));return;}
       if(moitSyncDispatching||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling){scheduleMoitSync(500);return;}
       moitSyncDispatching=true;
-      try{await processOfflineOutbox(false);}
+      try{
+        if(window.__moitOutboxCorrupt||!moitQueueLoaded){
+          moitRecoveryRetryAt=null;
+          await moitWithOutboxLock(()=>Promise.resolve(),{manual:false});
+          // If another tab holds the lock, re-arm this recovery, not just sync.
+          if(window.__moitOutboxCorrupt&&moitRecoveryRetryAt===null&&moitRecoveryAttempts<4&&!['OUTBOX_CORRUPT','OUTBOX_IDB_MISSING','OUTBOX_LEGACY_CHANGED'].includes(window.__moitOutboxRecoveryCode))moitQueueFault(Error('OUTBOX_STORAGE_UNAVAILABLE'));
+        }else await processOfflineOutbox(false);
+      }
       catch(_){/* durable state and journal remain authoritative */}
       finally{moitSyncDispatching=false;moitArmNextRetry(1000);}
     }
