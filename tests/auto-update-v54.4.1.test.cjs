@@ -63,17 +63,22 @@ async function registrationBurst(source,failFirst=false){
 const burstResult=await registrationBurst(updater);ok(burstResult.burst===1&&burstResult.afterLoad===1&&burstResult.updates===1,'registration single flight under eight concurrent events and late load');
 const retryResult=await registrationBurst(updater,true);ok(retryResult.burst===1&&retryResult.afterRecovery===2&&retryResult.afterLoad===2&&retryResult.updates===1,'registration failure releases single flight for recovery');
 // Deterministic page-side mandatory update contract, with real promise sequencing.
-const gateEvents={},gateIntervals=[],store=new Map();let now=100000,remote=B,safe=false,online=true,reloads=0,verifyState='ready',writes=0;
-const gateSw={controller:{postMessage(m,ports){if(m.type==='MOIT_VERIFY_BUILD')queueMicrotask(()=>ports[0].send({state:verifyState,remote,verified:verifyState==='ready'?remote:A}));}},register:async()=>({update:async()=>{}}),addEventListener(){}};
+const gateEvents={},gateIntervals=[],store=new Map();let now=100000,remote=B,safe=false,online=true,reloads=0,verifyState='ready',writes=0,fetches=0,verifications=0;
+const gateSw={controller:{postMessage(m,ports){if(m.type==='MOIT_VERIFY_BUILD'){verifications++;queueMicrotask(()=>ports[0].send({state:verifyState,remote,verified:verifyState==='ready'?remote:A}));}}},register:async()=>({update:async()=>{}}),addEventListener(){}};
 class MockChannel{constructor(){this.port1={onmessage:null,close(){}};this.port2={send:data=>this.port1.onmessage?.({data})}}}
 const gateDoc={readyState:'complete',querySelector:q=>q.startsWith('meta')?{content:A}:null,querySelectorAll:()=>[],addEventListener:(k,f)=>gateEvents[k]=f};
-const gateWin={fetch:async()=>({ok:true,json:async()=>({id:remote})}),addEventListener(){},moitPrepareMandatoryUpdate:()=>{writes++;return safe}};
-const gateNav={serviceWorker:gateSw,get onLine(){return online}};
+const gateWin={fetch:async()=>{fetches++;return {ok:true,json:async()=>({id:remote})}},addEventListener(){},moitPrepareMandatoryUpdate:()=>{writes++;return safe}};
+const gateNav={serviceWorker:gateSw,get onLine(){return online},connection:{effectiveType:'4g'}};
 new Function('navigator','document','window','location','setInterval','sessionStorage','MessageChannel','Date',updater)(gateNav,gateDoc,gateWin,{protocol:'https:',hostname:'moit.test',reload(){reloads++}},f=>gateIntervals.push(f),{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},MockChannel,{now:()=>now});
-await gateWin.MoitUpdate54.enforce();ok(reloads===0&&writes===1,'dirty or busy page refuses mandatory reload');
-now+=6000;safe=true;verifyState='fallback';await gateWin.MoitUpdate54.enforce();ok(reloads===0&&writes===1,'unverified release never reloads');
-now+=6000;verifyState='ready';online=false;await gateWin.MoitUpdate54.enforce();ok(reloads===0,'offline mandatory update deferred');
-online=true;now+=6000;gateEvents.input();await gateWin.MoitUpdate54.enforce();ok(reloads===0,'active typing defers mandatory reload');
-now+=9000;await gateWin.MoitUpdate54.enforce();ok(reloads===1&&writes===2,'verified idle release automatically reloads after page safety gate');
+remote=A;await gateWin.MoitUpdate54.enforce();ok(fetches===1&&verifications===0&&reloads===0,'unchanged release requires only manifest request');
+now+=15000;gateIntervals[1]();ok(fetches===1,'normal connection skips unnecessary 15 second tick');
+gateNav.connection.effectiveType='2g';now+=30000;gateIntervals[1]();ok(fetches===1,'slow connection extends discovery interval');
+gateNav.connection.effectiveType='4g';remote=B;await gateWin.MoitUpdate54.enforce();ok(reloads===0&&writes===1,'dirty or busy page refuses mandatory reload');
+now+=6000;await gateWin.MoitUpdate54.enforce();ok(verifications===1&&writes===2,'verified generation reused while page gate remains closed');
+now+=6000;remote=C;safe=true;verifyState='fallback';await gateWin.MoitUpdate54.enforce();ok(reloads===0&&writes===2,'unverified release never reloads');
+const afterFailure=fetches;now+=6000;await gateWin.MoitUpdate54.enforce();ok(fetches===afterFailure,'failed verification backs off rather than competing for bandwidth');
+now+=30000;verifyState='ready';online=false;await gateWin.MoitUpdate54.enforce();ok(reloads===0,'offline mandatory update deferred');
+online=true;now+=6000;gateEvents.input();await gateWin.MoitUpdate54.enforce();ok(reloads===0&&fetches===afterFailure,'active typing defers even network discovery');
+now+=9000;await gateWin.MoitUpdate54.enforce();ok(reloads===1&&writes===3,'verified idle release automatically reloads after page safety gate');
 now+=20000;await gateWin.MoitUpdate54.enforce();ok(reloads===1,'single reload in same document');
 console.log(JSON.stringify({passed:n,failed:0,scope:'Node VM worker/cache mock and source/build checks; no real API calls'}));})().catch(e=>{console.error(e);process.exitCode=1});
