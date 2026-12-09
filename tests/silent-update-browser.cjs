@@ -134,7 +134,7 @@ async function actualUpgrade(name,engine,origin){
     try{Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'4g',downlink:10,saveData:false}})}catch(_){}
     const nativeFetch=window.fetch.bind(window);
     window.fetch=(input,init)=>{
-     const u=new URL(typeof input==='string'?input:input.url,location.href);
+     const u=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);
      if(u.hostname==='script.google.com'){
       if(u.protocol!=='https:'||!u.pathname.startsWith('/macros/s/')||!u.pathname.endsWith('/exec')||String(init?.method||'GET').toUpperCase()!=='POST')return Promise.reject(Error('FIXTURE_FORBIDDEN_GOOGLE_REQUEST'));
       return nativeFetch(new URL('/__fixture__/ops',location.origin).href,init);
@@ -166,7 +166,8 @@ async function actualUpgrade(name,engine,origin){
      console.error('REAL_OPS_AUTH_FAILURE',name,JSON.stringify({actions:state.opsActions||[],errors:pageErrors,failedRequests:failedRequests.slice(-15),page:await page.evaluate(()=>({auth:!!window.__moitOpsToken,entryError:document.getElementById('opsEntryPinErr')?.textContent,entryDisabled:document.getElementById('opsEntryUnlockBtn')?.disabled,ready:document.readyState,visible:document.visibilityState,lock:!document.getElementById('opsFullLockOverlay')?.classList.contains('hidden')})).catch(()=>null)}));throw e;
     }
     check((state.opsActions||[]).filter(a=>a==='admin_verify_pin').length===1,'real ops login completed through one isolated HTTP auth request');
-    await page.waitForFunction(()=>window.__OPS_SYNC_META?.days==='all',null,{timeout:30000});
+    const expectedDays=await page.locator('#opsSyncDaysSelect').inputValue();
+    await page.waitForFunction(days=>window.__OPS_SYNC_META?.days===days,expectedDays,{timeout:30000});
     check((state.opsActions||[]).includes('read_data'),'real ops session synchronized through actual authenticated read');
    }
    // The existing production scheduler is already running before publication.
