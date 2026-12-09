@@ -4037,7 +4037,28 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
 
       districtReportReviewSave=()=>saveReportInternally(false,false);
 
+      const updateDraftKey='MOIT_MANDATORY_DISTRICT_DRAFT_V1';
+      window.moitPrepareMandatoryUpdate=()=>{
+        try{
+          if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||pdfExportInFlight||previewBuilding)return false;
+          // A per-tab handoff cannot overwrite another tab's locally saved report.
+          const state=collectFullFormState(),base=window.__loadedCloudBase;
+          const raw=JSON.stringify({state,base:base?.reportId===state.cloudReportId&&Number(base?.revision)===state.cloudRevision?base:null});
+          sessionStorage.setItem(updateDraftKey,raw);
+          return sessionStorage.getItem(updateDraftKey)===raw;
+        }catch(_){return false;}
+      };
       function loadLastSavedReportOnStartup() {
+        try {
+          const raw=sessionStorage.getItem(updateDraftKey);
+          if(raw){const handoff=JSON.parse(raw),state=handoff?.state;
+            if(!state||typeof state!=='object'||Array.isArray(state))throw Error('UPDATE_DRAFT_INVALID');
+            applyFullFormState(state);window.__loadedCloudBase=handoff.base||null;
+            // Keep recovery data until the existing durable save is confirmed.
+            if(saveReportInternally(false,false))sessionStorage.removeItem(updateDraftKey);
+            updateSavedBadgeAndHeader('استعادة تلقائية بعد التحديث');return true;
+          }
+        }catch(_){showToast('تعذر استعادة مسودة التحديث؛ النسخة محفوظة في جلسة التبويب','⚠️');}
         try {
           const raw = localStorage.getItem(LS_LAST_REPORT_KEY);
           if (raw) {
