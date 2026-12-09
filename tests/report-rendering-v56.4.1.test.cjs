@@ -2,7 +2,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const html=fs.readFileSync('index.html','utf8');
 const slice=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return html.slice(i,j)};
-const {project,qty,narrative}=new Function(slice('    function parseNumStrict(','    function parseNum(val)')+slice('    function fmtNum(val)','    // Feature 2:')+slice('      // Read-only report projection:','      function districtPdfEvidenceSize')+';return {project:districtPdfProjection,qty:districtPdfGasQty,narrative:districtPdfNarrative}')();
+const MoitClosure=require('../closure-v54.js'),MoitAnalytics=require('../analytics-v54.js');
+const {project,qty,narrative}=new Function('MoitClosure','MoitAnalytics',slice('    function parseNumStrict(','    function parseNum(val)')+slice('    function fmtNum(val)','    // Feature 2:')+slice('      // Read-only report projection:','      function districtPdfEvidenceSize')+';return {project:districtPdfProjection,qty:districtPdfGasQty,narrative:districtPdfNarrative}')(MoitClosure,MoitAnalytics);
 const blank={agent:'',loc:'',phone:'',qty:'٠',status:'صرف طبيعي',notes:'',recordId:'technical'};
 const agent=i=>({agent:'وكيل '+i,loc:'عنوان',phone:'0770000000',qty:'٥٠',status:'صرف طبيعي'});
 let checks=0;
@@ -27,4 +28,13 @@ p=render([{...blank,qty:' '},{...blank,qty:null},{...blank,qty:undefined},{...bl
 p=render([{...agent(1),qty:'١٬٢٣٤'},agent(1)]);check(p.state.gasRows.length===2&&p.gasDisplay.totalText==='1,284 أسطوانة','Arabic thousands and duplicate records');
 p=render([],{logRows:[{status:'قيد المتابعة'},{firm:'منشأة',photos:['x']}],seizRows:[{action:'تحريز',qty:0},{item:'صنف',qty:0}]});check(p.state.logRows.length===1&&p.state.seizRows.length===1,'empty dynamic tables projected only');
 check(narrative('*عنوان عربي*\n**نص مهم**\n2 * 3 (رقم) <script>')==='عنوان عربي\nنص مهم\n2 * 3 (رقم) <script>','paired emphasis only; escaping stays in renderer');
+const ops=fs.readFileSync('ops.html','utf8'),oa=ops.indexOf('    function buildSingleReportHtml(r)'),ob=ops.indexOf('    function exportSingleReportWord(',oa);
+assert.ok(oa>=0&&ob>oa);
+const build=new Function('MoitClosure','MoitAnalytics','v54SelectedSnapshot','buildKpiCardsRow','v549CatalogHtml','fmtNum','v564FxExact','escHtml',ops.slice(oa,ob)+';return buildSingleReportHtml')(MoitClosure,MoitAnalytics,()=>({}),x=>JSON.stringify(x),()=>'<p>CATALOG</p>',String,String,x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'));
+const record={directorate:'المنصورة',gasRows:Array.from({length:21},()=>({...blank})),gasTotal:0,gasStation:'محطة أخرى',visitIntro:'*مقدمة*'};
+const original=JSON.stringify(record),view=build(record);
+check(!view.includes('محطة أخرى')&&!view.includes('<th>اسم المسوق')&&view.includes('غير مؤكد')&&view.includes('غير مرصود'),'ops individual PDF and Word exclude phantom rows');
+check(JSON.stringify(record)===original,'ops source immutable');
+const filled=build({...record,gasRows:[agent(1),blank],gasTotal:50,gasStation:'محطة روان'});
+check(filled.includes('0770000000')&&filled.includes('وكيل 1')&&filled.includes('محطة روان')&&filled.includes('50 أسطوانة'),'ops individual report preserves agent and phone');
 console.log('REPORT_RENDERING_ASSERTIONS='+checks);
