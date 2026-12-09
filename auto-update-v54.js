@@ -59,8 +59,8 @@ function enforce(){
   let remote;
   try{const response=await window.fetch('./moit-build.json',{cache:'no-store',credentials:'same-origin',signal:ctrl.signal});if(!response.ok)throw Error('RELEASE_HTTP');remote=(await response.json()).id;if(!valid(remote))throw Error('RELEASE_ID')}
   finally{clearTimeout(timer)}
-  releaseSuccess();
-  if(remote===build||!idle())return;
+  if(remote===build){releaseSuccess();verifiedRelease=null;return;}
+  if(!idle())return;
   // Verification is costly; reuse a recently verified generation if the
   // administrator's safe-to-reload gate is still closed. Navigation verifies
   // the current deployment again through the existing worker.
@@ -69,6 +69,7 @@ function enforce(){
     if(v.state!=='ready'||v.remote!==remote||v.verified!==remote){releaseFailure();return;}
     verifiedRelease={id:remote,worker:sw.controller,at:Date.now()};
   }
+  releaseSuccess();
   if(!idle())return;
   // A failed navigation must not cause a fast reload loop. This marker is per
   // tab and contains only release IDs, never user data or session credentials.
