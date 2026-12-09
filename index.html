@@ -6110,10 +6110,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }
 
       function generateFormattedWordHtml() {
-        const st = collectFullFormState(false);
+        const {state:st,gasDisplay:gas}=districtPdfProjection({state:collectFullFormState(false),totals:{gasTotal:document.getElementById('kpiGasTotal')?.textContent}});
+        const notice=t=>`<p dir="rtl" style="color:#475569;white-space:pre-wrap;">${moitEsc(t)}</p>`;
         const logoImg = document.querySelector('img[alt="شعار الجمهورية اليمنية"]');
         const logoSrc = logoImg ? logoImg.src : '';
-        const gasTotal = document.getElementById('kpiGasTotal').textContent || '0';
         const violTotal = document.getElementById('kpiViolationsTotal').textContent || '0';
         const actTotal = document.getElementById('kpiActionsTotal').textContent || '0';
 
@@ -6357,8 +6357,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             </table>
 
             <!-- Section 04 -->
-            ${wBanner('04', `متابعة الإشراف على توزيع الغاز المنزلي — المحطة: ${moitEsc(st.gasStation || 'غير محدد')}`, 'كشف صرف الوكلاء والمسوقين المعتمدين ورصد الموقفين والتغطيات ومعارض الشركة', '#b45309')}
-            <table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
+            ${wBanner('04', 'متابعة الإشراف على توزيع الغاز المنزلي'+(st.gasStation?' — المحطة: '+moitEsc(st.gasStation):''), 'كشف صرف الوكلاء والمسوقين المعتمدين ورصد الموقفين والتغطيات ومعارض الشركة', '#b45309')}
+            ${st.gasRows.length?`<table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
               <thead>
                 <tr>
                   <th width="5%" style="${thStyle}width:5%;">م</th>
@@ -6370,20 +6370,20 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 </tr>
               </thead>
               <tbody>
-                ${(() => { const list = st.gasRows.filter(g => g.agent || g.loc || Number(g.qty) > 0 || g.status === 'موقف'); return (list.length ? list : st.gasRows.slice(0, 7)).map((g, idx) => `<tr style="background:${g.status === 'موقف' ? '#fff1f2' : g.status === 'تغطية مربع وكيل' ? '#ecfdf5' : (idx % 2 === 1 ? '#f4f8fb' : '#ffffff')};">
+                ${st.gasRows.map((g, idx) => `<tr style="background:${g.status === 'موقف' ? '#fff1f2' : g.status === 'تغطية مربع وكيل' ? '#ecfdf5' : (idx % 2 === 1 ? '#f4f8fb' : '#ffffff')};">
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;background:#ffffff;">${idx + 1}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:8.5pt;">${moitEsc(g.agent || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-size:8.5pt;">${moitEsc(g.loc || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5pt;">${moitEsc(g.phone || '')}</td>
-                  <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;color:${g.status === 'موقف' ? '#be123c' : '#b45309'};">${g.qty !== '' ? fmtNum(g.qty) : ''}</td>
-                  <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:8.5pt;color:${g.status === 'موقف' ? '#be123c' : '#0f2942'};">${g.notes ? ((g.status && g.status !== 'صرف طبيعي' && !g.notes.includes(g.status)) ? g.status + ' - ' + g.notes : g.notes) : (g.status && g.status !== 'صرف طبيعي' ? g.status : '')}</td>
-                </tr>`).join(''); })()}
-                <tr style="background:#ffffff;">
-                  <td colspan="4" style="border:1px solid #0f2942;padding:4px 8px;text-align:center;font-weight:bold;font-size:9.5pt;color:#0f2942;">∑ الإجمالي العام للكميات المُشرف على توزيعها</td>
-                  <td colspan="2" style="border:1px solid #0f2942;padding:4px;text-align:center;font-weight:bold;font-size:10pt;color:#b45309;">${gasTotal} أسطوانة</td>
+                  <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:8.5pt;color:${g.status === 'موقف' ? '#be123c' : '#b45309'};">${moitEsc(districtPdfGasQty(g))}</td>
+                  <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:8.5pt;color:${g.status === 'موقف' ? '#be123c' : '#0f2942'};">${moitEsc(districtGasCell(g))}</td>
+                </tr>`).join('')}
+                <tr class="pdf-total" style="background:#ffffff;">
+                  <td colspan="4" style="border:1px solid #0f2942;padding:4px 8px;text-align:center;font-weight:bold;font-size:9.5pt;color:#0f2942;">${moitEsc(gas.totalLabel)}</td>
+                  <td colspan="2" style="border:1px solid #0f2942;padding:4px;text-align:center;font-weight:bold;font-size:10pt;color:#b45309;">${moitEsc(gas.totalText)}</td>
                 </tr>
               </tbody>
-            </table>
+            </table>`:''}${gas.messages.length?notice(gas.messages.join(' ')):''}
 
             <!-- Section 05 -->
             <br clear="all" style="mso-special-character:line-break;page-break-before:always" />
@@ -6419,7 +6419,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 
             <!-- Section 07 -->
             ${wBanner('07', 'سجل المخالفات التفصيلي والمتابعة الميدانية', 'توثيق بيانات المنشآت المخالفة وأرقام محاضر الضبط ومستوى الإنجاز', '#4338ca')}
-            <table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
+            ${st.logRows.length?`<table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
               <thead>
                 <tr>
                   <th width="6%" style="${thStyle}width:6%;">م</th>
@@ -6430,7 +6430,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 </tr>
               </thead>
               <tbody>
-                ${(st.logRows.length > 6 ? st.logRows.filter(x => x.firm || x.type || x.proc) : st.logRows).map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
+                ${st.logRows.map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;background:#ffffff;">${idx + 1}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;">${moitEsc(r.firm || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;color:#9b1c1c;">${moitEsc(r.type || '')}</td>
@@ -6438,11 +6438,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5pt;">${r.firm || r.type ? (r.status || '') : '☐ أُنجز  ☐ متابعة'}</td>
                 </tr>`).join('')}
               </tbody>
-            </table>
+            </table>`:notice('لم ترد سجلات مخالفات تفصيلية.')}
 
             <!-- Section 08 -->
             ${wBanner('08', 'بيان الإتلافات والتحريزات', 'تفاصيل المواد والسلع المضبوطة أو المُتلفة وأحجام عبواتها والمنشآت المضبوطة لديها', '#9a3412')}
-            <table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
+            ${st.seizRows.length?`<table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:6px;border:1px solid #0f2942;">
               <thead>
                 <tr>
                   <th width="6%" style="${thStyle}width:6%;">م</th>
@@ -6455,17 +6455,17 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 </tr>
               </thead>
               <tbody>
-                ${(st.seizRows.length > 6 ? st.seizRows.filter(x => x.item || x.firm || parseNum(x.qty) > 0) : st.seizRows).map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
+                ${st.seizRows.map((r, idx) => `<tr style="background:${idx % 2 === 1 ? '#f4f8fb' : '#ffffff'};">
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;background:#ffffff;">${idx + 1}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;">${moitEsc(r.item || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:9pt;">${moitEsc(r.size || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-weight:bold;font-size:9pt;">${moitEsc(r.qty || '')}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5pt;">${r.item ? (r.action || '') : '☐ تحريز  ☐ إتلاف'}</td>
-                  <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5pt;">${r.item ? fmtDateDMY(r.date) : '.... / .... / 2026'}</td>
+                  <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5pt;">${r.date?moitEsc(fmtDateDMY(r.date)):'غير مرصود'}</td>
                   <td style="border:1px solid #cbd5e1;padding:3px 5px;font-weight:bold;font-size:9pt;">${moitEsc(r.firm || '')}</td>
                 </tr>`).join('')}
               </tbody>
-            </table>
+            </table>`:notice('لم ترد سجلات إتلافات أو تحريزات.')}
 
             <!-- Section 09 -->
             <br clear="all" style="mso-special-character:line-break;page-break-before:always" />
@@ -6488,13 +6488,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 <td style="background:#ffffff;font-weight:bold;padding:4px 6px;border:1px solid #0f2942;color:#0f2942;">أولاً: أبرز الملاحظات الميدانية والاحتياجات والتوصيات:</td>
               </tr>
               <tr>
-                <td style="padding:5px 6px;border:1px solid #cbd5e1;">${(st.notes?moitEsc(st.notes):'1. .......................................................................................................................................................<br>2. .......................................................................................................................................................')}</td>
+                <td style="padding:5px 6px;border:1px solid #cbd5e1;">${moitEsc(st.notes||'لم ترد ملاحظات أو توصيات إضافية.')}</td>
               </tr>
               <tr>
                 <td style="background:#ffffff;font-weight:bold;padding:4px 6px;border:1px solid #0f2942;color:#0f2942;">ثانياً: تقييم الوضع التمويني العام: &nbsp; <span style="color:#0d6e6e;">${moitEsc(st.supplyStatus || 'غير مرصود')}</span></td>
               </tr>
               <tr>
-                <td style="padding:5px 6px;border:1px solid #cbd5e1;">${moitEsc(st.supplyDetails || '• .......................................................................................................................................................')}</td>
+                <td style="padding:5px 6px;border:1px solid #cbd5e1;">${moitEsc(st.supplyDetails || 'لم ترد تفاصيل إضافية.')}</td>
               </tr>
             </table>
 
