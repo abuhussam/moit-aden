@@ -7,7 +7,7 @@ const body=html.slice(start,end);
 async function main(){
  const nodes=[],events={},timers=new Map();let seq=0,checks=0,clock=10000;
  const ok=x=>{assert.ok(x,'loader assertion '+(checks+1));checks++;};
- const win={addEventListener(k,fn){events[k]=fn;}},doc={head:{appendChild(t){nodes.push(t);}},createElement(){return {dataset:{},remove(){this.removed=true;}};}};
+ const win={addEventListener(k,fn){events[k]=fn;}},doc={getElementById(){return null;},head:{appendChild(t){nodes.push(t);}},createElement(){return {dataset:{},remove(){this.removed=true;}};}};
  new Function('window','document','setTimeout','clearTimeout','Date',body)(win,doc,(fn,ms)=>{timers.set(++seq,{fn,ms});return seq;},id=>timers.delete(id),{now:()=>clock});
  const fire=ms=>{const entry=[...timers.entries()].find(([,t])=>t.ms===ms);assert(entry,'timer '+ms);timers.delete(entry[0]);entry[1].fn();};
  ok(nodes.length===0);ok(typeof events.load==='function');
