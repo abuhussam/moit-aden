@@ -132,5 +132,6 @@ jobs:
             v552-excel-acceptance/
             price-register-acceptance/
             pdf-acceptance/
+            fx-acceptance/
           if-no-files-found: warn
           retention-days: 7

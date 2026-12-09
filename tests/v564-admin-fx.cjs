@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
 const h=fs.readFileSync('ops.html','utf8'),base=h.split('// V562_ADMIN_EDITOR_START')[1].split('    async function v562Post')[0],core=h.split('// V564_FX_CORE_START')[1].split('// V564_FX_CORE_END')[0];
-const {v564FxStateOK:state,v564FxDelta:delta,v564FxReadOK:read,v564FxReceiptOK:receipt,v564FxHistoryOK:history,v564FxRestoreChanges:restore}=vm.runInNewContext(base+core+';({v564FxStateOK,v564FxDelta,v564FxReadOK,v564FxReceiptOK,v564FxHistoryOK,v564FxRestoreChanges})');
+const {v564FxStateOK:state,v564FxDelta:delta,v564FxReadOK:read,v564FxReceiptOK:receipt,v564FxHistoryOK:history,v564FxRestoreChanges:restore,v564FxPatchOK:patch,v564FxReadback:readback,v564FxSummary:summary}=vm.runInNewContext(base+core+';({v564FxStateOK,v564FxDelta,v564FxReadOK,v564FxReceiptOK,v564FxHistoryOK,v564FxRestoreChanges,v564FxPatchOK,v564FxReadback,v564FxSummary})');
 const eq=(a,b)=>assert.deepEqual(JSON.parse(JSON.stringify(a)),b),keys=['usdBuy','usdSell','sarBuy','sarSell'],dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'],date='2026-12-02',contract='v56.4-admin-fx-v1';
 const obs=value=>({state:'observed',value}),missing={state:'missing',value:null},invalid={state:'invalid',value:null};
 const values={usdBuy:obs(1000),usdSell:obs(1100),sarBuy:missing,sarSell:invalid};
@@ -23,3 +23,10 @@ assert.ok(history(journal,row));assert.ok(!history({...journal,revision:2},row))
 eq(restore(row,entry),{usdBuy:900});assert.throws(()=>restore({...row,revision:2},entry));assert.throws(()=>restore({...row,values:{...values,usdBuy:obs(1200)}},entry));assert.throws(()=>restore(row,{...entry,before:{usdBuy:invalid}}));eq(restore(row,{...entry,before:{usdBuy:missing}}),{usdBuy:null});
 assert.match(h,/action:'admin_fx_read'/);assert.match(h,/action:'admin_fx_history'/);assert.match(h,/section:'fx'/);assert.match(h,/v564FxReadOK\(j,dt,ADEN_8_DIRS\)/);
 console.log('PASS: FX client contract, scope, validation, partial delta, receipt and guarded restore (isolated; no GAS calls)');
+
+const payload={...p,reason:'',restoreOf:null,changes:{usdSell:1200}};
+assert.ok(patch(payload,row));assert.ok(!patch({...payload,fxRecordId:'FX-OTHER'},row));assert.ok(!patch({...payload,changes:{gasTotal:12}},row));assert.ok(!patch({...payload,changes:{usdSell:0}},row));assert.ok(!patch({...payload,changes:{}},row));assert.ok(!patch({...payload,reason:'x'.repeat(241)},row));
+const corrected={...row,revision:2,values:{...values,usdSell:obs(1200)}};
+assert.equal(readback([corrected],payload,ack),'confirmed');assert.equal(readback([{...corrected,revision:3}],payload,ack),'advanced');assert.equal(readback([row],payload,ack),'mismatch');assert.equal(readback([{...corrected,fxRecordId:'FX-OTHER'}],payload,ack),'mismatch');assert.equal(readback([{...corrected,values}],payload,ack),'mismatch');
+eq(summary([row]),{districts:1,observed:2,modified:0,missing:2});
+console.log('PASS: FX pending-payload allowlist, post-commit readback and observed-state counters');

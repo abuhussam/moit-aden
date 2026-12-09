@@ -26,6 +26,9 @@ async function main(){
    const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
    let dirs=[],mode='legacy',keys=[{idx:0,masked:'••••ABCD'}],hold=null,pinSaved=false,added=false,removed=false,toggled=false,unsupported=false;
    const actions=[],errors=[];let sectionRows=new Map(),sectionReceipts=new Map(),sectionWrites=0,loseAck=false,conflict=false,badReceipt=false,lastPatch=null;
+   const fxRows=new Map(),fxHistory=new Map();let fxEnabled=false,fxWrites=0,fxStaleRead=false,fxLoseAck=false,fxLastPatch=null;
+   const fxKeys=['usdBuy','usdSell','sarBuy','sarSell'],fxContract='v56.4-admin-fx-v1',fxObs=value=>({state:'observed',value}),fxMissing=()=>({state:'missing',value:null});
+   const fxRow=(d,dt)=>fxRows.get(d+'|'+dt)||{directorate:d,visitDate:dt,reportState:'missing',revision:0,fxRecordId:null,editable:true,values:Object.fromEntries(fxKeys.map(k=>[k,fxMissing()])),adminFields:[]};
    const token='fixture-session',syntheticKey='AQ.'+'S'.repeat(24);
    const pool=()=>({status:'success',count:keys.length,keys:keys.map((k,i)=>mode==='modern'?{idx:i,masked:k.masked,enabled:k.enabled!==false,keyRef:'fixture-ref-'+i}:{idx:i,masked:k.masked}),activeModel:'auto',...(mode==='modern'?{poolStatus:{configuredLimits:{rpm:5,rpd:20},observedGenerationRequestsLastMinute:4,observedGenerationRequestsToday:34,quotaVerified:false,telemetry:{completed:2,success:2,failed:0}}}:{})});
    const bounded=p=>{let t;return Promise.race([p,new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('synthetic request did not start')),15000);})]).finally(()=>clearTimeout(t));};
@@ -41,6 +44,34 @@ async function main(){
     if(d.action==='admin_verify_pin')return send(d.adminPin==='2468'?{status:'success',valid:true,sessionToken:token}:{status:'error',code:'INVALID_ADMIN_PIN'});
     if(d.sessionToken!==token)return send({status:'error',code:'FORBIDDEN'});
     if(d.action==='read_data')return send({status:'success',schemaVersion:'v53-integrity',reports:sectionOnly?[...sectionRows.values()]:[],evidenceRows:[],campaignRows:[],campaigns:[],exclusions:[],syncMeta:{days:d.days||'all'}});
+    // Synthetic transport only: does not certify the private deployed server.
+    if(sectionOnly&&d.action==='admin_fx_read'){
+      if(!fxEnabled)return send({status:'error',code:'UNKNOWN_ACTION'});
+      const rr=dirs.map(dir=>fxRow(dir,d.visitDate));
+      if(fxStaleRead){fxStaleRead=false;const r=rr.find(x=>x.revision>1);if(r)rr[rr.indexOf(r)]={...r,revision:r.revision-1};}
+      return send({status:'success',contract:fxContract,unit:'YER_PER_UNIT',visitDate:d.visitDate,rows:rr});
+    }
+    if(sectionOnly&&d.action==='admin_fx_history'){
+      const r=fxRow(d.directorate,d.visitDate);
+      return send({status:'success',contract:fxContract,directorate:d.directorate,visitDate:d.visitDate,fxRecordId:r.fxRecordId,revision:r.revision,entries:fxHistory.get(d.directorate+'|'+d.visitDate)||[]});
+    }
+    if(sectionOnly&&d.action==='admin_section_patch'&&d.section==='fx'){
+      if(!fxEnabled)return send({status:'error',code:'UNKNOWN_ACTION'});
+      const key=d.directorate+'|'+d.visitDate,r=fxRow(d.directorate,d.visitDate),cached=sectionReceipts.get(d.operationId);
+      if(cached)return send(cached);
+      if(d.baseRevision!==r.revision||d.fxRecordId!==r.fxRecordId)return send({status:'error',code:'REVISION_CONFLICT'});
+      if(!d.changes||!Object.keys(d.changes).length||Object.entries(d.changes).some(([k,v])=>!fxKeys.includes(k)||v!==null&&(!Number.isFinite(v)||v<=0)))return send({status:'error',code:'VALIDATION_ERROR'});
+      fxLastPatch=d;
+      const canonical={action:d.action,directorate:d.directorate,visitDate:d.visitDate,baseRevision:d.baseRevision,section:d.section,fxRecordId:d.fxRecordId,changes:d.changes,reason:d.reason||'',restoreOf:d.restoreOf||null};
+      const payloadHash=crypto.createHash('sha256').update(stable(canonical)).digest('hex'),before={},after={};
+      for(const [k,v] of Object.entries(d.changes)){before[k]=r.values[k];after[k]=v===null?fxMissing():fxObs(v);}
+      const next={...r,revision:r.revision+1,fxRecordId:r.fxRecordId||'FX-FIXTURE-'+(fxRows.size+1),values:{...r.values,...after},adminFields:[...new Set([...r.adminFields,...Object.keys(after)])]};
+      fxRows.set(key,next);fxWrites++;
+      fxHistory.set(key,[...(fxHistory.get(key)||[]),{operationId:d.operationId,revision:next.revision,actor:'fixture admin',at:'2026-12-02T10:00:00Z',before,after}]);
+      const report=sectionRows.get(key);if(report)for(const [k,v] of Object.entries(d.changes))report[k]=v;
+      const ack={status:'success',contract:fxContract,state:'COMMITTED',section:'fx',operationId:d.operationId,directorate:d.directorate,visitDate:d.visitDate,fxRecordId:next.fxRecordId,revision:next.revision,payloadHash,auditLogged:true};
+      sectionReceipts.set(d.operationId,ack);if(fxLoseAck){fxLoseAck=false;return route.abort();}return send(ack);
+    }
     if(sectionOnly&&d.action==='admin_section_read'){
       const r=sectionRows.get(d.directorate+'|'+d.visitDate),prev=[...sectionRows.values()].filter(r=>r.directorate===d.directorate&&r.visitDate<d.visitDate).sort((a,b)=>b.visitDate.localeCompare(a.visitDate))[0];
       return send({status:'success',contract:'v56.2-admin-sections-v1',directorate:d.directorate,visitDate:d.visitDate,found:!!r,revision:r?.revision||0,reportId:r?.reportId||null,prices:r?.prices||{},gasRows:r?.gasRows||[],gasStation:r?.gasStation||'',gasTotal:r?.gasTotal??null,previous:prev?{visitDate:prev.visitDate,prices:prev.prices}:null});
@@ -166,6 +197,49 @@ async function main(){
       check(await page.locator('#v562GasScopeNote').innerText().then(s=>s.includes('يختلف')),'scope mismatch visible');
       await page.locator('#commitGasOcrBtn').click();await page.waitForFunction(()=>document.getElementById('gasOcrModal').classList.contains('hidden'));
       check(sectionRows.get(key).gasTotal===0&&sectionRows.get(key).prices.f1===38000&&sectionRows.get(key).notes==='preserve me','gas replaced only gas');
+      // Actual UI with synthetic backend, not production acceptance.
+      await page.locator('[data-tab="admin-sections"]').click();
+      await page.locator('#v564FxTab').click();
+      await waitText('v564FxStatus','غير مفعّلة');
+      check(await page.locator('#v564FxRows article').count()===0&&fxWrites===0,'FX old server fails closed');
+      fxEnabled=true;
+      fxRows.set(key,{...fxRow(district,date),reportState:'received',revision:1,fxRecordId:'FX-FIXTURE-BASE',values:{usdBuy:fxObs(1000),usdSell:fxObs(1100),sarBuy:fxMissing(),sarSell:fxObs(300)}});
+      await page.locator('#v564FxDate').fill(date);
+      await page.waitForFunction(()=>document.querySelectorAll('#v564FxRows article').length===8);
+      const firstFx=page.locator('#v564FxRows article').first();
+      check(await firstFx.locator('[data-fx-field="sarBuy"]').innerText().then(s=>s.includes('غير مرصود')),'FX missing not zero');
+      check(await page.locator('#v564FxSummary').isVisible(),'FX live summary');
+      const bounds=await page.locator('#v564FxPanel').evaluate(e=>{const b=e.getBoundingClientRect();return {left:b.left,right:b.right,w:innerWidth};});
+      check(bounds.left>=-1&&bounds.right<=bounds.w+1,'FX panel fits viewport '+width);
+      await page.locator('#v564FxDir').selectOption(district);check(await page.locator('#v564FxRows article').count()===1,'FX directorate filter');
+      await firstFx.locator('[data-fx-action="edit"]').click();
+      check(await page.locator('[data-fx-save]').isDisabled(),'FX no-op disabled');
+      await page.locator('#v564FxEdit-usdSell').fill('0');check(await page.locator('[data-fx-save]').isDisabled()&&await page.locator('#v564FxEdit-usdSell').getAttribute('aria-invalid')==='true','FX invalid input blocked');
+      await page.locator('#v564FxEdit-usdSell').fill('١٢٠٠');check(await page.locator('[data-fx-save]').isEnabled(),'FX Arabic price accepted');
+      fxStaleRead=true;await page.locator('[data-fx-save]').click();
+      await waitText('v564FxStatus','قراءة المصدر غير مطابقة');
+      check(fxWrites===1&&fxLastPatch.changes.usdSell===1200&&Object.keys(fxLastPatch.changes).length===1&&fxRows.get(key).values.usdBuy.value===1000,'FX only selected field written');
+      check(await firstFx.locator('[data-fx-action="edit"]').isDisabled(),'FX readback mismatch locks edits');
+      await page.locator('#v564FxLoad').click();await waitText('v564FxStatus','التحقق من قراءته');
+      await firstFx.locator('[data-fx-action="edit"]').click();await page.locator('#v564FxEdit-sarBuy').fill('٢٩٥٫٥');
+      fxLoseAck=true;await page.locator('[data-fx-save]').click();
+      await page.waitForFunction(()=>document.getElementById('v562PendingText').textContent.includes('الصرف')&&!document.getElementById('v562PendingRetry').disabled);
+      check(fxWrites===2,'FX lost ack committed once');
+      await page.locator('#v562PendingRetry').click();await waitText('v564FxStatus','التحقق من قراءته');
+      check(fxWrites===2&&fxRows.get(key).values.sarBuy.value===295.5,'FX recovery status only');
+      await firstFx.locator('[data-fx-action="history"]').click();await firstFx.getByRole('button',{name:'استعادة القيمة السابقة'}).click();
+      await waitText('v564FxStatus','التحقق من قراءته');
+      check(fxWrites===3&&fxRows.get(key).values.sarBuy.state==='missing'&&!!fxLastPatch.restoreOf,'FX audited restore');
+      check(sectionRows.get(key).gasTotal===0&&sectionRows.get(key).prices.f1===38000,'FX unrelated sections unchanged');
+      await page.locator('#v564FxDate').fill('2026-12-01');await page.waitForFunction(()=>document.querySelector('#v564FxRows article')?.dataset.reportState==='missing');
+      const reportCount=sectionRows.size;
+      await firstFx.locator('[data-fx-action="edit"]').click();await page.locator('#v564FxEdit-usdBuy').fill('990');await page.locator('[data-fx-save]').click();await waitText('v564FxStatus','التحقق من قراءته');
+      check(fxRows.get(district+'|2026-12-01').values.usdBuy.value===990&&sectionRows.size===reportCount,'FX fixture standalone does not fabricate report');
+      await page.locator('#v564FxDir').selectOption('');await page.locator('#v564FxDate').fill(date);await page.waitForFunction(()=>document.querySelectorAll('#v564FxRows article').length===8);
+      fs.mkdirSync('fx-acceptance',{recursive:true});await page.locator('#v564FxPanel').screenshot({path:'fx-acceptance/'+name+'-'+width+'.png',animations:'disabled'});
+      await firstFx.locator('[data-fx-action="edit"]').click();await page.locator('#v564FxEdit-usdBuy').fill('1001');await firstFx.getByRole('button',{name:'إلغاء',exact:true}).click();
+      check(fxWrites===4&&fxRows.get(key).values.usdBuy.value===1000,'FX cancel no write');
+      console.log('v56.4 FX actual browser UI PASS (synthetic backend)',name,width,height,'writes',fxWrites);
       check(!actions.some(a=>a==='gemini_vision'||a==='gemini_brief'||a==='verify_dir_pin'),'no live AI or district auth');
       assertNav(2,'end of scenario');
       check(errors.length===0,'no page errors '+errors.join(';'));
