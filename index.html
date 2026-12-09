@@ -7222,15 +7222,32 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       let pdfExportInFlight=false;
       let lastCommittedPdf=null;
       const requestedPdfOperations=new Set();
-      let committedPdfInFlight=new Set();
+      const committedPdfInFlight=new Set();
+      let committedPdfFile=null, committedPdfFailure='';
+      function clearCommittedPdfFile(){
+        if(committedPdfFile)URL.revokeObjectURL(committedPdfFile.url);
+        committedPdfFile=null;
+      }
+      function requestCommittedPdfFile(file){
+        const link=document.createElement('a');link.href=file.url;link.download=file.name;link.style.display='none';
+        document.body.appendChild(link);try{link.click()}finally{link.remove()}
+      }
+      function cacheCommittedPdfFile(snapshot,bytes,name){
+        const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+        clearCommittedPdfFile();committedPdfFile={url,name,operationId:snapshot.operationId,revision:snapshot.revision};
+        return committedPdfFile;
+      }
+      window.addEventListener('pagehide',e=>{if(!e.persisted)clearCommittedPdfFile()});
       async function downloadCommittedPdf(receipt,payload){
         try{
           const snap=committedPdfSnapshot(receipt,payload);
-          if(!snap)return 'unverified';
+          if(!snap){committedPdfFailure='PDF_RECEIPT_UNVERIFIED';return 'unverified';}
           if(requestedPdfOperations.has(snap.operationId))return 'already_requested';
           if(committedPdfInFlight.has(snap.operationId))return 'failed';
           committedPdfInFlight.add(snap.operationId);
           try{
+            if(committedPdfFile&&(committedPdfFile.operationId!==snap.operationId||committedPdfFile.revision!==snap.revision))clearCommittedPdfFile();
+            committedPdfFailure='';
             if(!await exportA4PdfFile(null,snap))return 'failed';
             requestedPdfOperations.add(snap.operationId);
             if(requestedPdfOperations.size>100)requestedPdfOperations.delete(requestedPdfOperations.values().next().value);
@@ -7241,18 +7258,27 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       window.moitDownloadCommittedPdf=downloadCommittedPdf;
       function showCommittedPdfOutcome(outcome){
         const msg=document.getElementById('gsSuccessPdfStatus'),retry=document.getElementById('retryCommittedPdfBtn');
-        if(msg)msg.textContent=outcome==='download_requested'||outcome==='already_requested'?'تم طلب تنزيل PDF للتقرير المعتمد. تحقق من التنزيلات في المتصفح.':'تم إرسال التقرير بنجاح، لكن تعذر بدء تنزيل PDF. أعد تنزيل النسخة المعتمدة دون إعادة إرسال التقرير.';
-        if(retry)retry.hidden=outcome==='download_requested'||outcome==='already_requested';
+        const requested=outcome==='download_requested'||outcome==='already_requested';
+        const cached=committedPdfFile&&lastCommittedPdf&&committedPdfFile.operationId===lastCommittedPdf.receipt.operationId&&committedPdfFile.revision===lastCommittedPdf.receipt.revision;
+        if(msg)msg.textContent=requested?'تم تجهيز PDF وطلب تنزيله. إذا لم يظهر الملف في التنزيلات، استخدم الزر أدناه.':cached?'تم تجهيز PDF؛ لم يبدأ التنزيل التلقائي. اضغط لتنزيل الملف الجاهز.':'تم إرسال التقرير بنجاح، لكن تعذر تجهيز أو تنزيل PDF. أعد المحاولة دون إعادة إرسال التقرير.'+(committedPdfFailure?' — رمز التشخيص: '+committedPdfFailure:'');
+        if(retry){retry.hidden=!lastCommittedPdf;retry.textContent=cached?'تنزيل النسخة المعتمدة PDF (دون إعادة إرسال)':'إعادة تجهيز وتنزيل النسخة المعتمدة (دون إعادة إرسال)';}
       }
       document.getElementById('retryCommittedPdfBtn')?.addEventListener('click',async e=>{
         const b=e.currentTarget;if(!lastCommittedPdf||b.disabled)return;
-        b.disabled=true;try{showCommittedPdfOutcome(await downloadCommittedPdf(lastCommittedPdf.receipt,lastCommittedPdf.payload))}finally{b.disabled=false}
+        b.disabled=true;try{
+          const {receipt,payload}=lastCommittedPdf;
+          if(!moitReceiptOK(receipt,payload)){showCommittedPdfOutcome('unverified');return;}
+          if(committedPdfFile?.operationId===receipt.operationId&&committedPdfFile.revision===receipt.revision){
+            // A direct user gesture bypasses browser restrictions on delayed automatic downloads.
+            try{requestCommittedPdfFile(committedPdfFile);showCommittedPdfOutcome('download_requested')}catch(_){committedPdfFailure='PDF_DOWNLOAD_REQUEST';showCommittedPdfOutcome('failed')}
+          }else{requestedPdfOperations.delete(receipt.operationId);showCommittedPdfOutcome(await downloadCommittedPdf(receipt,payload))}
+        }finally{b.disabled=false}
       });
       // END V55_COMMITTED_PDF
 
       // Render each of the 4 A4 pages individually at full 794px width with LTR root so html2canvas NEVER clips on mobile RTL screens!
       async function exportA4PdfFile(triggerBtn, snapshot = null) {
-        if(pdfExportInFlight)return false;
+        if(pdfExportInFlight){if(snapshot?.operationId)committedPdfFailure='PDF_BUSY';return false;}
         const dir = ((snapshot ? snapshot.state.directorate : document.getElementById('directorateSelect').value) || 'عدن').replace(/[\\/:*?"<>|()]/g, '').replace(/\s+/g, '_');
         const dt = (snapshot ? snapshot.state.visitDate : document.getElementById('visitDateInput').value) || getLocalTodayIso();
         const fname = `تقرير_النزول_الميداني_${dir}_${dt}.pdf`;
@@ -7262,7 +7288,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const originalDisabled=triggerBtn?.disabled===true;
         if (triggerBtn) triggerBtn.disabled = true; // Preserve the button's geometry; overlay owns progress.
 
-        let isolated=null,progress=null;
+        let isolated=null,progress=null,stage='PDF_ENGINE_UNAVAILABLE';
         try {
           // Visual enhancement is non-essential: failure to mount it must not
           // turn a valid report into a failed download.
@@ -7278,6 +7304,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if(typeof html2canvas==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
           const jsPDFCtor=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF;
           if(!jsPDFCtor&&typeof html2pdf==='undefined')throw Error('PDF_ENGINE_UNAVAILABLE');
+          stage='PDF_LAYOUT';
           isolated=createDistrictPdfFrame();
           const mount=isolated.host;
           const pagesHtml=await buildMeasuredDistrictPages(snapshot,mount);
@@ -7288,6 +7315,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           mount.replaceChildren();
           progress?.update('جارٍ معالجة صفحات التقرير',0,pages.length);
           if(progress)await districtPdfPaint();
+          stage='PDF_CAPTURE';
           let pdf=jsPDFCtor?new jsPDFCtor({orientation:'portrait',unit:'mm',format:'a4'}):null;
           for(let i=0;i<pages.length;i++){
             progress?.update('معالجة الصفحة '+(i+1)+' من '+pages.length,i,pages.length);
@@ -7321,14 +7349,21 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if(pdf.getNumberOfPages()!==pages.length)throw Error('PDF_OUTPUT_PAGE_COUNT');
           const size=pdf.internal.pageSize;
           if(Math.abs(size.getWidth()-210)>0.2||Math.abs(size.getHeight()-297)>0.2)throw Error('PDF_OUTPUT_PAGE_SIZE');
+          stage='PDF_OUTPUT';
           const bytes=pdf.output('arraybuffer');
           if(!(bytes.byteLength>100&&new Uint8Array(bytes,0,5).join(',')==='37,80,68,70,45'))throw Error('PDF_OUTPUT_INVALID');
-          await pdf.save(fname,{returnPromise:true});
+          stage='PDF_DOWNLOAD_REQUEST';
+          if(snapshot?.operationId&&!snapshot.archive){
+            const file=cacheCommittedPdfFile(snapshot,bytes,fname);
+            requestCommittedPdfFile(file);
+          }else await pdf.save(fname,{returnPromise:true});
           progress?.success(pages.length,pages.length);
           if(progress)await districtPdfPaint();
           showToast(`تم طلب تنزيل ملف PDF (${fname})`, '📄');
           return true;
         } catch (err) {
+          const code=String(err?.message||err).match(/^PDF_[A-Z_]+\b/)?.[0]||stage;
+          if(snapshot?.operationId&&!snapshot.archive)committedPdfFailure=code;
           console.error('PDF_EXPORT_FAILED',String(err?.message||err));
           showToast(snapshot?.archive?'تعذر تنزيل سجل الرفع؛ أعد المحاولة دون تغيير السجل':snapshot?'تعذر إنشاء PDF؛ التقرير المعتمد لا يحتاج إعادة إرسال':'تعذر إنشاء PDF، يمكنك استخدام الطباعة الرسمية', '⚠️');
           return false;
