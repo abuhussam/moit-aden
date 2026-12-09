@@ -28,12 +28,34 @@ async function main(){
    },{key,raw});
    const page=await c.newPage();page.on('pageerror',e=>errors.push(String(e)));
    await page.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
-   await page.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease&&window.__moitOutboxCorrupt);
-   const interrupted=await page.evaluate(async key=>({legacy:localStorage.getItem(key),record:await moitReadQueueRecord()}),key);
-   assert.equal(interrupted.legacy,raw);assert.deepEqual(JSON.parse(interrupted.record.raw),JSON.parse(raw));
-   await page.reload({waitUntil:'load',timeout:60000});
-   await page.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease&&!window.__moitOutboxCorrupt);
-   assert.deepEqual(await page.evaluate(()=>getOfflineOutbox()),JSON.parse(raw),'interrupted migration resumed losslessly');
+   // The injected marker error must actually occur; recovery must finish
+   // on this same page without an employee reload or destructive reset.
+   await page.waitForFunction(()=>sessionStorage.getItem('fixture-marker-fault')==='1');
+   await page.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease&&!window.__moitOutboxCorrupt,null,{timeout:30000});
+   const restored=await page.evaluate(async key=>({legacy:localStorage.getItem(key),record:await moitReadQueueRecord()}),key);
+   assert.equal(restored.legacy,'{"format":"MOIT_V548_IDB","version":1}');
+   assert.equal(restored.record.revision,1,'recovery did not migrate twice');
+   assert.deepEqual(JSON.parse(restored.record.raw),JSON.parse(raw));
+   assert.deepEqual(await page.evaluate(()=>getOfflineOutbox()),JSON.parse(raw),'interrupted migration resumed losslessly without reload');
+   for(const legacy of [null,'[]',raw]){
+     await page.evaluate(async ({key,legacy})=>{
+       if(legacy===null)localStorage.removeItem(key);else localStorage.setItem(key,legacy);
+       await moitRefreshQueue();moitArmNextRetry();
+     },{key,legacy});
+     await page.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease&&!window.__moitOutboxCorrupt&&localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER,null,{timeout:30000});
+     assert.deepEqual(await page.evaluate(()=>getOfflineOutbox()),JSON.parse(raw),'marker repaired with unchanged pending report');
+     assert.equal(await page.evaluate(async()=>(await moitReadQueueRecord()).revision),1,'no duplicate migration');
+   }
+   const flag=await page.evaluate(async()=>{
+     localStorage.removeItem(MOIT_QUEUE_MIGRATED);
+     const original=Storage.prototype.setItem;
+     Storage.prototype.setItem=function(k,v){if(k===MOIT_QUEUE_MIGRATED)throw new DOMException('secondary flag quota','QuotaExceededError');return original.call(this,k,v);};
+     try{return await moitWithOutboxLock(()=>!window.__moitOutboxCorrupt&&getOfflineOutbox().length===1,{manual:true});}
+     finally{Storage.prototype.setItem=original;localStorage.setItem(MOIT_QUEUE_MIGRATED,'1');}
+   });
+   assert.equal(flag,true,'redundant flag failure cannot block a valid queue');
+   const reopenedConnection=await page.evaluate(async()=>{moitQueueDb.close();return (await moitReadQueueRecord()).raw;});
+   assert.deepEqual(JSON.parse(reopenedConnection),JSON.parse(raw),'stale IDB connection reopens');
    const quota=await page.evaluate(async()=>{
      return await moitWithOutboxLock(async()=>{
       const before=await moitReadQueueRecord();const original=IDBObjectStore.prototype.put;
@@ -62,7 +84,7 @@ async function main(){
    await reopened.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease&&!window.__moitOutboxCorrupt);
    assert.deepEqual(await reopened.evaluate(()=>getOfflineOutbox()),JSON.parse(raw),'close/reopen same profile preserves queue');
    assert.deepEqual(posts,[],'no cloud write without session');assert.deepEqual(errors,[]);
-   console.log('STORAGE_RESILIENCE_PASS '+name+' (migration marker interruption, real IDB transaction rollback with injected quota error, orphan lease, reopen)');
+   console.log('STORAGE_RESILIENCE_PASS '+name+' (automatic migration recovery, marker repair, secondary flag quota, stale connection, real IDB transaction rollback, orphan lease, reopen)');
    await c.close();
   }finally{await browser.close();}
  }
