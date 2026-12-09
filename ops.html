@@ -6494,7 +6494,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       }
       const scopeChange=()=>{if(dirty()&&!confirm('توجد تعديلات غير محفوظة. هل تريد تغيير النطاق؟')){dir.value=head.directorate;date.value=head.visitDate;return;}reset();};dir.addEventListener('change',scopeChange);date.addEventListener('change',scopeChange);load.addEventListener('click',()=>{if(!dirty()||confirm('إعادة التحميل ستلغي التعديلات غير المحفوظة. متابعة؟'))read();});save.addEventListener('click',write);
       el('Search')?.addEventListener('input',e=>{for(const tr of rows.children)tr.hidden=!tr.dataset.search.includes(e.target.value.trim());});
-      const api={open(d,t,id){if(busy||pending)return false;itemId=id||null;dir.value=d||'';date.value=t||'';reset();if(d&&t)read();else status.textContent='حدد تاريخ الرصد المطلوب ثم اضغط تحميل البيانات.';return true;},locked:()=>busy||!!pending,canClose:()=>!busy&&(!dirty()||confirm('إغلاق دون حفظ التعديلات؟')),clear(){busy=false;pending=null;reset();},update};v562Editors.set(prefix,api);update();return api;
+      const api={open(d,t,id){if(busy||pending)return false;itemId=id||null;dir.value=d||'';date.value=t||'';reset();if(d&&t)read();else status.textContent='حدد تاريخ الرصد المطلوب ثم اضغط تحميل البيانات.';return true;},locked:()=>busy||!!pending,updateBlocked:()=>busy||!!pending||dirty(),canClose:()=>!busy&&(!dirty()||confirm('إغلاق دون حفظ التعديلات؟')),clear(){busy=false;pending=null;reset();},update};v562Editors.set(prefix,api);update();return api;
     }
     function v562BindPriceCells(d){
       const trs=document.querySelectorAll('#prMatrix tbody tr');d.rows.forEach((r,i)=>r.cells.forEach((c,k)=>{
@@ -6630,6 +6630,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const lock=()=>{date.disabled=busy||!!editing||uncertain||!!verification;dir.disabled=date.disabled;load.disabled=busy||!!editing||uncertain;commodityTab.disabled=busy||!!editing||uncertain;tab.disabled=busy||uncertain;rows.setAttribute('aria-busy',String(busy));};
       function clear(){generation++;snapshot=null;token='';editing=null;busy=false;uncertain=false;verification=null;rows.replaceChildren();summary.replaceChildren();summary.hidden=true;averages.replaceChildren();averages.hidden=true;notify('');lock();}
       window.v564FxClear=clear;
+      window.v564FxUpdateBlocked=()=>blocked();
       function actionState(){for(const e of rows.querySelectorAll('[data-fx-action]'))e.disabled=blocked()||e.dataset.allowed!=='true';}
       window.v564FxPendingChanged=()=>{if(!editing)actionState();};
       const valueText=s=>s.state==='observed'?v564FxExact(s.value):s.state==='invalid'?'قيمة غير صالحة':'غير مرصود';
@@ -10840,7 +10841,15 @@ ${txt}`;
     })();
 
 
-    /* Service Worker updates are coordinated by auto-update-v54.js. */
+    /* Mandatory verified updates must preserve administrator work. */
+    window.moitPrepareMandatoryUpdate=()=>{
+      try{
+        if(v562CommitBusy||v562Pending()||window.__gasPatchOp||[...v562Editors.values()].some(ed=>ed.updateBlocked())||window.v564FxUpdateBlocked?.())return false;
+        // Do not discard unsaved narrative/AI output or active report workflows.
+        if(['mergedNarrativeEditor','aiAnalystOutputEditor'].some(id=>document.getElementById(id)?.value?.trim()))return false;
+        return !document.querySelector('[aria-busy="true"]');
+      }catch(_){return false;}
+    };
 
   
 
