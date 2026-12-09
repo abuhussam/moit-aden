@@ -9267,7 +9267,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       const migrated=localStorage.getItem(MOIT_QUEUE_MIGRATED)==='1';
       let rec=await moitReadQueueRecord();
       if(!rec){
-        if(legacy===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED))throw Error('OUTBOX_IDB_MISSING');
+        if(moitQueueRevision>0||legacy===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED))throw Error('OUTBOX_IDB_MISSING');
         const arr=validateMoitQueue(legacy),raw=JSON.stringify(arr);
         rec={id:'queue',raw,revision:1,legacyDigest:await moitQueueDigest(legacy)};
         await moitWriteQueueRecord(rec,0,owner);
@@ -9301,7 +9301,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     function moitReadLegacyQueue(){
       const raw=localStorage.getItem(OFFLINE_OUTBOX_KEY);
       if(moitQueueRevision>0||raw===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)){
-        moitQueueLocal=false;throw Error('OUTBOX_MARKER_REPAIR');
+        moitQueueLocal=false;const error=Error('OUTBOX_MARKER_REPAIR');moitQueueFault(error);throw error;
       }
       return raw??'[]';
     }
@@ -9314,7 +9314,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const legacy=localStorage.getItem(OFFLINE_OUTBOX_KEY);
         if(rec&&legacy===MOIT_QUEUE_MARKER){moitQueueCache=moitValidateQueueRecord(rec);moitQueueRevision=rec.revision;moitQueueLoaded=true;moitQueueHealthy();}
         else if(rec){moitValidateQueueRecord(rec);moitQueueFault(Error('OUTBOX_MARKER_REPAIR'));}
-        else if(legacy===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)){moitQueueFault(Error('OUTBOX_IDB_MISSING'));}
+        else if(moitQueueRevision>0||legacy===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)){moitQueueFault(Error('OUTBOX_IDB_MISSING'));}
         renderOfflineOutboxBanner();
       }catch(e){if(!moitQueueLockPending&&!moitQueueLease){moitQueueFault(e);renderOfflineOutboxBanner();}}
     }
@@ -9537,8 +9537,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         let owner=null,timer=null,actionStarted=false;
         try{
           try{await moitOpenQueueDb();}catch(e){
-            // Legacy fallback only when no migration marker and Web Locks are available.
-            if(moitQueueRevision>0||localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)||typeof navigator.locks?.request!=='function')throw e;
+            // Legacy fallback only for absent IDB, no migration evidence, and Web Locks.
+            // A blocked/slow database may still contain authoritative reports.
+            if(moitQueueErrorCode(e)!=='IDB_UNAVAILABLE'||moitQueueRevision>0||localStorage.getItem(OFFLINE_OUTBOX_KEY)===MOIT_QUEUE_MARKER||localStorage.getItem(MOIT_QUEUE_MIGRATED)||typeof navigator.locks?.request!=='function')throw e;
             moitQueueLocal=true;moitQueueLoaded=true;moitQueueLease='local-web-lock';getOfflineOutbox();
             if(window.__moitOutboxCorrupt)throw Error(window.__moitOutboxRecoveryCode||'OUTBOX_CORRUPT');
             actionStarted=true;return await fn();
