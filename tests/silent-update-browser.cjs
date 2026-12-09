@@ -3,10 +3,25 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const {chromium,firefox}=require('playwright');
 const root=path.resolve(__dirname,'..'), dist=path.join(root,'hosting-dist'), base='a1e8fe5f2190b70a5681799d56ded1fecc83bf9d', OLD='925a05bade555d06';
-const core=Object.keys(JSON.parse(fs.readFileSync(path.join(dist,'moit-build.json'))).files);
+const distManifest=JSON.parse(fs.readFileSync(path.join(dist,'moit-build.json'))),core=Object.keys(distManifest.files);
+const productionRef='104eb2a18df544cd0a3090096901c5e2c3a8fb52',productionId='9e87f77ffa2e6860';
 const oldWorker=execFileSync('git',['show',base+':sw.js'],{cwd:root,encoding:'utf8'}),oldUpdater=execFileSync('git',['show',base+':auto-update-v54.js'],{cwd:root,encoding:'utf8'});
 const newWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8'),newUpdater=fs.readFileSync(path.join(root,'auto-update-v54.js'),'utf8');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+const deployedWorker=execFileSync('git',['show',productionRef+':sw.js'],{cwd:root,encoding:'utf8'}),deployedUpdater=execFileSync('git',['show',productionRef+':auto-update-v54.js'],{cwd:root,encoding:'utf8'});
+// The production HTML sources are intentionally unchanged by v56.6. Use the
+// real built UI, with the exact deployed updater and worker for the old generation.
+function actualBuild(id,previous=false){
+ const d=Object.fromEntries(core.map(p=>[p,fs.readFileSync(path.join(dist,p))]));
+ d['auto-update-v54.js']=Buffer.from(previous?deployedUpdater:newUpdater);d['sw.js']=Buffer.from(previous?deployedWorker:newWorker);
+ const sri=crypto.createHash('sha256').update(d['auto-update-v54.js']).digest('base64');
+ for(const p of ['index.html','ops.html']){
+  const html=d[p].toString('utf8').replaceAll(distManifest.id,id);
+  const updated=html.replace(/(src="\.\/auto-update-v54\.js\?moit_build=[a-f0-9]{16}" integrity="sha256-)[^"]+/,(_,prefix)=>prefix+sri);
+  assert.ok(updated.includes('auto-update-v54.js?moit_build='+id+'" integrity="sha256-'+sri+'"'),'actual built updater SRI');d[p]=Buffer.from(updated);
+ }
+ d['moit-build.json']=Buffer.from(JSON.stringify({id,files:Object.fromEntries(core.map(p=>[p,hash(d[p])]))}));return d;
+}
 function build(id,legacy=false){
  const d=Object.fromEntries(core.map(p=>[p,fs.readFileSync(path.join(dist,p))]));
  for(const p of ['index.html','ops.html'])d[p]=Buffer.from('<!doctype html><html><head><meta name="moit-build-id" content="'+id+'"><script src="./auto-update-v54.js?moit_build='+id+'"></script></head><body><input id="draft"><div id="value">'+id+'</div></body></html>');
@@ -20,7 +35,7 @@ const server=http.createServer((req,res)=>{
  if(req.method==='POST'&&p==='api/save'){state.posts++;req.resume();setTimeout(()=>{res.writeHead(200);res.end('OK')},2500);return}
  if(req.method!=='GET'||!state.files[p]){res.writeHead(404);return res.end()}
  const data=state.corrupt===p?Buffer.concat([state.files[p],Buffer.from('CORRUPT')]):state.files[p];
- res.writeHead(200,{'Content-Type':p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'application/javascript':p.endsWith('.json')?'application/json':'image/png','Cache-Control':'no-store'});res.end(data);
+ res.writeHead(200,{'Content-Type':p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'application/javascript':p.endsWith('.json')?'application/json':'image/png','Cache-Control':'no-store'});if(state.delayAsset===p){res.write(data.subarray(0,Math.min(256,data.length)));setTimeout(()=>res.end(data.subarray(Math.min(256,data.length))),9500);}else res.end(data);
 });
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function run(name,engine,origin){
@@ -41,9 +56,9 @@ async function run(name,engine,origin){
  for(let i=0;i<20&&!state.posts;i++)await pause(50);check(state.posts===1,'delayed synthetic save started');
  const id='1111111111111111';set(id);await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
  await a.waitForFunction(async id=>{const r=await navigator.serviceWorker.getRegistration();const x=await caches.match(location.origin+'/__moit_internal__/latest',{cacheName:'moit-aden-update-meta-v2'});return r.active?.state==='activated'&&!!x&&(await x.json()).id===id},id,{timeout:25000});
- await awaitWorker(a,'silent-v4');await awaitWorker(other,'silent-v4');
- check(await workerId(a)==='silent-v4'&&await workerId(other)==='silent-v4','verified new worker controls both old documents without reload');
- const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v4','new page actually controlled by new worker');
+ await awaitWorker(a,'silent-v5');await awaitWorker(other,'silent-v5');
+ check(await workerId(a)==='silent-v5'&&await workerId(other)==='silent-v5','verified new worker controls both old documents without reload');
+ const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v5','new page actually controlled by new worker');
  check(await a.locator('#draft').inputValue()==='legacy dirty'&&await other.locator('#draft').inputValue()==='ops dirty','legacy dirty forms preserved');check((await asset(a,OLD)).includes(OLD),'legacy versioned resource retained');
  await a.waitForFunction(()=>window.saveResult==='OK');check(state.posts===1,'delayed POST completed exactly once');
  check(await n.evaluate(()=>localStorage.getItem('report'))==='protected'&&await a.evaluate(()=>sessionStorage.getItem('draft'))==='session','localStorage and sessionStorage preserved');
@@ -89,4 +104,66 @@ async function run(name,engine,origin){
  await c.close();
  }catch(e){failures.push({browser:name,error:String(e).slice(0,1500)});console.error(name,e)}finally{if(browser)await browser.close()}
 }
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]])await run(name,engine,origin)}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
+// Real application pages and exact v56.5 updater: never mock either page gate.
+// The only synthetic dependency is the backend; there are no live writes or AI calls.
+async function actualUpgrade(name,engine,origin){
+ let browser;
+ const check=(v,label)=>{assert.ok(v,name+': '+label);checks.push(name+': '+label);console.log('PASS '+name+' '+label)};
+ const meta=p=>p.locator('meta[name="moit-build-id"]').getAttribute('content');
+ try{
+ browser=await engine.launch({headless:true});
+ for(const type of ['district','ops']){
+  state={files:actualBuild(productionId,true),corrupt:null,posts:0};const c=await browser.newContext({viewport:{width:1024,height:768}});
+  try{
+   await c.addInitScript(()=>{try{Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'4g',downlink:10,saveData:false}})}catch(_){}});
+   await c.route('**/*',route=>{
+    const req=route.request(),u=new URL(req.url());
+    if(u.origin===origin&&req.method()==='GET')return route.continue();
+    if(req.method()==='GET'&&['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))return route.continue();
+    if(u.hostname==='script.google.com'&&req.method()==='POST'){
+     let d;try{d=JSON.parse(req.postData()||'{}')}catch(_){return route.abort();}
+     const body=d.action==='admin_verify_pin'?{status:'success',valid:true,sessionToken:'fixture-session'}:d.action==='read_data'?{status:'success',schemaVersion:'v53-integrity',reports:[],fxObservations:[],evidenceRows:[],campaignRows:[],campaigns:[],exclusions:[],syncMeta:{days:d.days||'all'}}:{status:'error',code:'FIXTURE_READ_ONLY'};
+     return route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(body)});
+    }
+    return route.abort();
+   });
+   const page=await c.newPage();await page.goto(origin+(type==='district'?'/index.html':'/ops.html'),{waitUntil:'load',timeout:60000});
+   await page.waitForFunction(()=>!!navigator.serviceWorker.controller&&typeof window.moitPrepareMandatoryUpdate==='function',null,{timeout:60000});
+   check(await meta(page)===productionId,'actual '+type+' starts on deployed v56.5');
+   let before=null;
+   if(type==='district'){
+    await page.waitForFunction(()=>typeof collectFullFormState==='function'&&moitQueueLoaded&&!window.__moitOutboxCorrupt&&!moitQueueLockPending&&!moitQueueLease,null,{timeout:30000});
+    before=await page.evaluate(()=>{document.getElementById('notesTextarea').value='مسودة ميدانية غير مرسلة — تحديث تلقائي';return collectFullFormState();});
+   }else{
+    await page.locator('#opsEntryPinInput').fill('2468');await page.locator('#opsEntryUnlockBtn').click();await page.waitForFunction(()=>window.__moitOpsToken==='fixture-session',null,{timeout:30000});
+   }
+   // The existing production scheduler is already running before publication.
+   await page.waitForFunction(()=>window.MoitUpdate54?.status().reason==='CURRENT',null,{timeout:60000});
+   const next=type==='district'?'c1c1c1c1c1c1c1c1':'d1d1d1d1d1d1d1d1';state.files=actualBuild(next);
+   try{await page.waitForFunction(id=>document.querySelector('meta[name="moit-build-id"]')?.content===id&&typeof window.MoitUpdate54?.status==='function',next,{timeout:100000});}
+   catch(e){console.error('REAL_UPGRADE_TIMEOUT',name,type,await page.evaluate(()=>({status:window.MoitUpdate54?.status(),online:navigator.onLine,visibility:document.visibilityState,gate:typeof window.moitPrepareMandatoryUpdate,dialogs:[...document.querySelectorAll('[aria-modal="true"],[id$="Modal"],dialog[open]')].filter(e=>e.getClientRects().length&&!e.hidden&&!e.classList.contains('hidden')).map(e=>e.id)})).catch(()=>null));throw e;}
+   const applied=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')||'null'));
+   check(applied?.from===productionId&&applied.to===next,'real '+type+' upgrades from v56.5 without user refresh');
+   if(type==='district'){
+    await page.waitForFunction(()=>document.getElementById('notesTextarea')?.value==='مسودة ميدانية غير مرسلة — تحديث تلقائي',null,{timeout:30000});
+    const after=await page.evaluate(()=>collectFullFormState());
+    check(JSON.stringify(after)===JSON.stringify(before),'real district full draft survives actual automated navigation');
+   }
+   await page.waitForFunction(()=>!!document.getElementById('moitReleaseStatus'),null,{timeout:20000});
+   check((await page.locator('#moitReleaseStatus').textContent()).includes(next.slice(0,8)),'passive status displays applied build '+type);
+   // Wait for normal registration of the new worker, never call registration.update().
+   await page.waitForFunction(async()=>{const w=navigator.serviceWorker.controller;if(!w)return false;return new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(false)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data?.protocol===5)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2])})},null,{timeout:60000});
+   if(type==='district'){
+    await page.waitForFunction(()=>window.MoitUpdate54?.status().reason==='CURRENT',null,{timeout:60000});
+    const slow='c2c2c2c2c2c2c2c2';state.files=actualBuild(slow);state.delayAsset='index.html';
+    // Delay a real asset body by 9.5 seconds, beyond the former 8-second cap.
+    await page.waitForFunction(id=>document.querySelector('meta[name="moit-build-id"]')?.content===id,slow,{timeout:150000});
+    check(await meta(page)===slow,'actual district automatic update survives 9.5-second asset body delay');
+    await page.waitForFunction(()=>document.getElementById('notesTextarea')?.value==='مسودة ميدانية غير مرسلة — تحديث تلقائي',null,{timeout:30000});
+    check(JSON.stringify(await page.evaluate(()=>collectFullFormState()))===JSON.stringify(before),'slow update preserves full real draft again');
+   }
+  }finally{await c.close();}
+ }
+ }catch(e){failures.push({browser:name+' real UI',error:String(e).slice(0,1500)});console.error(name+' real UI',e)}finally{if(browser)await browser.close();}
+}
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){await run(name,engine,origin);await actualUpgrade(name,engine,origin)}}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
