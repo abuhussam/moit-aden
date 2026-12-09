@@ -67,9 +67,12 @@ async function run(name,engine,origin){
  check(await a.locator('#draft').inputValue()==='legacy dirty','legacy session survived all deployments');check(await n.locator('#moitSwUpdateBar').count()===0,'no update banner after multiple deployments');// A page with the new safety gate updates automatically without user refresh.
  const mandatory=await open(c,'/');const oldId=await meta(mandatory);
  await mandatory.bringToFront();
- await mandatory.evaluate(()=>{window.moitPrepareMandatoryUpdate=()=>false;Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'2g',saveData:true}});});
  set('9999999999999999');
- await mandatory.evaluate(()=>window.MoitUpdate54.enforce());
+ await mandatory.evaluate(()=>{Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'2g',saveData:true}});window.moitPrepareMandatoryUpdate=()=>false;});
+ // The first discovery must be automatic, too: no enforce(), refresh or
+ // simulated user navigation. The page's normal scheduler discovers it.
+ try{await mandatory.waitForFunction(()=>window.MoitUpdate54?.status().pending==='9999999999999999'&&window.MoitUpdate54.status().reason==='PAGE_SAFETY_GATE',null,{timeout:20000});}
+ catch(e){console.error('MANDATORY_DISCOVERY_TIMEOUT',name,await mandatory.evaluate(()=>({status:window.MoitUpdate54?.status(),visibility:document.visibilityState,online:navigator.onLine,controlled:!!navigator.serviceWorker.controller})).catch(()=>null));throw e;}
  const staged=await mandatory.evaluate(()=>window.MoitUpdate54.status());
  console.log('MANDATORY_STAGED',name,JSON.stringify(staged));
  check(staged.pending==='9999999999999999'&&staged.phase==='pending'&&staged.reason==='PAGE_SAFETY_GATE','new release actually staged and blocked by unsaved work');
@@ -77,8 +80,7 @@ async function run(name,engine,origin){
  check(staged.interval===120000,'slow-link discovery interval is two minutes');
  await mandatory.evaluate(()=>{window.moitPrepareMandatoryUpdate=()=>true;});
  // No explicit enforce, navigation or refresh after opening the gate.
- // Use an actual navigation event rather than a polling predicate that can
- // lose its execution context during the very reload being tested.
+ // Wait for the actual served build, not only the reload-request marker.
  try{await mandatory.waitForFunction(()=>document.querySelector('meta[name="moit-build-id"]')?.content==='9999999999999999',null,{timeout:15000});}
  catch(e){console.error('MANDATORY_TIMEOUT',name,await mandatory.evaluate(()=>({status:window.MoitUpdate54?.status(),visibility:document.visibilityState,online:navigator.onLine,marker:sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')})).catch(()=>null));throw e;}
  check(await meta(mandatory)==='9999999999999999','mandatory local tick applies verified release automatically even on slow link');
