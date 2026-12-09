@@ -3,7 +3,17 @@
 'use strict';
 const key=s=>String(s??'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim();
 function agentChoices(dir,registry,local){const seen=new Set(),out=[];const add=(a,source)=>{const k=key(a.name);if(!k||seen.has(k))return;seen.add(k);out.push({name:String(a.name),addr:String(a.addr||''),phone:String(a.phone||''),type:a.type==='showroom'?'showroom':'agent',source,agentId:source==='central'?a.agentId:null});};if(registry?.enabled){for(const a of registry.rows||[]){if(a.directorate!==dir)continue;if(a.status==='ACTIVE')add(a,'central');else seen.add(key(a.name));}}for(const a of Array.isArray(local)?local:[])add(a,'local');return out;}
-function gasObservation(rows,zeroConfirmed,parse){const used=(rows||[]).filter(g=>g.agent||g.loc||g.phone||g.notes||String(g.qty??'').trim()!==''||(g.status&&g.status!=='صرف طبيعي'));const parsed=used.map(g=>parse(g.qty));if(!used.length)return {rows:[],total:zeroConfirmed?0:null,state:zeroConfirmed?'observedZero':'missing'};if(parsed.some(n=>!n.ok||n.value===null||!Number.isSafeInteger(n.value)||n.value<0))return {rows:used,total:null,state:'missing'};const total=parsed.reduce((s,n)=>s+n.value,0);if(!Number.isSafeInteger(total))throw Error('إجمالي الغاز خارج الحد');return {rows:used,total,state:total===0?'observedZero':'observed'};}
+function gasObservation(rows,zeroConfirmed,parse,{preserveAnonymous=false}={}){
+ const number=v=>{const p=parse(v,{integer:true,nonNegative:true});return !p.ok||p.value!==null&&(!Number.isSafeInteger(p.value)||p.value<0)?{state:'invalid',value:null}:{state:p.value===null?'missing':p.value===0?'observedZero':'observed',value:p.value};};
+ // New form placeholders are not observations. Keep anonymous historical
+ // rows on an existing report update; the immutable source must not be lost.
+ const used=(rows||[]).filter(g=>{const k=reportGasKind(g,number);return k==='record'||preserveAnonymous&&k==='anonymousZero';});
+ const parsed=used.map(g=>number(g.qty));
+ if(!used.length)return {rows:[],total:zeroConfirmed?0:null,state:zeroConfirmed?'observedZero':'missing'};
+ if(parsed.some(n=>n.value===null))return {rows:used,total:null,state:'missing'};
+ const total=parsed.reduce((s,n)=>s+n.value,0);if(!Number.isSafeInteger(total))throw Error('إجمالي الغاز خارج الحد');
+ return {rows:used,total,state:total===0?'observedZero':'observed'};
+}
 function gasOcrTotal(rows){if(!Array.isArray(rows)||!rows.length||rows.some(r=>!Number.isSafeInteger(r.qty)||r.qty<0))return null;const total=rows.reduce((a,r)=>a+r.qty,0);return Number.isSafeInteger(total)?total:null;}
 // Derive explicit states from the validated new report; do not rewrite historical rows.
 function observationStates(payload){const fields=['usdSell','usdBuy','sarSell','sarBuy','gasTotal','violationsTotal','violatingFirms','actionsTotal','firmsCovered'];return Object.fromEntries(fields.map(k=>{const v=payload[k];if(v==null)return [k,'missing'];if(typeof v!=='number'||!Number.isFinite(v)||v<0||(!/^(usd|sar)/.test(k)&&!Number.isSafeInteger(v)))throw Error('قيمة غير صالحة: '+k);return [k,v===0?(/^(usd|sar)/.test(k)?'legacyUnknown':'observedZero'):'observed'];}));}
