@@ -74,11 +74,14 @@ remote=A;await gateWin.MoitUpdate54.enforce();ok(fetches===1&&verifications===0&
 now+=15000;gateIntervals[1]();ok(fetches===1,'normal connection skips unnecessary 15 second tick');
 gateNav.connection.effectiveType='2g';now+=30000;gateIntervals[1]();ok(fetches===1,'slow connection extends discovery interval');
 gateNav.connection.effectiveType='4g';remote=B;await gateWin.MoitUpdate54.enforce();ok(reloads===0&&writes===1,'dirty or busy page refuses mandatory reload');
-now+=6000;await gateWin.MoitUpdate54.enforce();ok(verifications===1&&writes===2,'verified generation reused while page gate remains closed');
+const afterStage=fetches;now+=5000;gateIntervals[1]();ok(verifications===1&&writes===2&&fetches===afterStage&&gateWin.MoitUpdate54.status().reason==='PAGE_SAFETY_GATE','local pending gate retries without network requests');
 now+=6000;remote=C;safe=true;verifyState='fallback';await gateWin.MoitUpdate54.enforce();ok(reloads===0&&writes===2,'unverified release never reloads');
 const afterFailure=fetches;now+=6000;await gateWin.MoitUpdate54.enforce();ok(fetches===afterFailure,'failed verification backs off rather than competing for bandwidth');
 now+=30000;verifyState='ready';online=false;await gateWin.MoitUpdate54.enforce();ok(reloads===0,'offline mandatory update deferred');
 online=true;now+=6000;gateEvents.input();await gateWin.MoitUpdate54.enforce();ok(reloads===0&&fetches===afterFailure,'active typing defers even network discovery');
 now+=9000;await gateWin.MoitUpdate54.enforce();ok(reloads===1&&writes===3,'verified idle release automatically reloads after page safety gate');
 now+=20000;await gateWin.MoitUpdate54.enforce();ok(reloads===1,'single reload in same document');
+// Independently prove a staged release applies on slow links without a new manifest poll.
+now+=200000;remote=B;safe=false;online=true;let slowReloads=0;const slowStore=new Map();const slowWin={...gateWin,fetch:async()=>{fetches++;return {ok:true,json:async()=>({id:remote})}}};const slowIntervals=[];gateNav.connection.effectiveType='2g';new Function('navigator','document','window','location','setInterval','sessionStorage','MessageChannel','Date',updater)(gateNav,gateDoc,slowWin,{protocol:'https:',hostname:'moit.test',reload(){slowReloads++}},f=>slowIntervals.push(f),{getItem:k=>slowStore.get(k)||null,setItem:(k,v)=>slowStore.set(k,v)},MockChannel,{now:()=>now});
+await slowWin.MoitUpdate54.enforce();ok(slowWin.MoitUpdate54.status().pending===B&&slowReloads===0,'slow link stages verified generation while gate closed');const stagedFetches=fetches;safe=true;now+=5000;slowIntervals[1]();ok(slowReloads===1&&fetches===stagedFetches,'verified pending release activates on local tick despite two-minute network polling');
 console.log(JSON.stringify({passed:n,failed:0,scope:'Node VM worker/cache mock and source/build checks; no real API calls'}));})().catch(e=>{console.error(e);process.exitCode=1});
