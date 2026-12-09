@@ -31,6 +31,7 @@ function number(raw,{integer=false,positive=false}={}){
 const alias={violTotal:'violationsTotal',actTotal:'actionsTotal'};
 function metric(r,field){
  const k=alias[field]||field;
+ if(/^(usd|sar)/.test(field)&&r.fxValueStates?.[k]){const v=r.fxValueStates[k];if(v.state==='invalid'&&v.value===null)return {state:'invalid',value:null};if(v.state==='missing'&&v.value===null&&(r[k]==null||r[k]===0))return {state:'missing',value:null};if(v.state==='observed'&&typeof v.value==='number'&&v.value>0&&Number.isFinite(v.value)&&v.value<=Number.MAX_SAFE_INTEGER&&v.value===r[k])return {state:'observed',value:v.value};return {state:'invalid',value:null};}
  if(r.missingFields?.includes(k))return {state:'missing',value:null};
  if(r._numericStates?.[field]){const v=r._numericStates[field];if(v.state==='invalid'||v.state==='missing')return v;}
  const positive=/^(usd|sar)/.test(field);const z=number(r[field]??r[k],{integer:!positive,positive});
@@ -51,7 +52,41 @@ function stats(reports,item,excluded){
  const sameDates=groups.length>0&&groups.every(g=>canonical(g.dates)===canonical(groups[0].dates));const comparable=groups.length>=2&&sameDates;
  const avg=mean(groups.map(g=>g.avg));return {...item,entries,states,count:entries.length,min,max,minDir:minDirs.join('، ')||'-',maxDir:maxDirs.join('، ')||'-',minDirs,maxDirs,allDirs,uniqueDirCount:allDirs.length,avg,obsAvg:mean(vals),dirBalancedAvg:avg,observedMin:vals[0]??null,observedMax:vals.at(-1)??null,groupStats:groups,comparability:comparable?'aligned_directorates':groups.length<2?'insufficient_directorates':'unaligned_dates',median:vals.length?(vals[Math.floor((vals.length-1)/2)]+vals[Math.ceil((vals.length-1)/2)])/2:null,spread:comparable?max-min:null,spreadPct:comparable?(max-min)/min*100:null};
 }
-function aggregate(reports,field,average=false){const entries=[];const states={};for(const r of reports){const z=metric(r,field);states[z.state]=(states[z.state]||0)+1;if(z.value!==null)entries.push({dir:r.directorate,val:z.value});}return {value:entries.length?(average?balanced(entries):entries.reduce((s,e)=>s+e.val,0)):null,known:entries.length,total:reports.length,states,directorates:new Set(entries.map(e=>e.dir)).size};}
+// FX observations are decimal quantities. Sum integer decimal ticks exactly,
+// keep rational denominators through the equal-directorate mean, then round
+// once to the nearest representable Number (ties to even). Other metrics unchanged.
+function fxDecimal(v){
+ if(typeof v!=='number'||!Number.isFinite(v)||v<=0||v>Number.MAX_SAFE_INTEGER)throw Error('FX_INVALID_VALUE');
+ const [mant,exp='0']=String(v).split('e'),[i,f='']=mant.split('.'),scale=f.length-Number(exp);
+ return [BigInt(i+f)*(scale<0?10n**BigInt(-scale):1n),Math.max(0,scale)];
+}
+function fxGcd(a,b){while(b){const r=a%b;a=b;b=r;}return a;}
+function fxReduce(p,q){const g=fxGcd(p,q);return [p/g,q/g];}
+function fxRatio(values){
+ if(!values.length)return null;
+ let scale=0,sum=0n;
+ for(const v of values){const [n,s]=fxDecimal(v);if(s>scale){sum*=10n**BigInt(s-scale);scale=s;}sum+=n*10n**BigInt(scale-s);}
+ return fxReduce(sum,10n**BigInt(scale)*BigInt(values.length));
+}
+function fxNumber([p,q]){
+ if(p===0n)return 0;
+ let e=p.toString(2).length-q.toString(2).length;
+ if(e>=0?p<(q<<BigInt(e)):(p<<BigInt(-e))<q)e--;
+ const shift=e>=-1022?52-e:1074;
+ const n=shift>=0?p<<BigInt(shift):p,d=shift>=0?q:q<<BigInt(-shift);
+ let m=n/d;const r=n%d;
+ if(2n*r>d||(2n*r===d&&m%2n===1n))m++;
+ return Number(m)*2**(-shift);
+}
+function fxMean(values){const ratio=fxRatio(values);return ratio?fxNumber(ratio):null;}
+function fxBalanced(entries){
+ const groups=new Map();for(const e of entries){if(!groups.has(e.dir))groups.set(e.dir,[]);groups.get(e.dir).push(e.val);}
+ if(!groups.size)return null;
+ let p=0n,q=1n;
+ for(const values of groups.values()){const [n,d]=fxRatio(values);[p,q]=fxReduce(p*d+n*q,q*d);}
+ return fxNumber(fxReduce(p,q*BigInt(groups.size)));
+}
+function aggregate(reports,field,average=false){const entries=[];const states={};for(const r of reports){const z=metric(r,field);states[z.state]=(states[z.state]||0)+1;if(z.value!==null)entries.push({dir:r.directorate,val:z.value});}return {value:entries.length?(average?(/^(usd|sar)/.test(field)?fxBalanced(entries):balanced(entries)):entries.reduce((s,e)=>s+e.val,0)):null,known:entries.length,total:reports.length,states,directorates:new Set(entries.map(e=>e.dir)).size};}
 // Gas ledger identities: explicit agent ID, otherwise exact name and address (or phone when address absent).
 // Names alone cannot establish a unique agent; anonymous rows still contribute to report totals.
 function gasAgentKey(dir,g){const clean=v=>String(v??'').trim().replace(/\s+/g,' ');const name=clean(g.agent),addr=clean(g.loc),phone=clean(g.phone),id=clean(g.agentId);const kind=String(g.status||'').trim()==='معرض الشركة'?'showroom':'agent';if(id)return canonical([dir,kind,'id',id]);if(!name||(!addr&&!phone))return null;return canonical([dir,kind,'legacy',name,addr?'address':'phone',addr||phone]);}
@@ -72,15 +107,32 @@ function freeze(x){if(x&&typeof x==='object'&&!Object.isFrozen(x)){Object.values
 function clone(x){return JSON.parse(JSON.stringify(x));}
 function inScope(r,scope,dateKey='visitDate'){return (!scope.dirs||scope.dirs.includes(r.directorate))&&validDate(r[dateKey])&&(!scope.from||r[dateKey]>=scope.from)&&(!scope.to||r[dateKey]<=scope.to);}
 function checksum(s){let h=2166136261;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),16777619);}return (h>>>0).toString(16).padStart(8,'0');}
-function snapshot({reports=[],catalog=[],dirs=[],scope={},evidence=[],recalls=[],exclusions=[],meta={},excluded=()=>false}){
+// Administrative FX rows are independent observations, not field reports.
+const FX_FIELDS=['usdBuy','usdSell','sarBuy','sarSell'];
+function fxObservationPayload(rows,reports,dirs){
+ if(rows===undefined)return [];
+ if(!Array.isArray(rows))throw Error('FX_SCHEMA_ERROR');
+ const seen=new Set(reports.map(r=>r.directorate+'|'+r.visitDate)),out=[];
+ for(const r of rows){
+  const k=r?.directorate+'|'+r?.visitDate;
+  if(!r||r.source!=='admin-fx'||!dirs.includes(r.directorate)||!validDate(r.visitDate)||typeof r.fxRecordId!=='string'||!/^FX-[a-f0-9]{32}$/.test(r.fxRecordId)||!Number.isSafeInteger(r.revision)||r.revision<1||seen.has(k)||!Array.isArray(r.adminFields)||new Set(r.adminFields).size!==r.adminFields.length||!r.adminFields.every(f=>FX_FIELDS.includes(f))||!FX_FIELDS.every(f=>Object.prototype.hasOwnProperty.call(r,f)&&(r[f]===null||typeof r[f]==='number'&&Number.isFinite(r[f])&&r[f]>0&&r[f]<=Number.MAX_SAFE_INTEGER))||!FX_FIELDS.some(f=>r[f]!==null))throw Error('FX_SCHEMA_ERROR');
+  seen.add(k);out.push({directorate:r.directorate,visitDate:r.visitDate,fxRecordId:r.fxRecordId,revision:r.revision,source:'admin-fx',adminFields:r.adminFields.slice(),...Object.fromEntries(FX_FIELDS.map(f=>[f,r[f]]))});
+ }
+ return out;
+}
+function fxPopulation(reports,standalone=[],scope={}){
+ const seen=new Set(reports.map(r=>r.directorate+'|'+r.visitDate));
+ return reports.concat(standalone.filter(r=>!seen.has(r.directorate+'|'+r.visitDate))).filter(r=>inScope(r,scope));
+}
+function snapshot({reports=[],catalog=[],dirs=[],scope={},evidence=[],recalls=[],exclusions=[],meta={},excluded=()=>false,fxRows=null}){
  const sc={from:scope.from||'',to:scope.to||'',dirs:(scope.dirs||dirs).slice()};
  if((sc.from&&!validDate(sc.from))||(sc.to&&!validDate(sc.to))||(sc.from&&sc.to&&sc.from>sc.to)||sc.dirs.some(d=>!dirs.includes(d)))throw Error('نطاق غير صالح');
  const rr=clone(reports.filter(r=>inScope(r,sc))),ee=clone(evidence.filter(r=>inScope(r,sc)&&(!r.recordState||r.recordState==='ACTIVE'))),cc=clone(recalls.filter(r=>inScope(r,sc,'date'))),cat=clone(catalog);
  const xx=[];for(const r of rr)for(const i of cat)if(excluded(r.directorate,r.visitDate,i.id))xx.push([r.directorate,r.visitDate,i.id]);
  const keys=new Set(xx.map(x=>canonical(x)));const exc=(d,t,i)=>keys.has(canonical([d,t,i]));
- const prices=cat.map(i=>stats(rr,i,exc));const cov=coverage(rr,cat,sc.dirs,exc,prices);const metrics=Object.fromEntries(Object.entries(REGISTRY).filter(([,m])=>m.field).map(([k,m])=>[k,aggregate(rr,m.field,m.method==='balanced')]));
- const key=snapshotKey(rr,{scope:sc,catalog:cat,meta,recalls:cc,exclusions:xx},exclusions,ee);
- return freeze({snapshotId:VERSION+'-'+checksum(key),key,scope:sc,meta:clone(meta),reports:rr,evidence:ee,recalls:cc,catalog:cat,exclusions:xx,prices,coverage:cov,metrics,basket:basket(prices),reportRefs:rr.map(r=>({reportId:r.reportId||null,revision:r.revision||null,date:r.visitDate,directorate:r.directorate})),weightingPolicy:'equal-directorate-mean',basketVersion:BASKET.version});
+ const fx=fxRows===null?rr:clone(fxRows.filter(r=>inScope(r,sc)));const prices=cat.map(i=>stats(rr,i,exc));const cov=coverage(rr,cat,sc.dirs,exc,prices);const metrics=Object.fromEntries(Object.entries(REGISTRY).filter(([,m])=>m.field).map(([k,m])=>[k,aggregate(FX_FIELDS.includes(m.field)?fx:rr,m.field,m.method==='balanced')]));
+ const key=snapshotKey(rr,{scope:sc,catalog:cat,meta,recalls:cc,exclusions:xx,...(fxRows===null?{}:{fx})},exclusions,ee);
+ return freeze({snapshotId:VERSION+'-'+checksum(key),key,scope:sc,meta:clone(meta),reports:rr,fxRows:fx,evidence:ee,recalls:cc,catalog:cat,exclusions:xx,prices,coverage:cov,metrics,basket:basket(prices),reportRefs:rr.map(r=>({reportId:r.reportId||null,revision:r.revision||null,date:r.visitDate,directorate:r.directorate})),weightingPolicy:'equal-directorate-mean',basketVersion:BASKET.version});
 }
 // Rates refer exclusively to distinct reviewed and eligible evidence, not all declared violations.
 function verifiedFollowup(reports,evidence){const byReport=new Map(reports.filter(r=>r.reportId).map(r=>[r.reportId,r]));const groups=new Map();for(const e of evidence){const rep=byReport.get(e.reportId);if(!rep||e.recordState!=='ACTIVE'||!e.violationId||e.directorate!==rep.directorate||e.visitDate!==rep.visitDate)continue;if(!groups.has(e.violationId))groups.set(e.violationId,[]);groups.get(e.violationId).push(e);}let eligible=0,resolved=0,unreviewed=0,excluded=0;for(const rows of groups.values()){if(rows.length!==1){unreviewed++;continue;}const e=rows[0],rep=byReport.get(e.reportId);if(!e.reviewEnabled||!e.reviewReference||Number(e.reviewReportRevision)!==Number(rep.revision)){unreviewed++;continue;}if(e.reviewState==='NON_VIOLATION'){excluded++;continue;}if(!['CONFIRMED_OPEN','CONFIRMED_RESOLVED'].includes(e.reviewState)){unreviewed++;continue;}eligible++;if(e.reviewState==='CONFIRMED_RESOLVED')resolved++;}return {eligible,resolved,unreviewed,excluded,rate:eligible?resolved/eligible*100:null};}
@@ -113,5 +165,5 @@ function auditSnapshot(s){const flags=[];const add=(code,text,refs=[])=>flags.pu
  for(const p of s.prices){const byDay=new Map();for(const e of p.entries){if(!byDay.has(e.date))byDay.set(e.date,[]);byDay.get(e.date).push(e);}for(const entries of byDay.values()){if(entries.length<5||new Set(entries.map(e=>e.dir)).size<5)continue;const vals=entries.map(e=>e.val).sort((a,b)=>a-b),median=a=>(a[Math.floor((a.length-1)/2)]+a[Math.ceil((a.length-1)/2)])/2;const med=median(vals),mad=median(vals.map(v=>Math.abs(v-med)).sort((a,b)=>a-b));if(mad>0)for(const e of entries)if(Math.abs(e.val-med)*0.67449/mad>3.5)add('outlier_candidate',p.name+' '+p.unit+' — '+e.dir+' '+e.date+': قيمة مرشحة للمراجعة وليست خطأ مثبتًا.',[e.reportId].filter(Boolean));}}
  return flags;
 }
-return Object.freeze({VERSION,PRICE_CATALOG_REVISION,catalogPriceReset,catalogPriceMap,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,canonical});
+return Object.freeze({VERSION,PRICE_CATALOG_REVISION,catalogPriceReset,catalogPriceMap,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,canonical,fxObservationPayload,fxPopulation,fxMean});
 });

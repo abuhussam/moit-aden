@@ -1,7 +1,7 @@
 'use strict';
 // Real Chromium/Firefox layout and PDF export, with synthetic public data only.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
-const {chromium,firefox}=require('playwright'),{PDFDocument}=require('pdf-lib'),{PNG}=require('pngjs');
+const {chromium,firefox}=require('playwright'),{PDFDocument,PDFName}=require('pdf-lib'),{PNG}=require('pngjs');
 const root=path.resolve(__dirname,'..'),dist=path.join(root,'hosting-dist'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const out=path.join(root,'pdf-acceptance');fs.mkdirSync(out,{recursive:true});
 function segment(a,b){const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,'source '+a);return html.slice(i,j)}
@@ -21,6 +21,7 @@ assert.equal(PNG.sync.read(imageBytes,{checkCRC:true}).width,64);
 const png='data:image/png;base64,'+imageBytes.toString('base64');
 const badPng='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf1sAAAAASUVORK5CYII=';
 function payload(ids,stress){const prices=Object.fromEntries(ids.map((x,i)=>[x,i===0?0:i===1?'':1000+i]));return {operationId:stress?'stress':'sample',baseRevision:0,directorate:'المعلا',visitDate:'2026-12-01',usdSell:1579,usdBuy:1568,sarSell:413,sarBuy:410,visitAreas:'منطقة تجريبية عامة',visitActivities:'رصد الأسواق',visitIntro:('مقدمة نزول ميداني تجريبية تحتوي على وصف مفصل للأنشطة الرقابية ومتابعة أسعار السلع. ').repeat(stress?160:18)+' END-INTRO',gasStation:'محطة تجريبية',gasTotal:stress?5000:1100,violationsTotal:0,actionsTotal:0,violatingFirms:0,firmsCovered:9,prices,gasRows:Array.from({length:stress?50:11},(_,i)=>({agent:'GAS-'+i,loc:'مربع تجريبي '+i,phone:'',qty:100,status:'صرف طبيعي',notes:i===0&&stress?('تفاصيل طويلة للتغطية الميدانية. ').repeat(260)+' END-GAS':'ملاحظات'})),logRows:Array.from({length:stress?100:3},(_,i)=>({firm:'LOG-'+i,type:'مخالفة تجريبية',proc:'إجراء تجريبي',status:'قيد المتابعة',photos:i< (stress?4:1)?[png,png]:[]})),inspectorName:'معد التقرير التجريبي',directorName:'مدير المديرية التجريبي',notes:('ملاحظات وتوصيات تجريبية للاختبار. ').repeat(stress?220:10)+' END-NOTES',supplyStatus:'مستقر',extraData:{priceCatalogRevision:'v54.9',violations:{},actions:{},poultryStatus:{},seizRows:Array.from({length:stress?100:6},(_,i)=>({item:'SEIZ-'+i,firm:'منشأة تجريبية',qty:'1',action:'تحريز',date:'2026-12-01'}))}}}
+function independentImage(pdf,w,h){return pdf.context.enumerateIndirectObjects().some(([,o])=>o.dict?.get(PDFName.of('Subtype'))?.toString()==='/Image'&&Number(o.dict.get(PDFName.of('Width'))?.toString())===w&&Number(o.dict.get(PDFName.of('Height'))?.toString())===h);}
 function verifyRaster(pdf,file,count,label){const prefix=file.replace(/\.pdf$/,'');execFileSync('pdftoppm',['-r','72','-png',file,prefix],{timeout:120000});const files=fs.readdirSync(out).filter(n=>n.startsWith(path.basename(prefix)+'-')&&n.endsWith('.png'));ok(files.length===count,label+' all PDF pages rasterized');for(const f of files){const im=PNG.sync.read(fs.readFileSync(path.join(out,f)));let maxTop=0,maxBottom=0;for(let y=0;y<im.height;y++){let gold=0;for(let x=0;x<im.width;x++){const q=(y*im.width+x)*4,r=im.data[q],g=im.data[q+1],b=im.data[q+2];if(r>140&&r<235&&g>95&&g<200&&b<110&&r>g+15&&g>b+35)gold++}if(y<im.height*.17)maxTop=Math.max(maxTop,gold);if(y>im.height*.90)maxBottom=Math.max(maxBottom,gold)}ok(maxTop>im.width*.5&&maxBottom>im.width*.5,label+' header/footer visible '+f)}}
 async function committedDownload(page,p,receipt,label){
  let resolveDownload;const event=new Promise(resolve=>{resolveDownload=resolve}),handler=d=>resolveDownload(d);
@@ -105,6 +106,24 @@ const responsive=await page.evaluate(async()=>{const t=document.createElement('t
 ok(responsive.outer==='11px'&&responsive.isolated==='11.5px'&&responsive.viewport===794,name+' reproduces mobile CSS interference and proves isolated font/viewport');
 const decoded=await page.evaluate(async src=>{const i=new Image();i.src=src;await i.decode();return [i.naturalWidth,i.naturalHeight]},png);ok(decoded[0]===64&&decoded[1]===48,name+' generated evidence PNG decodes before pagination');
 if(name==='firefox'){const rejected=await page.evaluate(async src=>{const i=new Image();i.src=src;try{await i.decode();return false}catch(_){return true}},badPng);ok(rejected,name+' original invalid-CRC fixture reproduces decode error');}
+// Use the actual production paginator with additional synthetic report-only cases.
+const adaptive=await page.evaluate(async ({png})=>{
+ const ids=pdfTest.ids,receipt={status:'success',state:'COMMITTED',operationId:'adaptive',directorate:'المعلا',visitDate:'2026-12-01',reportId:'fixture-adaptive',revision:1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0};
+ const image=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.fillStyle='#123456';x.fillRect(1,1,w-2,h-2);return c.toDataURL('image/png')};
+ const images=[image(480,720),image(720,480),image(420,420),png,'data:image/png;base64,AA=='];
+ const p={...receipt,baseRevision:0,gasTotal:null,prices:Object.fromEntries(ids.map(id=>[id,1000])),gasRows:[{agent:'',loc:'',phone:'',qty:'',status:'صرف طبيعي',notes:''},{agent:'وكيل صفر',qty:0,status:'صرف طبيعي'},{phone:'0770000000',qty:'',notes:'جزئي'}],logRows:[{firm:'منشأة أ',type:'مخالفة',photos:images.slice(0,3)},{firm:'منشأة ب',type:'مخالفة',photos:images.slice(3)}],extraData:{priceCatalogRevision:'v54.9',violations:{},actions:{},seizRows:[]}};
+ const frame=pdfTest.createDistrictPdfFrame();
+ try{
+  const snap=pdfTest.committedPdfSnapshot(receipt,p);const original=JSON.stringify(snap);
+  await pdfTest.buildMeasuredDistrictPages(snap,frame.host);
+  const rows=[...frame.host.querySelectorAll('.pdf-gas-record')],cards=[...frame.host.querySelectorAll('.pdf-evidence-card')];
+  const refs=cards.map(c=>[...c.classList].find(k=>k.startsWith('pdf-evidence-ref-')));
+  const ratio=cards.slice(0,4).every(c=>{const i=c.querySelector('img'),r=i?.getBoundingClientRect();return r&&Math.abs((r.width/r.height)/(i.naturalWidth/i.naturalHeight)-1)<=0.001});
+  return {gas:rows.length===2&&rows[0].cells[4].textContent==='0'&&rows[1].cells[3].textContent==='0770000000'&&rows[1].cells[4].textContent==='غير مرصود',refs,ratio,unavailable:!!cards[4]?.querySelector('.pdf-evidence-unavailable'),sourceUnchanged:original===JSON.stringify(snap),geometry:[...frame.host.children].every(x=>pdfTest.districtPdfGeometry(x).ok)};
+ }finally{frame.dispose()}
+},{png});
+ok(adaptive.gas&&adaptive.sourceUnchanged,name+' output-only blank gas suppression preserves explicit zero and partial record');
+ok(adaptive.refs.join(',')==='pdf-evidence-ref-0-0,pdf-evidence-ref-0-1,pdf-evidence-ref-0-2,pdf-evidence-ref-1-0,pdf-evidence-ref-1-1'&&adaptive.ratio&&adaptive.unavailable&&adaptive.geometry,name+' mixed orientations, 3+ attachments, decode failure, reference order and aspect ratio');
 for(const [stress,width] of [[false,390],[true,390],[false,1440]]){const label=name+(stress?' stress':' sample')+' '+width;try{await page.setViewportSize({width,height:844});const ids=await page.evaluate(()=>pdfTest.ids);ok(ids.length===89&&new Set(ids).size===89,label+' catalog source');const p=payload(ids,stress);p.operationId+='-'+width;const receipt={status:'success',state:'COMMITTED',operationId:p.operationId,directorate:p.directorate,visitDate:p.visitDate,reportId:'fixture',revision:1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0};
 const result=await page.evaluate(async({p,receipt})=>{const snap=pdfTest.committedPdfSnapshot(receipt,p);const isolated=pdfTest.createDistrictPdfFrame(),host=isolated.host;try{const pages=await pdfTest.buildMeasuredDistrictPages(snap,host);const all=Array.from(host.querySelectorAll('.moit-pdf-page'));
 // Reproduce intrinsic image sizing on a new, initially undecoded clone of
@@ -115,9 +134,10 @@ const pre=probe.getBoundingClientRect().height;
 for(let i=0;i<imgs.length;i++)imgs[i].src=srcs[i];
 await Promise.all(imgs.map(i=>i.decode()));
 const post=probe.getBoundingClientRect().height;
-const stableEvidence=Math.abs(pre-post)<0.1&&imgs.every(i=>Math.abs(i.getBoundingClientRect().height-155)<1);
+const aspectOk=i=>{const b=i.getBoundingClientRect();return b.width>0&&b.height>0&&b.width<=724.01&&b.height<=620.01&&Math.abs((b.width/b.height)/(i.naturalWidth/i.naturalHeight)-1)<=0.001;};
+const stableEvidence=Math.abs(pre-post)<0.1&&imgs.every(aspectOk);
 probe.remove();
-const mountedEvidence=Array.from(host.querySelectorAll('.pdf-evidence-image')).every(i=>i.complete&&i.naturalWidth>0&&Math.abs(i.getBoundingClientRect().height-155)<1);
+const mountedEvidence=Array.from(host.querySelectorAll('.pdf-evidence-image')).every(i=>i.complete&&i.naturalWidth>0&&aspectOk(i));
 const regionChecks=all.map(x=>{const num=x.lastElementChild.lastElementChild,original=num.textContent,initial=pdfTest.districtPdfGeometry(x);let stable=true;
 for(const label of ['صفحة 1 من 9','صفحة 10 من 99','صفحة 100 من 999','صفحة 1000 من 9999']){
  num.textContent=label;const g=pdfTest.districtPdfGeometry(x);
@@ -143,7 +163,7 @@ if(!stress&&width===390){
  ok(await page.evaluate(()=>!document.querySelector('.moit-pdf-frame')),label+' failed capture releases frame');
  ok(await page.evaluate(()=>!document.querySelector('#moitPdfProgress,.moit-pdf-render-enclosure')),label+' failed capture releases overlay and enclosure');
 }
-const download=await committedDownload(page,p,receipt,label);const file=path.join(out,label.replace(/ /g,'-')+'.pdf');await download.saveAs(file);const pdf=await PDFDocument.load(fs.readFileSync(file));ok(pdf.getPageCount()===result.count&&pdf.getPages().every(x=>Math.abs(x.getWidth()-595.28)<1&&Math.abs(x.getHeight()-841.89)<1),label+' actual PDF page count and A4');verifyRaster(pdf,file,result.count,label);ok(await page.evaluate(({p,receipt})=>pdfTest.downloadCommittedPdf(receipt,p),{p,receipt})==='already_requested',label+' no duplicate committed download');ok(await page.evaluate(()=>document.documentElement.dir==='rtl'&&!document.querySelector('.moit-pdf-frame,#moitPdfProgress,.moit-pdf-render-enclosure')),label+' clean mount and RTL preserved');}catch(err){failures.push({browser:name,case:label,error:String(err)});console.error(label,err)}}
+const download=await committedDownload(page,p,receipt,label);const file=path.join(out,label.replace(/ /g,'-')+'.pdf');await download.saveAs(file);const pdf=await PDFDocument.load(fs.readFileSync(file));ok(pdf.getPageCount()===result.count&&pdf.getPages().every(x=>Math.abs(x.getWidth()-595.28)<1&&Math.abs(x.getHeight()-841.89)<1),label+' actual PDF page count and A4');ok(independentImage(pdf,64,48),label+' independent evidence image XObject preserves source pixel dimensions');verifyRaster(pdf,file,result.count,label);ok(await page.evaluate(({p,receipt})=>pdfTest.downloadCommittedPdf(receipt,p),{p,receipt})==='already_requested',label+' no duplicate committed download');ok(await page.evaluate(()=>document.documentElement.dir==='rtl'&&!document.querySelector('.moit-pdf-frame,#moitPdfProgress,.moit-pdf-render-enclosure')),label+' clean mount and RTL preserved');}catch(err){failures.push({browser:name,case:label,error:String(err)});console.error(label,err)}}
 try{await historyExperience(page,ctx,name,origin)}catch(err){failures.push({browser:name,case:'history experience',error:String(err)});console.error(name+' history experience',err)}
 ok(errors.length===0,name+' no uncaught page errors '+errors.join(';'));await ctx.close();}finally{await browser.close()}}
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){try{await run(name,engine,origin)}catch(e){failures.push({browser:name,error:String(e)});console.error(e)}}}finally{await new Promise(r=>server.close(r))}const report={passed:checks.length,failed:failures.length,checks,failures,scope:'actual production report builder, paginator and committed PDF renderer; synthetic data; real browser and PDF raster checks; no cloud writes'};fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
