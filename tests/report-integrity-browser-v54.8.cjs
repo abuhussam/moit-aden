@@ -112,6 +112,24 @@ async function main(){
      check(await page.evaluate(async()=>{let ran=false;await moitWithOutboxLock(()=>{ran=true;},{manual:false});return !ran;}),'cross-tab exclusion');
      await tab.evaluate(()=>window.lockRelease());await tab.close();
    }else throw Error('Required Web Locks unavailable in '+name);
+   // Exercise the real district update handoff, not only the synthetic updater gate.
+   await idle();await page.waitForFunction(()=>moitQueueLoaded&&!window.__moitOutboxCorrupt);
+   const handoff=await page.evaluate(()=>{
+     const key='MOIT_MANDATORY_DISTRICT_DRAFT_V1',notes=document.getElementById('notesTextarea');
+     notes.value='مسودة تحديث تلقائي — اختبار';
+     const state=collectFullFormState();
+     window.__moitDirectSubmitBusy=true;
+     let blocked;
+     try{blocked=window.moitPrepareMandatoryUpdate()===false;}finally{window.__moitDirectSubmitBusy=false;}
+     const saved=window.moitPrepareMandatoryUpdate()===true;
+     const data=JSON.parse(sessionStorage.getItem(key)||'null');
+     return {blocked,saved,exact:JSON.stringify(data?.state)===JSON.stringify(state),scope:state.directorate,day:state.visitDate,reportId:state.cloudReportId,revision:state.cloudRevision,ids:state.logRows.map(r=>r.violationId)};
+   });
+   check(handoff.blocked&&handoff.saved&&handoff.exact,'real district gate blocks active submission and saves exact per-tab handoff');
+   await page.reload({waitUntil:'load',timeout:60000});
+   await page.waitForFunction(()=>typeof collectFullFormState==='function'&&document.getElementById('notesTextarea')?.value==='مسودة تحديث تلقائي — اختبار');
+   const after=await page.evaluate(()=>{const s=collectFullFormState();return {scope:s.directorate,day:s.visitDate,reportId:s.cloudReportId,revision:s.cloudRevision,ids:s.logRows.map(r=>r.violationId),notes:s.notes,consumed:sessionStorage.getItem('MOIT_MANDATORY_DISTRICT_DRAFT_V1')===null}});
+   check(after.scope===handoff.scope&&after.day===handoff.day&&after.reportId===handoff.reportId&&after.revision===handoff.revision&&JSON.stringify(after.ids)===JSON.stringify(handoff.ids)&&after.consumed,'real district reload restores draft scope, evidence IDs and revision; verified handoff consumed');
    check(writes.length===0,'no report writes in recovery browser test');
    check(errors.length===0,'no uncaught page errors '+name+': '+errors.join('; '));
    console.log('phase1 browser PASS',name,'checks',checks);
