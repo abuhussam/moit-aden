@@ -39,4 +39,18 @@ const filled=build({...record,gasRows:[agent(1),blank],gasTotal:50,gasStation:'�
 check(filled.includes('0770000000')&&filled.includes('وكيل 1')&&filled.includes('محطة روان')&&filled.includes('50 أسطوانة'),'ops individual report preserves agent and phone');
 const absent=build({...record,gasRows:[],gasTotal:0,pdfGasUnavailable:true,missingFields:['gasTotal'],_numericStates:{gasTotal:{state:'missing',value:null}}});
 check(absent.includes('تفاصيل توزيع الغاز غير متاحة')&&!absent.includes('الإجمالي المحفوظ في المصدر: 0'),'ops normalized missing total never becomes declared zero');
+
+// Partial or absent source details must never become a certified final total.
+const shared=(rows,opts)=>MoitClosure.reportGasProjection(rows,opts,MoitAnalytics.number);
+let incomplete=shared([agent(1)],{historical:true,unavailable:true,declared:100});
+check(incomplete.rows.length===1&&incomplete.totalText==='50 أسطوانة'&&incomplete.value===null&&!incomplete.complete&&incomplete.messages.join(' ').includes('غير مكتملة'),'partial unavailable source retains observed detail but refuses final total');
+incomplete=shared(undefined,{historical:true,declared:0});
+check(incomplete.value===null&&incomplete.messages[0].includes('غير متاحة'),'absent source differs from empty observed collection');
+incomplete=shared([agent(1)],{zeroConfirmed:true});
+check(!incomplete.confirmed&&!incomplete.complete&&incomplete.value===null&&incomplete.messages.join(' ').includes('يتعارض'),'contradictory zero confirmation cannot certify positive rows');
+check(shared([],{zeroConfirmed:true}).value===0,'explicit empty zero remains valid');
+check(shared([{...agent(1),qty:0}],{zeroConfirmed:true}).value===0,'identified zero remains valid');
+const partialOps=build({...record,gasRows:[agent(1)],gasTotal:100,pdfGasUnavailable:true});
+check(partialOps.includes('غير مكتملة')&&partialOps.includes('50 أسطوانة')&&partialOps.includes('100 أسطوانة'),'ops partial details and declared source total visible separately');
+
 console.log('REPORT_RENDERING_ASSERTIONS='+checks);
