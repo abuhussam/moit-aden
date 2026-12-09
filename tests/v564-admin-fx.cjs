@@ -65,3 +65,11 @@ for(let n=0;n<250;n++){
 assert.equal(A.fxMean([Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER]),Number.MAX_SAFE_INTEGER);
 assert.equal(A.fxMean([Number.MIN_VALUE]),Number.MIN_VALUE);
 console.log('PASS: 250 independent BigInt-tick decimal-average scenarios');
+
+assert.equal(A.fxMean([0.1,0.2]),0.15);
+assert.equal(A.fxMean([1000.1,1000.2,1000.3]),1000.2);
+assert.equal(A.fxMean([Number.MIN_VALUE,Number.MIN_VALUE]),Number.MIN_VALUE);
+assert.equal(A.fxMean([Number.MIN_VALUE,Number.MIN_VALUE*2]),Number.MIN_VALUE*2);
+assert.equal(A.aggregate([{directorate:'A',usdSell:1000.1},{directorate:'A',usdSell:1000.2},{directorate:'A',usdSell:1000.3},{directorate:'B',usdSell:1000.4}],'usdSell',true).value,1000.3);
+assert.equal(A.aggregate([{directorate:'A',sarBuy:0.1},{directorate:'A',sarBuy:0.2},{directorate:'A',sarBuy:0.2},{directorate:'B',sarBuy:0.4}],'sarBuy',true).value,17/60);
+console.log('PASS: exact decimal rational aggregation including unequal observation counts, subnormal and ties-to-even cases');

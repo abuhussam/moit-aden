@@ -52,9 +52,40 @@ function stats(reports,item,excluded){
  const sameDates=groups.length>0&&groups.every(g=>canonical(g.dates)===canonical(groups[0].dates));const comparable=groups.length>=2&&sameDates;
  const avg=mean(groups.map(g=>g.avg));return {...item,entries,states,count:entries.length,min,max,minDir:minDirs.join('، ')||'-',maxDir:maxDirs.join('، ')||'-',minDirs,maxDirs,allDirs,uniqueDirCount:allDirs.length,avg,obsAvg:mean(vals),dirBalancedAvg:avg,observedMin:vals[0]??null,observedMax:vals.at(-1)??null,groupStats:groups,comparability:comparable?'aligned_directorates':groups.length<2?'insufficient_directorates':'unaligned_dates',median:vals.length?(vals[Math.floor((vals.length-1)/2)]+vals[Math.ceil((vals.length-1)/2)])/2:null,spread:comparable?max-min:null,spreadPct:comparable?(max-min)/min*100:null};
 }
-// Neumaier compensated sum for FX means.
-function fxMean(values){if(!values.length)return null;let sum=0,c=0;for(const v of values){const next=sum+v;c+=Math.abs(sum)>=Math.abs(v)?(sum-next)+v:(v-next)+sum;sum=next;}const n=(sum+c)/values.length;return n===0?values.reduce((a,b)=>Math.min(a,b)):Math.min(values.reduce((a,b)=>Math.max(a,b)),n);}
-function fxBalanced(entries){const groups=new Map();for(const e of entries){if(!groups.has(e.dir))groups.set(e.dir,[]);groups.get(e.dir).push(e.val);}return fxMean([...groups.values()].map(fxMean));}
+// FX observations are decimal quantities. Sum integer decimal ticks exactly,
+// keep rational denominators through the equal-directorate mean, then round
+// once to the nearest representable Number (ties to even). Other metrics unchanged.
+function fxDecimal(v){
+ if(typeof v!=='number'||!Number.isFinite(v)||v<=0||v>Number.MAX_SAFE_INTEGER)throw Error('FX_INVALID_VALUE');
+ const [mant,exp='0']=String(v).split('e'),[i,f='']=mant.split('.'),scale=f.length-Number(exp);
+ return [BigInt(i+f)*(scale<0?10n**BigInt(-scale):1n),Math.max(0,scale)];
+}
+function fxGcd(a,b){while(b){const r=a%b;a=b;b=r;}return a;}
+function fxReduce(p,q){const g=fxGcd(p,q);return [p/g,q/g];}
+function fxRatio(values){
+ if(!values.length)return null;
+ let scale=0,sum=0n;
+ for(const v of values){const [n,s]=fxDecimal(v);if(s>scale){sum*=10n**BigInt(s-scale);scale=s;}sum+=n*10n**BigInt(scale-s);}
+ return fxReduce(sum,10n**BigInt(scale)*BigInt(values.length));
+}
+function fxNumber([p,q]){
+ if(p===0n)return 0;
+ let e=p.toString(2).length-q.toString(2).length;
+ if(e>=0?p<(q<<BigInt(e)):(p<<BigInt(-e))<q)e--;
+ const shift=e>=-1022?52-e:1074;
+ const n=shift>=0?p<<BigInt(shift):p,d=shift>=0?q:q<<BigInt(-shift);
+ let m=n/d;const r=n%d;
+ if(2n*r>d||(2n*r===d&&m%2n===1n))m++;
+ return Number(m)*2**(-shift);
+}
+function fxMean(values){const ratio=fxRatio(values);return ratio?fxNumber(ratio):null;}
+function fxBalanced(entries){
+ const groups=new Map();for(const e of entries){if(!groups.has(e.dir))groups.set(e.dir,[]);groups.get(e.dir).push(e.val);}
+ if(!groups.size)return null;
+ let p=0n,q=1n;
+ for(const values of groups.values()){const [n,d]=fxRatio(values);[p,q]=fxReduce(p*d+n*q,q*d);}
+ return fxNumber(fxReduce(p,q*BigInt(groups.size)));
+}
 function aggregate(reports,field,average=false){const entries=[];const states={};for(const r of reports){const z=metric(r,field);states[z.state]=(states[z.state]||0)+1;if(z.value!==null)entries.push({dir:r.directorate,val:z.value});}return {value:entries.length?(average?(/^(usd|sar)/.test(field)?fxBalanced(entries):balanced(entries)):entries.reduce((s,e)=>s+e.val,0)):null,known:entries.length,total:reports.length,states,directorates:new Set(entries.map(e=>e.dir)).size};}
 // Gas ledger identities: explicit agent ID, otherwise exact name and address (or phone when address absent).
 // Names alone cannot establish a unique agent; anonymous rows still contribute to report totals.
