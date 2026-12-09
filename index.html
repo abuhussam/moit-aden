@@ -5678,7 +5678,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           zeroConfirmed:original.gasZeroConfirmed===true,declared:snapshot.totals?.gasTotal,station:original.gasStation
         },MoitAnalytics.number);
         const logRows=(original.logRows||[]).filter(r=>[r.firm,r.type,r.proc,r.photo1,r.photo2].some(districtPdfHas)||r.photos?.length||r.cloudPhotoRefs?.length||(districtPdfHas(r.status)&&r.status!=='قيد المتابعة'));
-        const seizRows=(original.seizRows||[]).filter(r=>[r.item,r.size,r.firm,r.date].some(districtPdfHas)||(districtPdfHas(r.qty)&&districtPdfGasNumber(r.qty).value!==0)||(districtPdfHas(r.action)&&r.action!=='تحريز'));
+        const seizRows=(original.seizRows||[]).filter(r=>[r.item,r.size,r.firm].some(districtPdfHas)||(districtPdfHas(r.qty)&&districtPdfGasNumber(r.qty).value!==0)||(districtPdfHas(r.action)&&r.action!=='تحريز'));
         return {...snapshot,state:{...original,gasRows:gasDisplay.rows,logRows,seizRows,gasStation:gasDisplay.station,visitIntro:districtPdfNarrative(original.visitIntro),notes:districtPdfNarrative(original.notes),supplyDetails:districtPdfNarrative(original.supplyDetails)},gasDisplay};
       }
       function districtPdfEvidenceSize(w,h,maxW=724,maxH=620){
@@ -6021,7 +6021,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;">${moitEsc(r.size || '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-weight:800;font-family:Arial,sans-serif;">${moitEsc(r.qty ?? '')}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;color:#475569;">${r.item || r.firm || r.size || (r.qty!=null&&r.qty!=='') || r.date || (r.action&&r.action!=='تحريز') ? moitEsc(r.action || '') : '☐ تحريز &nbsp; ☐ إتلاف'}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-family:Arial,sans-serif;color:#475569;">${r.date ? moitEsc(fmtDateDMY(r.date)) : '.... / .... / 2026'}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 4px 10px 4px;text-align:center;font-family:Arial,sans-serif;color:#475569;">${r.date ? moitEsc(fmtDateDMY(r.date)) : 'غير مرصود'}</td>
                 <td style="border:1px solid #cbd5e1;padding:6px 8px 10px 8px;font-weight:700;">${moitEsc(r.firm || '')}</td>
               </tr>`).join('')}
             </table>`}
@@ -6805,7 +6805,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         for(const [kind,rows,expected] of [
           ['gas',state.gasRows,(r,i)=>[String(i+1),String(r.agent||''),String(r.loc||''),String(r.phone||''),districtPdfGasQty(r),districtGasCell(r)]],
           ['log',state.logRows,(r,i)=>[String(i+1),String(r.firm||''),String(r.type||''),String(r.proc||''),r.firm||r.type||r.proc||r.photos?.length||(r.status&&r.status!=='قيد المتابعة')?String(r.status||''):'☐ أُنجز   ☐ متابعة']],
-          ['seiz',state.seizRows,(r,i)=>[String(i+1),String(r.item||''),String(r.size||''),String(r.qty??''),r.item||r.firm||r.size||(r.qty!=null&&r.qty!=='')||r.date||(r.action&&r.action!=='تحريز')?String(r.action||''):'☐ تحريز   ☐ إتلاف',r.date?fmtDateDMY(r.date):'.... / .... / 2026',String(r.firm||'')]]
+          ['seiz',state.seizRows,(r,i)=>[String(i+1),String(r.item||''),String(r.size||''),String(r.qty??''),r.item||r.firm||r.size||(r.qty!=null&&r.qty!=='')||r.date||(r.action&&r.action!=='تحريز')?String(r.action||''):'☐ تحريز   ☐ إتلاف',r.date?fmtDateDMY(r.date):'غير مرصود',String(r.firm||'')]]
         ]){
           const actual=Array.from(source.querySelectorAll('.pdf-'+kind+'-record'));
           if(actual.length!==rows.length)throw Error('PDF_SOURCE_RECORD_COUNT '+kind);
@@ -6941,7 +6941,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         function rowKey(r){return Array.from(r.classList).find(c=>/^pdf-row-\d+$/.test(c))}
         // Split only a row taller than a complete usable page. Preserve the exact
         // text in each cell, keep catalog/row markers on its first fragment only.
-        function splitRow(row,make){
+        function splitRow(row,make,useRemaining=false){
           const cells=Array.from(row.cells),parts=cells.map(c=>Array.from(c.textContent)),offsets=parts.map(()=>0);
           if(row.querySelector('img'))throw Error('PDF_OVERSIZED_IMAGE_ROW');
           let first=true;
@@ -6957,7 +6957,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               if(!first){const key=rowKey(r);if(key){r.classList.remove(key);r.classList.add('pdf-cont-'+key)}for(const c of Array.from(r.classList))if(/^pdf-(gas|log|seiz)-(record|\d+)$/.test(c))r.classList.remove(c);for(const m of r.querySelectorAll('[class*="pdf-item-"]'))m.className=''}
               return r;
             }
-            if(!first||body.children.length)newPage();
+            if(!first||body.children.length&&!useRemaining)newPage();
+            else if(first&&useRemaining&&body.children.length){
+              // Narrative rows may use the remaining area, but only when a
+              // substantive fragment fits. Never split ordinary record rows.
+              const probe=make(fragment(Math.min(max,160)));
+              if(tryAdd(probe))probe.remove();else newPage();
+            }
             while(lo<=hi){const mid=Math.floor((lo+hi)/2),n=make(fragment(mid));if(tryAdd(n)){best=mid;n.remove();lo=mid+1}else hi=mid-1}
             if(!best)throw Error('PDF_ROW_OVERFLOW');
             const r=fragment(best);
@@ -6973,7 +6979,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if(t.classList.contains('pdf-notes')){
             for(let i=0;i<data.length;i+=2){const pair=data.slice(i,i+2);if(pair.length<2){addAtomic(wrap(banner,makeTable(t,[],pair)));continue}
               const make=r=>wrap(i?continuation(banner):banner,makeTable(t,[pair[0]],[r]));
-              const full=make(pair[1]);if(tryAdd(full))continue;if(body.children.length)newPage();if(tryAdd(full))continue;splitRow(pair[1],make);
+              const full=make(pair[1]);if(tryAdd(full))continue;
+              if(body.children.length&&pair[1].textContent.length>400){splitRow(pair[1],make,true);continue;}
+              if(body.children.length)newPage();if(tryAdd(full))continue;splitRow(pair[1],make);
             }return;
           }
           if(!h||!data.length){addAtomic(wrap(banner,clone(t)));return}
