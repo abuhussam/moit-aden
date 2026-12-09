@@ -90,14 +90,18 @@ function reportNarrative(value){
 }
 function reportGasProjection(rows,{historical=false,unavailable=false,zeroConfirmed=false,observation,declared,station}={},number){
  const source=Array.isArray(rows)?rows:[],gasRows=reportGasRows(source,number);
+ unavailable=unavailable||!Array.isArray(rows);
  const anonymous=source.filter(g=>reportGasKind(g,number)==='anonymousZero').length,uncertain=historical&&anonymous>0;
  const values=gasRows.map(g=>reportGasNumber(g.qty,number)),known=values.filter(n=>n.value!==null);
  const sum=known.reduce((a,n)=>a+n.value,0),safe=Number.isSafeInteger(sum);
- const complete=gasRows.length>0&&known.length===gasRows.length&&safe&&!uncertain;
+ const zeroConflict=zeroConfirmed===true&&gasRows.length>0&&(!safe||known.length!==gasRows.length||sum!==0);
+ const complete=gasRows.length>0&&known.length===gasRows.length&&safe&&!uncertain&&!unavailable&&!zeroConflict;
  const saved=reportGasNumber(declared,number),fmt=n=>n.toLocaleString('en-US');
- const confirmed=!unavailable&&!uncertain&&(zeroConfirmed===true||(!gasRows.length&&observation==='observedZero'&&saved.value===0));
+ const confirmed=!gasRows.length&&!unavailable&&!uncertain&&(zeroConfirmed===true||(observation==='observedZero'&&saved.value===0));
  const messages=[];
  if(!gasRows.length)messages.push(unavailable?'تفاصيل توزيع الغاز غير متاحة في السجل.':confirmed?'تم تأكيد عدم توزيع الغاز لهذا اليوم (0 أسطوانة).':'لم يتم رصد توزيع الغاز لهذا اليوم.');
+ if(unavailable&&gasRows.length)messages.push('تفاصيل توزيع الغاز غير مكتملة في المصدر؛ المعروض هو الجزء المرصود فقط.');
+ if(zeroConflict)messages.push('تأكيد عدم التوزيع يتعارض مع تفاصيل الصفوف المرصودة؛ يلزم التحقق من المصدر.');
  if(uncertain)messages.push('يتضمن المصدر '+anonymous+' صفوفاً بلا بيانات تعريفية تحمل صفراً غير مؤكد؛ لم تُحتسب كرصد، وبقيت محفوظة في المصدر.');
  let totalLabel='',totalText='';
  if(complete){totalLabel='∑ الإجمالي العام للكميات المُشرف على توزيعها';totalText=fmt(sum)+' أسطوانة';}
