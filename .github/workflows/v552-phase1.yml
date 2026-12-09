@@ -24,6 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           node tests/v562-admin-sections.cjs
+          node tests/v564-admin-fx.cjs
           node tests/v563-report-formatting.cjs
           node tests/turbocore-cloud-v55.cjs
           node tests/auto-update-v54.4.1.test.cjs

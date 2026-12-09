@@ -1253,7 +1253,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           <span id="tabBadgeArchive" class="bg-slate-200 text-slate-800 text-[11px] px-1.5 py-0.5 rounded-full font-bold">0</span>
         </button>
         <button data-tab="price-register" type="button" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0"><span>📋</span><span>كشف الأسعار الشامل للمديريات</span></button>
-        <button data-tab="admin-sections" type="button" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0">✎ إدارة أسعار وغاز المديريات</button>
+        <button data-tab="admin-sections" type="button" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0">✎ إدارة أسعار وغاز وصرف المديريات</button>
         <button data-tab="comparator" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0">
           <span>⚖️</span><span>مقارن السلع المتقدم</span>
         </button>
@@ -2918,7 +2918,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       <dialog id="v562CellDialog" aria-labelledby="v562CellTitle" class="w-[min(94vw,540px)] rounded-2xl border border-slate-300 shadow-xl p-4 max-h-[90vh] overflow-y-auto" dir="rtl"><div class="flex justify-between items-center mb-3"><h3 id="v562CellTitle" class="font-black text-[#102a4e]">تعديل السعر مباشرة</h3><button id="v562CellClose" type="button" class="rounded-lg border px-3 py-1">إغلاق</button></div><div class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562CellDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562CellDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562CellLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button></div><p id="v562CellStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562CellRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562CellSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562CellCount" class="text-xs"></span></div></div></dialog>
       <div id="prDetailsWrap" class="hidden bg-white rounded-2xl border border-slate-200 p-3"><h3 class="font-black text-[#102a4e] mb-2">تفاصيل جميع القراءات المؤهلة خلال الفترة</h3><div id="prDetails" class="overflow-auto max-h-[65vh]" tabindex="0"></div></div>
     </section>
-    <section id="tab-admin-sections" class="tab-panel moit-reveal hidden space-y-4 min-w-0" dir="rtl"><div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4"><div class="pr-hero"><p class="text-xs text-amber-200">غرفة العمليات المركزية | الإدارة المباشرة</p><h2 class="text-xl font-black mt-1">إدارة أسعار وغاز المديريات</h2><p class="text-xs mt-1">حدد المديرية والتاريخ. يحفظ القسم المحدد فقط بصلاحية جلستك الحالية.</p></div><div class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562FullDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562FullDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562FullLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button><button id="v562FullGas" type="button" class="bg-indigo-700 text-white rounded-xl px-4 py-2 text-xs font-bold">📷 إضافة / استبدال كشف الغاز</button><input id="v562FullSearch" type="search" class="rounded-xl border p-2 text-xs" placeholder="بحث عن صنف أو وحدة"></div><p id="v562FullStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562FullRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562FullSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562FullCount" class="text-xs"></span></div></div></div></section>
+    <section id="tab-admin-sections" class="tab-panel moit-reveal hidden space-y-4 min-w-0" dir="rtl"><div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4"><div class="pr-hero"><p class="text-xs text-amber-200">غرفة العمليات المركزية | الإدارة المباشرة</p><h2 class="text-xl font-black mt-1">إدارة أسعار وغاز وصرف المديريات</h2><p class="text-xs mt-1">حدد المديرية والتاريخ. يحفظ القسم المحدد فقط بصلاحية جلستك الحالية.</p></div><div class="flex gap-2 flex-wrap" role="group" aria-label="القسم الإداري"><button id="v564CommodityTab" type="button" aria-pressed="true" class="rounded-xl border px-4 py-2 font-bold text-sm bg-[#102a4e] text-white">أسعار السلع والغاز</button><button id="v564FxTab" type="button" aria-pressed="false" class="rounded-xl border px-4 py-2 font-bold text-sm">أسعار الصرف</button></div><div id="v564CommodityPanel" class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562FullDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562FullDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562FullLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button><button id="v562FullGas" type="button" class="bg-indigo-700 text-white rounded-xl px-4 py-2 text-xs font-bold">📷 إضافة / استبدال كشف الغاز</button><input id="v562FullSearch" type="search" class="rounded-xl border p-2 text-xs" placeholder="بحث عن صنف أو وحدة"></div><p id="v562FullStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562FullRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562FullSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562FullCount" class="text-xs"></span></div></div><div id="v564FxPanel" hidden class="space-y-3" dir="rtl"><p class="text-xs text-slate-600 font-bold">شراء وبيع الدولار والريال السعودي — ريال يمني لكل وحدة. اختر يوم الرصد ثم عدّل الحقل المطلوب.</p><div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"><label class="text-xs font-bold">تاريخ الرصد<input id="v564FxDate" type="date" class="block w-full rounded-xl border p-2"></label><label class="text-xs font-bold">المديرية<select id="v564FxDir" class="block w-full rounded-xl border p-2"></select></label><button id="v564FxLoad" type="button" class="bg-[#102a4e] rounded-xl px-4 py-2 text-white font-bold text-sm">تحميل / تحديث</button></div><p id="v564FxStatus" role="status" aria-live="polite" class="text-sm font-bold text-slate-700"></p><div id="v564FxRows" class="space-y-3"></div></div></div></section>
     <section id="tab-comparator" class="tab-panel moit-reveal hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -6289,7 +6289,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       return Number(raw);
     }
     function v562Changes(original,values){const out={};for(const [id,value] of Object.entries(values)){const n=v562PriceValue(value),old=Number(original[id])>0?Number(original[id]):null;if(n!==old)out[id]=n;}return out;}
-    function v562ReceiptOK(j,p,h){return !!j&&j.status==='success'&&j.state==='COMMITTED'&&j.operationId===p.operationId&&j.directorate===p.directorate&&j.visitDate===p.visitDate&&typeof j.reportId==='string'&&j.reportId.length>=8&&(!h.reportId||h.reportId===j.reportId)&&j.revision===p.baseRevision+1&&j.section===p.section&&/^[a-f0-9]{64}$/.test(j.payloadHash||'')&&j.auditLogged===true&&j.evidenceFailedCount===0;}
+    function v562ReceiptOK(j,p,h){if(p.section==='fx')return v564FxReceiptOK(j,p,h);return !!j&&j.status==='success'&&j.state==='COMMITTED'&&j.operationId===p.operationId&&j.directorate===p.directorate&&j.visitDate===p.visitDate&&typeof j.reportId==='string'&&j.reportId.length>=8&&(!h.reportId||h.reportId===j.reportId)&&j.revision===p.baseRevision+1&&j.section===p.section&&/^[a-f0-9]{64}$/.test(j.payloadHash||'')&&j.auditLogged===true&&j.evidenceFailedCount===0;}
     async function v562Post(body,token){
       if(!token||token!==window.__moitOpsToken)throw Object.assign(Error('يلزم تسجيل الدخول إلى غرفة العمليات'),{code:'AUTH_REQUIRED'});
       const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),45000);
@@ -6310,7 +6310,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       if(v562PendingMemory)return v562PendingMemory;
       try{const raw=sessionStorage.getItem(V562_PENDING_KEY);if(!raw)return null;
         const x=JSON.parse(raw),p=x?.payload,h=x?.head;
-        if(!p||p.action!=='admin_section_patch'||!['prices','gas'].includes(p.section)||!h||!ADEN_8_DIRS.includes(p.directorate)||cleanIsoDate(p.visitDate)!==p.visitDate||!/^OP-[A-Za-z0-9_-]{8,100}$/.test(p.operationId)||!Number.isSafeInteger(p.baseRevision)||p.baseRevision<0||p.baseRevision!==h.revision)throw Error('invalid');
+        if(!p||p.action!=='admin_section_patch'||!['prices','gas','fx'].includes(p.section)||!h||!ADEN_8_DIRS.includes(p.directorate)||cleanIsoDate(p.visitDate)!==p.visitDate||!/^OP-[A-Za-z0-9_-]{8,100}$/.test(p.operationId)||!Number.isSafeInteger(p.baseRevision)||p.baseRevision<0||p.baseRevision!==h.revision)throw Error('invalid');
         return v562PendingMemory=x;
       }catch(_){return null;}
     }
@@ -6322,12 +6322,12 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
     function v562RenderPending(){
       const bar=document.getElementById('v562PendingBar'),msg=document.getElementById('v562PendingText'),btn=document.getElementById('v562PendingRetry');
       if(!bar)return;const x=v562Pending();bar.hidden=!x||!window.__moitOpsToken;btn.disabled=v562CommitBusy;
-      msg.textContent=x&&window.__moitOpsToken?'عملية حفظ تحتاج تحققاً — '+x.payload.directorate+' / '+x.payload.visitDate+' / '+(x.payload.section==='gas'?'الغاز':'الأسعار'):'';
+      msg.textContent=x&&window.__moitOpsToken?'عملية حفظ تحتاج تحققاً — '+x.payload.directorate+' / '+x.payload.visitDate+' / '+(x.payload.section==='gas'?'الغاز':x.payload.section==='fx'?'الصرف':'الأسعار'):'';
     }
     function v562Stable(x){return x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(v562Stable).join(',')+']':'{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+v562Stable(x[k])).join(',')+'}';}
     async function v562Hash(p){
       const c={action:'admin_section_patch',directorate:p.directorate,visitDate:p.visitDate,baseRevision:p.baseRevision,section:p.section};
-      if(p.section==='prices')c.changes=p.changes;else{c.gasStation=String(p.gasStation).trim();c.gasRows=p.gasRows;c.gasTotal=p.gasTotal;}
+      if(p.section==='fx'){c.fxRecordId=p.fxRecordId;c.changes=p.changes;c.reason=p.reason||'';c.restoreOf=p.restoreOf||null;}else if(p.section==='prices')c.changes=p.changes;else{c.gasStation=String(p.gasStation).trim();c.gasRows=p.gasRows;c.gasTotal=p.gasTotal;}
       return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v562Stable(c)))),v=>v.toString(16).padStart(2,'0')).join('');
     }
     async function v562Commit(p,h,token,retry){
@@ -6336,7 +6336,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       v562CommitBusy=true;v562RenderPending();
       try{
         const hash=await v562Hash(p);if(stored&&stored.hash!==hash)throw Error('تغير محتوى العملية المعلقة');
-        if(!stored)v562PendingSet({payload:p,head:{reportId:h.reportId||null,revision:h.revision},hash});
+        if(!stored)v562PendingSet({payload:p,head:{reportId:h.reportId||null,revision:h.revision,...(p.section==='fx'?{fxRecordId:h.fxRecordId}:{})},hash});
         if(retry||stored){
           const z=await v562Post({action:'operation_status',operationId:p.operationId},token);
           if(z.found===true&&z.state==='COMMITTED'){if(!v562ReceiptOK(z.receipt,p,h)||z.receipt.payloadHash!==hash||z.payloadHash!==hash)throw Error('إيصال الاسترداد غير مطابق');v562PendingSet(null);return z.receipt;}
@@ -6401,10 +6401,181 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       v562Editor('v562Full',true);const cell=v562Editor('v562Cell',false),dlg=document.getElementById('v562CellDialog');document.body.append(dlg);
       document.getElementById('v562CellClose').addEventListener('click',()=>{if(cell.canClose()){cell.clear();dlg.close();}});dlg.addEventListener('cancel',e=>{if(!cell.canClose())e.preventDefault();else cell.clear();});
       const bar=document.createElement('div');bar.id='v562PendingBar';bar.hidden=true;bar.className='fixed bottom-4 right-4 left-4 z-[100] rounded-xl bg-amber-50 border border-amber-400 p-3 shadow-lg text-amber-900 text-xs font-bold';bar.innerHTML='<span id="v562PendingText" role="status"></span> <button id="v562PendingRetry" type="button" class="bg-[#102a4e] rounded-lg px-3 py-2 text-white">التحقق من الحفظ</button>';document.body.append(bar);
-      document.getElementById('v562PendingRetry').addEventListener('click',async()=>{const x=v562Pending(),t=window.__moitOpsToken;if(!x||!t)return;try{await v562Commit(x.payload,x.head,t,true);if(t!==window.__moitOpsToken)return;for(const ed of v562Editors.values())ed.clear();window.__gasPatchOp=null;window.v562ResetGasUI?.();if(dlg.open)dlg.close();await syncFromCloud();showToast('تم تأكيد العملية المعلقة','✅');}catch(e){showToast(e.message,'⚠️');}finally{for(const ed of v562Editors.values())ed.update();}});
+      document.getElementById('v562PendingRetry').addEventListener('click',async()=>{const x=v562Pending(),t=window.__moitOpsToken;if(!x||!t)return;try{await v562Commit(x.payload,x.head,t,true);if(t!==window.__moitOpsToken)return;for(const ed of v562Editors.values())ed.clear();window.__gasPatchOp=null;window.v562ResetGasUI?.();if(dlg.open)dlg.close();await syncFromCloud();if(x.payload.section==='fx')window.v564FxRefresh?.();showToast('تم تأكيد العملية المعلقة','✅');}catch(e){showToast(e.message,'⚠️');}finally{for(const ed of v562Editors.values())ed.update();}});
       document.getElementById('v562FullGas').addEventListener('click',()=>{if(!window.__moitOpsToken){showToast('سجّل الدخول إلى غرفة العمليات','⚠️');return;}const d=document.getElementById('v562FullDir').value,t=document.getElementById('v562FullDate').value;if(v562Pending()){showToast('تحقق من العملية المعلقة أولاً','⚠️');return;}switchTab('reports');switchSubReport('gas_analytics');document.getElementById('opsOpenGasOcrBtn')?.click();document.getElementById('gasOcrDirSelect').value=d;document.getElementById('gasOcrDateInput').value=t;});
     });
     // V562_ADMIN_EDITOR_END
+
+    // V564_FX_CORE_START
+    const V564_FX_CONTRACT='v56.4-admin-fx-v1';
+    const V564_FX_LABELS=Object.freeze({usdBuy:'الدولار شراء',usdSell:'الدولار بيع',sarBuy:'السعودي شراء',sarSell:'السعودي بيع'});
+    const V564_FX_KEYS=Object.keys(V564_FX_LABELS);
+    const v564FxOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+    function v564FxStateOK(s){
+      return !!s&&typeof s==='object'&&(
+        s.state==='observed'&&typeof s.value==='number'&&Number.isFinite(s.value)&&s.value>0&&s.value<=Number.MAX_SAFE_INTEGER||
+        ['missing','invalid'].includes(s.state)&&s.value===null);
+    }
+    function v564FxRowOK(r,date,dirs){
+      return !!r&&dirs.includes(r.directorate)&&r.visitDate===date&&['received','missing','conflict'].includes(r.reportState)&&
+        Number.isSafeInteger(r.revision)&&r.revision>=0&&
+        (r.revision===0?r.fxRecordId===null:typeof r.fxRecordId==='string'&&r.fxRecordId.length>=8)&&
+        typeof r.editable==='boolean'&&(r.reportState!=='conflict'||!r.editable)&&
+        !!r.values&&V564_FX_KEYS.every(k=>v564FxOwn(r.values,k)&&v564FxStateOK(r.values[k]))&&
+        Array.isArray(r.adminFields)&&new Set(r.adminFields).size===r.adminFields.length&&r.adminFields.every(k=>V564_FX_KEYS.includes(k));
+    }
+    function v564FxReadOK(j,date,dirs){
+      return !!j&&j.status==='success'&&j.contract===V564_FX_CONTRACT&&j.visitDate===date&&j.unit==='YER_PER_UNIT'&&Array.isArray(j.rows)&&
+        j.rows.length===dirs.length&&new Set(j.rows.map(r=>r?.directorate)).size===dirs.length&&j.rows.every(r=>v564FxRowOK(r,date,dirs));
+    }
+    function v564FxDelta(original,edits){
+      const out={};
+      for(const [key,e] of Object.entries(edits)){
+        if(!V564_FX_KEYS.includes(key)||!v564FxStateOK(original[key]))throw Error('حقل صرف غير صالح');
+        if(!e||typeof e.clear!=='boolean')throw Error('تعديل غير صالح');
+        const old=original[key];
+        if(e.clear){if(old.state!=='missing')out[key]=null;continue;}
+        if(String(e.value??'').trim()===''){if(old.state==='missing')continue;throw Error('لإلغاء الرصد استخدم زر إلغاء الرصد');}
+        const n=v562PriceValue(e.value);
+        if(old.state!=='observed'||old.value!==n)out[key]=n;
+      }return out;
+    }
+    function v564FxReceiptOK(j,p,h){
+      return !!j&&j.status==='success'&&j.contract===V564_FX_CONTRACT&&j.state==='COMMITTED'&&j.section==='fx'&&
+        j.operationId===p.operationId&&j.directorate===p.directorate&&j.visitDate===p.visitDate&&
+        typeof j.fxRecordId==='string'&&j.fxRecordId.length>=8&&(!h.fxRecordId||h.fxRecordId===j.fxRecordId)&&
+        j.revision===p.baseRevision+1&&/^[a-f0-9]{64}$/.test(j.payloadHash||'')&&j.auditLogged===true;
+    }
+    function v564FxHistoryOK(j,row){
+      return !!j&&j.status==='success'&&j.contract===V564_FX_CONTRACT&&j.directorate===row.directorate&&j.visitDate===row.visitDate&&j.fxRecordId===row.fxRecordId&&j.revision===row.revision&&Array.isArray(j.entries)&&j.entries.every(e=>
+        !!e&&typeof e.operationId==='string'&&/^OP-[A-Za-z0-9_-]{8,100}$/.test(e.operationId)&&typeof e.at==='string'&&typeof e.actor==='string'&&
+        Number.isSafeInteger(e.revision)&&e.revision>0&&e.revision<=row.revision&&e.before&&e.after&&Object.keys(e.before).length>0&&
+        Object.keys(e.before).every(k=>V564_FX_KEYS.includes(k)&&v564FxOwn(e.after,k)&&v564FxStateOK(e.before[k])&&v564FxStateOK(e.after[k]))&&
+        Object.keys(e.before).length===Object.keys(e.after).length);
+    }
+    function v564FxRestoreChanges(row,entry){
+      if(entry.revision!==row.revision)throw Error('يمكن استعادة آخر تعديل فقط؛ حدّث السجل أولاً');
+      const edits={};
+      for(const [k,before] of Object.entries(entry.before)){
+        const now=row.values[k],after=entry.after[k];
+        if(!v564FxStateOK(now)||!v564FxStateOK(after)||now.state!==after.state||now.value!==after.value)throw Error('تغيرت القيمة منذ هذا التعديل');
+        if(before.state==='invalid')throw Error('لا يمكن استعادة سعر قديم غير صالح؛ صحح القيمة مباشرة');
+        edits[k]={clear:before.state==='missing',value:before.value};
+      }
+      return v564FxDelta(row.values,edits);
+    }
+    // V564_FX_CORE_END
+    // Fail closed on any old/unverified server; no local override or fallback report write.
+    window.addEventListener('DOMContentLoaded',()=>{
+      const el=id=>document.getElementById('v564Fx'+id),panel=el('Panel'),date=el('Date'),dir=el('Dir'),rows=el('Rows'),status=el('Status'),load=el('Load'),tab=el('Tab'),commodity=document.getElementById('v564CommodityPanel'),commodityTab=document.getElementById('v564CommodityTab');
+      if(!panel||!commodity)return;
+      date.max=todayIso();date.value=todayIso();
+      dir.innerHTML='<option value="">جميع المديريات</option>'+ADEN_8_DIRS.map(d=>'<option value="'+escHtml(d)+'">'+escHtml(d)+'</option>').join('');
+      let snapshot=null,token='',generation=0,busy=false,editing=null,uncertain=false;
+      const make=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
+      const button=(txt,fn,cls='rounded-lg border px-3 py-2 text-xs font-bold')=>{const b=make('button',cls,txt);b.type='button';b.addEventListener('click',fn);return b;};
+      const current=()=>!!token&&token===window.__moitOpsToken&&snapshot?.visitDate===date.value;
+      const lock=()=>{date.disabled=busy||!!editing||uncertain;dir.disabled=date.disabled;load.disabled=date.disabled;commodityTab.disabled=date.disabled;tab.disabled=busy||uncertain;};
+      function clear(){generation++;snapshot=null;token='';editing=null;busy=false;uncertain=false;rows.replaceChildren();status.textContent='';lock();}
+      window.v564FxClear=clear;
+      const valueText=s=>s.state==='observed'?String(s.value):s.state==='invalid'?'قيمة قديمة غير صالحة':'غير مرصود';
+      function render(){
+        rows.replaceChildren();if(!current())return;
+        for(const d of ADEN_8_DIRS.filter(d=>!dir.value||d===dir.value)){
+          const r=snapshot.rows.find(r=>r.directorate===d),card=make('article','rounded-xl border bg-slate-50 p-3 space-y-3');card.dataset.fxDir=d;
+          const top=make('div','flex flex-wrap gap-2 items-center justify-between');top.append(make('h3','font-black text-[#102a4e]',d),make('span','text-xs font-bold text-slate-600',r.reportState==='conflict'?'تعارض في السجلات — يلزم حسمه':r.reportState==='missing'?'لا يوجد تقرير ميداني':'تقرير ميداني موجود'));card.append(top);
+          const grid=make('div','grid grid-cols-2 sm:grid-cols-4 gap-2');
+          for(const k of V564_FX_KEYS){const box=make('div','bg-white rounded-lg border p-2 min-w-0');box.append(make('div','text-xs font-bold text-slate-600',V564_FX_LABELS[k]),make('div','text-sm font-black break-words',valueText(r.values[k])));if(r.adminFields.includes(k))box.append(make('div','text-[11px] text-indigo-700','معدل إداريًا'));grid.append(box);}
+          card.append(grid);const actions=make('div','flex flex-wrap gap-2');
+          const edit=button(V564_FX_KEYS.some(k=>r.values[k].state==='observed')?'تعديل':'إضافة',()=>openEdit(r,card));edit.disabled=!r.editable||busy||!!editing||!!v562Pending();
+          const history=button('سجل التعديلات',()=>openHistory(r,card));history.disabled=!r.fxRecordId||busy||!!editing||!!v562Pending();
+          actions.append(edit,history);card.append(actions);rows.append(card);
+        }
+      }
+      async function read(message=''){
+        if(busy||editing||uncertain||!window.__moitOpsToken)return;
+        const t=window.__moitOpsToken,dt=date.value,g=++generation;
+        snapshot=null;token='';rows.replaceChildren();
+        if(!dt||cleanIsoDate(dt)!==dt||dt>todayIso()){status.textContent='حدد تاريخ رصد صحيحًا';return;}
+        busy=true;lock();status.textContent='جارٍ تحميل أسعار الصرف من المصدر المعتمد…';
+        try{
+          const j=await v562Post({action:'admin_fx_read',visitDate:dt},t);
+          if(g!==generation||t!==window.__moitOpsToken||dt!==date.value)return;
+          if(!v564FxReadOK(j,dt,ADEN_8_DIRS))throw Error('عقد أسعار الصرف غير مطابق؛ لم يُفتح التعديل');
+          snapshot=j;token=t;status.textContent=message||'تم تحميل المديريات — اختر السطر المطلوب.';
+        }catch(e){if(g===generation)status.textContent=e.code==='UNKNOWN_ACTION'?'خدمة تعديل الصرف غير مفعّلة في السكربت الحالي. لم تُرسل أي كتابة.':e.message||'تعذر تحميل أسعار الصرف';}
+        finally{if(g===generation){busy=false;lock();render();}}
+      }
+      window.v564FxRefresh=()=>{clear();if(!panel.hidden)read('تم تأكيد الحفظ؛ تم تحديث المصدر.');};
+      function endEdit(){editing=null;lock();render();}
+      function openEdit(r,card){
+        if(!current()||busy||editing||!r.editable||v562Pending())return;
+        editing=r;lock();for(const b of rows.querySelectorAll('button'))b.disabled=true;
+        const editor=make('div','bg-white rounded-xl border p-3 space-y-3'),fields=make('div','grid grid-cols-1 sm:grid-cols-2 gap-3'),inputs={},clears=new Set(),touched=new Set();
+        for(const k of V564_FX_KEYS){
+          const wrap=make('div','space-y-1'),label=make('label','block text-xs font-bold',V564_FX_LABELS[k]),input=make('input','w-full rounded-lg border p-2 text-right');
+          input.type='text';input.inputMode='decimal';input.id='v564FxEdit-'+k;input.setAttribute('aria-label',V564_FX_LABELS[k]);input.placeholder=valueText(r.values[k]);input.value=r.values[k].state==='observed'?String(r.values[k].value):'';
+          label.htmlFor=input.id;inputs[k]=input;const original=make('div','text-xs text-slate-500','');
+          const mark=()=>{touched.add(k);original.textContent='القيمة السابقة: '+valueText(r.values[k]);};
+          input.addEventListener('input',()=>{clears.delete(k);mark();});
+          const missing=button('إلغاء الرصد',()=>{clears.add(k);input.value='';mark();editor.dispatchEvent(new Event('input'));},'rounded-lg border px-2 py-1 text-xs text-slate-600');missing.disabled=r.values[k].state==='missing';
+          wrap.append(label,input,original,missing);fields.append(wrap);
+        }
+        const reason=make('input','w-full rounded-lg border p-2 text-xs');reason.placeholder='ملاحظة اختيارية';reason.maxLength=240;reason.setAttribute('aria-label','ملاحظة اختيارية');
+        const msg=make('p','text-xs font-bold text-slate-700');msg.setAttribute('role','status');
+        const save=button('حفظ',async()=>{
+          try{
+            const changes=v564FxDelta(r.values,Object.fromEntries([...touched].map(k=>[k,{value:inputs[k].value,clear:clears.has(k)}])));
+            if(!Object.keys(changes).length){msg.textContent='لا توجد تعديلات';return;}
+            const merged=Object.fromEntries(V564_FX_KEYS.map(k=>[k,v564FxOwn(changes,k)?changes[k]:r.values[k].value]));
+            const warning=(merged.usdBuy!==null&&merged.usdSell!==null&&merged.usdSell<merged.usdBuy)||(merged.sarBuy!==null&&merged.sarSell!==null&&merged.sarSell<merged.sarBuy);
+            if(warning&&!save.dataset.warned){save.dataset.warned='1';msg.textContent='تنبيه: البيع أقل من الشراء. راجع القيم، واضغط حفظ مرة أخرى إن كانت صحيحة.';return;}
+            await commit(r,changes,reason.value.trim(),null,editor,msg);
+          }catch(e){msg.textContent=e.message||'تعذر الحفظ';}
+        },'rounded-lg bg-emerald-700 px-5 py-2 text-white font-bold');
+        editor.addEventListener('input',()=>{delete save.dataset.warned;});
+        editor.append(fields,reason,msg,save,button('إلغاء',endEdit));card.append(editor);
+      }
+      async function commit(r,changes,reason,restoreOf,editor,msg){
+        if(!current()||busy||editing!==r||v562Pending())return;
+        const t=token,g=generation,p={action:'admin_section_patch',section:'fx',directorate:r.directorate,visitDate:r.visitDate,baseRevision:r.revision,fxRecordId:r.fxRecordId,operationId:'OP-'+moitUUID(),changes,reason,restoreOf};
+        busy=true;lock();const controls=[...editor.querySelectorAll('button,input')],disabled=controls.map(e=>e.disabled);controls.forEach(e=>e.disabled=true);msg.textContent='جارٍ التحقق والحفظ…';
+        try{
+          await v562Commit(p,r,t,false);
+          if(g!==generation||t!==window.__moitOpsToken)return;
+          busy=false;editing=null;await read('تم حفظ التصحيح وإعادة تحميل أسعار الصرف.');
+          if(t===window.__moitOpsToken)await syncFromCloud();
+        }catch(e){
+          if(g!==generation||t!==window.__moitOpsToken)return;
+          uncertain=!!v562Pending();
+          msg.textContent=(e.message||'تعذر تأكيد الحفظ')+(uncertain?' — استخدم التحقق من الحفظ أسفل الشاشة.':'');
+          if(!uncertain&&e.code==='REVISION_CONFLICT'){busy=false;editing=null;await read('تغير السجل؛ راجع القيمة الجديدة قبل إعادة التعديل.');}
+          else if(!uncertain)controls.forEach((e,i)=>e.disabled=disabled[i]);
+        }finally{if(g===generation){busy=false;lock();}}
+      }
+      async function openHistory(r,card){
+        if(!current()||busy||editing||!r.fxRecordId||v562Pending())return;
+        const t=token,g=generation;editing=r;busy=true;lock();for(const b of rows.querySelectorAll('button'))b.disabled=true;
+        const box=make('div','rounded-xl bg-white border p-3 space-y-2'),msg=make('p','text-xs','جارٍ تحميل سجل التعديلات…');box.append(msg);card.append(box);
+        try{
+          const j=await v562Post({action:'admin_fx_history',directorate:r.directorate,visitDate:r.visitDate,fxRecordId:r.fxRecordId},t);
+          if(g!==generation||t!==window.__moitOpsToken)return;
+          if(!v564FxHistoryOK(j,r))throw Error('سجل التعديلات تغير؛ أعد التحميل');
+          msg.textContent=j.entries.length?'سجل التعديلات الموثقة':'لا توجد تعديلات مسجلة';
+          for(const e of [...j.entries].sort((a,b)=>b.revision-a.revision)){
+            const item=make('div','rounded-lg border p-2 space-y-1 text-xs');item.append(make('p','font-bold',e.at+' — '+e.actor));
+            for(const k of Object.keys(e.before))item.append(make('p','',V564_FX_LABELS[k]+': '+valueText(e.before[k])+' ← '+valueText(e.after[k])));
+            if(e.revision===r.revision&&r.editable)item.append(button('استعادة القيمة السابقة',async()=>{try{const changes=v564FxRestoreChanges(r,e);if(Object.keys(changes).length)await commit(r,changes,'استعادة تعديل سابق',e.operationId,box,msg);}catch(err){msg.textContent=err.message;}}));
+            box.append(item);
+          }
+        }catch(e){if(g===generation)msg.textContent=e.message||'تعذر تحميل السجل';}
+        finally{if(g===generation){busy=false;lock();box.append(button('إغلاق',endEdit));}}
+      }
+      tab.addEventListener('click',()=>{if(busy||editing||uncertain)return;commodity.hidden=true;panel.hidden=false;tab.setAttribute('aria-pressed','true');commodityTab.setAttribute('aria-pressed','false');tab.classList.add('bg-[#102a4e]','text-white');commodityTab.classList.remove('bg-[#102a4e]','text-white');if(!current())read();});
+      commodityTab.addEventListener('click',()=>{if(busy||editing||uncertain)return;panel.hidden=true;commodity.hidden=false;commodityTab.setAttribute('aria-pressed','true');tab.setAttribute('aria-pressed','false');commodityTab.classList.add('bg-[#102a4e]','text-white');tab.classList.remove('bg-[#102a4e]','text-white');});
+      date.addEventListener('change',()=>read());dir.addEventListener('change',render);load.addEventListener('click',()=>read());
+    });
+
 
     function switchTab(tabId) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
@@ -8935,7 +9106,7 @@ ${txt}`;
     }
 
     function showOpsLockOverlay() {
-      for(const ed of v562Editors.values())ed.clear();const v562Dlg=document.getElementById('v562CellDialog');if(v562Dlg?.open)v562Dlg.close();window.__gasPatchOp=null;window.v562ResetGasUI?.();const pendingBar=document.getElementById('v562PendingBar');if(pendingBar)pendingBar.hidden=true;
+      for(const ed of v562Editors.values())ed.clear();window.v564FxClear?.();const v562Dlg=document.getElementById('v562CellDialog');if(v562Dlg?.open)v562Dlg.close();window.__gasPatchOp=null;window.v562ResetGasUI?.();const pendingBar=document.getElementById('v562PendingBar');if(pendingBar)pendingBar.hidden=true;
       opsAiLocalMetrics542.length=0;ai547Clients.clear();
       const adminModal=opsAdminEl('opsPinsModal');adminModal?.classList.add('hidden');adminModal?.classList.remove('flex');opsAdminReset();
       ++_cloudSyncSeq;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(null);window.__OPS_SYNC_META=null;window.__OPS_STAGING_CONFLICTS=[];currentPdfHtml='';currentPdfFilename='';const preview=document.getElementById('pdfPreviewPaper');if(preview)preview.innerHTML='';if(typeof v54ClearAiSession==='function')v54ClearAiSession();opsSessionAdminPin = ''; const oldToken=window.__moitOpsToken;window.__moitOpsToken='';
