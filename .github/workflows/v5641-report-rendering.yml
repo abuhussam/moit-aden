@@ -42,6 +42,12 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0 chart.js@4.4.4
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Mandatory update and exact district draft recovery (both browsers)
+        run: |
+          result=0
+          node tests/report-integrity-browser-v54.8.cjs || result=1
+          node tests/silent-update-browser.cjs || result=1
+          exit "$result"
       - name: Real district PDF and semantic visual regression
         run: |
           git show ab9807ccc95344c107d2276414596411bd2aceb1:index.html > /tmp/report-before.html
@@ -50,9 +56,7 @@ jobs:
         run: |
           node tests/storage-resilience-browser-v54.8.cjs
           node tests/session-sync-browser-v54.8.cjs
-          node tests/report-integrity-browser-v54.8.cjs
           node tests/phase3-release-browser.cjs
-          node tests/silent-update-browser.cjs
       - name: Existing operations administration and price reports (synthetic backend)
         run: |
           MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs
