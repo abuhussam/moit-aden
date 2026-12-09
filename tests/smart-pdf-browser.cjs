@@ -172,7 +172,7 @@ if(baseline&&name==='chromium'){
 const matrix=[];
 for(let i=0;i<plans.length;i++){
  const plan=plans[i],dir=dirs[i],p=payload(ids,false);
- Object.assign(p,{directorate:dir,operationId:'render-fixture-'+plan.label,visitDate:'2026-12-09',gasStation:plan.n?'محطة روان':'محطة أخرى',gasTotal:plan.n?(plan.n-1)*100:0,gasRows:[...Array.from({length:plan.n},(_,j)=>gas(j)),...Array.from({length:Math.max(0,21-plan.n)},blank)],logRows:[],visitIntro:'*مقدمة النزول الميداني*\n**ملاحظات الرقابة**\nهذا تقرير تجريبي وليس بيانات إنتاجية.\n2 * 3 (مثال)',notes:plan.photos?('ملاحظات ميدانية طويلة للتأكد من استمرار النص على الصفحات. ').repeat(100):'ملاحظات اختبارية',supplyStatus:'مستقر',extraData:{...p.extraData,seizRows:[]}});
+ Object.assign(p,{directorate:dir,operationId:'render-fixture-'+plan.label,visitDate:'2026-12-09',gasStation:plan.n?'محطة روان':'محطة أخرى',gasTotal:plan.n?(plan.n-1)*100:0,gasRows:[...Array.from({length:plan.n},(_,j)=>gas(j)),...Array.from({length:Math.max(0,21-plan.n)},blank)],logRows:[],visitIntro:'*مقدمة النزول الميداني*\n**ملاحظات الرقابة**\nهذا تقرير تجريبي وليس بيانات إنتاجية.\n2 * 3 (مثال)',notes:plan.photos?('ملاحظات ميدانية طويلة للتأكد من استمرار النص على الصفحات. ').repeat(100):'ملاحظات اختبارية',supplyStatus:'مستقر',extraData:{...p.extraData,seizRows:[{action:'تحريز',date:'2026-12-09',qty:0}]}});
  if(plan.photos){p.logRows=[{firm:'منشأة تجريبية',type:'مخالفة',proc:'إجراء',status:'قيد المتابعة',photos:[png]}];p.gasRows[1].qty=null;p.gasRows[1].loc=('عنوان ميداني طويل للتأكد من الالتفاف ').repeat(6);}
  const receipt={status:'success',state:'COMMITTED',operationId:p.operationId,directorate:dir,visitDate:p.visitDate,reportId:'fixture-'+i,revision:1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0};
  // Direct snapshots and archive snapshots use exactly the same source projection.
@@ -186,6 +186,7 @@ for(let i=0;i<plans.length;i++){
  if(plan.n===0)ok(actual.text.includes('لم يتم رصد توزيع الغاز لهذا اليوم')&&!actual.text.includes('محطة أخرى')&&actual.totalRows===0,label+' missing gas without fabricated totals/station');
  else ok(actual.data[0][4]==='0'&&actual.totalRows===1,label+' observed zero and single total');
  if(plan.photos)ok(actual.data[1][4]==='غير مرصود'&&actual.text.includes('غير مكتملة'),label+' incomplete amount stays missing');
+ if(i===0)ok(actual.text.includes('لم ترد سجلات إتلافات أو تحريزات')&&actual.text.includes('لم ترد سجلات مخالفات تفصيلية'),label+' empty sections with default dates use notices');
  let before=null,pdfMs=null,beforePdfMs=null;
  if(prior&&i===0){before=await measureCase(prior,snap);beforePdfMs=await saveCase(prior,snap,'chromium-v5641-before',before.pages);ok(before.rows===21&&actual.rows===0&&actual.pages<before.pages,label+' measured baseline reproduced and reduced');}
  if(name==='chromium'&&[0,1,2,5,6,7].includes(i))pdfMs=await saveCase(page,snap,label,actual.pages);
