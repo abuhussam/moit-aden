@@ -4983,7 +4983,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       return { f, t, reps, byDir, totFirms, totGas, totViols, totActs, avgUsd, avgSar, prices, observedPrices, topSpread, snapshot:snap };
     }
 
-    let v54MergedDraftKey=null, v54MergedGeneratedText=null;
+    let v54MergedDraftKey=null, v54MergedGeneratedText=null, v56LocalNarrativeText=null;
     function mergedSnapshotKey(d){return d.snapshot.key;}
     function mergedExportReady(){
       const mf=document.getElementById('mergedDateFrom')?.value||'',mt=document.getElementById('mergedDateTo')?.value||'';if(mf&&mt&&mf>mt){showToast('فترة التقرير غير صالحة','⚠️');return false;}
@@ -5036,7 +5036,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       lines.push(``);
       lines.push(`وتفضلوا بقبول خالص التحية والتقدير،،،`);
 
-      editor.value=lines.join('\n');v54MergedDraftKey=key;v54MergedGeneratedText=editor.value;
+      editor.value=lines.join('\n');v54MergedDraftKey=key;v54MergedGeneratedText=editor.value;v56LocalNarrativeText=editor.value;
       document.getElementById('mergedAiStatusPill').textContent='تم توليد النص من نطاق الجدول الحالي — راجع اكتمال البيانات قبل الاعتماد.';
     }
 
@@ -10845,8 +10845,11 @@ ${txt}`;
     window.moitPrepareMandatoryUpdate=()=>{
       try{
         if(v562CommitBusy||v562Pending()||window.__gasPatchOp||[...v562Editors.values()].some(ed=>ed.updateBlocked())||window.v564FxUpdateBlocked?.())return false;
-        // Do not discard unsaved narrative/AI output or active report workflows.
-        if(['mergedNarrativeEditor','aiAnalystOutputEditor'].some(id=>document.getElementById(id)?.value?.trim()))return false;
+        // Only deterministic local narrative can be regenerated after reload.
+        // Preserve manual changes, AI-enriched narrative and AI analysis/session state.
+        const narrative=document.getElementById('mergedNarrativeEditor')?.value||'';
+        if(narrative!==v56LocalNarrativeText&&(narrative.trim()||v56LocalNarrativeText!==null))return false;
+        if(v541AiPending||document.getElementById('aiAnalystOutputEditor')?.value?.trim())return false;
         return !document.querySelector('[aria-busy="true"]');
       }catch(_){return false;}
     };
