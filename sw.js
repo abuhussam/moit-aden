@@ -23,7 +23,7 @@ async function manifest(){const m=await (await load('moit-build.json')).json();i
 // Verification and navigation still fetch and validate the authoritative manifest.
 let discoveryFlight=null,discoveryMemo=null;
 function discover(){
- if(discoveryMemo&&Date.now()-discoveryMemo.at<10000)return Promise.resolve(discoveryMemo.value);
+ if(discoveryMemo&&Date.now()-discoveryMemo.at<2000)return Promise.resolve(discoveryMemo.value);
  if(discoveryFlight)return discoveryFlight;
  discoveryFlight=manifest().then(value=>{discoveryMemo={value,at:Date.now()};return value;}).finally(()=>{discoveryFlight=null});
  return discoveryFlight;
