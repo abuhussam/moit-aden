@@ -3657,7 +3657,7 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
       document.getElementById('kpiPricedCount').textContent = priced;
 
       const gasRows=Array.from(document.querySelectorAll('#gasTbody tr')).map(tr=>Object.fromEntries(['agent','loc','phone','qty','status','notes'].map(k=>[k,tr.querySelector('.gas-'+k)?.value||''])));
-      const gas=MoitClosure.gasObservation(gasRows,document.getElementById('v54GasZeroConfirmed')?.checked===true,parseNumStrict);
+      const gas=MoitClosure.gasObservation(gasRows,document.getElementById('v54GasZeroConfirmed')?.checked===true,parseNumStrict,{preserveAnonymous:!!window.__loadedCloudReportId});
       const gasLabel=gas.total===null?'غير مرصود/ناقص':gas.total.toLocaleString('en-US');
       document.getElementById('kpiGasTotal').textContent = gasLabel;
       document.getElementById('gasFooterTotal').textContent = gasLabel;
@@ -4627,7 +4627,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const enrichedLogRows = (fullState.logRows || []).filter(r => (r.firm || r.type) && !r.autoSuggestion).map((r, i) => ({
           violationId:r.violationId,firm:r.firm,type:r.type,proc:r.proc,status:r.status,photos:r.photos||[]
         }));
-        const gasObservation=MoitClosure.gasObservation(fullState.gasRows,fullState.gasZeroConfirmed===true,parseNumStrict);
+        const gasObservation=MoitClosure.gasObservation(fullState.gasRows,fullState.gasZeroConfirmed===true,parseNumStrict,{preserveAnonymous:!!fullState.cloudReportId});
         const payload = {
           action: 'report_upsert',
           operationId: opIdNew,
@@ -5677,7 +5677,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           unavailable:!!original.pdfGasUnavailable||original.restoreWarnings?.some(x=>x==='GAS_DETAILS_MISSING'||x==='MISSING_GAS'),
           zeroConfirmed:original.gasZeroConfirmed===true,declared:snapshot.totals?.gasTotal,station:original.gasStation
         },MoitAnalytics.number);
-        const logRows=(original.logRows||[]).filter(r=>[r.firm,r.type,r.proc,r.photo1,r.photo2].some(districtPdfHas)||r.photos?.length||r.cloudPhotoRefs?.length||(districtPdfHas(r.status)&&r.status!=='قيد المتابعة'));
+        const logRows=(original.logRows||[]).filter(r=>[r.firm,r.type,r.proc,r.photo1,r.photo2].some(districtPdfHas)||r.photos?.length||r.cloudPhotoRefs?.some(districtPdfHas)||(districtPdfHas(r.status)&&r.status!=='قيد المتابعة'));
         const seizRows=(original.seizRows||[]).filter(r=>[r.item,r.size,r.firm].some(districtPdfHas)||(districtPdfHas(r.qty)&&districtPdfGasNumber(r.qty).value!==0)||(districtPdfHas(r.action)&&r.action!=='تحريز'));
         return {...snapshot,state:{...original,gasRows:gasDisplay.rows,logRows,seizRows,gasStation:gasDisplay.station,visitIntro:districtPdfNarrative(original.visitIntro),notes:districtPdfNarrative(original.notes),supplyDetails:districtPdfNarrative(original.supplyDetails)},gasDisplay};
       }
@@ -6891,7 +6891,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           page.append(h,body,f);mount.append(page);pages.push(page);
         }
         function fits(){return districtPdfGeometry(page,safety).ok}
-        function tryAdd(n){
+        function prepareHeading(n){
           // Only a real page transition may repeat a numbered heading.
           const heading=n._pdfHeading||n.querySelector(':scope > .pdf-section-banner');
           if(heading){
@@ -6908,6 +6908,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               }
             }
           }
+        }
+        function tryAdd(n){
+          prepareHeading(n);
           n.style.flexShrink='0';n.style.minWidth='0';n.style.overflowWrap='anywhere';body.append(n);if(fits())return true;n.remove();return false
         }
         function addAtomic(n){if(tryAdd(n))return;if(body.children.length){newPage();if(tryAdd(n))return}throw Error('PDF_ATOMIC_OVERFLOW')}
@@ -6917,6 +6920,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           Object.assign(n.style,{flexShrink:'0',minWidth:'0',overflowWrap:'anywhere'});
           for(let attempt=0;attempt<2;attempt++){
             const hadContent=body.children.length>0;
+            prepareHeading(n);
             body.append(n);
             await settleDistrictPdfAssets(d,page);
             if(fits())return;
@@ -6991,9 +6995,14 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             const make=rs=>wrap(active,makeTable(t,headers,rs));
             // Keep a grand total with the final data row whenever possible.
             const totalPair=(offset+1<data.length&&data[offset+1].classList.contains('pdf-total'))?2:1;
-            // On a partly occupied page keep a new table with up to three rows.
-            // An empty page must still accept a single tall row to guarantee progress.
-            const min=body.children.length?Math.max(totalPair,Math.min(3,data.length-offset)):totalPair;
+            // Fit the available area instead of reserving three rows blindly.
+            // Prefer two rows on a partially occupied page; fall back to one
+            // only if the row fits and the final total stays with its last row.
+            let min=body.children.length?Math.max(totalPair,Math.min(2,data.length-offset)):totalPair;
+            if(min>totalPair){
+              const probe=make(data.slice(offset,offset+min));
+              if(tryAdd(probe))probe.remove();else min=totalPair;
+            }
             let chosen=0,node=null;
             for(let n=min;offset+n<=data.length;n++){
               if(offset+n<data.length&&data[offset+n].classList.contains('pdf-total'))continue;
@@ -7024,11 +7033,14 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           }
         }
         newPage();
+        let activeSection=null;
         for(const original of originals){
           for(const block of Array.from(original.children[1].children)){
             if(block.classList.contains('pdf-intro')){addIntro(block);continue}
-            const kids=Array.from(block.children),banner=kids[0]?.classList.contains('pdf-section-banner')?kids.shift():null;
+            const kids=Array.from(block.children),explicit=kids[0]?.classList.contains('pdf-section-banner')?kids.shift():null;
             if(block.tagName==='TABLE'){addAtomic(clone(block));continue}
+            if(explicit)activeSection=explicit;
+            const banner=explicit||activeSection;
             if(kids.length&&kids.every(x=>x.tagName==='TABLE'||x.classList.contains('pdf-evidence-grid'))){
               let first=true;
               for(const k of kids){
