@@ -1169,7 +1169,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
 </script>
 
 <style id="v564-fx-style">
-#v564FxPanel[hidden],#v564CommodityPanel[hidden],#v564FxSummary[hidden]{display:none!important}
+#v564FxPanel[hidden],#v564CommodityPanel[hidden],#v564FxSummary[hidden],#v564FxAverages[hidden]{display:none!important}
 #v564FxPanel{min-width:0;color:#102a4e}
 #v564FxPanel .fx-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px;border-radius:18px;color:#fff;background:linear-gradient(115deg,#102a4e,#1c4560 72%,#146358);border:1px solid #31516b;box-shadow:0 6px 20px #102a4e18;overflow:hidden}
 #v564FxPanel .fx-hero h3{font-size:1.35rem;font-weight:900;margin:3px 0 6px}
@@ -1216,6 +1216,19 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
 #v564FxPanel .fx-field input{direction:ltr;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:16px;min-width:0}
 #v564FxPanel input[aria-invalid="true"]{border-color:#b91c1c;background:#fef2f2}
 #v564FxPanel .fx-unobserve{justify-self:start;background:transparent;border:0;color:#475569;font-size:.72rem;text-decoration:underline;min-height:32px;padding:3px 0}
+#v564FxPanel .fx-averages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#v564FxPanel .fx-average{min-width:0;border-radius:14px;border:1px solid #dbe4ed;border-top:3px solid #315b83;background:#f7fafc;padding:11px;overflow-wrap:anywhere}
+#v564FxPanel .fx-average[data-currency="SAR"]{background:#f0fdfa;border-top-color:#047857}
+#v564FxPanel .fx-average-label{display:block;font-size:.75rem;font-weight:800;color:#475569}
+#v564FxPanel .fx-average small{display:block;font-size:.7rem;color:#475569;margin-top:4px}
+#v564FxPanel .fx-average strong{display:block;text-align:right;color:#102a4e}
+#v564FxPanel .fx-edited{font-size:.7rem;color:#075985;font-weight:800}
+#v564FxPanel .fx-original{font-size:.69rem;color:#475569;line-height:1.6;overflow-wrap:anywhere}
+#v564FxPanel .fx-field input{min-height:44px}
+#v564FxPanel .fx-value .fx-number{text-align:right}
+#v564FxPanel .fx-card h3{font-size:1rem}
+#v564FxPanel .fx-btn{min-height:44px}
+@media(max-width:639px){#v564FxPanel .fx-averages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @keyframes v564FxSpin{to{transform:rotate(360deg)}}
 @keyframes v564FxEnter{from{opacity:.45;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media(max-width:639px){#v564FxPanel .fx-summary,#v564FxPanel .fx-values{grid-template-columns:repeat(2,minmax(0,1fr))}#v564FxPanel .fx-hero{padding:12px;gap:8px}#v564FxPanel .fx-emblem span{width:34px;height:34px;border-radius:10px;font-size:1rem}#v564FxPanel .fx-emblem span:last-child{font-size:.72rem}#v564FxPanel .fx-card{padding:10px}}
@@ -2973,7 +2986,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       <dialog id="v562CellDialog" aria-labelledby="v562CellTitle" class="w-[min(94vw,540px)] rounded-2xl border border-slate-300 shadow-xl p-4 max-h-[90vh] overflow-y-auto" dir="rtl"><div class="flex justify-between items-center mb-3"><h3 id="v562CellTitle" class="font-black text-[#102a4e]">تعديل السعر مباشرة</h3><button id="v562CellClose" type="button" class="rounded-lg border px-3 py-1">إغلاق</button></div><div class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562CellDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562CellDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562CellLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button></div><p id="v562CellStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562CellRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562CellSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562CellCount" class="text-xs"></span></div></div></dialog>
       <div id="prDetailsWrap" class="hidden bg-white rounded-2xl border border-slate-200 p-3"><h3 class="font-black text-[#102a4e] mb-2">تفاصيل جميع القراءات المؤهلة خلال الفترة</h3><div id="prDetails" class="overflow-auto max-h-[65vh]" tabindex="0"></div></div>
     </section>
-    <section id="tab-admin-sections" class="tab-panel moit-reveal hidden space-y-4 min-w-0" dir="rtl"><div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4"><div class="pr-hero"><p class="text-xs text-amber-200">غرفة العمليات المركزية | الإدارة المباشرة</p><h2 class="text-xl font-black mt-1">إدارة أسعار وغاز وصرف المديريات</h2><p class="text-xs mt-1">حدد المديرية والتاريخ. يحفظ القسم المحدد فقط بصلاحية جلستك الحالية.</p></div><div class="flex gap-2 flex-wrap" role="group" aria-label="القسم الإداري"><button id="v564CommodityTab" type="button" aria-pressed="true" class="rounded-xl border px-4 py-2 font-bold text-sm bg-[#102a4e] text-white">أسعار السلع والغاز</button><button id="v564FxTab" type="button" aria-pressed="false" class="rounded-xl border px-4 py-2 font-bold text-sm">أسعار الصرف</button></div><div id="v564CommodityPanel" class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562FullDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562FullDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562FullLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button><button id="v562FullGas" type="button" class="bg-indigo-700 text-white rounded-xl px-4 py-2 text-xs font-bold">📷 إضافة / استبدال كشف الغاز</button><input id="v562FullSearch" type="search" class="rounded-xl border p-2 text-xs" placeholder="بحث عن صنف أو وحدة"></div><p id="v562FullStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562FullRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562FullSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562FullCount" class="text-xs"></span></div></div><div id="v564FxPanel" hidden class="space-y-3" dir="rtl"><div class="fx-hero"><div><p class="fx-kicker">غرفة العمليات المركزية • مراجعة الرصد</p><h3>أسعار الصرف</h3><p>شراء وبيع الدولار والريال السعودي — ريال يمني لكل وحدة. اختر يوم الرصد وعدّل القيمة المطلوبة فقط.</p></div><div class="fx-emblem" aria-hidden="true"><span>$</span><span>ر.س</span></div></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"><label class="text-xs font-bold">تاريخ الرصد<input id="v564FxDate" type="date" class="block w-full rounded-xl border p-2"></label><label class="text-xs font-bold">المديرية<select id="v564FxDir" class="block w-full rounded-xl border p-2"></select></label><button id="v564FxLoad" type="button" class="bg-[#102a4e] rounded-xl px-4 py-2 text-white font-bold text-sm">تحميل / تحديث</button></div><div id="v564FxSummary" class="fx-summary" hidden aria-label="ملخص الرصد"></div><p id="v564FxStatus" role="status" aria-live="polite" class="fx-status" data-tone="neutral"></p><div id="v564FxRows" class="space-y-3" aria-busy="false"></div></div></div></section>
+    <section id="tab-admin-sections" class="tab-panel moit-reveal hidden space-y-4 min-w-0" dir="rtl"><div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4"><div class="pr-hero"><p class="text-xs text-amber-200">غرفة العمليات المركزية | الإدارة المباشرة</p><h2 class="text-xl font-black mt-1">إدارة أسعار وغاز وصرف المديريات</h2><p class="text-xs mt-1">حدد المديرية والتاريخ. يحفظ القسم المحدد فقط بصلاحية جلستك الحالية.</p></div><div class="flex gap-2 flex-wrap" role="group" aria-label="القسم الإداري"><button id="v564CommodityTab" type="button" aria-pressed="true" class="rounded-xl border px-4 py-2 font-bold text-sm bg-[#102a4e] text-white">أسعار السلع والغاز</button><button id="v564FxTab" type="button" aria-pressed="false" class="rounded-xl border px-4 py-2 font-bold text-sm">أسعار الصرف</button></div><div id="v564CommodityPanel" class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562FullDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562FullDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562FullLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button><button id="v562FullGas" type="button" class="bg-indigo-700 text-white rounded-xl px-4 py-2 text-xs font-bold">📷 إضافة / استبدال كشف الغاز</button><input id="v562FullSearch" type="search" class="rounded-xl border p-2 text-xs" placeholder="بحث عن صنف أو وحدة"></div><p id="v562FullStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562FullRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562FullSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562FullCount" class="text-xs"></span></div></div><div id="v564FxPanel" hidden class="space-y-3" dir="rtl"><div class="fx-hero"><div><p class="fx-kicker">غرفة العمليات المركزية • مراجعة الرصد</p><h3>أسعار الصرف</h3><p>شراء وبيع الدولار والريال السعودي — ريال يمني لكل وحدة. اختر يوم الرصد وعدّل القيمة المطلوبة فقط.</p></div><div class="fx-emblem" aria-hidden="true"><span>$</span><span>ر.س</span></div></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"><label class="text-xs font-bold">تاريخ الرصد<input id="v564FxDate" type="date" class="block w-full rounded-xl border p-2"></label><label class="text-xs font-bold">المديرية<select id="v564FxDir" class="block w-full rounded-xl border p-2"></select></label><button id="v564FxLoad" type="button" class="bg-[#102a4e] rounded-xl px-4 py-2 text-white font-bold text-sm">تحميل / تحديث</button></div><div id="v564FxSummary" class="fx-summary" hidden aria-label="ملخص الرصد"></div><div id="v564FxAverages" class="fx-averages" hidden aria-label="متوسطات الصرف حسب نطاق العرض"></div><p id="v564FxStatus" role="status" aria-live="polite" class="fx-status" data-tone="neutral"></p><div id="v564FxRows" class="space-y-3" aria-busy="false"></div></div></div></section>
     <section id="tab-comparator" class="tab-panel moit-reveal hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -3693,8 +3706,9 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         timestamp: String(r.timestamp || r.sentAt || ''),
         sentAt: String(r.sentAt || r.timestamp || ''),
         revision: Number(r.revision) || 1,
-        reportId: String(r.reportId || ''), payloadHash:String(r.payloadHash||''), extraDataJson:typeof (r.extraDataJson??r.extraData??r.reportExtra)==='string'?(r.extraDataJson??r.extraData??r.reportExtra):JSON.stringify(r.extraDataJson??r.extraData??r.reportExtra??{}), missingFields:Array.isArray(r.missingFields)?r.missingFields.slice():['usdSell','usdBuy','sarSell','sarBuy','gasTotal','violationsTotal','violatingFirms','actionsTotal','firmsCovered'].filter(k=>{const v=r[k]??r[({violationsTotal:'violTotal',actionsTotal:'actTotal'})[k]];return v===null||v===undefined||v==='';}),
+        reportId: String(r.reportId || ''), payloadHash:String(r.payloadHash||''), extraDataJson:typeof (r.extraDataJson??r.extraData??r.reportExtra)==='string'?(r.extraDataJson??r.extraData??r.reportExtra):JSON.stringify(r.extraDataJson??r.extraData??r.reportExtra??{}), missingFields:Array.isArray(r.missingFields)?r.missingFields.slice():['usdSell','usdBuy','sarSell','sarBuy','gasTotal','violationsTotal','violatingFirms','actionsTotal','firmsCovered'].filter(k=>{const v=r[k]??r[({violationsTotal:'violTotal',actionsTotal:'actTotal'})[k]];return /^(usd|sar)/.test(k)&&r.fxValueStates?.[k]?.state==='invalid'?false:v===null||v===undefined||v==='';}),
         _numericStates: r._numericStates||Object.fromEntries(['usdSell','usdBuy','sarSell','sarBuy','gasTotal','violTotal','actTotal','violatingFirms','firmsCovered'].map(k=>[k,MoitAnalytics.number(r[k]??r[({violTotal:'violationsTotal',actTotal:'actionsTotal'})[k]],{integer:!(/^(usd|sar)/.test(k))})])),
+        fxValueStates:r.fxValueStates||null,
         directorate: cleanDirName(r.directorate), _source: r._source || 'cloud',
         visitDate: cleanIsoDate(r.visitDate),
         usdSell: toNum(r.usdSell), usdBuy: toNum(r.usdBuy),
@@ -4039,7 +4053,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       document.getElementById('kpiFirmsTotal').textContent = fmtNum(firms);
       document.getElementById('kpiGasTotal').textContent = fmtNum(gas);
       document.getElementById('kpiViolActTotal').textContent = `${fmtNum(viols)} / ${fmtNum(acts)}`;
-      document.getElementById('kpiFxAvg').textContent = `${usdAvg ? fmtNum(usdAvg) : '-'} / ${sarAvg ? fmtNum(sarAvg) : '-'}`;
+      document.getElementById('kpiFxAvg').textContent = `${usdAvg ? v564FxAverage(usdAvg) : '-'} / ${sarAvg ? v564FxAverage(sarAvg) : '-'}`;
 
       renderOverviewCharts();
       if (typeof runOverviewKpiAnimations === 'function') runOverviewKpiAnimations();
@@ -4224,8 +4238,8 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const sumFirms=snapshot.metrics.firms.value,sumGas=snapshot.metrics.gas.value,sumViol=snapshot.metrics.violations.value,sumAct=snapshot.metrics.actions.value;
       const usdVals = reports.map(r => r.usdSell).filter(v => v > 0);
       const sarVals = reports.map(r => r.sarSell).filter(v => v > 0);
-      const avgUsd = fmtNum(snapshot.metrics.usdSell.value);
-      const avgSar = fmtNum(snapshot.metrics.sarSell.value);
+      const avgUsd = v564FxAverage(snapshot.metrics.usdSell.value);
+      const avgSar = v564FxAverage(snapshot.metrics.sarSell.value);
 
       document.getElementById('aggKpiDirs').textContent = `${snapshot.coverage.directorates.length} / 8`;
       document.getElementById('aggKpiGas').textContent = fmtNum(sumGas);
@@ -4657,10 +4671,10 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           <tr>
             <td class="font-bold">${escHtml(fmtDateDMY(x.date))}</td>
             <td class="text-center font-bold">${x.count}</td>
-            <td class="text-center font-bold text-[#102a4e]">${fmtNum(x.usdBuy,2)}</td>
-            <td class="text-center font-black text-[#102a4e]">${fmtNum(x.usdAvg,2)}</td>
-            <td class="text-center font-bold text-amber-800">${fmtNum(x.sarBuy,2)}</td>
-            <td class="text-center font-bold text-amber-800">${fmtNum(x.sarAvg,2)}</td>
+            <td class="text-center font-bold text-[#102a4e]">${v564FxAverage(x.usdBuy)}</td>
+            <td class="text-center font-black text-[#102a4e]">${v564FxAverage(x.usdAvg)}</td>
+            <td class="text-center font-bold text-amber-800">${v564FxAverage(x.sarBuy)}</td>
+            <td class="text-center font-bold text-amber-800">${v564FxAverage(x.sarAvg)}</td>
             <td class="text-center font-black text-rose-700">${x.basket ? fmtNum(x.basket) : '-'}</td>
             <td class="text-center font-bold ${delta > 0 ? 'text-rose-700' : delta < 0 ? 'text-emerald-700' : 'text-slate-400'}">${delta!==null ? (delta > 0 ? '+' : '') + fmtNum(delta) : '-'}</td>
           </tr>`;
@@ -4997,7 +5011,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const activeDirs = d.byDir.filter(x => x.count > 0);
       let lines = [
         `تحية طيبة وبعد،،،`,
-        `بالإشارة إلى الموضوع أعلاه، نرفع لسيادتكم خلاصة النشاط الرقابي والميداني الموحّد لمكاتب الصناعة والتجارة بمديريات العاصمة عدن ${periodLabel}، حيث تم استلام وتحليل (${fmtNum(d.reps.length)}) تقريراً ميدانياً غطّت (${activeDirs.length}/8) مديريات، وشملت التفتيش على (${fmtNum(d.totFirms)}) منشأة تجارية، وكمية الغاز المرصودة (${fmtNum(MoitAnalytics.aggregate(d.reps,'gasTotal').value)}) أسطوانة، دون افتراض اكتمال الكشوف، وضبط (${fmtNum(d.totViols)}) مخالفة وتنفيذ (${fmtNum(d.totActs)}) إجراءً مصرحًا به، بمتوسط صرف (${d.avgUsd ? fmtNum(d.avgUsd) : '-'} ريال للدولار، و${d.avgSar ? fmtNum(d.avgSar) : '-'} ريال للسعودي).`,
+        `بالإشارة إلى الموضوع أعلاه، نرفع لسيادتكم خلاصة النشاط الرقابي والميداني الموحّد لمكاتب الصناعة والتجارة بمديريات العاصمة عدن ${periodLabel}، حيث تم استلام وتحليل (${fmtNum(d.reps.length)}) تقريراً ميدانياً غطّت (${activeDirs.length}/8) مديريات، وشملت التفتيش على (${fmtNum(d.totFirms)}) منشأة تجارية، وكمية الغاز المرصودة (${fmtNum(MoitAnalytics.aggregate(d.reps,'gasTotal').value)}) أسطوانة، دون افتراض اكتمال الكشوف، وضبط (${fmtNum(d.totViols)}) مخالفة وتنفيذ (${fmtNum(d.totActs)}) إجراءً مصرحًا به، بمتوسط صرف (${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} ريال للدولار، و${d.avgSar ? v564FxAverage(d.avgSar) : '-'} ريال للسعودي).`,
         ``,
         `أولاً: خلاصة النزول الميداني ومناطق الاستهداف حسب المديريات:`
       ];
@@ -5136,7 +5150,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           { label: 'المنشآت المستهدفة', value: fmtNum(d.totFirms), tone: 'emerald' },
           { label: 'أسطوانات الغاز', value: fmtNum(d.totGas), tone: 'amber' },
           { label: 'المخالفات / الإجراءات', value: `${fmtNum(d.totViols)} / ${fmtNum(d.totActs)}`, tone: 'rose' },
-          { label: 'متوسط الصرف (بيع)', value: `${d.avgUsd ? fmtNum(d.avgUsd) : '-'} / ${d.avgSar ? fmtNum(d.avgSar) : '-'}`, tone: 'indigo' }
+          { label: 'متوسط الصرف (بيع)', value: `${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} / ${d.avgSar ? v564FxAverage(d.avgSar) : '-'}`, tone: 'indigo' }
         ])}
         ${buildSecTitle('01', 'الخلاصة التنفيذية ونشاط المديريات الثمان')}
         <div dir="rtl" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:11.5px;">${narrativeHtml || '<p>اضغط زر توليد التقرير أولاً.</p>'}</div>
@@ -5250,7 +5264,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
             <td class="text-center font-bold text-amber-700">${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</td>
             <td class="text-center font-bold text-rose-700">${fmtNum(MoitAnalytics.metric(r,'violTotal').value)}</td>
             <td class="text-center font-bold text-indigo-700">${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}</td>
-            <td class="text-center text-xs font-bold whitespace-nowrap">${fmtNum(MoitAnalytics.metric(r,'usdSell').value)} / ${fmtNum(MoitAnalytics.metric(r,'sarSell').value)}</td>
+            <td class="text-center text-xs font-bold whitespace-nowrap">${v564FxExact(MoitAnalytics.metric(r,'usdSell').value)} / ${v564FxExact(MoitAnalytics.metric(r,'sarSell').value)}</td>
             <td class="text-center"><span class="bg-slate-100 text-slate-800 px-2 py-0.5 rounded-full text-[11px] font-bold">${escHtml(r.supplyStatus)}</span></td>
             <td class="text-xs font-semibold">${escHtml(r.inspectorName)}</td>
             <td>
@@ -5279,7 +5293,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><div class="text-[11px] text-slate-500 font-bold">المنشآت</div><div class="text-lg font-black text-emerald-700">${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</div></div>
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><div class="text-[11px] text-slate-500 font-bold">الغاز</div><div class="text-lg font-black text-amber-700">${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</div></div>
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><div class="text-[11px] text-slate-500 font-bold">المخالفات / الإجراءات</div><div class="text-lg font-black text-rose-700">${fmtNum(MoitAnalytics.metric(r,'violTotal').value)} / ${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}</div></div>
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><div class="text-[11px] text-slate-500 font-bold">الصرف (دولار/سعودي)</div><div class="text-base font-black text-indigo-800">${fmtNum(MoitAnalytics.metric(r,'usdSell').value)} / ${fmtNum(MoitAnalytics.metric(r,'sarSell').value)}</div></div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3"><div class="text-[11px] text-slate-500 font-bold">الصرف (دولار/سعودي)</div><div class="text-base font-black text-indigo-800">${v564FxExact(MoitAnalytics.metric(r,'usdSell').value)} / ${v564FxExact(MoitAnalytics.metric(r,'sarSell').value)}</div></div>
         </div>
         <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 text-xs space-y-1">
           <div><strong>الوضع التمويني:</strong> ${escHtml(r.supplyStatus)} | <strong>مدير المكتب بالمديرية:</strong> ${escHtml(r.directorName || '-')}</div>
@@ -6060,7 +6074,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         ${snapshot.reports.map(r => {
           const pct = Math.round((r.firmsCovered / maxFirms) * 100);
           const stCls = (r.supplyStatus || '').includes('مستقر') ? 'ok' : 'warn';
-          return `<tr><td><strong>${escHtml(r.directorate)}</strong></td><td>${escHtml(fmtDateDMY(r.visitDate))}</td><td><strong>${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</strong><div class="pdf-bar-track"><div class="pdf-bar-fill" style="width:${pct}%"></div></div></td><td style="color:#b45309;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</td><td style="color:#be123c;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'violTotal').value)}</td><td style="color:#047857;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'usdSell').value)} / ${fmtNum(MoitAnalytics.metric(r,'sarSell').value)}</td><td><span class="pdf-pill ${stCls}">${escHtml(r.supplyStatus)}</span></td></tr>`;
+          return `<tr><td><strong>${escHtml(r.directorate)}</strong></td><td>${escHtml(fmtDateDMY(r.visitDate))}</td><td><strong>${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</strong><div class="pdf-bar-track"><div class="pdf-bar-fill" style="width:${pct}%"></div></div></td><td style="color:#b45309;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</td><td style="color:#be123c;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'violTotal').value)}</td><td style="color:#047857;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}</td><td>${v564FxExact(MoitAnalytics.metric(r,'usdSell').value)} / ${v564FxExact(MoitAnalytics.metric(r,'sarSell').value)}</td><td><span class="pdf-pill ${stCls}">${escHtml(r.supplyStatus)}</span></td></tr>`;
         }).join('')}
         <tr class="total-row"><td colspan="2">الإجمالي العام (${fmtNum(snapshot.reports.length)} تقرير)</td><td>${fmtNum(firms)}</td><td>${fmtNum(gas)}</td><td>${fmtNum(viols)}</td><td>${fmtNum(acts)}</td><td colspan="2">غرفة العمليات المركزية</td></tr></table>
         ${buildSecTitle('03','الكتالوج الشامل لأسعار السلع')}${v549CatalogHtml(snapshot)}`;
@@ -6124,7 +6138,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
           { label: 'المنشآت المستهدفة', value: fmtNum(MoitAnalytics.metric(r,'firmsCovered').value), tone: 'emerald' },
           { label: 'أسطوانات الغاز', value: fmtNum(MoitAnalytics.metric(r,'gasTotal').value), tone: 'amber' },
           { label: 'المخالفات / الإجراءات', value: `${fmtNum(MoitAnalytics.metric(r,'violTotal').value)} / ${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}`, tone: 'rose' },
-          { label: 'الصرف (دولار / سعودي)', value: `${fmtNum(MoitAnalytics.metric(r,'usdSell').value)} / ${fmtNum(MoitAnalytics.metric(r,'sarSell').value)}`, tone: 'indigo' }
+          { label: 'الصرف (دولار / سعودي)', value: `${v564FxExact(MoitAnalytics.metric(r,'usdSell').value)} / ${v564FxExact(MoitAnalytics.metric(r,'sarSell').value)}`, tone: 'indigo' }
         ])}
         <div dir="rtl" style="background:#fffbeb; border:1px solid #fcd34d; border-right:4px solid #d97706; border-radius:8px; padding:8px 12px; margin-bottom:12px; font-size:11.5px; line-height:1.7;">
           <strong>الوضع التمويني:</strong> <span class="pdf-pill ok">${escHtml(r.supplyStatus)}</span> &nbsp;|&nbsp; <strong>رئيس الفريق:</strong> ${escHtml(r.inspectorName)} &nbsp;|&nbsp; <strong>مدير المكتب بالمديرية:</strong> ${escHtml(r.directorName || '-')}<br/>
@@ -6162,7 +6176,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         { label: 'إجمالي المنشآت', value: fmtNum(sF), tone: 'emerald' },
         { label: 'إجمالي الغاز', value: fmtNum(sG), tone: 'amber' },
         { label: 'المخالفات / الإجراءات', value: `${fmtNum(sV)} / ${fmtNum(sA)}`, tone: 'rose' }
-      ])}${buildSecTitle('01', `سجل التقارير المرسلة (${fmtNum(list.length)} تقرير)`)}<table class="rep"><tr><th>#</th><th>المديرية</th><th>التاريخ</th><th>المنشآت</th><th>الغاز</th><th>المخالفات</th><th>الإجراءات</th><th>الصرف</th><th>رئيس الفريق</th></tr>${list.map((r, i) => `<tr><td>${i + 1}</td><td><strong>${escHtml(r.directorate)}</strong></td><td>${escHtml(fmtDateDMY(r.visitDate))}</td><td>${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'violTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'usdSell').value)} / ${fmtNum(MoitAnalytics.metric(r,'sarSell').value)}</td><td>${escHtml(r.inspectorName)}</td></tr>`).join('')}<tr class="total-row"><td colspan="3">الإجمالي العام</td><td>${fmtNum(sF)}</td><td>${fmtNum(sG)}</td><td>${fmtNum(sV)}</td><td>${fmtNum(sA)}</td><td colspan="2">العاصمة عدن</td></tr></table>`;
+      ])}${buildSecTitle('01', `سجل التقارير المرسلة (${fmtNum(list.length)} تقرير)`)}<table class="rep"><tr><th>#</th><th>المديرية</th><th>التاريخ</th><th>المنشآت</th><th>الغاز</th><th>المخالفات</th><th>الإجراءات</th><th>الصرف</th><th>رئيس الفريق</th></tr>${list.map((r, i) => `<tr><td>${i + 1}</td><td><strong>${escHtml(r.directorate)}</strong></td><td>${escHtml(fmtDateDMY(r.visitDate))}</td><td>${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'violTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}</td><td>${v564FxExact(MoitAnalytics.metric(r,'usdSell').value)} / ${v564FxExact(MoitAnalytics.metric(r,'sarSell').value)}</td><td>${escHtml(r.inspectorName)}</td></tr>`).join('')}<tr class="total-row"><td colspan="3">الإجمالي العام</td><td>${fmtNum(sF)}</td><td>${fmtNum(sG)}</td><td>${fmtNum(sV)}</td><td>${fmtNum(sA)}</td><td colspan="2">العاصمة عدن</td></tr></table>`;
       downloadWordDoc('أرشيف تقارير النزول الميداني — العاصمة عدن', `عدد التقارير المشمولة: ${fmtNum(list.length)}`, body+buildSecTitle('02','متوسطات أسعار الكتالوج في الأرشيف المحدد')+v549CatalogHtml(v54SelectedSnapshot(list,'archive bulk')), `أرشيف_تقارير_عدن_${todayIso()}.doc`);
     }
 
@@ -6510,6 +6524,32 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       return !!j&&j.status==='success'&&j.contract===V564_FX_CONTRACT&&j.visitDate===date&&j.unit==='YER_PER_UNIT'&&Array.isArray(j.rows)&&
         j.rows.length===dirs.length&&new Set(j.rows.map(r=>r?.directorate)).size===dirs.length&&j.rows.every(r=>v564FxRowOK(r,date,dirs));
     }
+    // Decimal round-trip validation, independent of the commodity editor.
+    function v564FxPlain(n){
+      const s=String(n),m=/^(\d+)(?:\.(\d+))?e([+-]?\d+)$/i.exec(s);
+      if(!m)return s;const digits=m[1]+(m[2]||''),pos=m[1].length+Number(m[3]);
+      return pos<=0?'0.'+'0'.repeat(-pos)+digits:pos>=digits.length?digits+'0'.repeat(pos-digits.length):digits.slice(0,pos)+'.'+digits.slice(pos);
+    }
+    function v564FxTrimDecimal(s){const [i,f='']=s.split('.'),d=f.replace(/0+$/,'');return i.replace(/^0+(?=\d)/,'')+(d?'.'+d:'');}
+    function v564FxParse(value){
+      if(typeof value==='number'){if(v564FxStateOK({state:'observed',value}))return value;throw Error('أدخل سعراً موجباً صالحاً');}
+      let s=String(value??'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g,'.').replace(/[٬،]/g,',').replace(/[\u00a0\u2009\u202f]/g,' ');
+      const fail=()=>{throw Error('سعر غير صالح أو يتجاوز الدقة الرقمية المسموحة؛ لن يتم تقريبه تلقائياً');};
+      if(!s||s.length>350)return fail();
+      if(/[, ]/.test(s)){if(!/^(?:\d{1,3}(?:,\d{3})+|\d{1,3}(?: \d{3})+)(?:\.\d+)?$/.test(s))return fail();s=s.replace(/[, ]/g,'');}
+      if(!/^\d+(?:\.\d+)?$/.test(s))return fail();
+      const n=Number(s);if(!v564FxStateOK({state:'observed',value:n})||v564FxTrimDecimal(s)!==v564FxTrimDecimal(v564FxPlain(n)))return fail();return n;
+    }
+    function v564FxExact(n){
+      if(!v564FxStateOK({state:'observed',value:n}))return '—';
+      const [i,f]=v564FxPlain(n).split('.');return i.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(f?'.'+f:'');
+    }
+    function v564FxAverage(n){
+      if(!v564FxStateOK({state:'observed',value:n}))return '—';
+      const v=n.toLocaleString('en-US',{maximumFractionDigits:4});
+      const displayed=Number(v.replace(/,/g,''));
+      return displayed===0?v564FxExact(n):(displayed===n?'':'≈ ')+v;
+    }
     function v564FxDelta(original,edits){
       const out={};
       for(const [key,e] of Object.entries(edits)){
@@ -6518,7 +6558,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         const old=original[key];
         if(e.clear){if(old.state!=='missing')out[key]=null;continue;}
         if(String(e.value??'').trim()===''){if(old.state==='missing')continue;throw Error('لإلغاء الرصد استخدم زر إلغاء الرصد');}
-        const n=v562PriceValue(e.value);
+        const n=v564FxParse(e.value);
         if(old.state!=='observed'||old.value!==n)out[key]=n;
       }return out;
     }
@@ -6566,8 +6606,8 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
     // V564_FX_CORE_END
     // Fail closed on any old/unverified server; no local override or fallback report write.
     window.addEventListener('DOMContentLoaded',()=>{
-      const el=id=>document.getElementById('v564Fx'+id),panel=el('Panel'),date=el('Date'),dir=el('Dir'),rows=el('Rows'),status=el('Status'),load=el('Load'),tab=el('Tab'),summary=el('Summary'),commodity=document.getElementById('v564CommodityPanel'),commodityTab=document.getElementById('v564CommodityTab');
-      if(!panel||!commodity||!summary)return;
+      const el=id=>document.getElementById('v564Fx'+id),panel=el('Panel'),date=el('Date'),dir=el('Dir'),rows=el('Rows'),status=el('Status'),load=el('Load'),tab=el('Tab'),summary=el('Summary'),averages=el('Averages'),commodity=document.getElementById('v564CommodityPanel'),commodityTab=document.getElementById('v564CommodityTab');
+      if(!panel||!commodity||!summary||!averages)return;
       date.max=todayIso();date.value=todayIso();
       dir.innerHTML='<option value="">جميع المديريات</option>'+ADEN_8_DIRS.map(d=>'<option value="'+escHtml(d)+'">'+escHtml(d)+'</option>').join('');
       let snapshot=null,token='',generation=0,busy=false,editing=null,uncertain=false,verification=null;
@@ -6578,26 +6618,27 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       const pending=()=>!!v562Pending()||v562CommitBusy;
       const blocked=()=>busy||!!editing||uncertain||!!verification||pending();
       const lock=()=>{date.disabled=busy||!!editing||uncertain||!!verification;dir.disabled=date.disabled;load.disabled=busy||!!editing||uncertain;commodityTab.disabled=busy||!!editing||uncertain;tab.disabled=busy||uncertain;rows.setAttribute('aria-busy',String(busy));};
-      function clear(){generation++;snapshot=null;token='';editing=null;busy=false;uncertain=false;verification=null;rows.replaceChildren();summary.replaceChildren();summary.hidden=true;notify('');lock();}
+      function clear(){generation++;snapshot=null;token='';editing=null;busy=false;uncertain=false;verification=null;rows.replaceChildren();summary.replaceChildren();summary.hidden=true;averages.replaceChildren();averages.hidden=true;notify('');lock();}
       window.v564FxClear=clear;
       function actionState(){for(const e of rows.querySelectorAll('[data-fx-action]'))e.disabled=blocked()||e.dataset.allowed!=='true';}
       window.v564FxPendingChanged=()=>{if(!editing)actionState();};
-      const valueText=s=>s.state==='observed'?String(s.value):s.state==='invalid'?'قيمة قديمة غير صالحة':'غير مرصود';
-      const numFormat=new Intl.NumberFormat('en-US',{maximumFractionDigits:20});
-      const displayValue=s=>s.state==='observed'&&s.value>=1e-9?numFormat.format(s.value):valueText(s);
+      const valueText=s=>s.state==='observed'?v564FxExact(s.value):s.state==='invalid'?'قيمة غير صالحة':'غير مرصود';
+      const displayValue=valueText;
       function render(){
-        rows.replaceChildren();summary.replaceChildren();summary.hidden=true;if(!current())return;
+        rows.replaceChildren();summary.replaceChildren();summary.hidden=true;averages.replaceChildren();averages.hidden=true;if(!current())return;
         const visible=ADEN_8_DIRS.filter(d=>!dir.value||d===dir.value).map(d=>snapshot.rows.find(r=>r.directorate===d));
         const counts=v564FxSummary(visible);
         for(const [label,value] of [['المديريات المعروضة',counts.districts],['حقول مرصودة',counts.observed],['حقول معدلة إداريًا',counts.modified],['حقول تحتاج رصدًا أو مراجعة',counts.missing]]){
           const m=make('div','fx-metric');m.append(make('strong','',String(value)),make('span','',label));summary.append(m);
         }summary.hidden=false;
+        averages.replaceChildren();averages.hidden=false;
+        for(const k of V564_FX_KEYS){const vals=visible.filter(r=>r.reportState!=='conflict'&&r.values[k].state==='observed').map(r=>r.values[k].value);const avg=MoitAnalytics.fxMean(vals);const box=make('div','fx-average');box.dataset.currency=k.startsWith('usd')?'USD':'SAR';const value=make('strong','fx-number',v564FxAverage(avg));value.dir='ltr';box.append(make('span','fx-average-label',V564_FX_LABELS[k]),value,make('small','',vals.length+' من '+visible.length+' مديريات مرصودة'));averages.append(box);}
         const fragment=document.createDocumentFragment();
         for(const r of visible){
-          const card=make('article','fx-card space-y-3');card.dataset.fxDir=r.directorate;card.dataset.reportState=r.reportState;
+          const card=make('article','fx-card space-y-3');card.dataset.fxDir=r.directorate;card.dataset.reportState=r.reportState;card.setAttribute('aria-label',r.directorate+' — '+r.visitDate);
           const top=make('div','flex flex-wrap gap-2 items-center justify-between');top.append(make('h3','font-black text-[#102a4e]',r.directorate),make('span','fx-badge',r.reportState==='conflict'?'تعارض في السجلات — يلزم حسمه':r.reportState==='missing'?'لا يوجد تقرير ميداني':'تقرير ميداني موجود'));card.append(top);
           const grid=make('div','fx-values');
-          for(const k of V564_FX_KEYS){const box=make('div','fx-value');box.dataset.currency=k.startsWith('usd')?'USD':'SAR';box.dataset.state=r.values[k].state;box.dataset.fxField=k;const number=make('div','fx-number',displayValue(r.values[k]));if(r.values[k].state==='observed')number.dir='ltr';box.append(make('div','text-xs font-bold text-slate-600',V564_FX_LABELS[k]),number);if(r.adminFields.includes(k))box.append(make('div','text-[11px] text-indigo-700 font-bold','معدل إداريًا'));grid.append(box);}
+          for(const k of V564_FX_KEYS){const box=make('div','fx-value');box.dataset.currency=k.startsWith('usd')?'USD':'SAR';box.dataset.state=r.values[k].state;box.dataset.fxField=k;const number=make('div','fx-number',displayValue(r.values[k]));if(r.values[k].state==='observed')number.dir='ltr';box.append(make('div','text-xs font-bold text-slate-600',V564_FX_LABELS[k]),number);if(r.adminFields.includes(k)){box.append(make('div','fx-edited','معدل إداريًا'));if(v564FxStateOK(r.originalValues?.[k]))box.append(make('div','fx-original','رصد المديرية: '+valueText(r.originalValues[k])));}grid.append(box);}
           card.append(grid);if(Array.isArray(r.incomingDifferences)&&r.incomingDifferences.length)card.append(make('p','text-xs font-bold text-amber-800','اختلاف عن تقرير المديرية: '+r.incomingDifferences.filter(k=>V564_FX_KEYS.includes(k)).map(k=>V564_FX_LABELS[k]).join('، ')+' — التصحيح الإداري هو النافذ.'));if(r.reportState==='conflict'&&Array.isArray(r.conflicts))for(const c of r.conflicts)card.append(make('p','text-xs text-amber-800 break-words','سجل متعارض: '+String(c.reportId||'غير محدد')+' • '+String(c.timestamp||'')+' • إصدار '+String(c.revision||'')));const actions=make('div','flex flex-wrap gap-2');
           const edit=button(V564_FX_KEYS.some(k=>r.values[k].state==='observed')?'تعديل':'إضافة',()=>openEdit(r,card),'fx-btn fx-primary');edit.dataset.fxAction='edit';edit.dataset.allowed=String(r.editable);
           const history=button('سجل التعديلات',()=>openHistory(r,card));history.dataset.fxAction='history';history.dataset.allowed=String(!!r.fxRecordId);
@@ -6607,7 +6648,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       async function read(message=''){
         if(busy||editing||uncertain||!window.__moitOpsToken)return false;
         const t=window.__moitOpsToken,dt=date.value,g=++generation;
-        snapshot=null;token='';rows.replaceChildren();summary.hidden=true;
+        snapshot=null;token='';rows.replaceChildren();summary.hidden=true;averages.hidden=true;
         if(!dt||cleanIsoDate(dt)!==dt||dt>todayIso()){notify('حدد تاريخ رصد صحيحًا','warning');return false;}
         busy=true;lock();notify('جارٍ تحميل أسعار الصرف من المصدر المعتمد…','loading');
         try{
@@ -6644,11 +6685,11 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         const reason=make('input','w-full rounded-lg border p-2 text-xs');reason.placeholder='ملاحظة اختيارية';reason.maxLength=240;reason.setAttribute('aria-label','ملاحظة اختيارية');
         let save;
         function validate(){
-          let invalid=false;for(const k of V564_FX_KEYS){let dirty=false,err=false;
-            if(touched.has(k)){try{dirty=Object.keys(v564FxDelta(r.values,{[k]:{value:inputs[k].value,clear:clears.has(k)}})).length>0;}catch(_){err=true;invalid=true;}}
+          let invalid=false,validationError='';for(const k of V564_FX_KEYS){let dirty=false,err=false;
+            if(touched.has(k)){try{dirty=Object.keys(v564FxDelta(r.values,{[k]:{value:inputs[k].value,clear:clears.has(k)}})).length>0;}catch(e){err=true;invalid=true;validationError=e.message;}}
             inputs[k].setAttribute('aria-invalid',String(err));wraps[k].dataset.dirty=String(dirty||err);
           }
-          if(invalid){save.disabled=true;msg.textContent='راجع الحقول المحددة. أدخل سعرًا موجبًا أو استخدم إلغاء الرصد.';return;}
+          if(invalid){save.disabled=true;msg.textContent=validationError||'راجع الحقول المحددة.';return;}
           const changes=getChanges(),count=Object.keys(changes).length;save.disabled=!count||busy||pending();
           const m=Object.fromEntries(V564_FX_KEYS.map(k=>[k,v564FxOwn(changes,k)?changes[k]:r.values[k].value]));
           const warning=(m.usdBuy!==null&&m.usdSell!==null&&m.usdSell<m.usdBuy)||(m.sarBuy!==null&&m.sarSell!==null&&m.sarSell<m.sarBuy);
@@ -6656,8 +6697,8 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
         }
         for(const k of V564_FX_KEYS){
           const wrap=make('div','fx-field'),label=make('label','block text-xs font-bold',V564_FX_LABELS[k]),input=make('input','w-full rounded-lg border p-2');
-          input.type='text';input.inputMode='decimal';input.id='v564FxEdit-'+k;input.setAttribute('aria-label',V564_FX_LABELS[k]);input.placeholder=valueText(r.values[k]);input.value=r.values[k].state==='observed'?String(r.values[k].value):'';
-          label.htmlFor=input.id;inputs[k]=input;wraps[k]=wrap;const original=make('div','text-xs text-slate-500','');
+          input.type='text';input.inputMode='decimal';input.id='v564FxEdit-'+k;input.setAttribute('aria-label',V564_FX_LABELS[k]);input.placeholder=valueText(r.values[k]);input.value=r.values[k].state==='observed'?v564FxPlain(r.values[k].value):'';input.maxLength=350;
+          label.htmlFor=input.id;inputs[k]=input;wraps[k]=wrap;const original=make('div','fx-original','القيمة السابقة: '+valueText(r.values[k]));
           const mark=()=>{touched.add(k);original.textContent='القيمة السابقة: '+valueText(r.values[k]);validate();};
           input.addEventListener('input',()=>{clears.delete(k);mark();});
           const missing=button('إلغاء الرصد',()=>{clears.add(k);input.value='';mark();},'fx-unobserve');missing.disabled=r.values[k].state==='missing';
@@ -9408,11 +9449,11 @@ ${txt}`;
         kpiStrip.innerHTML = `
           <div class="rounded-xl bg-white border border-slate-200 p-2">
             <div class="text-[10.5px] font-bold text-slate-500">متوسط صرف الدولار (بيع)</div>
-            <div class="text-sm sm:text-base font-black text-[#102a4e]">${d.avgUsd > 0 ? fmtNum(d.avgUsd) + ' ريال' : '—'}</div>
+            <div class="text-sm sm:text-base font-black text-[#102a4e]">${d.avgUsd > 0 ? v564FxAverage(d.avgUsd) + ' ريال' : '—'}</div>
           </div>
           <div class="rounded-xl bg-white border border-slate-200 p-2">
             <div class="text-[10.5px] font-bold text-slate-500">متوسط صرف السعودي (بيع)</div>
-            <div class="text-sm sm:text-base font-black text-emerald-700">${d.avgSar > 0 ? fmtNum(d.avgSar) + ' ريال' : '—'}</div>
+            <div class="text-sm sm:text-base font-black text-emerald-700">${d.avgSar > 0 ? v564FxAverage(d.avgSar) + ' ريال' : '—'}</div>
           </div>
           <div class="rounded-xl bg-white border border-slate-200 p-2">
             <div class="text-[10.5px] font-bold text-slate-500">الغاز المنزلي المُشرف عليه</div>
@@ -9613,7 +9654,7 @@ ${txt}`;
         const lines = [
           `*الجمهورية اليمنية — مكتب وزارة الصناعة والتجارة / العاصمة عدن*`,
           `*النشرة الاسترشادية اليومية لأسعار السلع الأساسية (${fmtDateDMY(dt)})*`,
-          `💱 الدولار (بيع): ${d.avgUsd ? fmtNum(d.avgUsd) + ' ريال' : '-'} | السعودي (بيع): ${d.avgSar ? fmtNum(d.avgSar) + ' ريال' : '-'}`,
+          `💱 الدولار (بيع): ${d.avgUsd ? v564FxAverage(d.avgUsd) + ' ريال' : '-'} | السعودي (بيع): ${d.avgSar ? v564FxAverage(d.avgSar) + ' ريال' : '-'}`,
           `🔥 الغاز المُشرف عليه: ${fmtNum(d.totGas)} أسطوانة`,
           '',
           ...d.items.slice(0, 20).map(p => `• ${p.name} (${p.unit || 'كجم'}): *${fmtNum(p.avg)} ريال*`),

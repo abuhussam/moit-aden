@@ -41,3 +41,14 @@ assert.equal(A.fxPopulation([real],raw,{dirs:[dirs[0]]}).length,1);assert.equal(
 const ordinary=A.snapshot({reports:[real],catalog:[],dirs}),correctedSnap=A.snapshot({reports:[real],catalog:[],dirs,fxRows:joined});
 assert.equal(correctedSnap.reports.length,1);assert.equal(correctedSnap.metrics.gas.value,123);assert.equal(correctedSnap.metrics.firms.value,4);assert.equal(correctedSnap.metrics.usdSell.value,1200);assert.equal(correctedSnap.metrics.usdBuy.value,null);assert.notEqual(correctedSnap.key,ordinary.key);assert.equal(correctedSnap.fxRows.length,2);
 console.log('PASS: standalone FX source isolated from visit/report counts; weighted analytics and snapshot invalidation');
+
+const precision=vm.runInNewContext(base+core+';({v564FxParse,v564FxExact,v564FxAverage})');
+for(const [raw,n] of [['١٬٢٣٤٫٥٦٧٨',1234.5678],['۱ ۲۳۴٫۵۶۷۸',1234.5678],['000295.5000',295.5],['0.000000001',1e-9],['9007199254740991',Number.MAX_SAFE_INTEGER]])assert.equal(precision.v564FxParse(raw),n);
+for(const raw of ['9007199254740990.1','1234.567890123456789','1,23','1 23','١٬٢٣٤,٥٦','-1','1e3','Infinity','NaN','0','0.'+'0'.repeat(330)+'1'])assert.throws(()=>precision.v564FxParse(raw),raw);
+assert.equal(precision.v564FxExact(1234.5678),'1,234.5678');assert.equal(precision.v564FxExact(1e-9),'0.000000001');assert.equal(precision.v564FxAverage(1.234567),'≈ 1.2346');assert.equal(precision.v564FxAverage(null),'—');
+assert.equal(A.metric({usdSell:null,fxValueStates:{usdSell:{state:'invalid',value:null}}},'usdSell').state,'invalid');
+assert.equal(A.metric({usdSell:0,fxValueStates:{usdSell:{state:'missing',value:null}}},'usdSell').value,null);
+assert.equal(A.metric({usdSell:1234.5678,fxValueStates:{usdSell:{state:'observed',value:1234.5678}}},'usdSell').value,1234.5678);
+assert.equal(A.fxMean([1000.1,1000.2,1000.3]),1000.2);
+assert.equal(A.aggregate([{directorate:'A',usdSell:100},{directorate:'A',usdSell:200},{directorate:'B',usdSell:300},{directorate:'C',usdSell:null}],'usdSell',true).value,225);
+console.log('PASS: decimal round-trip, Arabic/Persian grouping, exact display, marked average approximation and balanced FX counts');
