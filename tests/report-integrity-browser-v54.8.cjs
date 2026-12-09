@@ -81,6 +81,11 @@ async function main(){
    await page.locator('[data-pending-review]').click();await page.waitForFunction(()=>[...document.querySelectorAll('.log-firm')].some(x=>x.value==='صف مجهول'));
    check(await page.evaluate(()=>{try{MoitReportIntegrity.checkEvidence(collectFullFormState());return false}catch(e){return e.message==='EVIDENCE_OWNER_MISMATCH'}}),'unknown evidence quarantined');
    check(await page.evaluate(()=>getOfflineOutbox().length===1),'review never deletes original');
+   await page.getByRole('button',{name:'تأكيد مخالفة مستقلة لهذا التقرير'}).click();
+   check(await page.evaluate(()=>{const s=collectFullFormState(),r=s.logRows.find(x=>x.firm==='صف مجهول');return r.violationId!=='VIO-FOREIGN'&&r.evidenceOwner===MoitReportIntegrity.scope(s.directorate,s.visitDate)&&MoitReportIntegrity.checkEvidence(s)}),'confirmed independent evidence obtains new scoped identity');
+   check(await page.evaluate(()=>getOfflineOutbox().length===1),'original retained after identity correction');
+   await page.locator('[data-pending-review]').click();
+   await page.waitForFunction(()=>collectFullFormState().logRows.some(r=>r.violationId==='VIO-FOREIGN'));
    await page.getByRole('button',{name:'دليل يحتاج مراجعة — فصل الصف من النموذج'}).click();
    check(await page.evaluate(()=>MoitReportIntegrity.checkEvidence(collectFullFormState())),'review removes only explicitly detached row');
    check(await page.evaluate(()=>getOfflineOutbox().length===1),'original retained after detach');
