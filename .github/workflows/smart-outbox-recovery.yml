@@ -19,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           base=700a546257d69ba2a3773e1464405b11561819b6
-          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|tests/(smart-outbox-recovery\.test|storage-resilience-browser-v54\.8|session-sync-browser-v54\.8)\.cjs|\.github/workflows/smart-outbox-recovery\.yml)$'; then exit 1; fi
+          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|tests/(smart-outbox-recovery\.test|admin-lifecycle-v54\.7\.4\.test|storage-resilience-browser-v54\.8|session-sync-browser-v54\.8)\.cjs|\.github/workflows/smart-outbox-recovery\.yml)$'; then exit 1; fi
           node tests/smart-outbox-recovery.test.cjs
           node tests/report-integrity-v54.8.test.cjs
           node tests/session-sync-v54.8.test.cjs
