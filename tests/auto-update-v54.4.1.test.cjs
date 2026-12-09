@@ -18,12 +18,23 @@ const nav=(p='index.html',id='client')=>fire('fetch',{request:{url:ROOT+p,method
 const asset=(id,clientId='client')=>fire('fetch',{request:{url:ROOT+'analytics-v54.js'+(id?'?moit_build='+id:''),method:'GET',mode:'cors'},clientId});
 return {fire,nav,asset,stores,requests,skips:()=>skips,claims:()=>claims,set:(id,bad=null)=>{state=fixture(id,shared);corrupt=bad},offline:v=>offline=v,clients:v=>clients=v};}
 (async()=>{let n=0;const ok=(x,label)=>{assert.ok(x,label);n++;console.log('PASS '+label)};const h=harness();
-await h.fire('install');ok(h.skips()===1,'verified install activates without voting');await h.fire('activate');ok(h.claims()===1,'verified worker claims clients before readiness');let identity=null;await h.fire('message',{data:{type:'MOIT_WORKER_ID'},ports:[{postMessage:m=>identity=m}]});ok(identity?.worker==='silent-v4'&&identity.protocol===4,'worker identity handshake');ok((await (await h.nav()).text())===A+':index.html','initial verified navigation');ok(h.requests.every(r=>r.cache==='no-store'),'manifest and asset revalidation');
+await h.fire('install');ok(h.skips()===1,'verified install activates without voting');await h.fire('activate');ok(h.claims()===1,'verified worker claims clients before readiness');let identity=null;await h.fire('message',{data:{type:'MOIT_WORKER_ID'},ports:[{postMessage:m=>identity=m}]});ok(identity?.worker==='silent-v5'&&identity.protocol===5,'worker identity handshake');ok((await (await h.nav()).text())===A+':index.html','initial verified navigation');ok(h.requests.every(r=>r.cache==='no-store'),'manifest and asset revalidation');
 h.clients([{id:'legacy',url:ROOT}]);h.set(B);ok(await (await h.nav('ops.html','new')).text()===B+':ops.html','new navigation independent of legacy client');ok(await (await h.asset(A)).text()===A+':analytics-v54.js','old versioned JS');ok(await (await h.asset(null,'new')).text()===B+':analytics-v54.js','unversioned resource pinned by navigation');
 h.set(C,'analytics-v54.js');ok(await (await h.nav()).text()===B+':index.html','hash failure falls back');ok(!h.stores.get('moit-aden-gh-'+C)?.has(ROOT+'__moit_internal__/verified'),'bad generation not published');
 h.offline(true);ok(await (await h.nav()).text()===B+':index.html','offline fallback');h.offline(false);h.set(C);ok(await (await h.nav()).text()===C+':index.html','reconnect updates');h.set(A);ok(await (await h.nav()).text()===A+':index.html','rollback to compatible generation');
 for(let i=4;i<9;i++){const id=String(i).repeat(16);h.set(id);ok(await (await h.nav()).text()===id+':index.html','latest '+id);ok(await (await h.asset(B)).text()===B+':analytics-v54.js','old generation still available '+id)}
 ok(h.skips()===1&&h.claims()===1,'all application releases use one worker installation and activation');
+// Shared discovery does not stage files or announce a merely observed manifest.
+const sharedDiscovery=harness(true);await sharedDiscovery.fire('install');await sharedDiscovery.fire('activate');
+const notices=[];sharedDiscovery.clients([{id:'a',url:ROOT,postMessage:m=>notices.push(m)},{id:'b',url:ROOT+'ops.html',postMessage:m=>notices.push(m)},{id:'foreign',url:'https://other.test/',postMessage:()=>{throw Error('foreign client')}}]);
+sharedDiscovery.set(B);const discoveryStart=sharedDiscovery.requests.length;
+const requestManifest=()=>sharedDiscovery.fire('fetch',{request:{url:ROOT+'moit-build.json',method:'GET',cache:'no-store',mode:'cors'}});
+const manifests=await Promise.all([requestManifest(),requestManifest(),requestManifest()]);
+ok((await Promise.all(manifests.map(r=>r.json()))).every(m=>m.id===B)&&sharedDiscovery.requests.length-discoveryStart===1&&notices.length===0,'three tabs share one cheap manifest fetch without staging or premature notice');
+let broadcastResult=null;await sharedDiscovery.fire('message',{data:{type:'MOIT_VERIFY_BUILD'},source:{id:'a'},ports:[{postMessage:m=>broadcastResult=m}]});
+ok(broadcastResult?.verified===B&&notices.length===2&&notices.every(m=>m.type==='MOIT_RELEASE_READY'&&m.id===B),'only verified generation announced to both scoped clients');
+sharedDiscovery.set(C,'ops.html');await sharedDiscovery.fire('message',{data:{type:'MOIT_VERIFY_BUILD'},source:{id:'a'},ports:[{postMessage:m=>broadcastResult=m}]});
+ok(broadcastResult?.state==='fallback'&&notices.length===2,'corrupt generation never announced');
 const recovery=harness();await recovery.fire('install');await recovery.fire('activate');recovery.set(B);
 let status=null;await recovery.fire('message',{data:{type:'MOIT_VERIFY_BUILD'},source:{id:'client'},ports:[{postMessage:m=>status=m}]});ok(status?.state==='ready'&&status.verified===B,'manual recovery verifies latest');
 const damaged=recovery.stores.get('moit-aden-gh-'+B);damaged.set(ROOT+'analytics-v54.js',new Response('corrupt cache'));
@@ -36,7 +47,7 @@ ok(await (await recovery.nav('ops.html')).text()===A+':ops.html','navigation hon
 const reused=harness(true);await reused.fire('install');await reused.fire('activate');reused.set(B);const before=reused.requests.length;await reused.nav();
 const paths=reused.requests.slice(before).map(r=>new URL(r.url).pathname.slice(1));ok(paths.filter(p=>p!=='moit-build.json').sort().join(',')==='index.html,ops.html','unchanged assets rehashed and reused, only 2 of 11 downloaded');
 ok(await (await reused.asset(B)).text()==='shared:analytics-v54.js','reused asset matches manifest');
-ok(!source.includes('__MOIT_BUILD_ID__')&&source.includes("WORKER_REV='silent-v4'"),'worker source independent of generated build ID');
+ok(!source.includes('__MOIT_BUILD_ID__')&&source.includes("WORKER_REV='silent-v5'"),'worker source independent of generated build ID');
 ok((await h.asset('9999999999999999')).type==='error','unknown build fails closed');for(const [url,method] of [[ROOT+'api','GET'],[ROOT+'index.html','POST'],['https://script.google.com/exec','GET'],[ROOT+'analytics-v54.js?x=1','GET']])ok(h.fire('fetch',{request:{url,method,mode:'cors'}})===undefined,'does not intercept '+method+' '+url);
 const f=harness();f.set(A,'ops.html');await assert.rejects(f.fire('install'));ok(f.skips()===0,'corrupt install cannot activate');
 const events={},docEvents={},windowEvents={},posted=[],intervals=[];let checks=0,register=0;const sw={controller:{postMessage:m=>posted.push(m)},register:async(_,o)=>{register++;assert.equal(o.updateViaCache,'none');return {update:async()=>checks++}},addEventListener:(k,f)=>events[k]=f};const doc={readyState:'complete',querySelector:()=>({content:A}),addEventListener:(k,f)=>docEvents[k]=f};const win={addEventListener:(k,f)=>windowEvents[k]=f};new Function('navigator','document','window','location','setInterval',updater)({serviceWorker:sw,onLine:true},doc,win,{protocol:'https:',hostname:'moit.test',reload(){throw Error('unexpected reload')}},f=>intervals.push(f));await new Promise(r=>setImmediate(r));events.controllerchange();ok(register===1&&checks===1&&posted.every(m=>m.type==='MOIT_BUILD_PIN'&&m.build===A),'silent registration/check and controller change no reload');
@@ -84,4 +95,18 @@ now+=20000;await gateWin.MoitUpdate54.enforce();ok(reloads===1,'single reload in
 // Independently prove a staged release applies on slow links without a new manifest poll.
 now+=200000;remote=B;safe=false;online=true;let slowReloads=0;const slowStore=new Map();const slowWin={...gateWin,fetch:async()=>{fetches++;return {ok:true,json:async()=>({id:remote})}}};const slowIntervals=[];gateNav.connection.effectiveType='2g';new Function('navigator','document','window','location','setInterval','sessionStorage','MessageChannel','Date',updater)(gateNav,gateDoc,slowWin,{protocol:'https:',hostname:'moit.test',reload(){slowReloads++}},f=>slowIntervals.push(f),{getItem:k=>slowStore.get(k)||null,setItem:(k,v)=>slowStore.set(k,v)},MockChannel,{now:()=>now});
 await slowWin.MoitUpdate54.enforce();ok(slowWin.MoitUpdate54.status().pending===B&&slowReloads===0,'slow link stages verified generation while gate closed');const stagedFetches=fetches;safe=true;now+=5000;slowIntervals[1]();ok(slowReloads===1&&fetches===stagedFetches,'verified pending release activates on local tick despite two-minute network polling');
+// The recipient trusts only the active worker and still honors the page gate.
+now+=200000;safe=false;let peerReloads=0,peerFetches=0,peerWrites=0;const peerEvents={},peerTicks=[],peerStore=new Map();
+const peerWorker={postMessage(){}},peerSw={controller:peerWorker,register:async()=>({update:async()=>{}}),addEventListener:(k,f)=>peerEvents[k]=f};
+const peerWin={fetch:async()=>{peerFetches++;throw Error('unexpected discovery')},addEventListener(){},moitPrepareMandatoryUpdate:()=>{peerWrites++;return safe;}};
+new Function('navigator','document','window','location','setInterval','sessionStorage','MessageChannel','Date',updater)({serviceWorker:peerSw,onLine:true},gateDoc,peerWin,{protocol:'https:',hostname:'moit.test',reload(){peerReloads++}},f=>peerTicks.push(f),{getItem:k=>peerStore.get(k)||null,setItem:(k,v)=>peerStore.set(k,v)},MockChannel,{now:()=>now});
+peerEvents.message({source:{},data:{type:'MOIT_RELEASE_READY',id:B,at:now}});
+peerEvents.message({source:peerWorker,data:{type:'MOIT_RELEASE_READY',id:B,at:now-31000}});
+ok(peerWin.MoitUpdate54.status().pending===null&&peerWrites===0,'foreign and stale worker messages ignored');
+peerEvents.message({source:peerWorker,data:{type:'MOIT_RELEASE_READY',id:B,at:now}});
+ok(peerReloads===0&&peerWin.MoitUpdate54.status().pending===B&&peerWrites===1,'verified peer broadcast respects page safety gate');
+now+=5000;safe=true;peerTicks[1]();
+ok(peerReloads===1&&peerFetches===0,'peer tab applies verified update without independent network request');
+now+=35000;peerTicks[1]();ok(peerReloads===1,'stalled navigation waits for cooldown before retry');
+now+=25000;peerTicks[1]();ok(peerReloads===2&&peerFetches===0,'stalled navigation resumes automatically after cooldown');
 console.log(JSON.stringify({passed:n,failed:0,scope:'Node VM worker/cache mock and source/build checks; no real API calls'}));})().catch(e=>{console.error(e);process.exitCode=1});
