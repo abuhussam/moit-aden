@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           base=104eb2a18df544cd0a3090096901c5e2c3a8fb52
-          if git diff --name-only "$base" HEAD | grep -vE '^(sw\.js|auto-update-v54\.js|tests/(auto-update-v54\.4\.1\.test|silent-update-browser)\.cjs|\.github/workflows/v5641-report-rendering\.yml)$'; then exit 1; fi
+          if git diff --name-only "$base" HEAD | grep -vE '^(sw\.js|auto-update-v54\.js|tests/(auto-update-v54\.4\.1\.test|silent-update-browser|gemini-reliability-v54\.9\.3)\.cjs|\.github/workflows/v5641-report-rendering\.yml)$'; then exit 1; fi
           node tests/smart-outbox-recovery.test.cjs
           node tests/report-integrity-v54.8.test.cjs
           node tests/session-sync-v54.8.test.cjs
