@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           base=9bbe57da8b1d60b384e0971237182a293be1177c
-          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|tests/smart-entry(-browser)?-v56\.7(\.test)?\.cjs|\.github/workflows/v567-smart-entry\.yml)
+          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|tests/smart-entry(-browser)?-v56\.7(\.test)?\.cjs|\.github/workflows/v567-smart-entry\.yml)$'; then exit 1; fi
           node tests/smart-entry-v56.7.test.cjs
           node tests/catalog-v54.9.test.cjs
           node tests/auto-update-v54.4.1.test.cjs
