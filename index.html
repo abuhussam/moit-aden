@@ -4227,15 +4227,37 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         return rows.sort((a,b)=>String(b.state._savedAtIso||'').localeCompare(String(a.state._savedAtIso||'')));
       }
       window.moit567PersistReceiptDraft=state=>persistScopedDraft({...state,_savedAt:new Date().toISOString(),_savedAtIso:new Date().toISOString()});
+      // A still-open v56.6 tab writes only the legacy pointer. Preserve its
+      // distinct same-scope snapshot before a v56.7 save can overwrite it.
+      // New-client pointer events are deduplicated against their scoped copy.
+      function preserveLegacyDraft(raw){
+        const state=JSON.parse(raw||'null');
+        if(!draftKeyFor(state))return null;
+        const content=draftContent(state);
+        const existing=readScopedDrafts().find(d=>draftScope(d.state)===draftScope(state)&&draftContent(d.state)===content);
+        if(existing)return existing;
+        const key=draftPrefix+encodeURIComponent(state.directorate)+'|'+state.visitDate+'|legacy-'+moitUUID();
+        localStorage.setItem(key,raw);
+        if(localStorage.getItem(key)!==raw)throw Error('LEGACY_DRAFT_VERIFY');
+        return {key,state,raw};
+      }
+      function markDraftConflict(scope,message){
+        draftConflicts.set(scope,true);
+        const status=document.getElementById('moit567SaveStatus');
+        if(status)status.textContent=message||'تعديل في تبويب آخر — راجع المسودات';
+      }
+      let pendingLegacyRaw=null;
       window.addEventListener('storage',e=>{
-        if(!e.key?.startsWith(draftPrefix)||!e.newValue)return;
+        if(!e.newValue||(!e.key?.startsWith(draftPrefix)&&e.key!==LS_LAST_REPORT_KEY))return;
         try{
           const changed=JSON.parse(e.newValue);
           if(!draftKeyFor(changed)||e.key===draftKeyFor(changed)||draftScope(changed)!==currentDraftScope())return;
           if(moitFormComparable(changed)!==moitFormComparable(collectFullFormState())){
-            draftConflicts.set(draftScope(changed),true);
-            const status=document.getElementById('moit567SaveStatus');
-            if(status)status.textContent='تعديل في تبويب آخر — راجع المسودات';
+            markDraftConflict(draftScope(changed));
+            if(e.key===LS_LAST_REPORT_KEY){
+              try{preserveLegacyDraft(e.newValue);pendingLegacyRaw=null;}
+              catch(_){pendingLegacyRaw=e.newValue;markDraftConflict(draftScope(changed),'تعديل في تبويب قديم — تعذر حفظ نسخة التعارض؛ لا تغلق الصفحة');}
+            }
           }
         }catch(_){}
       });
@@ -4271,6 +4293,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         document.getElementById('moit567DraftPanel').hidden=true;
       });
       window.moit567CheckDraftConflict=()=>{
+        if(pendingLegacyRaw){showScopedDrafts();showToast('تعذر حفظ نسخة من تبويب قديم؛ أعد الحفظ قبل الإرسال','⚠️');return false;}
         if(!pendingDraftConflict())return true;
         showScopedDrafts();showToast('راجع المسودات المتعارضة قبل الإرسال؛ لم يُرسل التقرير','⚠️');return false;
       };
@@ -4325,6 +4348,24 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         currentState._savedAtIso = now.toISOString();
 
         try {
+          if(pendingLegacyRaw){preserveLegacyDraft(pendingLegacyRaw);pendingLegacyRaw=null;}
+          // Before replacing a divergent legacy pointer, retain it if it
+          // has no independent scoped copy. Restrict this to the same report.
+          const legacyRaw=localStorage.getItem(LS_LAST_REPORT_KEY);
+          if(legacyRaw){
+            let legacy=null;try{legacy=JSON.parse(legacyRaw);}catch(_){}
+            if(draftKeyFor(legacy)&&draftScope(legacy)===draftScope(currentState)&&moitFormComparable(legacy)!==moitFormComparable(currentState)){
+              // In a normal edit the pointer equals this tab's previous
+              // scoped snapshot. Only an unindexed legacy write is archived.
+              const priorCopy=readScopedDrafts().some(d=>draftScope(d.state)===draftScope(legacy)&&draftContent(d.state)===draftContent(legacy));
+              if(!priorCopy){
+                preserveLegacyDraft(legacyRaw);
+                // The first migration has no scoped session pointer. Avoid
+                // a false cross-tab alert in that case.
+                if(sessionStorage.getItem('moit_v567_current_draft'))markDraftConflict(draftScope(legacy));
+              }
+            }
+          }
           // 1. Save as the active Last Saved Report so it auto-fills on next open
           try {
             const previous=JSON.parse(localStorage.getItem(LS_LAST_REPORT_KEY)||'null');
@@ -4432,7 +4473,15 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               applyFullFormState(savedState);
               updateSavedBadgeAndHeader(savedState._savedAt || 'محفوظ مسبقاً');
               if(ownRaw){
-                const conflict=readScopedDrafts().some(d=>draftScope(d.state)===draftScope(savedState)&&String(d.state._savedAtIso||'')>String(savedState._savedAtIso||'')&&moitFormComparable(d.state)!==moitFormComparable(savedState));
+                let legacyConflict=false;
+                try{
+                  const legacyRaw=localStorage.getItem(LS_LAST_REPORT_KEY),legacy=JSON.parse(legacyRaw||'null');
+                  if(draftKeyFor(legacy)&&draftScope(legacy)===draftScope(savedState)&&moitFormComparable(legacy)!==moitFormComparable(savedState)){
+                    legacyConflict=true;
+                    try{preserveLegacyDraft(legacyRaw);}catch(_){pendingLegacyRaw=legacyRaw;}
+                  }
+                }catch(_){}
+                const conflict=legacyConflict||readScopedDrafts().some(d=>draftScope(d.state)===draftScope(savedState)&&String(d.state._savedAtIso||'')>String(savedState._savedAtIso||'')&&moitFormComparable(d.state)!==moitFormComparable(savedState));
                 if(conflict)draftConflicts.set(draftScope(savedState),true);
                 document.getElementById('moit567SaveStatus').textContent=conflict?'تم استعادة مسودة التبويب — راجع نسخة أحدث':'تم استعادة مسودة التبويب';
               }

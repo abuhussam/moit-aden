@@ -5942,7 +5942,17 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
 
     // Measure real rows and images. Never split a protected row, header or image across raster pages.
     function v549PdfSlices(host,maxHeight,headings=[]){
-      const origin=host.getBoundingClientRect().top,total=host.scrollHeight;
+      const origin=host.getBoundingClientRect().top;
+      let total=host.scrollHeight;
+      // The official footer is always the terminal content of the inner
+      // report. Exclude only measured trailing padding; never trim a page by
+      // pixel darkness or infer that a data row is empty.
+      const doc=host.firstElementChild?.firstElementChild;
+      const footer=doc?.lastElementChild;
+      if(doc?.classList.contains('pdf-doc')&&footer?.classList.contains('moit-report-terminal-footer')&&footer.tagName==='TABLE'){
+        const bottom=footer.getBoundingClientRect().bottom-origin;
+        if(Number.isFinite(bottom)&&bottom>0)total=Math.min(total,Math.ceil(bottom)+1);
+      }
       if(!Number.isFinite(maxHeight)||maxHeight<100||!total)throw Error('PDF_GEOMETRY');
       const intervals=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,.report-title-band,.report-letterhead,.kpi-tbl,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);
       // Keep each section title and table heading with its first data row, when possible.
@@ -8546,7 +8556,7 @@ ${txt}`;
         }
       } catch (_) {}
       return `
-        <table dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-top:18px;border-top:2px solid #c89d3c;padding-top:8px;">
+        <table class="moit-report-terminal-footer" dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-top:18px;border-top:2px solid #c89d3c;padding-top:8px;">
           <tr>
             <td style="text-align:right;vertical-align:middle;padding-top:8px;font-size:9.5pt;color:#334155;line-height:1.6;">
               <div style="font-weight:bold;color:#0b1c36;">صادر إلكترونياً عن منظومة غرفة العمليات المركزية — مكتب وزارة الصناعة والتجارة / العاصمة عدن</div>

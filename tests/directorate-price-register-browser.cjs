@@ -62,7 +62,11 @@ async function main(){
  execFileSync('pdftoppm',['-r','48','-png',path.join(out,name+'-portrait-report.pdf'),path.join(out,name+'-portrait-page')],{timeout:120000});
  const portraitImages=fs.readdirSync(out).filter(n=>n.startsWith(name+'-portrait-page-')&&n.endsWith('.png')).sort((a,b)=>Number(a.match(/-(\d+)\.png$/)[1])-Number(b.match(/-(\d+)\.png$/)[1]));
  assert.equal(portraitImages.length,portraitPlan.length);
- for(const [i,part] of portraitPlan.entries()){if(part.header===null)continue;const im=PNG.sync.read(fs.readFileSync(path.join(out,portraitImages[i])));let found=false;for(let y=13;y<Math.min(49,im.height);y++){let navy=0;for(let x=0;x<im.width;x++){const j=(y*im.width+x)*4;if(im.data[j]<65&&im.data[j+1]<95&&im.data[j+2]>35&&im.data[j+2]<135)navy++;}if(navy>im.width*.55){found=true;break;}}assert.ok(found,'actual repeated navy header missing on portrait page '+(i+1));}
+ for(const [i,part] of portraitPlan.entries()){
+  const image=PNG.sync.read(fs.readFileSync(path.join(out,portraitImages[i])));
+  let ink=0;for(let y=Math.floor(image.height*.06);y<Math.floor(image.height*.94);y++)for(let x=0;x<image.width;x++){const j=(y*image.width+x)*4;if(image.data[j]<215||image.data[j+1]<215||image.data[j+2]<215)ink++;}
+  assert.ok(ink>image.width*image.height*.001,'portrait body is blank or footer-number only, page '+(i+1));
+  if(part.header===null)continue;const im=PNG.sync.read(fs.readFileSync(path.join(out,portraitImages[i])));let found=false;for(let y=13;y<Math.min(49,im.height);y++){let navy=0;for(let x=0;x<im.width;x++){const j=(y*im.width+x)*4;if(im.data[j]<65&&im.data[j+1]<95&&im.data[j+2]>35&&im.data[j+2]<135)navy++;}if(navy>im.width*.55){found=true;break;}}assert.ok(found,'actual repeated navy header missing on portrait page '+(i+1));}
  console.log('PASS '+name+' portrait multi-table repeated headers, RTL numeric cells, exact rows and real PDF pixels');
  // Exercise actual print-frame construction; intercept only the OS print dialog.
  const printCheck=await page.evaluate(async()=>{
