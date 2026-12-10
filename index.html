@@ -2017,6 +2017,10 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
 <div id="v552PriceFeedback" hidden class="no-print px-4 py-2"><div id="v552PriceStatus" role="status" aria-live="polite" hidden class="text-xs font-bold whitespace-pre-wrap break-words max-h-48 overflow-auto text-[#0f2942] bg-slate-50 rounded-lg p-2"></div><button id="v552PriceConfirm" type="button" hidden class="rounded-lg bg-amber-400 text-[#0f2942] font-bold text-xs px-3 py-2 mt-2">اعتماد الأسعار بعد مراجعة التعارضات</button></div>
 
       <div id="moit567PriceReference" class="no-print px-4 py-2 text-xs font-bold text-slate-700" role="status" hidden></div>
+      <div id="moit567PriorActions" class="no-print px-4 py-2" hidden>
+        <button id="moit567ConfirmPrior" type="button" class="rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs font-bold">تأكيد الأسعار السابقة المحددة بعد الرصد</button>
+        <span class="text-xs">حدد فقط الأصناف التي تحققت من ثبات أسعارها ميدانياً.</span>
+      </div>
       <div class="no-print px-4 py-2 flex flex-wrap gap-2 items-center">
         <label for="moit567PriceFilter" class="font-bold text-xs">عرض الأسعار</label>
         <select id="moit567PriceFilter" class="input-cell text-xs" style="width:auto">
@@ -3284,6 +3288,25 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       }
       return plan;
     }
+    // A cloud receipt is not administrative approval. Only explicit provenance is shown.
+    function moit567PriorPrices(records,dir,date,ids,mapPrices,parse){
+      const out=Object.create(null),allowed=new Set(ids),ambiguous=new Set();
+      for(const r of records){
+        if(r?.directorate!==dir||!/^\d{4}-\d{2}-\d{2}$/.test(r.visitDate||'')||r.visitDate>=date)continue;
+        const cloud=r.source==='cloud'&&typeof r.reportId==='string'&&r.reportId.trim()&&Number.isSafeInteger(r.revision)&&r.revision>0;
+        if(r.source==='cloud'&&!cloud)continue;
+        const rank=cloud?2:1,revision=cloud?r.revision:0;
+        for(const [id,raw] of Object.entries(mapPrices(r.prices,r.reportExtra)||{})){
+          const p=parse(raw,{nonNegative:true});if(!allowed.has(id)||!p.ok||!(p.value>0))continue;
+          const next={value:p.value,date:r.visitDate,source:cloud?'cloud':'local',revision,rank},old=out[id];
+          const order=!old?1:rank-old.rank||next.date.localeCompare(old.date)||revision-old.revision;
+          if(order>0){out[id]=next;ambiguous.delete(id);}
+          else if(order===0&&old.value!==next.value)ambiguous.add(id);
+        }
+      }
+      for(const id of ambiguous)delete out[id];
+      return out;
+    }
     function renderCommodityTable(tbodyId, items, startNum) {
       const tbody = document.getElementById(tbodyId);
       tbody.innerHTML = items.map((item, idx) => `
@@ -3297,7 +3320,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               <input type="text" inputmode="numeric" dir="ltr" data-price-id="${item.id}" placeholder="0" value="${MoitAnalytics.catalogPriceReset(item.id)?'0':''}" class="input-cell price-input text-xs px-1 font-mono tracking-tight" />
               <button type="button" data-step-target="${item.id}" data-step-val="500" class="no-print price-step-btn h-7 w-7 shrink-0 rounded-lg bg-teal-100 hover:bg-teal-600 hover:text-white text-teal-900 font-extrabold text-xs transition" title="زيادة السعر حسب قيمته">+</button>
             </div>
-            <small class="moit567-prior no-print"></small><div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
+            <small class="moit567-prior no-print"></small><label class="moit567-prior-choice no-print text-xs" hidden><input type="checkbox" class="moit567-prior-check"> السعر ثابت بعد الرصد</label><div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
           </td>
         </tr>
       `).join('');
@@ -3315,7 +3338,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               <input type="text" inputmode="numeric" dir="ltr" data-price-id="${item.id}" placeholder="0" class="input-cell price-input text-xs px-1 font-mono tracking-tight" />
               <button type="button" data-step-target="${item.id}" data-step-val="500" class="no-print price-step-btn h-7 w-7 shrink-0 rounded-lg bg-teal-100 hover:bg-teal-600 hover:text-white text-teal-900 font-extrabold text-xs">+</button>
             </div>
-            <small class="moit567-prior no-print"></small><div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
+            <small class="moit567-prior no-print"></small><label class="moit567-prior-choice no-print text-xs" hidden><input type="checkbox" class="moit567-prior-check"> السعر ثابت بعد الرصد</label><div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
           </td>
           <td class="py-1.5 px-2">
             <select data-poultry-st="${item.id}" class="input-cell text-xs">
@@ -3905,17 +3928,32 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
 
 
       // Feature 1 Wiring: Pre-fill yesterday's prices & attach ±500 step buttons
+      let smartPrior=null;
       function loadBaselinePrices(showNotification) {
         if(!showNotification)return;
-        const prior=getRadarBaselinePrices();
+        const dir=document.getElementById('directorateSelect').value,date=document.getElementById('visitDateInput').value;
+        const records=[];
+        for(const key of ['moit_aden_saved_history_v1','moit_aden_saved_reports_v1','moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1','moit_aden_radar_reference_v1_'+dir]){
+          try{const raw=JSON.parse(localStorage.getItem(key)||'null');for(const x of Array.isArray(raw)?raw:[raw]){const st=x?.state||x;if(st)records.push({...st,source:'local'});}}catch(_){}
+        }
+        if(typeof window.moit567ReadCloudHistory==='function')records.push(...window.moit567ReadCloudHistory(dir).map(r=>({...r,source:'cloud',reportExtra:{priceCatalogRevision:MoitAnalytics.PRICE_CATALOG_REVISION}})));
+        const inputs=[...document.querySelectorAll('.price-input')],ids=inputs.map(el=>el.dataset.priceId);
+        const prior=moit567PriorPrices(records,dir,date,ids,MoitAnalytics.catalogPriceMap,parseNumStrict);
+        smartPrior={dir,date,prior,revision:window.__moit567RestoreRevision||0};
         const panel=document.getElementById('moit567PriceReference');
         panel.hidden=false;
-        panel.textContent=Object.keys(prior.map).length?prior.label+' — مرجع محلي غير مؤكد الاعتماد؛ لا يعني رصد اليوم.':prior.label;
-        for(const input of document.querySelectorAll('.price-input')){
-          const label=input.closest('td').querySelector('.moit567-prior');
-          const price=prior.map[input.dataset.priceId];
-          if(label)label.textContent=Number.isFinite(price)&&price>0?'السابق (محلي): '+price.toLocaleString('en-US'):'';
+        panel.textContent=Object.keys(prior).length?'آخر سعر سابق لكل صنف حسب السجل المتاح؛ محلي غير مؤكد أو سجل سحابي مستلم (ليس اعتماداً إدارياً). لا يُنسخ إلى اليوم إلا بعد تأكيد الرصد.':'لا توجد أسعار سابقة صالحة للمقارنة. يمكن فتح سجلات الرفع السابقة أولاً.';
+        document.getElementById('moit567PriorActions').hidden=!Object.keys(prior).length;
+        for(const input of inputs){
+          const td=input.closest('td'),label=td.querySelector('.moit567-prior'),choice=td.querySelector('.moit567-prior-choice'),p=prior[input.dataset.priceId];
+          label.textContent=p?(p.source==='cloud'?'سحابي مستلم':'محلي غير مؤكد')+' · '+p.date+' · '+p.value.toLocaleString('en-US'):'';
+          choice.hidden=!p;choice.querySelector('input').checked=false;
         }
+      }
+      function clearSmartPrior(){
+        smartPrior=null;document.getElementById('moit567PriceReference').hidden=true;document.getElementById('moit567PriorActions').hidden=true;
+        document.querySelectorAll('.moit567-prior').forEach(el=>el.textContent='');
+        document.querySelectorAll('.moit567-prior-choice').forEach(el=>{el.hidden=true;el.querySelector('input').checked=false;});
       }
 
       function saveCurrentPricesAsBaseline() {
@@ -4626,8 +4664,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       document.addEventListener('focusout',e=>{if(e.target.matches?.('.price-input'))smartScheduleRefresh();});
       for(const id of ['directorateSelect','visitDateInput']){
         document.getElementById(id).addEventListener('change',()=>{
-          document.getElementById('moit567PriceReference').hidden=true;
-          document.querySelectorAll('.moit567-prior').forEach(el=>el.textContent='');
+          clearSmartPrior();
           smartFilter.value='all';smartScheduleRefresh();
         });
       }
@@ -4762,7 +4799,17 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(!u||window.__moitDirectSubmitBusy||!sameSnapshot(u.after,priceSnapshot())){showToast('تغيرت الأسعار أو التقرير؛ لا يمكن التراجع بأمان','⚠️');return;}
         if(commitPriceBatch(u.before))showToast('تم التراجع عن اللصق وحفظ المسودة','✅');
       });
-      document.addEventListener('moit567-form-restored',()=>{dismissPaste();pasteBox.hidden=true;pasteInput.value='';lastPriceFocus=null;pasteUndo=null;undoBtn.disabled=true;document.getElementById('moit567PriceReference').hidden=true;document.querySelectorAll('.moit567-prior').forEach(el=>el.textContent='');smartFilter.value='all';smartScheduleRefresh();});
+      document.addEventListener('moit567-form-restored',()=>{dismissPaste();pasteBox.hidden=true;pasteInput.value='';lastPriceFocus=null;pasteUndo=null;undoBtn.disabled=true;clearSmartPrior();smartFilter.value='all';smartScheduleRefresh();});
+      document.getElementById('moit567ConfirmPrior').addEventListener('click',()=>{
+        const p=smartPrior;
+        if(!p||p.dir!==document.getElementById('directorateSelect').value||p.date!==document.getElementById('visitDateInput').value||p.revision!==(window.__moit567RestoreRevision||0)||window.__moitDirectSubmitBusy){clearSmartPrior();return;}
+        const fields=priceFields().filter(el=>el.closest('td').querySelector('.moit567-prior-check').checked&&p.prior[el.dataset.priceId]);
+        if(!fields.length){showToast('حدد الأصناف التي رصدتها أولاً','ℹ️');return;}
+        // A fresh manual observation only fills an empty/unobserved field; existing prices stay intact.
+        if(fields.some(el=>smartPriceStatus(el)!=='missing')){showToast('ألغ تحديد الأصناف ذات سعر اليوم المدخل؛ لا يتم استبدالها','⚠️');return;}
+        if(!confirm('أؤكد أنني رصدت اليوم الأسعار المحددة وعددها '+fields.length+' وأنها لم تتغير. هل تعتمدها؟'))return;
+        if(commitPriceBatch(fields.map(el=>({el,value:String(p.prior[el.dataset.priceId].value),error:''})))){clearSmartPrior();showToast('تم حفظ الأسعار المؤكدة بعد الرصد محلياً','✅');}
+      });
       document.addEventListener('moit567-kpi-refresh',smartScheduleRefresh);
       const groups=['all','prices','gas','violations','summary'];
       function goGroup(group,target){
@@ -8695,6 +8742,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     // =========================================================================
     (function initDirCloudHistory() {
       let cachedCloudReports = [],cachedHistoryScope=null,cachedHistoryEvidence=[];
+      window.moit567ReadCloudHistory=dir=>{
+        if(!cachedHistoryScope||cachedHistoryScope.directorate!==dir||dir!==document.getElementById('directorateSelect')?.value||!cachedHistoryScope.token||cachedHistoryScope.token!==moitDirSession(dir))return [];
+        return cachedCloudReports.filter(r=>r.directorate===dir).map(r=>({directorate:r.directorate,visitDate:r.visitDate,reportId:r.reportId,revision:r.revision,prices:{...r.prices},gasRows:r.gasRows}));
+      };
 
       function cleanIsoDate(v) {
         if (!v) return '-';
