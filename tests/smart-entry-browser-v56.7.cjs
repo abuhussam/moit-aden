@@ -25,6 +25,7 @@ async function main(){
    assert.equal(await second.evaluate(e=>document.activeElement===e),true,'Enter goes to next price');
    await second.press('Shift+Enter');assert.equal(await first.evaluate(e=>document.activeElement===e),true);
    await first.locator('..').locator('.price-step-btn').last().click();
+   await page.waitForFunction(()=>document.querySelector('.price-input').value==='1,100');
    assert.equal(await first.inputValue(),'1,100');
    await page.locator('#loadYesterdayPricesBtn').click();
    assert.equal(await first.inputValue(),'1,100','historical reference cannot overwrite today');
@@ -56,7 +57,10 @@ async function main(){
      assert.equal(result.cancelled,true,'multiline paste consumed by application handler');
    };
    const before=await first.inputValue();
-   await doPaste('2000\n3000');
+   await first.focus();
+   await page.locator('#moit567OpenPaste').click();
+   await page.locator('#moit567PasteInput').fill('2000\n3000');
+   await page.locator('#moit567PastePrepare').click();
    const debug=await page.evaluate(()=>({dir:document.getElementById('directorateSelect').value,date:document.getElementById('visitDateInput').value,hidden:document.getElementById('moit567PasteReview').hidden,preview:document.getElementById('moit567PasteText').textContent,toast:document.getElementById('toastText').textContent,visible:[...document.querySelectorAll('.price-input')].filter(x=>x.getClientRects().length).length,first:document.querySelector('.price-input').dataset.priceId}));
    assert.equal(await page.locator('#moit567PasteReview').isVisible(),true,JSON.stringify({debug,errors}));
    assert.equal(await first.inputValue(),before,'preview does not modify');
@@ -64,10 +68,17 @@ async function main(){
    assert.equal(await first.inputValue(),'2000');assert.equal(await second.inputValue(),'3000');
    await page.locator('#moit567Undo').click();
    assert.equal(await first.inputValue(),before);assert.equal(await second.inputValue(),'');
-   await doPaste('4000\n=1+1');
+   await page.locator('#moit567OpenPaste').click();
+   await page.locator('#moit567PasteInput').fill('4000\n=1+1');
+   await page.locator('#moit567PastePrepare').click();
    assert.equal(await page.locator('#moit567PasteReview').isVisible(),false);
    assert.equal(await first.inputValue(),before);
-
+   await page.locator('#moit567PasteClose').click();
+   // Direct multiline paste must also be handled, independently of the explicit panel.
+   await first.focus();await doPaste('2100\n3100');
+   assert.equal(await page.locator('#moit567PasteReview').isVisible(),true,'direct paste preview');
+   await page.locator('#moit567PasteCancel').click();
+   assert.equal(await first.inputValue(),before);
    await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-prices.png'});
    await page.locator('[data-filter="gas"]').click();
    const row=page.locator('#gasTbody tr').first(),qty=row.locator('.gas-qty');
@@ -86,12 +97,31 @@ async function main(){
    assert.equal(await appended.locator('.gas-phone').inputValue(),'770000002');assert.equal(await appended.locator('.gas-qty').inputValue(),'');
    await page.locator('#moit567OpenAgents').click();assert.equal(await page.locator('#moit567AgentOptions input:disabled').count(),2);await page.locator('#moit567CancelAgents').click();
    await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-gas.png'});
+   await page.locator('[data-filter="violations"]').click();
+   await page.locator('#moit567QuickViolationType').selectOption('v2');
+   await page.locator('#moit567QuickViolation').click();
+   assert.equal(await page.locator('[data-viol-id="v2"]').inputValue(),'1');
+   assert.equal(await page.evaluate(()=>document.activeElement.matches('.log-firm')),true,'opens existing violation detail');
+   await page.keyboard.type('Fixture firm');
    await page.locator('#moit567ReviewJump').click();
    assert.equal(await page.locator('#moit567Review').isVisible(),true);
    assert.equal(await page.locator('#moit567ReviewRows button').count(),6);
    await page.locator('#moit567Tools summary').click();
    assert.equal(await page.locator('#exportExcelBtn').isVisible(),true);
    await page.locator('#moit567Tools summary').click();
+   // Two pages in one browser context save divergent drafts. Reload must
+   // recover the writer-specific snapshot rather than the last global pointer.
+   await page.locator('[data-filter="prices"]').click();await first.fill('12345');
+   const other=await context.newPage();other.on('pageerror',e=>errors.push(String(e)));
+   await other.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
+   await other.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+   await other.locator('.price-input').first().fill('54321');
+   const saved=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).map(k=>JSON.parse(localStorage.getItem(k))).filter(s=>s.directorate==='المعلا'&&s.visitDate==='2026-12-10').map(s=>s.prices.f1));
+   assert.ok(saved.includes('12345')&&saved.includes('54321'),'both writers durable');
+   await page.reload({waitUntil:'load',timeout:60000});
+   await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+   assert.equal(await page.locator('.price-input').first().inputValue(),'12,345','tab-specific reload');
+   await other.close();
    assert.deepEqual(posts,[],'manual entry must not make network POSTs');
    assert.deepEqual(errors,[],'no browser exceptions');
    console.log('PASS '+name+' '+width+' keyboard, filter, reference, gas and network isolation');
