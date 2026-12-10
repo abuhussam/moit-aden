@@ -25,9 +25,19 @@ async function run(browser,engine,origin,kind){
  if(kind==='baseline'){
    for(let i=0;i<pairs.length;i++)await fields.nth(i).fill(String(pairs[i][1]));
  }else{
-   await fields.first().focus();await page.locator('#moit567OpenPaste').click();
-   await page.locator('#moit567PasteInput').fill(pairs.map(([id,value])=>id+'\t'+value).join('\n'));
-   await page.locator('#moit567PastePrepare').click();
+   // Direct clipboard route: the complete Excel range is pasted into the
+   // active price field, then the same visible review is explicitly confirmed.
+   // Synthetic clipboard payload is used only for browser portability; the
+   // actual production event handler and save path are exercised.
+   await fields.first().focus();
+   const payload=pairs.map(([id,value])=>id+'\t'+value).join('\n');
+   const handled=await fields.first().evaluate((el,text)=>{
+     const dt=new DataTransfer();dt.setData('text/plain',text);
+     const ev=new Event('paste',{bubbles:true,cancelable:true});
+     Object.defineProperty(ev,'clipboardData',{value:dt});
+     el.dispatchEvent(ev);return ev.defaultPrevented;
+   },payload);
+   assert.equal(handled,true,'actual clipboard handler accepted the range');
    await page.locator('#moit567PasteReview').waitFor({state:'visible'});
    await page.locator('#moit567PasteApply').click();
  }
@@ -50,13 +60,23 @@ async function run(browser,engine,origin,kind){
  for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
    const browser=await engine.launch();
    try{
-     const base=await run(browser,name,origins.baseline,'baseline'),next=await run(browser,name,origins.candidate,'candidate');
-     assert.deepEqual(next.ids,base.ids,'catalog order is unchanged');
-     results.push({engine:name,baselineMs:base.elapsedMs,candidateBatchMs:next.elapsedMs,batchImprovementPct:100*(1-next.elapsedMs/base.elapsedMs),baselineDispatchP95Ms:base.dispatchP95Ms,candidateDispatchP95Ms:next.dispatchP95Ms});
+     // Three independent, fresh-context repetitions with alternating order.
+     // Keep every sample; do not cherry-pick a fast run.
+     const baseline=[],candidate=[];
+     for(let i=0;i<3;i++){
+       let base,next;
+       if(i%2===0){base=await run(browser,name,origins.baseline,'baseline');next=await run(browser,name,origins.candidate,'candidate');}
+       else{next=await run(browser,name,origins.candidate,'candidate');base=await run(browser,name,origins.baseline,'baseline');}
+       assert.deepEqual(next.ids,base.ids,'catalog order is unchanged');
+       baseline.push(base);candidate.push(next);
+     }
+     const median=a=>a.slice().sort((x,y)=>x-y)[1];
+     const baselineMs=median(baseline.map(x=>x.elapsedMs)),candidateBatchMs=median(candidate.map(x=>x.elapsedMs));
+     results.push({engine:name,baselineMs,candidateBatchMs,batchImprovementPct:100*(1-candidateBatchMs/baselineMs),baselineDispatchP95Ms:Math.max(...baseline.map(x=>x.dispatchP95Ms)),candidateDispatchP95Ms:Math.max(...candidate.map(x=>x.dispatchP95Ms)),baselineActions:89,candidateActions:3,baselineSamples:baseline.map(({ids,...r})=>r),candidateSamples:candidate.map(({ids,...r})=>r)});
    }finally{await browser.close();}
  }
  fs.mkdirSync('smart-entry-acceptance',{recursive:true});
- const report={scope:'Automated 89-item fixture: baseline sequential input vs candidate Excel clipboard batch; same exact staged catalog. Not a human time study.',results};
+ const report={scope:'Automated 89-item fixture: baseline sequential input vs candidate direct Excel clipboard batch with mandatory preview/confirmation; same exact staged catalog, median of three paired runs, all samples retained. The explicit clipboard panel remains covered separately by functional acceptance. Not a human time study.',results};
  fs.writeFileSync('smart-entry-acceptance/performance.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
  for(const r of results){assert.ok(r.batchImprovementPct>=50,'batch speed target '+r.engine);assert.ok(r.candidateDispatchP95Ms<=100,'manual input P95 target '+r.engine);}
  }finally{await Promise.all(Object.values(servers).map(s=>new Promise(r=>s.close(r))));}
