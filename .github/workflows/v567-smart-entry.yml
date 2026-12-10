@@ -41,6 +41,7 @@ jobs:
           node tests/catalog-output-contract-v54.9.1.cjs
           node tests/directorate-price-register.cjs
       - name: Browser and PDF dependencies
+        id: dependencies
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0 chart.js@4.4.4
           npx playwright install --with-deps chromium firefox
@@ -48,24 +49,32 @@ jobs:
       - name: Smart entry browser acceptance (isolated network)
         run: node tests/smart-entry-browser-v56.7.cjs
       - name: Real v56.5 migration, coordinated updates and exact draft recovery (both browsers)
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
           result=0
           node tests/report-integrity-browser-v54.8.cjs || result=1
           node tests/silent-update-browser.cjs || result=1
           exit "$result"
       - name: Real district PDF and semantic visual regression
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
           git show ab9807ccc95344c107d2276414596411bd2aceb1:index.html > /tmp/report-before.html
           MOIT_BASELINE_HTML=/tmp/report-before.html node tests/smart-pdf-browser.cjs
       - name: Existing submission and update regressions
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
-          node tests/storage-resilience-browser-v54.8.cjs
-          node tests/session-sync-browser-v54.8.cjs
-          node tests/phase3-release-browser.cjs
+          result=0
+          node tests/storage-resilience-browser-v54.8.cjs || result=1
+          node tests/session-sync-browser-v54.8.cjs || result=1
+          node tests/phase3-release-browser.cjs || result=1
+          exit "$result"
       - name: Existing operations administration and price reports (synthetic backend)
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
-          MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs
-          node tests/directorate-price-register-browser.cjs
+          result=0
+          MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs || result=1
+          node tests/directorate-price-register-browser.cjs || result=1
+          exit "$result"
       - name: Preserve real PDF and raster evidence
         if: always()
         uses: actions/upload-artifact@v4
