@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           base=9bbe57da8b1d60b384e0971237182a293be1177c
-          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|ops\.html|tests/directorate-price-register-browser\.cjs|tests/smart-entry(-browser|-performance)?-v56\.7(\.test)?\.cjs|\.github/workflows/v567-smart-entry\.yml)$'; then exit 1; fi
+          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|ops\.html|tests/directorate-price-register-browser\.cjs|tests/silent-update-browser\.cjs|tests/smart-entry(-browser|-performance)?-v56\.7(\.test)?\.cjs|\.github/workflows/v567-smart-entry\.yml)$'; then exit 1; fi
           node tests/smart-entry-v56.7.test.cjs
           node tests/catalog-v54.9.test.cjs
           node tests/auto-update-v54.4.1.test.cjs
@@ -46,18 +46,22 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0 chart.js@4.4.4
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Stage exact historical builds
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/moit-v566-reference" 9bbe57da8b1d60b384e0971237182a293be1177c
+          bash "$RUNNER_TEMP/moit-v566-reference/prepare-hosting.sh"
+          git worktree add --detach "$RUNNER_TEMP/moit-v565-reference" 104eb2a18df544cd0a3090096901c5e2c3a8fb52
+          bash "$RUNNER_TEMP/moit-v565-reference/prepare-hosting.sh"
       - name: Smart entry browser acceptance (isolated network)
         run: |
           set -o pipefail
           mkdir -p smart-entry-acceptance
-          node tests/smart-entry-browser-v56.7.cjs 2>&1 | tee smart-entry-acceptance/browser.log
+          MOIT_V566_DIST="$RUNNER_TEMP/moit-v566-reference/hosting-dist" node tests/smart-entry-browser-v56.7.cjs 2>&1 | tee smart-entry-acceptance/browser.log
       - name: Exact v56.6 vs v56.7 89-price benchmark
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
           set -euo pipefail
-          base=9bbe57da8b1d60b384e0971237182a293be1177c
-          git worktree add --detach "$RUNNER_TEMP/moit-v566-reference" "$base"
-          bash "$RUNNER_TEMP/moit-v566-reference/prepare-hosting.sh"
           git worktree add --detach "$RUNNER_TEMP/moit-v567-prefixed" f8fed464601f4f7a2cc483bc2fe658c557149b44
           bash "$RUNNER_TEMP/moit-v567-prefixed/prepare-hosting.sh"
           mkdir -p smart-entry-acceptance
@@ -67,7 +71,9 @@ jobs:
         run: |
           result=0
           node tests/report-integrity-browser-v54.8.cjs || result=1
-          node tests/silent-update-browser.cjs || result=1
+          set -o pipefail
+          mkdir -p smart-entry-acceptance
+          MOIT_V565_DIST="$RUNNER_TEMP/moit-v565-reference/hosting-dist" node tests/silent-update-browser.cjs 2>&1 | tee smart-entry-acceptance/update.log || result=1
           exit "$result"
       - name: Real district PDF and semantic visual regression
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}

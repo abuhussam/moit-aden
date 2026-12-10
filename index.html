@@ -4275,6 +4275,15 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       // Keep every distinct snapshot which could not be archived. A later
       // successful write must not silently discard an earlier failed snapshot.
       const pendingLegacyDrafts=new Set();
+      function flushPendingLegacyDrafts(){
+        for(const raw of pendingLegacyDrafts){preserveLegacyDraft(raw);pendingLegacyDrafts.delete(raw);}
+      }
+      // An unresolved quota failure is not just an on-screen notification:
+      // it is unsaved work owned by this document. Automatic navigation must
+      // not destroy it. Warn only while such a recovery snapshot is pending.
+      window.addEventListener('beforeunload',e=>{
+        if(pendingLegacyDrafts.size){e.preventDefault();e.returnValue='';}
+      });
       window.addEventListener('storage',e=>{
         if(!e.newValue||(!e.key?.startsWith(draftPrefix)&&e.key!==LS_LAST_REPORT_KEY))return;
         try{
@@ -4378,7 +4387,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         currentState._savedAtIso = now.toISOString();
 
         try {
-          for(const raw of pendingLegacyDrafts){preserveLegacyDraft(raw);pendingLegacyDrafts.delete(raw);}
+          flushPendingLegacyDrafts();
           // Preserve an unindexed legacy pointer even when the employee
           // switches report scope. The indexed normal path is constant-time.
           const legacyRaw=localStorage.getItem(LS_LAST_REPORT_KEY);
@@ -4453,6 +4462,17 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       window.moitPrepareMandatoryUpdate=()=>{
         try{
           if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||pdfExportInFlight||previewBuilding)return false;
+          // Pending conflict snapshots are memory-only until archived; the
+          // per-tab handoff below carries the current form, not those copies.
+          // Fail closed while storage is full rather than losing another draft.
+          flushPendingLegacyDrafts();
+          const legacyRaw=localStorage.getItem(LS_LAST_REPORT_KEY);
+          if(legacyRaw){
+            let legacy=null;try{legacy=JSON.parse(legacyRaw);}catch(_){}
+            if(draftKeyFor(legacy)&&!findScopedDraftForRaw(legacyRaw,legacy)){
+              try{preserveLegacyDraft(legacyRaw);}catch(err){pendingLegacyDrafts.add(legacyRaw);throw err;}
+            }
+          }
           // A per-tab handoff cannot overwrite another tab's locally saved report.
           const state=collectFullFormState(),base=window.__loadedCloudBase;
           const raw=JSON.stringify({state,base:base?.reportId===state.cloudReportId&&Number(base?.revision)===state.cloudRevision?base:null});

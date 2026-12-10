@@ -2,7 +2,9 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium,firefox}=require('playwright');
 const dist=path.resolve('hosting-dist'),allowed=new Set(fs.readdirSync(dist));
-const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(req.method!=='GET'||!allowed.has(n)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':n.endsWith('.html')?'text/html; charset=utf-8':n.endsWith('.js')?'application/javascript':n.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(dist,n)));});
+const legacyDist=process.env.MOIT_V566_DIST?path.resolve(process.env.MOIT_V566_DIST):null;
+const legacyAllowed=legacyDist?new Set(fs.readdirSync(legacyDist)):new Set();
+const server=http.createServer((req,res)=>{let n=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';const old=n.startsWith('legacy/');if(old)n=n.slice(7);const d=old?legacyDist:dist,a=old?legacyAllowed:allowed;if(req.method!=='GET'||!d||!a.has(n)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':n.endsWith('.html')?'text/html; charset=utf-8':n.endsWith('.js')?'application/javascript':n.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(d,n)));});
 async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin='http://127.0.0.1:'+server.address().port;
@@ -191,6 +193,20 @@ async function main(){
    await page.locator('#moit567DraftClose').click();
    await page.locator('.price-input').first().fill('12346');
    assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='65432')),true,'new save does not overwrite archived legacy snapshot');
+   // An unresolved quota error must veto actual mandatory-update handoff.
+   // Keep two distinct old writes and recover both after quota is restored.
+   await page.evaluate(()=>{window.__fixtureStorageSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('moit_v567_scoped_draft_v1_'))throw new DOMException('fixture quota','QuotaExceededError');return window.__fixtureStorageSet.call(this,k,v);};});
+   try{
+     for(const value of ['65433','65434']){
+       await legacyTab.evaluate(value=>{const raw=JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2'));raw.prices.f1=value;raw._savedAtIso=new Date().toISOString();localStorage.setItem('moit_aden_last_saved_report_v2',JSON.stringify(raw));},value);
+       await page.waitForFunction(()=>document.getElementById('moit567SaveStatus').textContent.includes('تعذر حفظ نسخة التعارض'));
+     }
+     assert.equal(await page.evaluate(()=>window.moitPrepareMandatoryUpdate()),false,'automatic navigation cannot discard pending legacy conflict');
+   }finally{await page.evaluate(()=>{Storage.prototype.setItem=window.__fixtureStorageSet;delete window.__fixtureStorageSet;});}
+   await page.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease);
+   assert.equal(await page.evaluate(()=>window.moitPrepareMandatoryUpdate()),true,'update gate recovers after quota is restored');
+   assert.equal(await page.evaluate(()=>['65433','65434'].every(v=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1===v))),true,'all pending conflict snapshots archived before handoff');
+   await page.evaluate(()=>sessionStorage.removeItem('MOIT_MANDATORY_DISTRICT_DRAFT_V1')); // test invoked gate without navigation
    await legacyTab.close();
    // A03: actual browser keyboard traversal across the complete catalog.
    if(width===1366){
@@ -204,6 +220,52 @@ async function main(){
      }
      const persisted=await page.evaluate(()=>JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')));
      for(const [i,id] of (await all.evaluateAll(els=>els.map(e=>e.dataset.priceId))).entries())assert.equal(Number(String(persisted.prices[id]).replaceAll(',','')),16000+i);
+   }
+   if(width===1366&&legacyDist){
+     // Exact v56.6 staged UI and assets, same origin, real save handlers.
+     // Service workers are blocked for this coexistence test so each page
+     // remains on its own version; lifecycle is tested separately.
+     const old=await context.newPage();old.on('pageerror',e=>errors.push(String(e)));
+     try{
+       await old.goto(origin+'/legacy/index.html',{waitUntil:'load',timeout:60000});
+       await old.waitForFunction(()=>document.querySelectorAll('.price-input').length===89&&typeof collectFullFormState==='function'&&moitQueueLoaded);
+       assert.equal(await old.locator('#moit567PriceFilter').count(),0,'actual baseline UI, not a simulated old writer');
+       assert.notEqual(await old.locator('meta[name="moit-build-id"]').getAttribute('content'),await page.locator('meta[name="moit-build-id"]').getAttribute('content'));
+       await old.evaluate(()=>{const d=document.getElementById('directorateSelect');d.value='المعلا';document.getElementById('visitDateInput').value='2026-12-10';d.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('.tab-btn[data-filter="prices"]').click();});
+       await old.locator('.price-input').first().fill('67891');
+       await page.waitForFunction(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='67891'));
+       await page.locator('.price-input').first().fill('67892');
+       assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='67891')),true,'exact v56.6 save survives v56.7 save');
+       assert.equal(await old.locator('.price-input').first().inputValue(),'67891','old page is not overwritten');
+       console.log('PASS '+name+' exact v56.6/v56.7 coexistence with actual UI saves');
+     }finally{await old.close();}
+     // Retention stress: 90 synthetic date scopes with immutable independent
+     // copies, actual UI write/reload, no deletion of earlier snapshots.
+     const retention=await page.evaluate(()=>{
+       const prefix='moit_v567_scoped_draft_v1_',base=JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')),records=[];
+       for(let i=0;i<90;i++){
+         const day=new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10),key=prefix+encodeURIComponent(base.directorate)+'|'+day+'|retention-fixture';
+         const raw=JSON.stringify({...base,visitDate:day,_savedAtIso:day+'T00:00:00Z'});
+         localStorage.setItem(key,raw);records.push([key,raw]);
+       }
+       return {records,bytes:records.reduce((n,[k,v])=>n+2*(k.length+v.length),0)};
+     });
+     try{
+       await page.locator('.price-input').first().fill('67893');
+       await page.reload({waitUntil:'load',timeout:60000});
+       await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+       assert.equal(Number((await page.locator('.price-input').first().inputValue()).replaceAll(',','')),67893,'retention workload restores new edit');
+       assert.equal(await page.evaluate(records=>records.every(([k,v])=>localStorage.getItem(k)===v),retention.records),true,'90 independent historical snapshots unchanged');
+       console.log('PASS '+name+' retention 90 scopes '+retention.bytes+' estimated UTF-16 bytes');
+     }finally{await page.evaluate(records=>records.forEach(([k])=>localStorage.removeItem(k)),retention.records);}
+     const isolated=await browser.newContext({serviceWorkers:'block'});
+     try{
+       await isolated.route('**/*',route=>{const r=route.request(),u=new URL(r.url());return r.method()==='GET'&&(u.origin===origin||['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))?route.continue():route.abort();});
+       const fresh=await isolated.newPage();await fresh.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
+       await fresh.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+       assert.equal(await fresh.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='67893')),false,'separate browser profile cannot read another profile recovery data');
+       console.log('PASS '+name+' separate browser profile isolation (not shared profile user authentication)');
+     }finally{await isolated.close();}
    }
    assert.deepEqual(posts,[],'manual entry must not make network POSTs');
    assert.deepEqual(errors,[],'no browser exceptions');
