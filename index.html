@@ -1497,7 +1497,7 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
 .moit567-review-row span{color:#475569;overflow-wrap:anywhere}
 main{padding-bottom:120px!important}
 section[data-group],#moit567Review{scroll-margin-top:150px}
-@media(max-width:640px){.moit567-tool-items{position:static;max-width:100%;min-width:0}#moit567WorkBar button{min-height:44px}#moit567WorkBar{gap:4px;padding-inline:6px}body:has(input:focus,textarea:focus) #moit567WorkBar{visibility:hidden;pointer-events:none}}
+@media(max-width:640px){.moit567-tool-items{position:static;max-width:100%;min-width:0}#moit567WorkBar button{min-height:44px}#moit567WorkBar{gap:4px;padding-inline:6px}html{scroll-padding-bottom:140px}}
 
 .moit567-prior{display:block;color:#475569;font-size:.7rem;white-space:normal}
 .moit567-gas-presets{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;margin-top:4px}
@@ -4343,11 +4343,13 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           // Reload this tab's own durable snapshot when available, not another
           // tab's last-report pointer. Handoff above still takes precedence.
           let ownRaw=null;
-          const ownKey=sessionStorage.getItem('moit_v567_current_draft');
-          if(ownKey?.startsWith(draftPrefix)){
-            const raw=localStorage.getItem(ownKey),st=raw?JSON.parse(raw):null;
-            if(st&&draftKeyFor(st)&&ownKey.startsWith(draftPrefix+encodeURIComponent(st.directorate)+'|'+st.visitDate+'|'))ownRaw=raw;
-          }
+          try{
+            const ownKey=sessionStorage.getItem('moit_v567_current_draft');
+            if(ownKey?.startsWith(draftPrefix)){
+              const raw=localStorage.getItem(ownKey),st=raw?JSON.parse(raw):null;
+              if(st&&draftKeyFor(st)&&ownKey.startsWith(draftPrefix+encodeURIComponent(st.directorate)+'|'+st.visitDate+'|'))ownRaw=raw;
+            }
+          }catch(_){/* legacy recovery remains available */}
           const raw = ownRaw || localStorage.getItem(LS_LAST_REPORT_KEY);
           if (raw) {
             const savedState = JSON.parse(raw);
@@ -8881,7 +8883,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       let cachedCloudReports = [],cachedHistoryScope=null,cachedHistoryEvidence=[];
       window.moit567ReadCloudHistory=dir=>{
         if(!cachedHistoryScope||cachedHistoryScope.directorate!==dir||dir!==document.getElementById('directorateSelect')?.value||!cachedHistoryScope.token||cachedHistoryScope.token!==moitDirSession(dir))return [];
-        return cachedCloudReports.filter(r=>r.directorate===dir).map(r=>({directorate:r.directorate,visitDate:r.visitDate,reportId:r.reportId,revision:r.revision,prices:{...r.prices},gasStation:r.gasStation,gasRows:r.gasRows}));
+        return cachedCloudReports.filter(r=>r.directorate===dir).map(r=>({directorate:r.directorate,visitDate:r.visitDate,reportId:r.reportId,revision:/^\d+$/.test(String(r.revision??''))?Number(r.revision):null,prices:{...r.prices},gasStation:r.gasStation,gasRows:r.gasRows}));
       };
 
       function cleanIsoDate(v) {
