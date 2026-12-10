@@ -39,7 +39,7 @@ function build(id,legacy=false){
 }
 let state,checks=[],failures=[];
 const server=http.createServer((req,res)=>{
- const p=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
+ const requestUrl=new URL(req.url,'http://localhost'),p=requestUrl.pathname.slice(1)||'index.html';
  // Local HTTP fixture is deliberately isolated from any live Google endpoint.
  if(req.method==='POST'&&p==='__fixture__/ops'){
   let raw='';req.setEncoding('utf8');req.on('data',x=>raw+=x);req.on('end',()=>{
@@ -56,7 +56,10 @@ const server=http.createServer((req,res)=>{
  if(req.method==='POST'&&p==='api/save'){state.posts++;req.resume();setTimeout(()=>{res.writeHead(200);res.end('OK')},2500);return}
  if(req.method!=='GET'||!state.files[p]){res.writeHead(404);return res.end()}
  const data=state.corrupt===p?Buffer.concat([state.files[p],Buffer.from('CORRUPT')]):state.files[p];
- if(state.slowTrace&&['moit-build.json','index.html','sw.js'].includes(p)){state.slowTrace.push({event:'request',path:p,at:Date.now()});res.on('finish',()=>state.slowTrace?.push({event:'finish',path:p,at:Date.now()}));res.on('close',()=>{if(!res.writableFinished)state.slowTrace?.push({event:'aborted',path:p,at:Date.now()});});}
+ if(state.slowTrace&&['moit-build.json','index.html','sw.js'].includes(p)){
+  const trace=state.slowTrace,tag={path:p,worker:requestUrl.searchParams.get('moit_verify_worker'),generation:requestUrl.searchParams.get('moit_verify_generation')},started=Date.now();
+  trace.push({event:'request',...tag,at:started});res.on('finish',()=>trace.push({event:'finish',...tag,at:Date.now(),elapsedMs:Date.now()-started}));res.on('close',()=>{if(!res.writableFinished)trace.push({event:'aborted',...tag,at:Date.now(),elapsedMs:Date.now()-started});});
+ }
  res.writeHead(200,{'Content-Type':p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'application/javascript':p.endsWith('.json')?'application/json':'image/png','Cache-Control':'no-store'});if(state.delayAsset===p){res.write(data.subarray(0,Math.min(256,data.length)));setTimeout(()=>res.end(data.subarray(Math.min(256,data.length))),9500);}else res.end(data);
 });
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -78,9 +81,9 @@ async function run(name,engine,origin){
  for(let i=0;i<20&&!state.posts;i++)await pause(50);check(state.posts===1,'delayed synthetic save started');
  const id='1111111111111111';set(id);await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
  await a.waitForFunction(async id=>{const r=await navigator.serviceWorker.getRegistration();const x=await caches.match(location.origin+'/__moit_internal__/latest',{cacheName:'moit-aden-update-meta-v2'});return r.active?.state==='activated'&&!!x&&(await x.json()).id===id},id,{timeout:25000});
- await awaitWorker(a,'silent-v5');await awaitWorker(other,'silent-v5');
- check(await workerId(a)==='silent-v5'&&await workerId(other)==='silent-v5','verified new worker controls both old documents without reload');
- const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v5','new page actually controlled by new worker');
+ await awaitWorker(a,'silent-v6');await awaitWorker(other,'silent-v6');
+ check(await workerId(a)==='silent-v6'&&await workerId(other)==='silent-v6','verified new worker controls both old documents without reload');
+ const n=await open(c,'/ops.html');check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v6','new page actually controlled by new worker');
  check(await a.locator('#draft').inputValue()==='legacy dirty'&&await other.locator('#draft').inputValue()==='ops dirty','legacy dirty forms preserved');check((await asset(a,OLD)).includes(OLD),'legacy versioned resource retained');
  await a.waitForFunction(()=>window.saveResult==='OK');check(state.posts===1,'delayed POST completed exactly once');
  check(await n.evaluate(()=>localStorage.getItem('report'))==='protected'&&await a.evaluate(()=>sessionStorage.getItem('draft'))==='session','localStorage and sessionStorage preserved');
@@ -199,7 +202,7 @@ async function actualUpgrade(name,engine,origin){
    await page.waitForFunction(()=>!!document.getElementById('moitReleaseStatus'),null,{timeout:20000});
    check((await page.locator('#moitReleaseStatus').textContent()).includes(next.slice(0,8)),'passive status displays applied build '+type);
    // Wait for normal registration of the new worker, never call registration.update().
-   await page.waitForFunction(async()=>{const w=navigator.serviceWorker.controller;if(!w)return false;return new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(false)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data?.protocol===5)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2])})},null,{timeout:60000});
+   await page.waitForFunction(async()=>{const w=navigator.serviceWorker.controller;if(!w)return false;return new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(false)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data?.protocol===6&&e.data?.worker==='silent-v6'&&e.data?.assetTimeoutMs===120000)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2])})},null,{timeout:60000});
    if(type==='district'){
     await page.waitForFunction(()=>window.MoitUpdate54?.status().reason==='CURRENT',null,{timeout:60000});
     // The test is an active, visible field-worker scenario. RAF polling
@@ -227,6 +230,8 @@ async function actualUpgrade(name,engine,origin){
       fs.writeFileSync('smart-entry-acceptance/'+name+'-slow-update-trace.json',JSON.stringify({exactHistoricalBuild:!!exactOldDist,elapsedMs:Date.now()-started,samples,network:state.slowTrace},null,2));
     }
     check(await meta(page)===slow,'actual district automatic update survives 9.5-second asset body delay');
+    check(state.slowTrace.some(x=>x.event==='finish'&&x.path==='index.html'&&x.worker==='silent-v6'&&x.generation===slow&&x.elapsedMs>=9000),'actual completed delayed body belongs to revision six and expected generation');
+    check(!state.slowTrace.some(x=>x.event==='aborted'&&x.path==='index.html'&&x.worker==='silent-v6'&&x.generation===slow&&x.elapsedMs<120000),'no premature cancellation of revision-six asset');
     await page.waitForFunction(()=>document.getElementById('notesTextarea')?.value==='مسودة ميدانية غير مرسلة — تحديث تلقائي',null,{timeout:30000});
     check(JSON.stringify(await page.evaluate(()=>collectFullFormState()))===JSON.stringify(before),'slow update preserves full real draft again');
    }
