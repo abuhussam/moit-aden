@@ -5,8 +5,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: v567-smart-entry
-  cancel-in-progress: true
+  group: v567-smart-entry-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   acceptance:
     runs-on: ubuntu-24.04
@@ -47,7 +47,10 @@ jobs:
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Smart entry browser acceptance (isolated network)
-        run: node tests/smart-entry-browser-v56.7.cjs
+        run: |
+          set -o pipefail
+          mkdir -p smart-entry-acceptance
+          node tests/smart-entry-browser-v56.7.cjs 2>&1 | tee smart-entry-acceptance/browser.log
       - name: Exact v56.6 vs v56.7 89-price benchmark
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
@@ -55,7 +58,8 @@ jobs:
           base=9bbe57da8b1d60b384e0971237182a293be1177c
           git worktree add --detach "$RUNNER_TEMP/moit-v566-reference" "$base"
           bash "$RUNNER_TEMP/moit-v566-reference/prepare-hosting.sh"
-          MOIT_V566_DIST="$RUNNER_TEMP/moit-v566-reference/hosting-dist" node tests/smart-entry-performance-v56.7.cjs
+          mkdir -p smart-entry-acceptance
+          MOIT_V566_DIST="$RUNNER_TEMP/moit-v566-reference/hosting-dist" node tests/smart-entry-performance-v56.7.cjs 2>&1 | tee smart-entry-acceptance/performance.log
       - name: Real v56.5 migration, coordinated updates and exact draft recovery (both browsers)
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
