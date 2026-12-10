@@ -2320,6 +2320,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             <input id="moit567AgentSearch" type="search" class="input-cell" autocomplete="off">
             <div id="moit567AgentOptions" class="max-h-64 overflow-auto space-y-1"></div>
             <div id="moit567AgentStatus" role="status" class="text-xs font-bold"></div>
+            <button id="moit567PreviousAgents" type="button" class="rounded-lg bg-teal-700 text-white px-3 py-2 text-xs font-bold">تحديد وكلاء آخر كشف سابق للمحطة</button>
             <button id="moit567AddAgents" type="button" class="rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs font-bold">إدراج المحدد دون كميات</button>
             <button id="moit567CancelAgents" type="button" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold">إلغاء</button>
           </div>
@@ -2476,6 +2477,11 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
 
       <div class="p-4 space-y-5">
         <!-- Violations Grid -->
+        <div class="no-print flex flex-wrap items-center gap-2 mb-3">
+          <label for="moit567QuickViolationType" class="text-xs font-bold">تسجيل مخالفة تفصيلية</label>
+          <select id="moit567QuickViolationType" class="input-cell text-xs" style="width:auto;max-width:100%"></select>
+          <button type="button" id="moit567QuickViolation" class="rounded-lg bg-rose-700 text-white px-3 py-2 font-bold text-xs">تسجيل وفتح تفاصيل المنشأة</button>
+        </div>
         <div id="violationsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
 
         <!-- Violations Summary Bar -->
@@ -4077,8 +4083,20 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           firmInp.classList.add('ring-2', 'ring-rose-500', 'bg-rose-50');
           setTimeout(() => firmInp.classList.remove('ring-2', 'ring-rose-500', 'bg-rose-50'), 2800);
         }
+        return targetRow;
       }
 
+      const quickViolationType=document.getElementById('moit567QuickViolationType');
+      quickViolationType.replaceChildren(...VIOLATIONS_LIST.map(v=>new Option(v.name,v.id)));
+      document.getElementById('moit567QuickViolation').addEventListener('click',()=>{
+        if(!document.getElementById('directorateSelect').value||!document.getElementById('visitDateInput').value||window.__moitDirectSubmitBusy){showToast('حدد المديرية والتاريخ وانتظر انتهاء الإرسال','⚠️');return;}
+        const id=quickViolationType.value,btn=document.querySelector('.counter-step-btn[data-counter-type="viol"][data-target-id="'+CSS.escape(id)+'"][data-delta="1"]');
+        if(!btn)return;
+        const before=new Set([...document.querySelectorAll('#logTbody tr')].filter(tr=>tr._autoViolationName));
+        btn.click();
+        const row=[...document.querySelectorAll('#logTbody tr')].find(tr=>tr._autoViolationName&&!before.has(tr));
+        if(row){row.scrollIntoView({block:'center'});row.querySelector('.log-firm')?.focus({preventScroll:true});}
+      });
       document.querySelectorAll('.counter-step-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const cType = btn.getAttribute('data-counter-type');
@@ -4717,6 +4735,25 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(!document.getElementById('directorateSelect').value||!document.getElementById('visitDateInput').value||!document.getElementById('gasStationSelect').value){showToast('حدد المديرية والتاريخ والمحطة أولاً','⚠️');return;}
         if(document.getElementById('v54GasZeroConfirmed').checked){showToast('ألغ تأكيد عدم التوزيع صراحةً قبل إضافة الوكلاء','⚠️');return;}
         agentScope=gasScope();agentCandidates=agentList();agentSearch.value='';agentPanel.hidden=false;renderAgentOptions();agentSearch.focus();
+      });
+      document.getElementById('moit567PreviousAgents').addEventListener('click',()=>{
+        if(agentScope!==gasScope())return;
+        const dir=document.getElementById('directorateSelect').value,date=document.getElementById('visitDateInput').value,station=document.getElementById('gasStationSelect').value;
+        const history=typeof window.moit567ReadCloudHistory==='function'?window.moit567ReadCloudHistory(dir):[];
+        const candidates=history.filter(r=>r.directorate===dir&&r.visitDate<date&&/^\d{4}-\d{2}-\d{2}$/.test(r.visitDate)&&r.gasStation===station&&r.reportId&&Number.isSafeInteger(r.revision)&&r.revision>0).sort((a,b)=>b.visitDate.localeCompare(a.visitDate)||b.revision-a.revision);
+        const prev=candidates[0];
+        if(!prev){showToast('لا يوجد كشف سابق متحقق من سجلات الرفع لهذه المحطة. افتح سجل المديرية السابق أولاً','ℹ️');return;}
+        let rows=prev.gasRows;try{if(typeof rows==='string')rows=JSON.parse(rows);}catch(_){rows=null;}
+        if(!Array.isArray(rows)){showToast('الكشف السابق لا يحتوي تفاصيل وكلاء قابلة للتحقق','⚠️');return;}
+        const used=existingNames(),chosen=new Set(),unmatched=new Set();
+        for(const r of rows){
+          const name=agentNorm(r?.agent),phone=agentNorm(r?.phone).replace(/[^0-9]/g,'');
+          if(!name||used.has(name))continue;
+          const matches=agentCandidates.map((a,i)=>({a,i})).filter(({a})=>agentNorm(a.name)===name&&(!phone||agentNorm(a.phone).replace(/[^0-9]/g,'')===phone));
+          if(matches.length===1)chosen.add(matches[0].i);else unmatched.add(name);
+        }
+        agentSelected=chosen;agentSearch.value='';renderAgentOptions();
+        agentStatus.textContent=chosen.size+' محدد من كشف '+prev.visitDate+' · '+unmatched.size+' يحتاج مطابقة يدوية · دون نسخ الكميات';
       });
       agentSearch.addEventListener('input',renderAgentOptions);
       document.getElementById('moit567CancelAgents').addEventListener('click',closeAgents);
@@ -8744,7 +8781,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       let cachedCloudReports = [],cachedHistoryScope=null,cachedHistoryEvidence=[];
       window.moit567ReadCloudHistory=dir=>{
         if(!cachedHistoryScope||cachedHistoryScope.directorate!==dir||dir!==document.getElementById('directorateSelect')?.value||!cachedHistoryScope.token||cachedHistoryScope.token!==moitDirSession(dir))return [];
-        return cachedCloudReports.filter(r=>r.directorate===dir).map(r=>({directorate:r.directorate,visitDate:r.visitDate,reportId:r.reportId,revision:r.revision,prices:{...r.prices},gasRows:r.gasRows}));
+        return cachedCloudReports.filter(r=>r.directorate===dir).map(r=>({directorate:r.directorate,visitDate:r.visitDate,reportId:r.reportId,revision:r.revision,prices:{...r.prices},gasStation:r.gasStation,gasRows:r.gasRows}));
       };
 
       function cleanIsoDate(v) {
