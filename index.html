@@ -4181,7 +4181,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         const label=document.getElementById('moit567DraftUsage');
         try{
           const u=draftStorageUsage(),mb=n=>(n/1048576).toFixed(2);
-          label.textContent=u.count+' نسخة · '+mb(u.scopedBytes)+' MiB للمسودات · '+mb(u.totalBytes)+' MiB تقدير إجمالي التخزين المحلي. الحجم تقديري وليس الحصة المتاحة. لن تُحذف المسودات تلقائياً.';
+          label.textContent=u.count+' نسخة · '+mb(u.scopedBytes)+' MiB للمسودات · '+mb(u.totalBytes)+' MiB تقدير إجمالي التخزين المحلي. الحجم تقديري وليس الحصة المتاحة. لن تُحذف المسودات تلقائياً.'+(pendingLegacyDrafts.size?' توجد '+pendingLegacyDrafts.size+' نسخة تعارض لم يؤكد حفظها؛ نزّل النسخة الاحتياطية قبل الإغلاق.':'');
         }catch(_){label.textContent='تعذر قياس التخزين المحلي؛ لا تحذف البيانات قبل أخذ نسخة احتياطية.';}
       }
       const draftConflicts=new Map();
@@ -4230,11 +4230,37 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       // A still-open v56.6 tab writes only the legacy pointer. Preserve its
       // distinct same-scope snapshot before a v56.7 save can overwrite it.
       // New-client pointer events are deduplicated against their scoped copy.
+      function findScopedDraftForRaw(raw,state){
+        if(!draftKeyFor(state))return null;
+        const prefix=draftPrefix+encodeURIComponent(state.directorate)+'|'+state.visitDate+'|';
+        let own=null;try{own=sessionStorage.getItem('moit_v567_current_draft');}catch(_){}
+        const checked=new Set();
+        let content;
+        const check=key=>{
+          if(!key?.startsWith(prefix)||checked.has(key))return null;
+          checked.add(key);
+          const stored=localStorage.getItem(key);if(!stored)return null;
+          // The normal input path is one exact string comparison; do not
+          // enumerate or parse all historical drafts on each keystroke.
+          if(stored===raw)return {key,state,raw:stored};
+          try{
+            const parsed=JSON.parse(stored);
+            if(content===undefined)content=draftContent(state);
+            if(draftScope(parsed)===draftScope(state)&&draftContent(parsed)===content)return {key,state:parsed,raw:stored};
+          }catch(_){}
+          return null;
+        };
+        const direct=check(draftKeyFor(state))||check(own);
+        if(direct)return direct;
+        for(let i=0;i<localStorage.length;i++){
+          const found=check(localStorage.key(i));if(found)return found;
+        }
+        return null;
+      }
       function preserveLegacyDraft(raw){
         const state=JSON.parse(raw||'null');
         if(!draftKeyFor(state))return null;
-        const content=draftContent(state);
-        const existing=readScopedDrafts().find(d=>draftScope(d.state)===draftScope(state)&&draftContent(d.state)===content);
+        const existing=findScopedDraftForRaw(raw,state);
         if(existing)return existing;
         const key=draftPrefix+encodeURIComponent(state.directorate)+'|'+state.visitDate+'|legacy-'+moitUUID();
         localStorage.setItem(key,raw);
@@ -4246,19 +4272,20 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         const status=document.getElementById('moit567SaveStatus');
         if(status)status.textContent=message||'تعديل في تبويب آخر — راجع المسودات';
       }
-      let pendingLegacyRaw=null;
+      // Keep every distinct snapshot which could not be archived. A later
+      // successful write must not silently discard an earlier failed snapshot.
+      const pendingLegacyDrafts=new Set();
       window.addEventListener('storage',e=>{
         if(!e.newValue||(!e.key?.startsWith(draftPrefix)&&e.key!==LS_LAST_REPORT_KEY))return;
         try{
           const changed=JSON.parse(e.newValue);
-          if(!draftKeyFor(changed)||e.key===draftKeyFor(changed)||draftScope(changed)!==currentDraftScope())return;
-          if(moitFormComparable(changed)!==moitFormComparable(collectFullFormState())){
-            markDraftConflict(draftScope(changed));
-            if(e.key===LS_LAST_REPORT_KEY){
-              try{preserveLegacyDraft(e.newValue);pendingLegacyRaw=null;}
-              catch(_){pendingLegacyRaw=e.newValue;markDraftConflict(draftScope(changed),'تعديل في تبويب قديم — تعذر حفظ نسخة التعارض؛ لا تغلق الصفحة');}
-            }
+          if(!draftKeyFor(changed)||e.key===draftKeyFor(changed))return;
+          const sameScope=draftScope(changed)===currentDraftScope();
+          if(e.key===LS_LAST_REPORT_KEY){
+            try{preserveLegacyDraft(e.newValue);pendingLegacyDrafts.delete(e.newValue);}
+            catch(_){pendingLegacyDrafts.add(e.newValue);markDraftConflict(draftScope(changed),'تعديل في تبويب قديم — تعذر حفظ نسخة التعارض؛ لا تغلق الصفحة');return;}
           }
+          if(sameScope&&moitFormComparable(changed)!==moitFormComparable(collectFullFormState()))markDraftConflict(draftScope(changed));
         }catch(_){}
       });
       function showScopedDrafts(){
@@ -4293,7 +4320,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         document.getElementById('moit567DraftPanel').hidden=true;
       });
       window.moit567CheckDraftConflict=()=>{
-        if(pendingLegacyRaw){showScopedDrafts();showToast('تعذر حفظ نسخة من تبويب قديم؛ أعد الحفظ قبل الإرسال','⚠️');return false;}
+        if(pendingLegacyDrafts.size){showScopedDrafts();showToast('تعذر حفظ نسخة من تبويب قديم؛ نزّل النسخة الاحتياطية وأعد الحفظ قبل الإرسال','⚠️');return false;}
         if(!pendingDraftConflict())return true;
         showScopedDrafts();showToast('راجع المسودات المتعارضة قبل الإرسال؛ لم يُرسل التقرير','⚠️');return false;
       };
@@ -4304,6 +4331,9 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           for(let i=0;i<localStorage.length;i++){
             const key=localStorage.key(i);if(key?.startsWith(draftPrefix))records.push({key,raw:localStorage.getItem(key)});
           }
+          // Include unpersisted legacy-conflict snapshots in explicit recovery
+          // export; do not falsely describe them as saved to localStorage.
+          for(const raw of pendingLegacyDrafts)records.push({key:null,raw,pending:true});
           if(!records.length){showToast('لا توجد مسودات لتنزيلها','ℹ️');return;}
           downloadOutboxBackup(JSON.stringify({format:'moit-v567-scoped-recovery-v1',exportedAt:new Date().toISOString(),records},null,2),'MOIT-scoped-drafts.json');
           showToast('تم تجهيز النسخة الاحتياطية للتنزيل؛ لا تُحذف المسودات','✅');
@@ -4348,22 +4378,16 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         currentState._savedAtIso = now.toISOString();
 
         try {
-          if(pendingLegacyRaw){preserveLegacyDraft(pendingLegacyRaw);pendingLegacyRaw=null;}
-          // Before replacing a divergent legacy pointer, retain it if it
-          // has no independent scoped copy. Restrict this to the same report.
+          for(const raw of pendingLegacyDrafts){preserveLegacyDraft(raw);pendingLegacyDrafts.delete(raw);}
+          // Preserve an unindexed legacy pointer even when the employee
+          // switches report scope. The indexed normal path is constant-time.
           const legacyRaw=localStorage.getItem(LS_LAST_REPORT_KEY);
           if(legacyRaw){
             let legacy=null;try{legacy=JSON.parse(legacyRaw);}catch(_){}
-            if(draftKeyFor(legacy)&&draftScope(legacy)===draftScope(currentState)&&moitFormComparable(legacy)!==moitFormComparable(currentState)){
-              // In a normal edit the pointer equals this tab's previous
-              // scoped snapshot. Only an unindexed legacy write is archived.
-              const priorCopy=readScopedDrafts().some(d=>draftScope(d.state)===draftScope(legacy)&&draftContent(d.state)===draftContent(legacy));
-              if(!priorCopy){
-                preserveLegacyDraft(legacyRaw);
-                // The first migration has no scoped session pointer. Avoid
-                // a false cross-tab alert in that case.
-                if(sessionStorage.getItem('moit_v567_current_draft'))markDraftConflict(draftScope(legacy));
-              }
+            if(draftKeyFor(legacy)&&!findScopedDraftForRaw(legacyRaw,legacy)){
+              try{preserveLegacyDraft(legacyRaw);}catch(err){pendingLegacyDrafts.add(legacyRaw);throw err;}
+              // First migration has no session pointer. Avoid a false alert.
+              if(sessionStorage.getItem('moit_v567_current_draft')&&draftScope(legacy)===draftScope(currentState)&&moitFormComparable(legacy)!==moitFormComparable(currentState))markDraftConflict(draftScope(legacy));
             }
           }
           // 1. Save as the active Last Saved Report so it auto-fills on next open
@@ -4478,7 +4502,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
                   const legacyRaw=localStorage.getItem(LS_LAST_REPORT_KEY),legacy=JSON.parse(legacyRaw||'null');
                   if(draftKeyFor(legacy)&&draftScope(legacy)===draftScope(savedState)&&moitFormComparable(legacy)!==moitFormComparable(savedState)){
                     legacyConflict=true;
-                    try{preserveLegacyDraft(legacyRaw);}catch(_){pendingLegacyRaw=legacyRaw;}
+                    try{preserveLegacyDraft(legacyRaw);}catch(_){pendingLegacyDrafts.add(legacyRaw);}
                   }
                 }catch(_){}
                 const conflict=legacyConflict||readScopedDrafts().some(d=>draftScope(d.state)===draftScope(savedState)&&String(d.state._savedAtIso||'')>String(savedState._savedAtIso||'')&&moitFormComparable(d.state)!==moitFormComparable(savedState));

@@ -177,8 +177,9 @@ async function main(){
    // Model a still-open pre-v56.7 tab that writes only the legacy key.
    // Do not use a v56.7 save helper to produce this fixture.
    const legacyTab=await context.newPage();
-   await legacyTab.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
-   await legacyTab.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+   // Same-origin legacy-only writer, with no current-app storage listeners.
+   await legacyTab.route(origin+'/legacy-fixture',r=>r.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Legacy pointer fixture</title>'}));
+   await legacyTab.goto(origin+'/legacy-fixture',{waitUntil:'load',timeout:60000});
    await legacyTab.evaluate(()=>{
      const raw=JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2'));
      raw.prices.f1='65432';raw._savedAtIso=new Date().toISOString();
@@ -188,6 +189,8 @@ async function main(){
    assert.equal(await page.evaluate(()=>window.moit567CheckDraftConflict()),false,'legacy pointer conflict blocks sending');
    assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='65432')),true,'legacy edits independently preserved');
    await page.locator('#moit567DraftClose').click();
+   await page.locator('.price-input').first().fill('12346');
+   assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='65432')),true,'new save does not overwrite archived legacy snapshot');
    await legacyTab.close();
    // A03: actual browser keyboard traversal across the complete catalog.
    if(width===1366){
