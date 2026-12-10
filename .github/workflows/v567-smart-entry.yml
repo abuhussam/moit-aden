@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           base=9bbe57da8b1d60b384e0971237182a293be1177c
-          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|tests/smart-entry(-browser)?-v56\.7(\.test)?\.cjs|\.github/workflows/v567-smart-entry\.yml)$'; then exit 1; fi
+          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|tests/smart-entry(-browser|-performance)?-v56\.7(\.test)?\.cjs|\.github/workflows/v567-smart-entry\.yml)$'; then exit 1; fi
           node tests/smart-entry-v56.7.test.cjs
           node tests/catalog-v54.9.test.cjs
           node tests/auto-update-v54.4.1.test.cjs
@@ -48,6 +48,14 @@ jobs:
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Smart entry browser acceptance (isolated network)
         run: node tests/smart-entry-browser-v56.7.cjs
+      - name: Exact v56.6 vs v56.7 89-price benchmark
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          base=9bbe57da8b1d60b384e0971237182a293be1177c
+          git worktree add --detach "$RUNNER_TEMP/moit-v566-reference" "$base"
+          bash "$RUNNER_TEMP/moit-v566-reference/prepare-hosting.sh"
+          MOIT_V566_DIST="$RUNNER_TEMP/moit-v566-reference/hosting-dist" node tests/smart-entry-performance-v56.7.cjs
       - name: Real v56.5 migration, coordinated updates and exact draft recovery (both browsers)
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
