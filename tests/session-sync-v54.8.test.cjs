@@ -46,5 +46,33 @@ runtime.scheduleMoitSync(100);await runtime.moitSyncTick();assert.equal(runtime.
 clock=5100;const early=job;job=null;early.fn();assert.equal(uploads,0);assert.equal(runtime.deadline(),7000);
 clock=7000;runtime.busy(true);const due=job;job=null;due.fn();assert.equal(uploads,0);assert.equal(runtime.deadline(),7500);
 clock=7500;runtime.busy(false);const retry=job;job=null;retry.fn();await Promise.resolve();await Promise.resolve();assert.equal(uploads,1);
+// Run the actual production adapter with a delayed authenticated history
+// read and a legacy background GET. The pre-fix adapter emits no directorate
+// for the second request and invalidates the first request's valid session.
+const anchor='(function(){const original=window.fetch.bind(window);';
+const start=html.indexOf(anchor),end=html.indexOf('})();\n</script>',start)+5;
+assert.ok(start>=0&&end>start,'exact fetch adapter');
+const adapter=html.slice(start,end),dir='المعلا',url='https://script.google.com/macros/s/FIXTURE/exec';
+const wire=[],cleared=[];let release,expire=false;
+const slow=new Promise(r=>release=r);
+const w={__moitDirSessions:{[dir]:'fixture-token'},fetch:async(_url,init)=>{
+ const body=JSON.parse(init.body);wire.push(body);
+ if(body.days==='60')await slow;
+ return new Response(JSON.stringify(!expire&&body.directorate===dir&&body.sessionToken==='fixture-token'?{status:'success',reports:[]}:{status:'error',code:'AUTH_REQUIRED'}));
+}};
+const d={querySelector:()=>({content:url}),getElementById:()=>({value:dir})};
+const readToken=x=>w.__moitDirSessions[x]||'';
+const clearToken=(x,t)=>{if(readToken(x)===t){cleared.push(x);delete w.__moitDirSessions[x];}};
+new Function('window','document','location','moitDirSession','moitClearDirSession','MoitSyncPolicy',adapter)(w,d,{href:'https://moit.test/'},readToken,clearToken,policy);
+const pending=w.fetch(url,{method:'POST',body:JSON.stringify({action:'read_data',directorate:dir,days:'60'})});
+const bg=await(await w.fetch(url+'?days=30',{method:'GET'})).json();
+release();assert.equal((await(await pending).json()).status,'success');
+assert.equal(bg.status,'success');assert.equal(wire.length,2);
+assert.ok(wire.every(x=>x.directorate===dir&&x.sessionToken==='fixture-token'));
+assert.equal(readToken(dir),'fixture-token');assert.equal(cleared.length,0);
+expire=true;assert.equal((await(await w.fetch(url+'?days=30')).json()).code,'AUTH_REQUIRED');
+assert.equal(readToken(dir),'');assert.deepEqual(cleared,[dir],'genuine expiry still clears session');
+const sent=wire.length;assert.equal((await(await w.fetch(url+'?days=30')).json()).code,'AUTH_REQUIRED');assert.equal(wire.length,sent,'missing session never reaches backend');
+console.log('PASS authenticated legacy GET and concurrent recall; real auth failure still fails closed');
 console.log('v54.8 phase2 policy and wakeup regression PASS');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1053,7 +1053,13 @@ function moitReceiptOK(j,p){return !!(j&&j.status==='success'&&j.state==='COMMIT
  else {try{body=JSON.parse(init.body);}catch(_){return new Response(JSON.stringify({status:'error',code:'INVALID_JSON'}),{status:400,headers:{'Content-Type':'application/json'}});}}
  if(!body||typeof body!=='object'||Array.isArray(body))return new Response(JSON.stringify({status:'error',code:'INVALID_JSON'}),{status:400,headers:{'Content-Type':'application/json'}});
  const dir=body.directorate||document.getElementById('directorateSelect')?.value||'';
- if(!['verify_dir_pin','change_dir_pin'].includes(body.action)){body.sessionToken=moitDirSession(dir); delete body.dirPin;}
+ // Legacy GET-to-POST reads must carry the same directorate as their
+ // session token. An unscoped read can be denied and invalidate a valid
+ // session while another scoped operation is still running.
+ if(!['verify_dir_pin','change_dir_pin'].includes(body.action)){
+  if(!dir)return new Response(JSON.stringify({status:'error',code:'AUTH_REQUIRED',error:'اختر المديرية أولاً'}),{headers:{'Content-Type':'application/json'}});
+  body.directorate=dir;body.sessionToken=moitDirSession(dir);delete body.dirPin;
+ }
  if(!body.sessionToken&&!['verify_dir_pin','change_dir_pin'].includes(body.action))return new Response(JSON.stringify({status:'error',code:'AUTH_REQUIRED',error:'يلزم توثيق جلسة المديرية'}),{headers:{'Content-Type':'application/json'}});
  const wireBody=JSON.stringify(body);if(body.aiRequestId&&typeof moitOcrMetric542==='function')moitOcrMetric542({kind:'wire',requestId:body.aiRequestId,wireBytes:new TextEncoder().encode(wireBody).byteLength});
  const res=await original(u.origin+u.pathname,{...init,method:'POST',mode:'cors',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:wireBody});
@@ -9731,15 +9737,19 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           showToast('تم حفظ نسخة HTML محدثة وبداخلها قائمة المدراء والمراقبين!', '💾');
         });
 
-        // Silent background cloud learn on startup so existing Google Sheets names auto-populate immediately!
+        // Background learning must not mutate staff while a price-only
+        // operation is running, or use another directorate's late response.
         setTimeout(async () => {
+          const dir=document.getElementById('directorateSelect')?.value||'',token=moitDirSession(dir);
           const url = (document.getElementById('gsWebhookUrlInput')?.value || document.getElementById('bakedGsUrlMeta')?.getAttribute('content') || '').trim();
-          if (!url) return;
+          if (!url||!token||window.__moitPriceRecallBusy) return;
+          const scope=window.__moit567RestoreRevision||0,date=document.getElementById('visitDateInput')?.value;
           try {
             const res = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now());
             if (res.ok) {
               const data = await res.json();
-              if (data && Array.isArray(data.reports)) {
+              if (window.__moitPriceRecallBusy||dir!==document.getElementById('directorateSelect')?.value||date!==document.getElementById('visitDateInput')?.value||scope!==(window.__moit567RestoreRevision||0)||token!==moitDirSession(dir))return;
+              if (data && Array.isArray(data.reports)&&data.reports.every(r=>r?.directorate===dir)) {
                 syncStaffFromReportsArray(data.reports);
                 applyDirectorateStaffAutoFill(false);
               }
@@ -10816,14 +10826,15 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
     }
 
     function refreshCloudBaselineCache() {
-      if (!navigator.onLine) return;
+      if (!navigator.onLine||window.__moitPriceRecallBusy) return;
       const url = (document.getElementById('gsWebhookUrlInput')?.value || document.getElementById('bakedGsUrlMeta')?.getAttribute('content') || '').trim();
-      if (!url) return;
+      const dir=document.getElementById('directorateSelect')?.value||'',token=moitDirSession(dir);
+      if (!url||!token) return;
       fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { method: 'GET' })
         .then(r => r.ok ? r.json() : null)
         .then(j => {
           const reps = Array.isArray(j?.reports) ? j.reports : [];
-          if (!reps.length) return;
+          if (!reps.length||window.__moitPriceRecallBusy||dir!==document.getElementById('directorateSelect')?.value||token!==moitDirSession(dir)||reps.some(r=>r?.directorate!==dir)) return;
           const sums = {}, cnts = {};
           reps.slice(-24).forEach(r => {
             let p = r.prices || {}; if (typeof p === 'string') { try { p = JSON.parse(p); } catch (_e) { p = {}; } }
