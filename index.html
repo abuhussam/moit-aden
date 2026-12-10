@@ -1485,6 +1485,20 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
 <style id="moit567-entry-css">
 @media screen {
 .moit567-filter-hidden{display:none!important}
+.moit567-tools{position:relative}
+.moit567-tools summary{cursor:pointer;list-style:none}
+.moit567-tools summary::-webkit-details-marker{display:none}
+.moit567-tool-items{position:absolute;inset-inline-end:0;top:100%;z-index:45;min-width:230px;max-width:min(440px,90vw);padding:8px;border:1px solid #cbd5e1;background:#0f2942;border-radius:10px;box-shadow:0 4px 16px #0003}
+#moit567WorkBar{position:fixed;bottom:0;inset-inline:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:#0f2942;color:white;box-shadow:0 -2px 12px #0003;font-size:12px}
+#moit567WorkBar button{border:1px solid #64748b;border-radius:7px;padding:7px 10px;font-weight:bold;min-height:36px}
+#moit567ReviewJump{background:#0d6e6e}
+#moit567SaveStatus{min-width:100px}
+.moit567-review-row{display:flex;flex-direction:column;align-items:start;text-align:start;border:1px solid #cbd5e1;border-radius:8px;padding:8px;background:white;color:#0f2942;font-size:12px}
+.moit567-review-row span{color:#475569;overflow-wrap:anywhere}
+main{padding-bottom:120px!important}
+section[data-group],#moit567Review{scroll-margin-top:150px}
+@media(max-width:640px){.moit567-tool-items{position:static;max-width:100%;min-width:0}#moit567WorkBar button{min-height:44px}#moit567WorkBar{gap:4px;padding-inline:6px}body:has(input:focus,textarea:focus) #moit567WorkBar{position:static}}
+
 .moit567-prior{display:block;color:#475569;font-size:.7rem;white-space:normal}
 .moit567-gas-presets{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;margin-top:4px}
 .moit567-gas-presets button{font:inherit;min-height:28px;background:#e2e8f0;color:#0f2942;border:1px solid #94a3b8;border-radius:5px;padding:2px 5px}
@@ -1677,22 +1691,36 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
         <button id="saveInternalBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0f2942] px-4 py-1.5 text-xs font-extrabold shadow-md ring-2 ring-amber-300/60 transition" title="حفظ التقرير الحالي داخل ذاكرة الجوال وتثبيته للتعبئة التلقائية عند الفتح">
           <span>💾</span><span>حفظ بالجوال</span>
         </button>
-        <button id="openHistoryModalBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/40 px-3 py-1.5 text-xs font-bold shadow transition" title="عرض واسترجاع التقارير المحفوظة داخل الجوال">
+        
+        <input id="importExcelInput" type="file" accept=".xlsx,.xls,.csv,.json" class="hidden" />
+        
+        
+        
+        
+        <details id="moit567Tools" class="moit567-tools">
+          <summary class="rounded-xl bg-slate-700 text-white px-3 py-2 text-xs font-extrabold">الأدوات والتصدير</summary>
+          <div class="moit567-tool-items flex flex-wrap gap-2"><button id="openHistoryModalBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/40 px-3 py-1.5 text-xs font-bold shadow transition" title="عرض واسترجاع التقارير المحفوظة داخل الجوال">
           <span>📱</span><span>المحفوظات (<span id="savedCountBadge">0</span>)</span>
         </button>
-        <input id="importExcelInput" type="file" accept=".xlsx,.xls,.csv,.json" class="hidden" />
-        <button id="importExcelBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow transition" title="استيراد ملف إكسل أو CSV سابق لتعبئة النموذج والتعديل عليه">
+<button id="importExcelBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow transition" title="استيراد ملف إكسل أو CSV سابق لتعبئة النموذج والتعديل عليه">
           <span>📂</span><span>استيراد ملف للتعديل</span>
         </button>
-        <button id="exportExcelBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow transition" title="استخراج ملف إكسل .xlsx متكامل">
+<button id="exportExcelBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow transition" title="استخراج ملف إكسل .xlsx متكامل">
           <span>📊</span><span>استخراج إكسل (.xlsx)</span>
         </button>
-        <button id="exportWordBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 hover:bg-blue-600 px-3.5 py-1.5 text-xs font-extrabold text-white shadow transition" title="استخراج التقرير بصيغة وورد منسق وجاهز للطباعة على ورق A4">
+<button id="exportWordBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 hover:bg-blue-600 px-3.5 py-1.5 text-xs font-extrabold text-white shadow transition" title="استخراج التقرير بصيغة وورد منسق وجاهز للطباعة على ورق A4">
           <span>📝</span><span>استخراج وورد (A4)</span>
         </button>
-        <button id="shareWhatsappBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-green-600 hover:bg-green-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow transition" title="مشاركة التقرير أو ملف الإكسل عبر واتساب">
+<button id="shareWhatsappBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-green-600 hover:bg-green-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow transition" title="مشاركة التقرير أو ملف الإكسل عبر واتساب">
           <span>📲</span><span>مشاركة للواتساب</span>
         </button>
+<button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-white shadow transition">
+          <span>📥</span><span>تصدير CSV</span>
+        </button>
+<button id="printFormBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 hover:bg-sky-600 px-3.5 py-1.5 text-xs font-bold text-white shadow transition">
+          <span>🖨️</span><span>طباعة رسمية</span>
+        </button></div>
+        </details>
         <button id="openCloudHistoryBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 hover:bg-sky-600 px-3.5 py-1.5 text-xs font-extrabold text-white border border-sky-300/40 shadow transition" title="استعراض وتعبئة سجلات الرفع السابقة للمديرية من Google Sheets">
           <span>📜</span><span>سجلات الرفع السابقة</span>
         </button>
@@ -1708,12 +1736,8 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
         <button id="openGsModalBtn" type="button" class="hidden inline-flex items-center gap-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 px-3 py-1.5 text-xs font-bold text-amber-300 border border-amber-400/40 shadow transition">
           <span>⚙️</span><span>ربط الشيت</span>
         </button>
-        <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-white shadow transition">
-          <span>📥</span><span>تصدير CSV</span>
-        </button>
-        <button id="printFormBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 hover:bg-sky-600 px-3.5 py-1.5 text-xs font-bold text-white shadow transition">
-          <span>🖨️</span><span>طباعة رسمية</span>
-        </button>
+        
+        
         <button id="toggleThemeBtn" type="button" class="inline-flex items-center gap-1 rounded-xl bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-extrabold text-amber-200 border border-white/20 shadow transition" title="تبديل الوضع الليلي / النهاري">
           <span id="themeIcon">🌙</span><span id="themeLabel">ليلي</span>
         </button>
@@ -2531,6 +2555,12 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
     <!-- SECTION 09: ملخص نتائج النزول والتوصيات والاعتماد -->
     <!-- =================================================================== -->
     <section data-group="summary" class="section-card rounded-2xl bg-white shadow-md border border-slate-200 overflow-hidden animate-section">
+      <div id="moit567Review" class="no-print p-3 border-b border-slate-200 bg-slate-50">
+        <h2 class="font-extrabold text-[#0f2942]">مراجعة تقرير اليوم</h2>
+        <p class="text-xs text-slate-700">ملخص الرصد؛ لا يشترط رصد جميع الأصناف. يطبق زر الإرسال قواعد التحقق الحالية.</p>
+        <div id="moit567ReviewRows" class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2"></div>
+        <button type="button" id="moit567ReviewSend" class="mt-2 px-4 py-2 rounded-lg bg-emerald-700 text-white font-bold text-xs">إرسال التقرير بعد المراجعة</button>
+      </div>
       <div class="bg-gradient-to-l from-[#0f2942] via-emerald-900 to-teal-700 px-5 py-3.5 text-white flex items-center justify-between">
         <div class="flex items-center gap-3">
           <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-[#0f2942] font-extrabold text-sm shadow">09</span>
@@ -2619,6 +2649,12 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
         </div>
       </div>
     </section>
+    <aside id="moit567WorkBar" class="no-print" aria-label="التنقل والحفظ">
+      <span id="moit567SaveStatus" role="status">لم يؤكد الحفظ بعد</span>
+      <button type="button" id="moit567Prev">السابق</button>
+      <button type="button" id="moit567Next">التالي</button>
+      <button type="button" id="moit567ReviewJump">مراجعة التقرير</button>
+    </aside>
   </main>
 
   <!-- Operations Room 8-Directorate Aggregator Modal -->
@@ -4052,6 +4088,8 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
       }
 
       function saveReportInternally(showSuccessToast, downloadBackupCopy) {
+        const status=document.getElementById('moit567SaveStatus');
+        if(status)status.textContent='جارٍ الحفظ المحلي';
         const currentState = collectFullFormState();
         const now = new Date();
         const timeStr = now.toLocaleTimeString('ar-YE', { hour: '2-digit', minute: '2-digit' });
@@ -4073,6 +4111,7 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
               const {_savedAt:c,_savedAtIso:d,...newState}=currentState;
               if(JSON.stringify(oldState)===JSON.stringify(newState)){
                 saveCurrentPricesAsBaseline();
+                if(status)status.textContent='محفوظ محلياً';
                 return true;
               }
             }
@@ -4103,11 +4142,13 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
             localStorage.setItem(LS_HISTORY_LIST_KEY, JSON.stringify(history));
           }
         } catch (err) {
+          if(status)status.textContent='لم يؤكد الحفظ — أعد المحاولة';
           showToast('تعذر الحفظ المحلي — البيانات ما زالت في النموذج. لا تغلق الصفحة قبل حفظها بنجاح.','⚠️');
           return false;
         }
 
         updateSavedBadgeAndHeader(stampLabel);
+        if(status)status.textContent='محفوظ محلياً';
         if (showSuccessToast) {
           showToast(`تم حفظ التقرير داخل الجوال (${dirName}) وتثبيته للتعبئة التلقائية والتعديل الجديد!`, '💾');
         }
@@ -4703,9 +4744,41 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(!u||window.__moitDirectSubmitBusy||!sameSnapshot(u.after,priceSnapshot())){showToast('تغيرت الأسعار أو التقرير؛ لا يمكن التراجع بأمان','⚠️');return;}
         if(commitPriceBatch(u.before))showToast('تم التراجع عن اللصق وحفظ المسودة','✅');
       });
-      document.addEventListener('moit567-form-restored',()=>{dismissPaste();pasteUndo=null;undoBtn.disabled=true;smartScheduleRefresh();});
+      document.addEventListener('moit567-form-restored',()=>{dismissPaste();pasteUndo=null;undoBtn.disabled=true;document.getElementById('moit567PriceReference').hidden=true;document.querySelectorAll('.moit567-prior').forEach(el=>el.textContent='');smartFilter.value='all';smartScheduleRefresh();});
       document.addEventListener('moit567-kpi-refresh',smartScheduleRefresh);
-      smartScheduleRefresh();
+      const groups=['all','prices','gas','violations','summary'];
+      function goGroup(group,target){
+        document.querySelector('.tab-btn[data-filter="'+group+'"]')?.click();
+        if(group==='prices'){smartFilter.value='all';smartRefreshPrices();}
+        const el=target?document.querySelector(target):document.querySelector('section[data-group="'+group+'"]');
+        if(el){el.scrollIntoView({block:'start'});if(el.matches('input,select,textarea'))el.focus({preventScroll:true});}
+        else window.scrollTo(0,0);
+      }
+      function stepGroup(offset){
+        const group=document.querySelector('.tab-btn.active')?.dataset.filter||'all';
+        goGroup(groups[Math.max(0,Math.min(groups.length-1,groups.indexOf(group)+offset))]);
+      }
+      document.getElementById('moit567Prev').addEventListener('click',()=>stepGroup(-1));
+      document.getElementById('moit567Next').addEventListener('click',()=>stepGroup(1));
+      document.getElementById('moit567ReviewJump').addEventListener('click',()=>goGroup('summary','#moit567Review'));
+      document.getElementById('moit567ReviewSend').addEventListener('click',()=>document.getElementById('sendToGsBtn').click());
+      const reviewRows=document.getElementById('moit567ReviewRows');
+      const reviewFields=[
+        ['المديرية والتاريخ','all','#directorateSelect',()=>[document.getElementById('directorateSelect').value,document.getElementById('visitDateInput').value].filter(Boolean).join(' · ')||'حدد المديرية والتاريخ'],
+        ['أسعار الصرف','prices','#usdSell',()=>{const values=['usdSell','usdBuy','sarSell','sarBuy'].map(id=>parseNumStrict(document.getElementById(id).value,{nonNegative:true}));return values.some(x=>!x.ok)?'تحتاج تصحيحاً':values.filter(x=>x.value>0).length+' من 4 مرصودة';}],
+        ['أسعار السلع','prices','.price-input',()=>{const states=priceFields().map(smartPriceStatus);return states.filter(x=>x==='observed').length+' من '+states.length+' مرصودة · '+states.filter(x=>x==='invalid').length+' تحتاج تصحيحاً';}],
+        ['الغاز','gas','#gasStationSelect',()=>document.getElementById('kpiGasTotal').textContent+' — '+document.getElementById('gasFooterStatusSummary').textContent],
+        ['المخالفات والإجراءات','violations','#violationsGrid',()=>document.getElementById('kpiViolationsTotal').textContent+' مخالفة · '+document.getElementById('kpiActionsTotal').textContent+' إجراء'],
+        ['الملاحظات والمرفقات','summary','#notesTextarea',()=>document.getElementById('notesTextarea').value.trim()?'توجد ملاحظات؛ راجع الأدلة في سجل المخالفات':'لم تسجل ملاحظات؛ راجع الأدلة إن وجدت']
+      ];
+      const reviewLabels=reviewFields.map(([name,group,target])=>{
+        const b=document.createElement('button'),title=document.createElement('strong'),value=document.createElement('span');
+        b.type='button';b.className='moit567-review-row';title.textContent=name;b.append(title,value);b.addEventListener('click',()=>goGroup(group,target));reviewRows.append(b);return value;
+      });
+      let reviewFrame=0;
+      function scheduleReview(){if(!reviewFrame)reviewFrame=requestAnimationFrame(()=>{reviewFrame=0;reviewFields.forEach((x,i)=>{const v=x[3]();if(reviewLabels[i].textContent!==v)reviewLabels[i].textContent=v;});});}
+      document.addEventListener('moit567-kpi-refresh',scheduleReview);document.addEventListener('input',scheduleReview);document.addEventListener('change',scheduleReview);
+      scheduleReview();smartScheduleRefresh();
 
       // Quick search
       document.getElementById('quickSearchInput').addEventListener('input', (e) => {
