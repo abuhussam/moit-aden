@@ -47,7 +47,8 @@ async function main(){
    },text);
    const before=await first.inputValue();
    await doPaste('2000\n3000');
-   assert.equal(await page.locator('#moit567PasteReview').isVisible(),true);
+   const debug=await page.evaluate(()=>({dir:document.getElementById('directorateSelect').value,date:document.getElementById('visitDateInput').value,hidden:document.getElementById('moit567PasteReview').hidden,preview:document.getElementById('moit567PasteText').textContent,toast:document.getElementById('toastText').textContent,visible:[...document.querySelectorAll('.price-input')].filter(x=>x.getClientRects().length).length,first:document.querySelector('.price-input').dataset.priceId}));
+   assert.equal(await page.locator('#moit567PasteReview').isVisible(),true,JSON.stringify({debug,errors}));
    assert.equal(await first.inputValue(),before,'preview does not modify');
    await page.locator('#moit567PasteApply').click();
    assert.equal(await first.inputValue(),'2000');assert.equal(await second.inputValue(),'3000');
@@ -75,6 +76,12 @@ async function main(){
    assert.equal(await appended.locator('.gas-phone').inputValue(),'770000002');assert.equal(await appended.locator('.gas-qty').inputValue(),'');
    await page.locator('#moit567OpenAgents').click();assert.equal(await page.locator('#moit567AgentOptions input:disabled').count(),2);await page.locator('#moit567CancelAgents').click();
    await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-gas.png'});
+   await page.locator('#moit567ReviewJump').click();
+   assert.equal(await page.locator('#moit567Review').isVisible(),true);
+   assert.equal(await page.locator('#moit567ReviewRows button').count(),6);
+   await page.locator('#moit567Tools summary').click();
+   assert.equal(await page.locator('#exportExcelBtn').isVisible(),true);
+   await page.locator('#moit567Tools summary').click();
    assert.deepEqual(posts,[],'manual entry must not make network POSTs');
    assert.deepEqual(errors,[],'no browser exceptions');
    console.log('PASS '+name+' '+width+' keyboard, filter, reference, gas and network isolation');
