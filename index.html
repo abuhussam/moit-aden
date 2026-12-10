@@ -2666,11 +2666,18 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         </div>
       </div>
     </section>
+    <section id="moit567DraftPanel" class="no-print rounded-xl border border-slate-300 bg-white p-3" hidden>
+      <h2 class="font-bold text-[#0f2942]">نسخ المسودات المحلية</h2>
+      <p class="text-xs">المسودات لن تُرسل تلقائياً. اختر النسخة المقصودة بحسب المديرية والتاريخ؛ تُحفظ النسخ المستقلة ولا تُدمج تلقائياً.</p>
+      <div id="moit567DraftList" class="max-h-80 overflow-auto space-y-2 my-2"></div>
+      <button type="button" id="moit567DraftClose" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold">إغلاق</button>
+    </section>
     <aside id="moit567WorkBar" class="no-print" aria-label="التنقل والحفظ">
       <span id="moit567SaveStatus" role="status">لم يؤكد الحفظ بعد</span>
       <button type="button" id="moit567Prev">السابق</button>
       <button type="button" id="moit567Next">التالي</button>
       <button type="button" id="moit567ReviewJump">مراجعة التقرير</button>
+      <button type="button" id="moit567DraftOpen">المسودات</button>
     </aside>
   </main>
 
@@ -4128,6 +4135,77 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       // =========================================================================
       const LS_LAST_REPORT_KEY = 'moit_aden_last_saved_report_v2';
       const LS_HISTORY_LIST_KEY = 'moit_aden_saved_history_v1';
+      // Independent recovery copies: each document owns a fresh writer ID.
+      // The legacy last-report key remains an interoperability pointer, never
+      // the sole copy of edits made in different tabs or scopes.
+      const draftPrefix='moit_v567_scoped_draft_v1_',draftWriter=moitUUID();
+      const draftKeyFor=state=>{
+        if(!Object.prototype.hasOwnProperty.call(DIRECTORATE_DATA,state?.directorate||'')||!/^\d{4}-\d{2}-\d{2}$/.test(state?.visitDate||''))return null;
+        return draftPrefix+encodeURIComponent(state.directorate)+'|'+state.visitDate+'|'+draftWriter;
+      };
+      function persistScopedDraft(state){
+        const key=draftKeyFor(state);if(!key)return true;
+        const raw=JSON.stringify(state);
+        if(localStorage.getItem(key)!==raw)localStorage.setItem(key,raw);
+        if(localStorage.getItem(key)!==raw)throw Error('SCOPED_DRAFT_VERIFY');
+        // Session pointer is a convenience, not the only recovery index.
+        try{sessionStorage.setItem('moit_v567_current_draft',key);}catch(_){}
+        return true;
+      }
+      function readScopedDrafts(){
+        const rows=[];
+        for(let i=0;i<localStorage.length;i++){
+          const key=localStorage.key(i);if(!key?.startsWith(draftPrefix))continue;
+          try{
+            const raw=localStorage.getItem(key),state=JSON.parse(raw);
+            if(!draftKeyFor(state)||!key.startsWith(draftPrefix+encodeURIComponent(state.directorate)+'|'+state.visitDate+'|'))continue;
+            rows.push({key,state,raw});
+          }catch(_){}
+        }
+        return rows.sort((a,b)=>String(b.state._savedAtIso||'').localeCompare(String(a.state._savedAtIso||'')));
+      }
+      function activeDraftConflict(state){
+        const own=draftKeyFor(state);if(!own)return false;
+        // A later foreign version is not merged or overwritten silently.
+        // Earlier snapshots remain recoverable without falsely blocking normal edits.
+        return readScopedDrafts().some(x=>x.key!==own&&x.state.directorate===state.directorate&&x.state.visitDate===state.visitDate&&moitFormComparable(x.state)!==moitFormComparable(state));
+      }
+      window.moit567PersistReceiptDraft=state=>persistScopedDraft({...state,_savedAt:new Date().toISOString(),_savedAtIso:new Date().toISOString()});
+      window.addEventListener('storage',e=>{
+        if(!e.key?.startsWith(draftPrefix)||!e.newValue)return;
+        try{
+          const changed=JSON.parse(e.newValue);
+          if(changed.directorate===document.getElementById('directorateSelect').value&&changed.visitDate===document.getElementById('visitDateInput').value){
+            const status=document.getElementById('moit567SaveStatus');
+            if(status)status.textContent='تعديل في تبويب آخر — راجع المسودات';
+          }
+        }catch(_){}
+      });
+      function showScopedDrafts(){
+        const panel=document.getElementById('moit567DraftPanel'),list=document.getElementById('moit567DraftList');
+        list.replaceChildren();panel.hidden=false;
+        try{
+          const drafts=readScopedDrafts();
+          if(!drafts.length)list.textContent='لا توجد مسودات مستقلة محفوظة بعد.';
+          for(const d of drafts){
+            const b=document.createElement('button');b.type='button';b.className='moit567-review-row w-full';
+            b.textContent=d.state.directorate+' · '+d.state.visitDate+' · '+(d.state._savedAtIso||'وقت الحفظ غير معروف')+(d.key===draftKeyFor(d.state)?' · هذا التبويب':' · نسخة مستقلة');
+            b.addEventListener('click',()=>{
+              if(window.__moitDirectSubmitBusy||!confirm('استعادة هذه النسخة بعد حفظ المسودة الحالية؟'))return;
+              if(localStorage.getItem(d.key)!==d.raw){showToast('تغيرت النسخة؛ أعد فتح القائمة','⚠️');showScopedDrafts();return;}
+              if(!saveReportInternally(false,false))return;
+              applyFullFormState(d.state);
+              if(!saveReportInternally(false,false)){showToast('النسخة في النموذج؛ تعذر تأكيد الحفظ','⚠️');return;}
+              panel.hidden=true;showToast('تم استعادة المسودة المحددة','✅');
+            });
+            list.append(b);
+          }
+        }catch(_){list.textContent='تعذر قراءة المسودات من التخزين المحلي.';}
+        panel.scrollIntoView({block:'center'});
+      }
+      document.getElementById('moit567DraftOpen').addEventListener('click',showScopedDrafts);
+      document.getElementById('moit567DraftClose').addEventListener('click',()=>document.getElementById('moit567DraftPanel').hidden=true);
+
 
       function getSavedHistoryList() {
         try {
@@ -4173,6 +4251,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               const {_savedAt:a,_savedAtIso:b,...oldState}=previous;
               const {_savedAt:c,_savedAtIso:d,...newState}=currentState;
               if(JSON.stringify(oldState)===JSON.stringify(newState)){
+                persistScopedDraft(previous);
                 saveCurrentPricesAsBaseline();
                 if(status)status.textContent='محفوظ محلياً';
                 return true;
@@ -4184,7 +4263,9 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               if(!existing || existing.visitDate<=previous.visitDate) localStorage.setItem(key,JSON.stringify({directorate:previous.directorate,visitDate:previous.visitDate,prices:previous.prices,reportExtra:previous.reportExtra||{}}));
             }
           } catch (_) {}
+          persistScopedDraft(currentState);
           localStorage.setItem(LS_LAST_REPORT_KEY, JSON.stringify(currentState));
+          if(localStorage.getItem(LS_LAST_REPORT_KEY)!==JSON.stringify(currentState))throw Error('DRAFT_POINTER_VERIFY');
 
           // 2. Also save baseline prices for this directorate
           saveCurrentPricesAsBaseline();
