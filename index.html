@@ -1987,6 +1987,13 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
           <option value="all">الكل</option><option value="observed">المرصودة</option><option value="missing">غير المرصودة</option><option value="invalid">تحتاج تصحيحاً</option>
         </select>
         <span id="moit567PriceCount" class="text-xs font-bold" role="status"></span><span class="text-xs">Enter: التالي · Shift+Enter: السابق</span>
+        <button id="moit567Undo" type="button" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold" disabled>تراجع عن آخر لصق</button>
+      </div>
+      <div id="moit567PasteReview" class="no-print px-4 py-3 bg-amber-50 text-slate-800" hidden>
+        <p class="text-xs font-bold">مراجعة اللصق: لن تتغير الأسعار قبل تأكيدك.</p>
+        <pre id="moit567PasteText" class="text-xs whitespace-pre-wrap max-h-48 overflow-auto" role="status"></pre>
+        <button id="moit567PasteApply" type="button" class="rounded-lg bg-emerald-700 text-white px-3 py-2 font-bold text-xs">اعتماد الأسعار المعروضة</button>
+        <button id="moit567PasteCancel" type="button" class="rounded-lg bg-slate-200 px-3 py-2 font-bold text-xs">إلغاء</button>
       </div>
       <div class="p-4 space-y-5">
         <!-- Flour/Wheat (1st) & Rice (2nd) Grid -->
@@ -3181,6 +3188,36 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
       const next=value+Math.sign(direction)*step;
       return Number.isFinite(next)&&next>0&&next<=Number.MAX_SAFE_INTEGER?next:null;
     }
+    // Clipboard plans are pure: never guess identities or shift past empty cells.
+    function moit567ClipboardPlan(text,visibleIds,startId,catalog,parse){
+      if(typeof text!=='string'||text.length>40000)throw Error('LIMIT');
+      const lines=text.replace(/\r\n?/g,'\n').split('\n');
+      if(lines.at(-1)==='')lines.pop();
+      if(!lines.length||lines.length>89)throw Error('LIMIT');
+      const normalize=x=>String(x??'').trim().replace(/\s+/g,' ').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g,'.');
+      const byId=new Map(catalog.map(x=>[x.id,x]));
+      const rows=lines.map(x=>x.split('\t'));
+      const column=rows.every(x=>x.length===1),start=visibleIds.indexOf(startId);
+      if(column&&(start<0||start+rows.length>visibleIds.length))throw Error('RANGE');
+      const seen=new Set(),plan=[];
+      for(const [i,cells] of rows.entries()){
+        let id,raw;
+        if(column){id=visibleIds[start+i];raw=cells[0];}
+        else if(cells.length===2){id=normalize(cells[0]);raw=cells[1];}
+        else if(cells.length===3){
+          const name=normalize(cells[0]),unit=normalize(cells[1]);
+          const matches=catalog.filter(x=>normalize(x.name)===name&&normalize(x.unit)===unit);
+          if(matches.length!==1)throw Error('IDENTITY '+(i+1));
+          id=matches[0].id;raw=cells[2];
+        }else throw Error('COLUMNS '+(i+1));
+        if(!byId.has(id)||seen.has(id))throw Error('IDENTITY '+(i+1));
+        seen.add(id);
+        const p=parse(raw,{nonNegative:true});
+        if(!p.ok||p.value===0)throw Error('PRICE '+(i+1));
+        if(p.value!==null)plan.push({id,value:p.value});
+      }
+      return plan;
+    }
     function renderCommodityTable(tbodyId, items, startNum) {
       const tbody = document.getElementById(tbodyId);
       tbody.innerHTML = items.map((item, idx) => `
@@ -3746,6 +3783,7 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
       if (typeof updatePriceChangeRadar === 'function') updatePriceChangeRadar();
       if (typeof updateModernReadinessProgress === 'function') updateModernReadinessProgress();
       if (typeof updateDirHudTelemetry === 'function') updateDirHudTelemetry();
+      document.dispatchEvent(new Event('moit567-kpi-refresh'));
     }
 
     // Single lexical bridge: history viewer is outside initApp; PDF state stays private.
@@ -4541,6 +4579,56 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(!qty||![50,100,150,200].includes(value))return;
         qty.value=String(value);qty.dispatchEvent(new Event('input',{bubbles:true}));
       });
+      // A preview and an undo are scoped to the exact report and field snapshot.
+      const pastePanel=document.getElementById('moit567PasteReview'),pasteText=document.getElementById('moit567PasteText'),undoBtn=document.getElementById('moit567Undo');
+      let pastePending=null,pasteUndo=null;
+      const priceFields=()=>[...document.querySelectorAll('.price-input')];
+      const visiblePrices=()=>priceFields().filter(x=>!x.disabled&&x.getClientRects().length).map(x=>x.dataset.priceId);
+      const priceSnapshot=()=>({scope:JSON.stringify([document.getElementById('directorateSelect').value,document.getElementById('visitDateInput').value,document.getElementById('shiftSelect').value,window.__loadedCloudKey,window.__loadedCloudReportId,window.__loadedCloudRevision,window.__moit567RestoreRevision||0]),fields:priceFields().map(el=>({el,id:el.dataset.priceId,value:el.value,error:el.validity.customError?el.validationMessage:''}))});
+      const sameSnapshot=(a,b)=>a.scope===b.scope&&a.fields.length===b.fields.length&&a.fields.every((x,i)=>x.el===b.fields[i].el&&x.id===b.fields[i].id&&x.value===b.fields[i].value&&x.error===b.fields[i].error);
+      const dismissPaste=()=>{pastePending=null;pastePanel.hidden=true;};
+      function commitPriceBatch(changes){
+        const before=changes.map(({el})=>({el,value:el.value,error:el.validity.customError?el.validationMessage:''}));
+        function write(rows){for(const x of rows){x.el.value=x.value;x.el.setCustomValidity(x.error||'');}}
+        function refresh(){recalculateKPIs();if(typeof evaluateAllPriceGuards==='function')evaluateAllPriceGuards();smartScheduleRefresh();}
+        try{write(changes);refresh();if(saveReportInternally(false,false)!==true)throw Error('SAVE');}
+        catch(_){write(before);try{refresh();saveReportInternally(false,false);}catch(_){}showToast('تعذر تأكيد الحفظ؛ أعدنا القيم في النموذج، تحقق من التخزين قبل الإغلاق','⚠️');return false;}
+        return true;
+      }
+      document.addEventListener('paste',e=>{
+        if(!e.target.matches?.('.price-input')||!e.clipboardData)return;
+        const text=e.clipboardData.getData('text/plain');
+        if(!/[\t\r\n]/.test(text))return;
+        e.preventDefault();dismissPaste();
+        if(window.__moitDirectSubmitBusy){showToast('انتظر انتهاء إرسال التقرير','⚠️');return;}
+        const snap=priceSnapshot(),visible=visiblePrices(),catalog=getAllCommoditiesCatalog();
+        if(!document.getElementById('directorateSelect').value||!document.getElementById('visitDateInput').value){showToast('حدد المديرية والتاريخ أولاً','⚠️');return;}
+        try{
+          const plan=moit567ClipboardPlan(text,visible,e.target.dataset.priceId,catalog,parseNumStrict);
+          const map=new Map(snap.fields.map(x=>[x.id,x])),names=new Map(catalog.map(x=>[x.id,x]));
+          const changes=plan.map(p=>{const old=map.get(p.id);if(!old)throw Error('IDENTITY');return {...old,newValue:String(p.value)};});
+          if(!changes.length){showToast('لا توجد أسعار قابلة للصق','ℹ️');return;}
+          pastePending={snap,visible,changes};
+          pasteText.textContent=changes.map(x=>{const item=names.get(x.id);return item.name+' '+(item.unit||'')+' : '+(x.value||'—')+' ← '+x.newValue;}).join('\n');
+          pastePanel.hidden=false;document.getElementById('moit567PasteApply').focus();
+        }catch(err){showToast('لم تُعدّل الأسعار: تحقق من الأعمدة والمعرفات والعبوات والقيم ('+String(err.message).slice(0,40)+')','⚠️');}
+      });
+      document.getElementById('moit567PasteCancel').addEventListener('click',dismissPaste);
+      document.getElementById('moit567PasteApply').addEventListener('click',()=>{
+        const p=pastePending;if(!p)return;dismissPaste();
+        if(window.__moitDirectSubmitBusy||!sameSnapshot(p.snap,priceSnapshot())||JSON.stringify(p.visible)!==JSON.stringify(visiblePrices())){showToast('تغير التقرير أو نطاق الأسعار؛ أعد اللصق','⚠️');return;}
+        if(commitPriceBatch(p.changes.map(x=>({el:x.el,value:x.newValue,error:''})))){
+          pasteUndo={after:priceSnapshot(),before:p.changes};undoBtn.disabled=false;
+          showToast('تم حفظ الأسعار الملصقة محلياً','✅');
+        }
+      });
+      undoBtn.addEventListener('click',()=>{
+        const u=pasteUndo;pasteUndo=null;undoBtn.disabled=true;
+        if(!u||window.__moitDirectSubmitBusy||!sameSnapshot(u.after,priceSnapshot())){showToast('تغيرت الأسعار أو التقرير؛ لا يمكن التراجع بأمان','⚠️');return;}
+        if(commitPriceBatch(u.before))showToast('تم التراجع عن اللصق وحفظ المسودة','✅');
+      });
+      document.addEventListener('moit567-form-restored',()=>{dismissPaste();pasteUndo=null;undoBtn.disabled=true;smartScheduleRefresh();});
+      document.addEventListener('moit567-kpi-refresh',smartScheduleRefresh);
       smartScheduleRefresh();
 
       // Quick search
@@ -5042,6 +5130,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       window.applyFullFormState = applyFullFormState;
       function applyFullFormState(state, options={}) {
         if (!state || typeof state !== 'object') return;
+        window.__moit567RestoreRevision=(window.__moit567RestoreRevision||0)+1;
+        document.dispatchEvent(new Event('moit567-form-restored'));
         const fieldsById=attr=>{const fields=new Map();for(const el of document.querySelectorAll('['+attr+']')){const id=el.getAttribute(attr);if(!fields.has(id))fields.set(id,el);}return fields;};
         const selectHistorical=(el,val)=>{if(!el)return;const v=val==null?'':String(val);if(el.tagName==='SELECT'&&v&&!Array.from(el.options).some(o=>o.value===v)){const option=new Option(v,v);option.dataset.moitHistorical='true';el.add(option);}el.value=v;};
         window.__loadedCloudBase=null;window.__loadedCloudKey=state.cloudKey===getReportSyncKey(state.directorate,state.visitDate)?state.cloudKey:'';window.__loadedCloudRevision=window.__loadedCloudKey?Number(state.cloudRevision)||0:0;window.__loadedCloudReportId=window.__loadedCloudKey?state.cloudReportId||'':'';window.__loadedReportExtra=state.reportExtra||{};window.__loadedRestoreWarnings=state.restoreWarnings||[];window.__loadedRequiredEvidenceIds=state.requiredEvidenceIds||[];
