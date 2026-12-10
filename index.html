@@ -1489,7 +1489,19 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
 .moit567-gas-presets{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;margin-top:4px}
 .moit567-gas-presets button{font:inherit;min-height:28px;background:#e2e8f0;color:#0f2942;border:1px solid #94a3b8;border-radius:5px;padding:2px 5px}
 .price-input:focus-visible,.gas-qty:focus-visible,.moit567-gas-presets button:focus-visible{outline:2px solid #0d6e6e;outline-offset:1px}
-@media(max-width:640px){.moit567-gas-presets button{min-height:44px;min-width:44px}.price-input,.gas-qty{min-height:44px;font-size:16px}}
+@media(max-width:640px){
+.moit567-gas-presets button{min-height:44px;min-width:44px}.price-input,.gas-qty{min-height:44px;font-size:16px}
+#moit567GasTable{display:block;width:100%!important;min-width:0!important}
+#moit567GasTable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#moit567GasTable tbody,#moit567GasTable tfoot,#moit567GasTable tfoot tr{display:block;width:100%}
+#moit567GasTable tbody tr{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid #cbd5e1;border-radius:9px;margin:6px;padding:6px}
+#moit567GasTable tbody td,#moit567GasTable tfoot td{display:block;width:auto;min-width:0!important;max-width:100%;text-align:start}
+#moit567GasTable tbody td:not(:first-child)::before{content:attr(data-gas-label);display:block;font-weight:bold;color:#475569;margin-bottom:3px}
+#moit567GasTable tbody input,#moit567GasTable tbody select{min-width:0!important;width:100%!important;min-height:44px;font-size:16px}
+#moit567GasTable tbody .gas-qty{flex:1}
+#moit567GasTable tbody td:first-child{font-weight:bold}
+#moit567AgentOptions label{overflow-wrap:anywhere;min-height:44px}
+}
 }
 </style>
 </head>
@@ -2266,10 +2278,21 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
           </div>
         </div>
         <datalist id="gasDirAgentsDatalist"></datalist>
+        <div class="no-print rounded-xl border border-slate-200 p-3">
+          <button id="moit567OpenAgents" type="button" class="rounded-lg bg-[#0f2942] text-white px-3 py-2 text-xs font-bold">اختيار عدة وكلاء من السجل</button>
+          <div id="moit567AgentPanel" hidden class="space-y-2 mt-2">
+            <label for="moit567AgentSearch" class="text-xs font-bold">بحث بالاسم أو الجوال</label>
+            <input id="moit567AgentSearch" type="search" class="input-cell" autocomplete="off">
+            <div id="moit567AgentOptions" class="max-h-64 overflow-auto space-y-1"></div>
+            <div id="moit567AgentStatus" role="status" class="text-xs font-bold"></div>
+            <button id="moit567AddAgents" type="button" class="rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs font-bold">إدراج المحدد دون كميات</button>
+            <button id="moit567CancelAgents" type="button" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold">إلغاء</button>
+          </div>
+        </div>
         <div class="no-print text-xs font-bold text-slate-600"><button type="button" id="v54RefreshAgents" class="px-3 py-1 rounded-lg bg-[#102a4e] text-white">تحديث سجل الوكلاء المركزي</button> <label><input type="checkbox" id="v54GasZeroConfirmed"> تأكيد عدم توزيع الغاز (صفر مرصود عند خلو الكشف)</label></div>
 
         <div class="rounded-xl border border-slate-200 overflow-x-auto table-scroll-wrap">
-          <table class="w-full text-xs mobile-wide-lg">
+          <table id="moit567GasTable" class="w-full text-xs mobile-wide-lg">
             <thead class="bg-[#0f2942] text-white">
               <tr>
                 <th class="py-2.5 px-2 w-10 text-center">م</th>
@@ -3400,6 +3423,7 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
       `;
       tbody.appendChild(tr);
 
+      ['م','اسم الوكيل','العنوان / المربع','رقم الجوال','الكمية','الحالة','الملاحظات'].forEach((label,i)=>{tr.cells[i].dataset.gasLabel=label;});
       const agInp = tr.querySelector('.gas-agent');
       const locInp = tr.querySelector('.gas-loc');
       const phInp = tr.querySelector('.gas-phone');
@@ -4579,6 +4603,58 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(!qty||![50,100,150,200].includes(value))return;
         qty.value=String(value);qty.dispatchEvent(new Event('input',{bubbles:true}));
       });
+      // The existing directorate registry is the only source; select explicit records.
+      const agentPanel=document.getElementById('moit567AgentPanel'),agentSearch=document.getElementById('moit567AgentSearch'),agentOptions=document.getElementById('moit567AgentOptions'),agentStatus=document.getElementById('moit567AgentStatus'),agentAdd=document.getElementById('moit567AddAgents');
+      let agentScope=null,agentCandidates=[],agentSelected=new Set();
+      const gasScope=()=>JSON.stringify([document.getElementById('directorateSelect').value,document.getElementById('visitDateInput').value,document.getElementById('gasStationSelect').value,window.__loadedCloudKey,window.__loadedCloudReportId,window.__loadedCloudRevision,window.__moit567RestoreRevision||0]);
+      const agentNorm=x=>String(x||'').normalize('NFKC').trim().replace(/\s+/g,' ').replace(/[أإآ]/g,'ا').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+      const existingNames=()=>new Set([...document.querySelectorAll('#gasTbody .gas-agent')].map(x=>agentNorm(x.value)).filter(Boolean));
+      const agentList=()=>getGasAgentsForDirectorate(document.getElementById('directorateSelect').value).filter(a=>a.type!=='showroom'&&a.name);
+      function closeAgents(){agentPanel.hidden=true;agentSelected.clear();agentCandidates=[];agentScope=null;agentOptions.replaceChildren();}
+      function agentCount(){agentStatus.textContent=agentSelected.size+' وكيل محدد — الكميات ستبقى فارغة';agentAdd.disabled=agentSelected.size===0;}
+      function renderAgentOptions(){
+        const q=agentNorm(agentSearch.value),used=existingNames();
+        agentOptions.replaceChildren();
+        for(const [i,a] of agentCandidates.entries()){
+          if(q&&!agentNorm([a.name,a.phone,a.addr].join(' ')).includes(q))continue;
+          const label=document.createElement('label'),check=document.createElement('input'),caption=document.createElement('span');
+          label.className='flex gap-2 items-start p-2 rounded-lg border border-slate-200 text-xs';
+          check.type='checkbox';check.disabled=used.has(agentNorm(a.name));check.checked=agentSelected.has(i)&&!check.disabled;
+          if(check.disabled)agentSelected.delete(i);
+          caption.textContent=[a.name,a.phone,a.addr,a.source==='central'?'مركزي':'محلي غير معتمد',check.disabled?'مدرج بالفعل':''].filter(Boolean).join(' · ');
+          check.addEventListener('change',()=>{if(check.checked)agentSelected.add(i);else agentSelected.delete(i);agentCount();});
+          label.append(check,caption);agentOptions.append(label);
+        }
+        agentCount();
+      }
+      document.getElementById('moit567OpenAgents').addEventListener('click',()=>{
+        closeAgents();
+        if(!document.getElementById('directorateSelect').value||!document.getElementById('visitDateInput').value||!document.getElementById('gasStationSelect').value){showToast('حدد المديرية والتاريخ والمحطة أولاً','⚠️');return;}
+        if(document.getElementById('v54GasZeroConfirmed').checked){showToast('ألغ تأكيد عدم التوزيع صراحةً قبل إضافة الوكلاء','⚠️');return;}
+        agentScope=gasScope();agentCandidates=agentList();agentSearch.value='';agentPanel.hidden=false;renderAgentOptions();agentSearch.focus();
+      });
+      agentSearch.addEventListener('input',renderAgentOptions);
+      document.getElementById('moit567CancelAgents').addEventListener('click',closeAgents);
+      for(const id of ['directorateSelect','visitDateInput','gasStationSelect'])document.getElementById(id).addEventListener('change',closeAgents);
+      document.addEventListener('moit567-form-restored',closeAgents);
+      agentAdd.addEventListener('click',()=>{
+        const chosen=[...agentSelected].map(i=>agentCandidates[i]),used=existingNames(),names=chosen.map(a=>agentNorm(a.name));
+        if(window.__moitDirectSubmitBusy||agentScope!==gasScope()||document.getElementById('v54GasZeroConfirmed').checked||JSON.stringify(agentCandidates)!==JSON.stringify(agentList())||!chosen.length||new Set(names).size!==names.length||names.some(n=>used.has(n))){
+          closeAgents();showToast('تغير سياق الكشف أو سجل الوكلاء؛ أعد الاختيار','⚠️');return;
+        }
+        // Append only; never reuse or overwrite a partly edited row.
+        const added=[];
+        try{
+          for(const a of chosen)added.push(appendGasRow(undefined,{agent:a.name,loc:a.addr,phone:a.phone,qty:'',status:'صرف طبيعي'}));
+          recalculateKPIs();updateGasStatusSummaries();
+          if(saveReportInternally(false,false)!==true)throw Error('SAVE');
+        }catch(_){
+          for(const tr of added)tr.remove();try{recalculateKPIs();updateGasStatusSummaries();saveReportInternally(false,false);}catch(_){}
+          showToast('تعذر حفظ إدراج الوكلاء؛ تحقق من التخزين','⚠️');return;
+        }
+        closeAgents();showToast('تم إدراج '+added.length+' وكيل دون كميات','✅');added[0]?.querySelector('.gas-qty')?.focus();
+      });
+
       // A preview and an undo are scoped to the exact report and field snapshot.
       const pastePanel=document.getElementById('moit567PasteReview'),pasteText=document.getElementById('moit567PasteText'),undoBtn=document.getElementById('moit567Undo');
       let pastePending=null,pasteUndo=null;
