@@ -1482,6 +1482,16 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
 }
 @media(prefers-reduced-motion:reduce){#dirPriceOcrModal *,#dirGasOcrModal *{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
 </style>
+<style id="moit567-entry-css">
+@media screen {
+.moit567-filter-hidden{display:none!important}
+.moit567-prior{display:block;color:#475569;font-size:.7rem;white-space:normal}
+.moit567-gas-presets{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.moit567-gas-presets button{font:inherit;min-height:28px;background:#e2e8f0;color:#0f2942;border:1px solid #94a3b8;border-radius:5px;padding:2px 5px}
+.price-input:focus-visible,.gas-qty:focus-visible,.moit567-gas-presets button:focus-visible{outline:2px solid #0d6e6e;outline-offset:1px}
+@media(max-width:640px){.moit567-gas-presets button{min-height:44px;min-width:44px}.price-input,.gas-qty{min-height:44px;font-size:16px}}
+}
+</style>
 </head>
 <body class="min-h-screen pb-12">
 
@@ -1964,12 +1974,20 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
           <button id="v552PriceTemplateBtn" type="button" class="no-print rounded-xl bg-teal-700 text-white px-3 py-2 text-xs font-extrabold shadow">📗 تحميل نموذج Excel للأسعار</button>
 <button id="v552PriceImportBtn" type="button" class="no-print rounded-xl bg-emerald-700 text-white px-3 py-2 text-xs font-extrabold shadow">📥 استيراد الأسعار من Excel</button>
 <input id="v552PriceFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden no-print" />
-<button id="loadYesterdayPricesBtn" type="button" class="no-print rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0f2942] px-3 py-1 text-xs font-extrabold shadow transition">🔄 تحميل أسعار الأمس تلقائياً</button>
-          <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">العملة: ريال يمني (أزرار ±500 سريعة)</span>
+<button id="loadYesterdayPricesBtn" type="button" class="no-print rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0f2942] px-3 py-1 text-xs font-extrabold shadow transition">عرض الأسعار السابقة (مرجع فقط)</button>
+          <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">العملة: ريال يمني (خطوة ± حسب السعر)</span>
         </div>
       </div>
 <div id="v552PriceFeedback" hidden class="no-print px-4 py-2"><div id="v552PriceStatus" role="status" aria-live="polite" hidden class="text-xs font-bold whitespace-pre-wrap break-words max-h-48 overflow-auto text-[#0f2942] bg-slate-50 rounded-lg p-2"></div><button id="v552PriceConfirm" type="button" hidden class="rounded-lg bg-amber-400 text-[#0f2942] font-bold text-xs px-3 py-2 mt-2">اعتماد الأسعار بعد مراجعة التعارضات</button></div>
 
+      <div id="moit567PriceReference" class="no-print px-4 py-2 text-xs font-bold text-slate-700" role="status" hidden></div>
+      <div class="no-print px-4 py-2 flex flex-wrap gap-2 items-center">
+        <label for="moit567PriceFilter" class="font-bold text-xs">عرض الأسعار</label>
+        <select id="moit567PriceFilter" class="input-cell text-xs" style="width:auto">
+          <option value="all">الكل</option><option value="observed">المرصودة</option><option value="missing">غير المرصودة</option><option value="invalid">تحتاج تصحيحاً</option>
+        </select>
+        <span id="moit567PriceCount" class="text-xs font-bold" role="status"></span><span class="text-xs">Enter: التالي · Shift+Enter: السابق</span>
+      </div>
       <div class="p-4 space-y-5">
         <!-- Flour/Wheat (1st) & Rice (2nd) Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -3157,6 +3175,12 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
       }, 2600);
     }
 
+    function moit567StepPrice(value,direction){
+      if(!Number.isFinite(value)||value<=0||value>Number.MAX_SAFE_INTEGER||!Number.isFinite(direction)||!direction)return null;
+      const step=value<1000?50:value<5000?100:value<20000?250:value<50000?500:1000;
+      const next=value+Math.sign(direction)*step;
+      return Number.isFinite(next)&&next>0&&next<=Number.MAX_SAFE_INTEGER?next:null;
+    }
     function renderCommodityTable(tbodyId, items, startNum) {
       const tbody = document.getElementById(tbodyId);
       tbody.innerHTML = items.map((item, idx) => `
@@ -3166,11 +3190,11 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
           ${item.unit ? `<td class="py-1.5 px-2 text-center"><span class="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">${item.unit}</span></td>` : ''}
           <td class="py-1.5 px-1.5 w-44">
             <div class="flex items-center gap-1">
-              <button type="button" data-step-target="${item.id}" data-step-val="-500" class="no-print price-step-btn h-7 w-7 shrink-0 rounded-lg bg-slate-200 hover:bg-rose-100 hover:text-rose-800 text-slate-700 font-extrabold text-xs transition" title="إنقاص 500 ريال">−</button>
+              <button type="button" data-step-target="${item.id}" data-step-val="-500" class="no-print price-step-btn h-7 w-7 shrink-0 rounded-lg bg-slate-200 hover:bg-rose-100 hover:text-rose-800 text-slate-700 font-extrabold text-xs transition" title="إنقاص السعر حسب قيمته">−</button>
               <input type="text" inputmode="numeric" dir="ltr" data-price-id="${item.id}" placeholder="0" value="${MoitAnalytics.catalogPriceReset(item.id)?'0':''}" class="input-cell price-input text-xs px-1 font-mono tracking-tight" />
-              <button type="button" data-step-target="${item.id}" data-step-val="500" class="no-print price-step-btn h-7 w-7 shrink-0 rounded-lg bg-teal-100 hover:bg-teal-600 hover:text-white text-teal-900 font-extrabold text-xs transition" title="زيادة 500 ريال">+</button>
+              <button type="button" data-step-target="${item.id}" data-step-val="500" class="no-print price-step-btn h-7 w-7 shrink-0 rounded-lg bg-teal-100 hover:bg-teal-600 hover:text-white text-teal-900 font-extrabold text-xs transition" title="زيادة السعر حسب قيمته">+</button>
             </div>
-            <div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
+            <small class="moit567-prior no-print"></small><div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
           </td>
         </tr>
       `).join('');
@@ -3188,7 +3212,7 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
               <input type="text" inputmode="numeric" dir="ltr" data-price-id="${item.id}" placeholder="0" class="input-cell price-input text-xs px-1 font-mono tracking-tight" />
               <button type="button" data-step-target="${item.id}" data-step-val="500" class="no-print price-step-btn h-7 w-7 shrink-0 rounded-lg bg-teal-100 hover:bg-teal-600 hover:text-white text-teal-900 font-extrabold text-xs">+</button>
             </div>
-            <div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
+            <small class="moit567-prior no-print"></small><div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
           </td>
           <td class="py-1.5 px-2">
             <select data-poultry-st="${item.id}" class="input-cell text-xs">
@@ -3318,8 +3342,11 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
         <td class="py-1.5 px-2">
           <div class="flex items-center gap-1 justify-center">
             <button type="button" class="no-print gas-step-btn h-7 w-7 shrink-0 rounded-lg bg-slate-200 hover:bg-rose-100 text-slate-700 font-extrabold text-xs" data-delta="-50">−</button>
-            <input type="number" min="0" step="10" placeholder="0" class="input-cell text-xs gas-qty px-1 font-extrabold" />
+            <input type="number" min="0" step="1" inputmode="numeric" placeholder="—" class="input-cell text-xs gas-qty px-1 font-extrabold" />
             <button type="button" class="no-print gas-step-btn h-7 w-7 shrink-0 rounded-lg bg-amber-100 hover:bg-amber-600 hover:text-white text-amber-900 font-extrabold text-xs" data-delta="50">+</button>
+          </div>
+          <div class="moit567-gas-presets no-print" aria-label="تحديد كمية الوكيل">
+            <button type="button" data-moit567-qty="50">50</button><button type="button" data-moit567-qty="100">100</button><button type="button" data-moit567-qty="150">150</button><button type="button" data-moit567-qty="200">200</button>
           </div>
         </td>
         <td class="py-1.5 px-2">
@@ -3774,25 +3801,15 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
 
       // Feature 1 Wiring: Pre-fill yesterday's prices & attach ±500 step buttons
       function loadBaselinePrices(showNotification) {
-        const dir = document.getElementById('directorateSelect').value || 'default';
-        let savedPrices = null;
-        try {
-          const raw = localStorage.getItem('moit_aden_prices_v2_' + dir);
-          if (raw) {const stored=JSON.parse(raw);savedPrices=MoitAnalytics.catalogPriceMap(stored,stored);}
-        } catch (err) {}
-        if (!savedPrices || !Object.keys(savedPrices).length) {
-          if (showNotification) {
-            showToast('لا توجد أسعار سابقة محفوظة لهذه المديرية بعد — أدخل أسعار اليوم وسيتم حفظها تلقائياً للمرات القادمة', 'ℹ️');
-          }
-          return;
-        }
-        Object.entries(savedPrices).forEach(([id, val]) => {
-          const inp = document.querySelector(`[data-price-id="${CSS.escape(String(id))}"]`);
-          if (inp && val) inp.value = fmtNum(val);
-        });
-        recalculateKPIs();
-        if (showNotification) {
-          showToast('تم تحميل آخر أسعار محفوظة لهذه المديرية بنجاح', '🔄');
+        if(!showNotification)return;
+        const prior=getRadarBaselinePrices();
+        const panel=document.getElementById('moit567PriceReference');
+        panel.hidden=false;
+        panel.textContent=Object.keys(prior.map).length?prior.label+' — مرجع محلي غير مؤكد الاعتماد؛ لا يعني رصد اليوم.':prior.label;
+        for(const input of document.querySelectorAll('.price-input')){
+          const label=input.closest('td').querySelector('.moit567-prior');
+          const price=prior.map[input.dataset.priceId];
+          if(label)label.textContent=Number.isFinite(price)&&price>0?'السابق (محلي): '+price.toLocaleString('en-US'):'';
         }
       }
 
@@ -3818,9 +3835,9 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
           if (inp) {
             const q = parseNumStrict(inp.value,{nonNegative:true});
             if(!q.ok){inp.focus();showToast('صحح السعر قبل التعديل','⚠️');return;}
-            if(q.value===null && delta<0)return;
-            const next=Math.max(0,(q.value??0)+delta);
-            if(!Number.isFinite(next)||next>Number.MAX_SAFE_INTEGER)return;
+            if(q.value===null||q.value===0){inp.focus();showToast('أدخل سعر اليوم أولاً','ℹ️');return;}
+            const next=moit567StepPrice(q.value,delta);
+            if(next===null){inp.focus();return;}
             inp.value = fmtNum(next);
             inp.dispatchEvent(new Event('input',{bubbles:true}));
           }
@@ -4474,6 +4491,57 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           });
         });
       });
+
+      // v56.7: keyboard navigation and independent price-state filter.
+      const smartFilter=document.getElementById('moit567PriceFilter');
+      function smartPriceStatus(input){
+        const q=parseNumStrict(input.value,{nonNegative:true});
+        return !q.ok||input.validity.badInput?'invalid':q.value>0?'observed':'missing';
+      }
+      function smartRefreshPrices(){
+        const counts={observed:0,missing:0,invalid:0};
+        for(const input of document.querySelectorAll('.price-input')){
+          const state=smartPriceStatus(input);counts[state]++;
+          const row=input.closest('tr');
+          row.classList.toggle('moit567-filter-hidden',smartFilter.value!=='all'&&smartFilter.value!==state&&!row.contains(document.activeElement));
+        }
+        const label=document.getElementById('moit567PriceCount');
+        const message=counts.observed+' مرصودة · '+counts.missing+' غير مرصودة · '+counts.invalid+' تحتاج تصحيحاً';
+        if(label.textContent!==message)label.textContent=message;
+      }
+      let smartRefreshFrame=0;
+      function smartScheduleRefresh(){if(!smartRefreshFrame)smartRefreshFrame=requestAnimationFrame(()=>{smartRefreshFrame=0;smartRefreshPrices();});}
+      smartFilter.addEventListener('change',smartRefreshPrices);
+      document.addEventListener('input',e=>{if(e.target.matches?.('.price-input'))smartScheduleRefresh();});
+      document.addEventListener('focusout',e=>{if(e.target.matches?.('.price-input'))smartScheduleRefresh();});
+      for(const id of ['directorateSelect','visitDateInput']){
+        document.getElementById(id).addEventListener('change',()=>{
+          document.getElementById('moit567PriceReference').hidden=true;
+          document.querySelectorAll('.moit567-prior').forEach(el=>el.textContent='');
+          smartFilter.value='all';smartScheduleRefresh();
+        });
+      }
+      document.addEventListener('focusin',e=>{if(e.target.matches?.('.price-input'))e.target.select();});
+      document.addEventListener('keydown',e=>{
+        const input=e.target;
+        if(e.key!=='Enter'||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||!input.matches?.('.price-input,.gas-qty'))return;
+        e.preventDefault();
+        const gas=input.matches('.gas-qty');
+        const q=parseNumStrict(input.value,{nonNegative:true,integer:gas});
+        if(!q.ok||input.validity.badInput){input.reportValidity();return;}
+        const inputs=[...document.querySelectorAll(gas?'#gasTbody .gas-qty':'.price-input')].filter(x=>!x.disabled&&x.getClientRects().length);
+        const next=inputs[inputs.indexOf(input)+(e.shiftKey?-1:1)];
+        if(next&&next!==input)next.focus();
+      });
+      document.getElementById('gasTbody').addEventListener('click',e=>{
+        const button=e.target.closest?.('button[data-moit567-qty]');
+        if(!button)return;
+        const qty=button.closest('tr').querySelector('.gas-qty');
+        const value=Number(button.dataset.moit567Qty);
+        if(!qty||![50,100,150,200].includes(value))return;
+        qty.value=String(value);qty.dispatchEvent(new Event('input',{bubbles:true}));
+      });
+      smartScheduleRefresh();
 
       // Quick search
       document.getElementById('quickSearchInput').addEventListener('input', (e) => {
