@@ -1023,7 +1023,7 @@ window.MoitReportIntegrity=MoitReportIntegrity;
 
 function moitFormComparable(state){const {cloudRevision,cloudKey,_savedAt,_savedAtIso,...rest}=state||{};return JSON.stringify(rest);}
 function moitSameSubmissionState(a,b){return moitFormComparable(a)===moitFormComparable(b)&&a.cloudKey===b.cloudKey&&a.cloudRevision===b.cloudRevision;}
-async function moitReadBeforeSubmit(url,body){const session=moitDirSession(body.directorate);if(!session)throw Error('يلزم توثيق جلسة المديرية للتحقق من التقرير');const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),30000);try{const res=await fetch(url,{signal:ctrl.signal,method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,sessionToken:session})});const j=await res.json();if(session!==moitDirSession(body.directorate))throw Object.assign(Error('تغيرت جلسة المديرية أثناء التحقق'),{_code:'AUTH_REQUIRED'});if(!res.ok||j.status!=='success')throw Object.assign(Error(j.error||'تعذر التحقق من الخادم'),{_code:j.code||'UNVERIFIED_RESPONSE'});return j;}finally{clearTimeout(tm);}}
+async function moitReadBeforeSubmit(url,body,signal){const session=moitDirSession(body.directorate);if(!session)throw Error('يلزم توثيق جلسة المديرية للتحقق من التقرير');const ctrl=new AbortController(),abort=()=>ctrl.abort(),tm=setTimeout(abort,30000);if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});try{const res=await fetch(url,{signal:ctrl.signal,method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,sessionToken:session})});const j=await res.json();if(session!==moitDirSession(body.directorate))throw Object.assign(Error('تغيرت جلسة المديرية أثناء التحقق'),{_code:'AUTH_REQUIRED'});if(!res.ok||j.status!=='success')throw Object.assign(Error(j.error||'تعذر التحقق من الخادم'),{_code:j.code||'UNVERIFIED_RESPONSE'});return j;}finally{clearTimeout(tm);signal?.removeEventListener('abort',abort);}}
 async function moitFormDigest(state){try{const bytes=new TextEncoder().encode(moitFormComparable(state));return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');}catch(_){return '';}}
 async function moitCanonicalReportHash(p){
   const txt=v=>v==null?'':String(v),num=(v,integer=false)=>{const q=parseNumStrict(v,{nonNegative:true,integer});if(!q.ok)throw Error('INVALID_CANONICAL_NUMBER');return q.value;};
@@ -2021,12 +2021,27 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           <button id="v552PriceTemplateBtn" type="button" class="no-print rounded-xl bg-teal-700 text-white px-3 py-2 text-xs font-extrabold shadow">📗 تحميل نموذج Excel للأسعار</button>
 <button id="v552PriceImportBtn" type="button" class="no-print rounded-xl bg-emerald-700 text-white px-3 py-2 text-xs font-extrabold shadow">📥 استيراد الأسعار من Excel</button>
 <input id="v552PriceFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden no-print" />
+<button id="moit567RecallPrices" type="button" class="no-print moit-recall-btn" aria-describedby="moit567RecallStatus"><svg class="moit-recall-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5M5.5 8a7.5 7.5 0 0 1 12.7-2L20 9M4 15l1.8 3A7.5 7.5 0 0 0 18.5 16"/></svg><span>تحميل آخر الأسعار المرصودة</span></button>
 <button id="loadYesterdayPricesBtn" type="button" class="no-print rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0f2942] px-3 py-1 text-xs font-extrabold shadow transition">عرض الأسعار السابقة (مرجع فقط)</button>
           <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">العملة: ريال يمني (خطوة ± حسب السعر)</span>
         </div>
       </div>
 <div id="v552PriceFeedback" hidden class="no-print px-4 py-2"><div id="v552PriceStatus" role="status" aria-live="polite" hidden class="text-xs font-bold whitespace-pre-wrap break-words max-h-48 overflow-auto text-[#0f2942] bg-slate-50 rounded-lg p-2"></div><button id="v552PriceConfirm" type="button" hidden class="rounded-lg bg-amber-400 text-[#0f2942] font-bold text-xs px-3 py-2 mt-2">اعتماد الأسعار بعد مراجعة التعارضات</button></div>
 
+      <style>
+        .moit-recall-btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:40px;max-width:100%;padding:.45rem .8rem;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:linear-gradient(135deg,#087f79,#065f46);color:#fff;font-size:.78rem;font-weight:800;box-shadow:0 3px 9px #062e3440;transition:box-shadow .2s,background .2s}
+        .moit-recall-btn:hover:not(:disabled){box-shadow:0 4px 16px #14b8a655}.moit-recall-btn:focus-visible{outline:3px solid #fbbf24;outline-offset:2px}.moit-recall-btn:disabled{cursor:wait;opacity:.87}.moit-recall-icon{width:20px;height:20px;flex:none}
+        .moit-recall-btn[data-phase="loading"] .moit-recall-icon{animation:moitRecallSpin .9s linear infinite}.moit-recall-btn[data-phase="loading"]::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 25%,#ffffff32 50%,transparent 75%);transform:translateX(-110%);animation:moitRecallShimmer 1.2s linear infinite;pointer-events:none}
+        .moit-recall-btn[data-phase="success"]{background:#047857}.moit-recall-btn[data-phase="success"] .moit-recall-icon{display:none}.moit-recall-btn[data-phase="success"]::before{content:"✓";font-size:1.1rem;font-weight:900}.moit-recall-meter{height:4px;background:#cbd5e1;border-radius:8px;overflow:hidden;margin-top:6px}.moit-recall-meter>i{display:block;width:100%;height:100%;background:#0d9488;border-radius:8px}.moit-recall-meter[data-phase="loading"]>i{width:36%;animation:moitRecallMeter 1s ease-in-out infinite alternate}.moit-recall-meter[data-phase="matching"]>i{width:70%}.moit-recall-meter[data-phase="applying"]>i{width:90%}.moit-recall-meter[data-phase="success"]>i{width:100%}
+        .moit-recall-flash{animation:moitRecallFlash .65s ease-out both}.moit567-recall-source{display:block;color:#0f766e;font-weight:650;font-size:10px;overflow-wrap:anywhere}.moit567-recall-source:empty{display:none}
+        @keyframes moitRecallSpin{to{transform:rotate(360deg)}}@keyframes moitRecallShimmer{to{transform:translateX(110%)}}@keyframes moitRecallMeter{to{transform:translateX(176%)}}@keyframes moitRecallFlash{0%,35%{box-shadow:inset 0 0 0 2px #14b8a6;background-color:#ccfbf1}100%{box-shadow:none}}
+        @media(prefers-reduced-motion:reduce){.moit-recall-btn,.moit-recall-icon,.moit-recall-meter>i,.moit-recall-flash{animation:none!important;transition:none!important}.moit-recall-btn::after{animation:none!important;display:none!important}}
+      </style>
+      <div id="moit567RecallPanel" class="no-print px-4 py-2 text-xs font-bold text-teal-900 bg-teal-50" hidden>
+        <div id="moit567RecallStatus" role="status" aria-live="polite"></div>
+        <div id="moit567RecallMeter" class="moit-recall-meter" aria-hidden="true" hidden><i></i></div>
+        <button id="moit567RecallReplace" type="button" class="mt-2 rounded-lg border border-teal-700 px-3 py-2 text-teal-900" hidden>استبدال الأسعار المعبأة أيضًا</button>
+      </div>
       <div id="moit567PriceReference" class="no-print px-4 py-2 text-xs font-bold text-slate-700" role="status" hidden></div>
       <div id="moit567PriorActions" class="no-print px-4 py-2" hidden>
         <button id="moit567ConfirmPrior" type="button" class="rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs font-bold">تأكيد الأسعار السابقة المحددة بعد الرصد</button>
@@ -2039,7 +2054,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         </select>
         <span id="moit567PriceCount" class="text-xs font-bold" role="status"></span><span class="text-xs">Enter: التالي · Shift+Enter: السابق</span>
         <button id="moit567OpenPaste" type="button" class="rounded-lg bg-teal-700 text-white px-3 py-2 text-xs font-bold">لصق من Excel</button>
-        <button id="moit567Undo" type="button" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold" disabled>تراجع عن آخر لصق</button>
+        <button id="moit567Undo" type="button" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold" disabled>تراجع عن آخر تعبئة</button>
       </div>
       <div id="moit567PasteBox" class="no-print px-4 py-3 bg-slate-50" hidden>
         <label for="moit567PasteInput" class="block text-xs font-bold">ألصق المعرف والسعر أو الاسم والعبوة والسعر (أعمدة Excel). العمود الواحد يبدأ من آخر صنف محدد.</label>
@@ -3334,6 +3349,30 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       for(const id of ambiguous)delete out[id];
       return out;
     }
+    // BEGIN V567_LAST_PRICE_RECALL
+    function moit567RecallPlan(records,dir,date,ids,mapPrices,parse){
+      const validDate=d=>{if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;const t=new Date(d+'T00:00:00Z');return !isNaN(t.getTime())&&t.toISOString().slice(0,10)===d;};
+      if(!validDate(date)||!Array.isArray(records)||new Set(ids).size!==ids.length)throw Error('INVALID_HISTORY');
+      const days=new Map(),dates=new Set();
+      for(const r of records){
+        if(!r||r.directorate!==dir)throw Error('HISTORY_SCOPE');
+        if(!validDate(r.visitDate))continue;
+        dates.add(r.visitDate);
+        if(r.visitDate>=date||typeof r.reportId!=='string'||!r.reportId.trim()||!/^\d+$/.test(String(r.revision??'')))continue;
+        const revision=Number(r.revision);if(!Number.isSafeInteger(revision)||revision<1)continue;
+        if(r.recordState==='INACTIVE'||['CANCELLED','DELETED','SUPERSEDED'].includes(r.state))continue;
+        let raw=r.prices;try{if(typeof raw==='string')raw=JSON.parse(raw);}catch(_){raw=null;}
+        const mapped=mapPrices(raw,r.extraDataJson??r.extraData??r.reportExtra)||{},prices=Object.create(null);
+        for(const id of ids){if(!Object.prototype.hasOwnProperty.call(mapped,id))continue;const q=parse(mapped[id],{nonNegative:true});if(q.ok&&q.value>0)prices[id]=q.value;}
+        const next={directorate:dir,visitDate:r.visitDate,reportId:r.reportId,revision,source:'cloud',prices},old=days.get(r.visitDate);
+        if(!old||revision>old.row.revision)days.set(r.visitDate,{row:next,conflict:false});
+        else if(revision===old.row.revision&&(next.reportId!==old.row.reportId||JSON.stringify(next.prices)!==JSON.stringify(old.row.prices)))old.conflict=true;
+      }
+      if([...days.values()].some(x=>x.conflict))throw Error('HISTORY_CONFLICT');
+      const prior=moit567PriorPrices([...days.values()].map(x=>x.row),dir,date,ids,x=>x,parse);
+      return {prior,dates:[...dates],count:Object.keys(prior).length};
+    }
+    // END V567_LAST_PRICE_RECALL
     function renderCommodityTable(tbodyId, items, startNum) {
       const tbody = document.getElementById(tbodyId);
       tbody.innerHTML = items.map((item, idx) => `
@@ -3347,7 +3386,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               <input type="text" inputmode="numeric" dir="ltr" data-price-id="${item.id}" placeholder="0" value="${MoitAnalytics.catalogPriceReset(item.id)?'0':''}" class="input-cell price-input text-xs px-1 font-mono tracking-tight" />
               <button type="button" data-step-target="${item.id}" data-step-val="500" class="no-print price-step-btn h-7 w-7 shrink-0 rounded-lg bg-teal-100 hover:bg-teal-600 hover:text-white text-teal-900 font-extrabold text-xs transition" title="زيادة السعر حسب قيمته">+</button>
             </div>
-            <small class="moit567-prior no-print"></small><label class="moit567-prior-choice no-print text-xs" hidden><input type="checkbox" class="moit567-prior-check"> السعر ثابت بعد الرصد</label><div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
+            <small class="moit567-recall-source no-print"></small><small class="moit567-prior no-print"></small><label class="moit567-prior-choice no-print text-xs" hidden><input type="checkbox" class="moit567-prior-check"> السعر ثابت بعد الرصد</label><div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
           </td>
         </tr>
       `).join('');
@@ -3365,7 +3404,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               <input type="text" inputmode="numeric" dir="ltr" data-price-id="${item.id}" placeholder="0" class="input-cell price-input text-xs px-1 font-mono tracking-tight" />
               <button type="button" data-step-target="${item.id}" data-step-val="500" class="no-print price-step-btn h-7 w-7 shrink-0 rounded-lg bg-teal-100 hover:bg-teal-600 hover:text-white text-teal-900 font-extrabold text-xs">+</button>
             </div>
-            <small class="moit567-prior no-print"></small><label class="moit567-prior-choice no-print text-xs" hidden><input type="checkbox" class="moit567-prior-check"> السعر ثابت بعد الرصد</label><div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
+            <small class="moit567-recall-source no-print"></small><small class="moit567-prior no-print"></small><label class="moit567-prior-choice no-print text-xs" hidden><input type="checkbox" class="moit567-prior-check"> السعر ثابت بعد الرصد</label><div data-delta-for="${item.id}" class="hidden mt-1 text-center text-[10px] font-extrabold rounded-md px-1.5 py-0.5"></div>
           </td>
           <td class="py-1.5 px-2">
             <select data-poultry-st="${item.id}" class="input-cell text-xs">
@@ -4051,19 +4090,28 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           const before=el._moitPreviousScope;
           if(e.isTrusted&&before&&before!==el.value&&hasDistrictObservations()){
             const next=el.value;
-            if(!confirm('سيحفظ النظام التقرير الحالي ثم يفتح نموذجًا مستقلًا للنطاق الجديد دون نسخ الأسعار أو الغاز أو المخالفات. يمكنك استعادة المسودات من زر المسودات. هل تتابع؟')){
+            const currentDir=document.getElementById('directorateSelect').value,carry=id==='visitDateInput'?getRecallMeta(currentDir,before):null;
+            if(carry){
+              let blocked=false;
+              try{blocked=Object.values(carry.sources).some(x=>x.date>=next)||readScopedDrafts().some(x=>x.state.directorate===currentDir&&x.state.visitDate===next)||(recallCache?.dir===currentDir&&recallCache.token===moitDirSession(currentDir)&&recallCache.dates.includes(next));}catch(_){blocked=true;}
+              if(blocked){el.value=before;e.stopImmediatePropagation();showToast('لا يمكن نقل الأسعار لهذا التاريخ؛ توجد نسخة سابقة أو أن تاريخ الرصد ليس أقدم منه. افتح مسودة التاريخ المطلوبة أولاً','⚠️');return;}
+            }
+            if(!confirm(carry?'سيُحفظ التقرير الحالي ثم تُنقل الأسعار فقط (بما فيها تعديلاتك) إلى مسودة التاريخ الجديد. لن تُنقل بيانات الغاز أو المخالفات أو أي قسم آخر، ولن يتغير أي تقرير سحابي. هل تتابع؟':'سيحفظ النظام التقرير الحالي ثم يفتح نموذجًا مستقلًا للنطاق الجديد دون نسخ الأسعار أو الغاز أو المخالفات. يمكنك استعادة المسودات من زر المسودات. هل تتابع؟')){
               el.value=before;e.stopImmediatePropagation();return;
             }
             el.value=before;
+            const previousState=carry?collectFullFormState():null;
             if(!saveReportInternally(false,false)||!backupDistrictSnapshot('scope-change')){e.stopImmediatePropagation();return;}
             el.value=next;
             const directorate=document.getElementById('directorateSelect').value,visitDate=document.getElementById('visitDateInput').value;
             const empty={directorate,visitDate,cloudKey:'',cloudRevision:0,cloudReportId:'',reportExtra:{priceCatalogRevision:MoitAnalytics.PRICE_CATALOG_REVISION},restoreWarnings:[],requiredEvidenceIds:[],
               usdSell:'',usdBuy:'',sarSell:'',sarBuy:'',violatingFirms:'0',firmsCovered:'0',supplyStatus:'',supplyDetails:'',notes:'',visitIntro:'',visitAreas:'',visitActivities:'',
               inspectorName:'',inspectorTitle:'',directorName:'',directorStamp:'',prices:{},poultryWeights:{},poultryStatus:{},gasStation:'',gasRows:[],gasZeroConfirmed:false,violations:{},actions:{},logRows:[],seizRows:[]};
+            if(carry){empty.prices=previousState.prices;empty.reportExtra.priceRecallV1={...carry,targetDate:visitDate};}
             applyFullFormState(empty);
+            if(carry&&!saveReportInternally(false,false)){applyFullFormState(previousState);saveReportInternally(false,false);e.stopImmediatePropagation();showToast('تعذر حفظ التاريخ الجديد؛ استُعيد التقرير السابق','⚠️');return;}
             el._moitPreviousScope=el.value;
-            showToast('تم فتح تقرير مستقل؛ المسودة السابقة محفوظة','✅');
+            showToast(carry?'تم نقل الأسعار فقط؛ المسودة السابقة محفوظة':'تم فتح تقرير مستقل؛ المسودة السابقة محفوظة','✅');
             return;
           }
           if(before!==el.value){
@@ -4461,7 +4509,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       const updateDraftKey='MOIT_MANDATORY_DISTRICT_DRAFT_V1';
       window.moitPrepareMandatoryUpdate=()=>{
         try{
-          if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||pdfExportInFlight||previewBuilding)return false;
+          if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||window.__moitPriceRecallBusy||pdfExportInFlight||previewBuilding)return false;
           // Pending conflict snapshots are memory-only until archived; the
           // per-tab handoff below carries the current form, not those copies.
           // Fail closed while storage is full rather than losing another draft.
@@ -4947,6 +4995,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const label=document.getElementById('moit567PriceCount');
         const message=counts.observed+' مرصودة · '+counts.missing+' غير مرصودة · '+counts.invalid+' تحتاج تصحيحاً';
         if(label.textContent!==message)label.textContent=message;
+        renderRecallSources();
       }
       let smartRefreshFrame=0;
       function smartScheduleRefresh(){if(!smartRefreshFrame)smartRefreshFrame=requestAnimationFrame(()=>{smartRefreshFrame=0;smartRefreshPrices();});}
@@ -5064,17 +5113,115 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         pastePending=null;pasteOrigin=null;pastePanel.hidden=true;
         if(restoreFocus&&origin?.isConnected&&origin.getClientRects().length)origin.focus({preventScroll:true});
       };
-      function commitPriceBatch(changes){
-        const before=changes.map(({el})=>({el,value:el.value,error:el.validity.customError?el.validationMessage:''}));
+      function commitPriceBatch(changes,recallMetadata=undefined){
+        const before=changes.map(({el})=>({el,value:el.value,error:el.validity.customError?el.validationMessage:''})),oldExtra=window.__loadedReportExtra;
+        if(recallMetadata!==undefined){window.__loadedReportExtra={...(oldExtra||{})};if(recallMetadata===null)delete window.__loadedReportExtra.priceRecallV1;else window.__loadedReportExtra.priceRecallV1=recallMetadata;}
         function write(rows){for(const x of rows){x.el.value=x.value;x.el.setCustomValidity(x.error||'');}}
         function refresh(){recalculateKPIs();if(typeof evaluateAllPriceGuards==='function')evaluateAllPriceGuards();smartScheduleRefresh();}
         try{write(changes);refresh();if(saveReportInternally(false,false)!==true)throw Error('SAVE');}
-        catch(_){write(before);let restored=false;try{refresh();restored=saveReportInternally(false,false)===true;}catch(_){}
+        catch(_){write(before);if(recallMetadata!==undefined)window.__loadedReportExtra=oldExtra;let restored=false;try{refresh();restored=saveReportInternally(false,false)===true;}catch(_){}
           const status=document.getElementById('moit567SaveStatus');
           if(status)status.textContent=restored?'فشل حفظ التعديل — القيم السابقة محفوظة':'لم يؤكد الحفظ — أعد المحاولة';
           showToast(restored?'لم يُحفظ التعديل؛ تمت استعادة القيم السابقة المحفوظة':'تعذر تأكيد الحفظ؛ أعدنا القيم في النموذج، تحقق من التخزين قبل الإغلاق','⚠️');return false;}
         return true;
       }
+      let recallCache=null,recallFlight=null,recallReplace=null;
+      const recallBtn=document.getElementById('moit567RecallPrices'),recallPanel=document.getElementById('moit567RecallPanel'),recallStatus=document.getElementById('moit567RecallStatus'),recallMeter=document.getElementById('moit567RecallMeter'),recallReplaceBtn=document.getElementById('moit567RecallReplace');
+      function getRecallMeta(dir=document.getElementById('directorateSelect').value,date=document.getElementById('visitDateInput').value){
+        const m=window.__loadedReportExtra?.priceRecallV1;
+        if(!m||m.directorate!==dir||m.targetDate!==date||!m.sources||typeof m.sources!=='object'||Array.isArray(m.sources))return null;
+        const sources=Object.create(null);
+        for(const [id,v] of Object.entries(m.sources)){if(v&&/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')&&v.date<date&&Number.isFinite(v.value)&&v.value>0)sources[id]={date:v.date,value:v.value};}
+        return Object.keys(sources).length?{directorate:dir,targetDate:date,sources}:null;
+      }
+      function renderRecallSources(){
+        const m=getRecallMeta();
+        for(const el of document.querySelectorAll('.price-input')){const label=el.closest('td').querySelector('.moit567-recall-source'),p=m?.sources[el.dataset.priceId];if(!label)continue;
+          const value=parseNumStrict(el.value,{nonNegative:true});const text=p?'آخر رصد '+p.date+(value.ok&&value.value===p.value?' · منقول للمراجعة':' · تم تعديل السعر'):'';
+          if(label.textContent!==text)label.textContent=text;
+        }
+      }
+      function recallPhase(phase,message){
+        recallPanel.hidden=false;recallStatus.textContent=message;
+        const busy=['loading','matching','applying'].includes(phase);
+        recallBtn.dataset.phase=busy?'loading':phase;recallBtn.setAttribute('aria-busy',String(busy));recallMeter.hidden=!busy&&phase!=='success';recallMeter.dataset.phase=phase;
+      }
+      function cancelRecall(clear=true){
+        if(recallFlight){recallFlight.controller.abort();recallFlight=null;}
+        window.__moitPriceRecallBusy=false;recallBtn.disabled=false;recallBtn.dataset.phase='';recallBtn.setAttribute('aria-busy','false');
+        recallReplace=null;recallReplaceBtn.hidden=true;
+        if(clear)recallPanel.hidden=true;
+      }
+      function validRecallScope(dir,date,snap,token){
+        return !window.__moitDirectSubmitBusy&&dir===document.getElementById('directorateSelect').value&&date===document.getElementById('visitDateInput').value&&!!token&&token===moitDirSession(dir)&&sameSnapshot(snap,priceSnapshot());
+      }
+      function applyRecall(plan,snap,dir,date,token,replace=false){
+        if(!validRecallScope(dir,date,snap,token)){recallPhase('error','تغير النموذج؛ أعد تحميل الأسعار.');return;}
+        const eligible=snap.fields.filter(x=>plan.prior[x.id]&&!x.el.disabled),targets=eligible.filter(x=>replace||smartPriceStatus(x.el)==='missing'&&!x.error);
+        const skipped=eligible.length-targets.length,priorMeta=getRecallMeta(dir,date),sources={...(priorMeta?.sources||{})};
+        const changes=targets.map(x=>{const p=plan.prior[x.id];sources[x.id]={date:p.date,value:p.value};return {el:x.el,value:String(p.value),error:''};});
+        if(!eligible.length){recallPhase('error','لا توجد أسعار مرصودة سابقة صالحة لهذه المديرية قبل تاريخ التقرير.');return;}
+        recallPhase('applying','جارٍ تعبئة الأسعار وحفظ المسودة...');
+        const started=performance.now();
+        if(changes.length&&!commitPriceBatch(changes,{directorate:dir,targetDate:date,sources})){recallPhase('error','تعذر حفظ التعبئة؛ تمت استعادة القيم السابقة في النموذج.');return;}
+        if(changes.length){
+          pasteUndo={after:priceSnapshot(),before:targets.map(x=>({el:x.el,value:x.value,error:x.error})),recallBefore:priorMeta};undoBtn.disabled=false;
+          if(!matchMedia('(prefers-reduced-motion: reduce)').matches){for(const x of changes)x.el.classList.add('moit-recall-flash');setTimeout(()=>changes.forEach(x=>x.el.classList.remove('moit-recall-flash')),700);}
+        }
+        renderRecallSources();
+        const dates=targets.map(x=>plan.prior[x.id].date).sort(),latest=dates.at(-1),missing=snap.fields.length-eligible.length;
+        recallPhase('success',(changes.length?'تم تحميل '+changes.length+' سعرًا وحفظ المسودة':'لم تُستبدل الأسعار الحالية')+(latest?' — آخر رصد '+latest:'')+(dates[0]&&dates[0]!==latest?' (مصادر متعددة)':'')+(skipped?' · '+skipped+' سعرًا حاليًا محفوظًا':'')+(missing?' · '+missing+' دون سعر سابق صالح':'')+' · راجع الأسعار قبل الإرسال.');
+        window.__moit567RecallMeasurement={count:changes.length,applyMs:performance.now()-started,readMs:plan.readMs};
+        if(skipped&&!replace){recallReplace={plan,dir,date,token,snap:priceSnapshot()};recallReplaceBtn.hidden=false;}else{recallReplace=null;recallReplaceBtn.hidden=true;}
+      }
+      async function recallPrices(){
+        if(recallFlight||window.__moitDirectSubmitBusy||window.MoitVisual551?.busy())return;
+        const dir=document.getElementById('directorateSelect').value,date=document.getElementById('visitDateInput').value,snap=priceSnapshot();
+        if(!Object.prototype.hasOwnProperty.call(DIRECTORATE_DATA,dir)||!/^\d{4}-\d{2}-\d{2}$/.test(date)){recallPhase('error','اختر المديرية وتاريخ التقرير أولاً.');return;}
+        if(!navigator.onLine){recallPhase('error','لا يوجد اتصال بالإنترنت؛ لم تتغير الأسعار الحالية.');return;}
+        const catalog=getAllCommoditiesCatalog(),ids=snap.fields.map(x=>x.id);
+        if(ids.length!==catalog.length||new Set(ids).size!==ids.length||catalog.some(x=>!ids.includes(x.id))){recallPhase('error','تعذر مطابقة كتالوج الأصناف.');return;}
+        recallReplace=null;recallReplaceBtn.hidden=true;dismissPaste();
+        const flight={controller:new AbortController()};recallFlight=flight;window.__moitPriceRecallBusy=true;recallBtn.disabled=true;
+        recallPhase('loading','جارٍ جلب آخر الأسعار المرصودة...');
+        try{
+          if(!moitDirSession(dir)){const accepted=await window.promptCloudPinBeforeSubmit(dir,'توثيق المديرية لتحميل آخر الأسعار');if(!accepted)throw Error('AUTH_REQUIRED');}
+          const token=moitDirSession(dir),current=()=>recallFlight===flight&&validRecallScope(dir,date,snap,token);
+          if(!current())throw Error('SCOPE_CHANGED');
+          let plan;const started=performance.now(),url=(document.getElementById('gsWebhookUrlInput')?.value||document.getElementById('bakedGsUrlMeta')?.content||'').trim();
+          if(!url)throw Error('NO_ENDPOINT');
+          if(recallCache?.dir===dir&&recallCache.date===date&&recallCache.token===token&&Date.now()-recallCache.at<15000){plan={...recallCache.plan,readMs:0};}
+          else{
+            const read=async days=>{
+              const j=await moitReadBeforeSubmit(url,{action:'read_data',directorate:dir,days},flight.controller.signal);
+              if(!current())throw Error('SCOPE_CHANGED');
+              return moit567RecallPlan(j.reports,dir,date,ids,MoitAnalytics.catalogPriceMap,parseNumStrict);
+            };
+            plan=await read('60');
+            if(plan.count<ids.length){try{plan=await read('all');}catch(err){if(!current()||err?._code==='AUTH_REQUIRED'||['HISTORY_SCOPE','HISTORY_CONFLICT','INVALID_HISTORY'].includes(err.message)||!plan.count)throw err;plan={...plan,limited:true};}}
+            plan={...plan,readMs:performance.now()-started};
+            if(!plan.limited)recallCache={dir,date,token,at:Date.now(),plan,dates:plan.dates};
+          }
+          if(!current())throw Error('SCOPE_CHANGED');
+          recallPhase('matching','جارٍ مطابقة الأصناف...');
+          applyRecall(plan,snap,dir,date,token);
+          if(plan.limited&&recallBtn.dataset.phase==='success')recallStatus.textContent+=' تعذر توسيع البحث؛ عُبئت الأسعار المتاحة فقط.';
+        }catch(err){
+          if(recallFlight===flight){const msg=err?.message==='HISTORY_CONFLICT'?'تعارض في سجلات الأسعار السابقة؛ لم تُغير الأسعار.':err?.message==='SCOPE_CHANGED'?'تغير النموذج أثناء التحميل؛ لم تُغير الأسعار.':err?.message==='AUTH_REQUIRED'||err?._code==='AUTH_REQUIRED'?'يلزم توثيق جلسة المديرية؛ لم تُغير الأسعار.':'تعذر تحميل الأسعار السابقة؛ لم تتغير الأسعار الحالية.';recallPhase('error',msg);}
+        }finally{
+          if(recallFlight===flight){recallFlight=null;window.__moitPriceRecallBusy=false;recallBtn.disabled=false;recallBtn.setAttribute('aria-busy','false');}
+        }
+      }
+      recallBtn.addEventListener('click',()=>{void recallPrices();});
+      recallReplaceBtn.addEventListener('click',()=>{
+        const p=recallReplace;if(!p||recallFlight||!validRecallScope(p.dir,p.date,p.snap,p.token)){cancelRecall();showToast('تغيرت الأسعار؛ أعد التحميل قبل الاستبدال','⚠️');return;}
+        if(!confirm('استبدال الأسعار الحالية فقط بالأسعار السابقة المتاحة؟'))return;
+        applyRecall(p.plan,p.snap,p.dir,p.date,p.token,true);
+      });
+      for(const id of ['directorateSelect','visitDateInput','shiftSelect'])document.getElementById(id)?.addEventListener('change',()=>{cancelRecall();renderRecallSources();});
+      document.addEventListener('moit567-form-restored',()=>{cancelRecall();queueMicrotask(renderRecallSources);});
+      document.addEventListener('input',e=>{if(e.target.matches?.('.price-input')){if(recallFlight)cancelRecall();recallReplace=null;recallReplaceBtn.hidden=true;}});
+      renderRecallSources();
       function prepareClipboard(text,startId){
         dismissPaste();
         if(window.__moitDirectSubmitBusy){showToast('انتظر انتهاء إرسال التقرير','⚠️');return;}
@@ -5125,7 +5272,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       undoBtn.addEventListener('click',()=>{
         const u=pasteUndo;pasteUndo=null;undoBtn.disabled=true;
         if(!u||window.__moitDirectSubmitBusy||!sameSnapshot(u.after,priceSnapshot())){showToast('تغيرت الأسعار أو التقرير؛ لا يمكن التراجع بأمان','⚠️');return;}
-        if(commitPriceBatch(u.before))showToast('تم التراجع عن اللصق وحفظ المسودة','✅');
+        if(commitPriceBatch(u.before,u.recallBefore)){renderRecallSources();showToast('تم التراجع عن التعبئة وحفظ المسودة','✅');}
       });
       document.addEventListener('moit567-form-restored',()=>{dismissPaste();pasteBox.hidden=true;pasteInput.value='';lastPriceFocus=null;pasteUndo=null;undoBtn.disabled=true;clearSmartPrior();smartFilter.value='all';smartScheduleRefresh();});
       document.getElementById('moit567ConfirmPrior').addEventListener('click',()=>{

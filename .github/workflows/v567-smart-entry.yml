@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           base=9bbe57da8b1d60b384e0971237182a293be1177c
-          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|ops\.html|sw\.js|auto-update-v54\.js|tests/auto-update-v54\.4\.1\.test\.cjs|tests/directorate-price-register-browser\.cjs|tests/silent-update-browser\.cjs|tests/smart-entry(-browser|-performance)?-v56\.7(\.test)?\.cjs|\.github/workflows/v567-smart-entry\.yml)$'; then exit 1; fi
+          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|ops\.html|sw\.js|auto-update-v54\.js|tests/auto-update-v54\.4\.1\.test\.cjs|tests/directorate-price-register-browser\.cjs|tests/silent-update-browser\.cjs|tests/last-price-recall-browser-v56\.7\.cjs|tests/smart-entry(-browser|-performance)?-v56\.7(\.test)?\.cjs|\.github/workflows/v567-smart-entry\.yml)$'; then exit 1; fi
           node tests/smart-entry-v56.7.test.cjs
           node tests/catalog-v54.9.test.cjs
           node tests/auto-update-v54.4.1.test.cjs
@@ -58,6 +58,12 @@ jobs:
           set -o pipefail
           mkdir -p smart-entry-acceptance
           MOIT_V566_DIST="$RUNNER_TEMP/moit-v566-reference/hosting-dist" node tests/smart-entry-browser-v56.7.cjs 2>&1 | tee smart-entry-acceptance/browser.log
+      - name: Last price recall browser acceptance (isolated backend)
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          mkdir -p smart-entry-acceptance
+          node tests/last-price-recall-browser-v56.7.cjs 2>&1 | tee smart-entry-acceptance/last-price-recall.log
       - name: Exact v56.6 vs v56.7 89-price benchmark
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |

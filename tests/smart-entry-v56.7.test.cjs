@@ -37,4 +37,13 @@ const doc={getElementById:id=>id==='directorateSelect'?{value:dir}:id==='visitDa
 const load=Function('document','localStorage','window','MoitAnalytics','parseNumStrict','moit567PriorPrices','let smartPrior=null;'+block+';return loadBaselinePrices;')(doc,{getItem(){calls++;return JSON.stringify([row('2026-12-08',{oil1:500})]);}},{},{catalogPriceMap:mapPrices},parser,prior);
 load(false);eq(calls,0,'no automatic reference read');eq(input.value,'42','no prefill');
 load(true);eq(calls>0,true,'manual reference');eq(input.value,'42','no override');eq(panel.hidden,false,'reference visible');eq(priorLabel.textContent,'محلي غير مؤكد · 2026-12-08 · 500','reference separate');eq(check.checked,false,'no automatic confirmation');
+const recall=Function(html.slice(html.indexOf('function moit567PriorPrices('),html.indexOf('function renderCommodityTable('))+';return moit567RecallPlan;')();
+const cloud=(d,revision,prices,id='R-'+d)=>({directorate:dir,visitDate:d,reportId:id,revision,prices});
+const rr=recall([cloud('2026-12-08',1,{oil1:100,oil2:200}),cloud('2026-12-08',2,{oil1:110,oil2:0}),cloud('2026-12-03',1,{oil2:220,oil3:330}),cloud('2026-12-10',1,{oil1:999}),cloud('2026-12-11',1,{oil1:999}),cloud('2026-02-31',1,{oil1:999})],dir,date,ids,mapPrices,parser);
+eq(rr.count,3,'LP01-03 latest valid per item');eq(rr.prior.oil1.value,110,'latest revision not superseded');eq(rr.prior.oil2.value,220,'fallback to older day, not superseded price');eq(rr.prior.oil2.date,'2026-12-03','independent source date');eq(rr.prior.oil3.value,330,'identity match');
+eq(recall([cloud('2026-12-09',1,{oil1:0,oil2:-1,oil3:'1,2'})],dir,date,ids,mapPrices,parser).count,0,'missing and invalid not zero-filled');
+assert.throws(()=>recall([{...cloud('2026-12-09',1,{oil1:1}),directorate:'صيرة'}],dir,date,ids,mapPrices,parser),/HISTORY_SCOPE/);n++;
+assert.throws(()=>recall([cloud('2026-12-09',1,{oil1:1}),cloud('2026-12-09',1,{oil1:2})],dir,date,ids,mapPrices,parser),/HISTORY_CONFLICT/);n++;
+eq(recall([cloud('2026-12-09',1,JSON.stringify({oil1:99}))],dir,date,ids,mapPrices,parser).prior.oil1.value,99,'serialized cloud prices');
+eq(recall([cloud('2026-12-09',0,{oil1:99})],dir,date,ids,mapPrices,parser).count,0,'reject unversioned report');
 console.log('PASS '+n+' v56.7 deterministic checks');
