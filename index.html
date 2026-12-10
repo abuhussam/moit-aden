@@ -1491,6 +1491,9 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
 .moit567-tool-items{position:absolute;inset-inline-end:0;top:100%;z-index:45;min-width:230px;max-width:min(440px,90vw);padding:8px;border:1px solid #cbd5e1;background:#0f2942;border-radius:10px;box-shadow:0 4px 16px #0003}
 #moit567WorkBar{position:fixed;bottom:0;inset-inline:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:#0f2942;color:white;box-shadow:0 -2px 12px #0003;font-size:12px}
 #moit567WorkBar button{border:1px solid #64748b;border-radius:7px;padding:7px 10px;font-weight:bold;min-height:36px}
+#toastBox{bottom:calc(var(--moit567-workbar-height,100px) + 12px)!important;max-width:calc(100vw - 24px);inset-inline-start:12px!important;inset-inline-end:auto!important;pointer-events:none;overflow-wrap:anywhere}
+#moit567DraftUsage{overflow-wrap:anywhere}
+@media(max-width:640px){#toastBox{font-size:12px;max-width:calc(100vw - 24px);padding:9px 12px}}
 #moit567ReviewJump{background:#0d6e6e}
 #moit567SaveStatus{min-width:100px}
 .moit567-review-row{display:flex;flex-direction:column;align-items:start;text-align:start;border:1px solid #cbd5e1;border-radius:8px;padding:8px;background:white;color:#0f2942;font-size:12px}
@@ -2669,6 +2672,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
     <section id="moit567DraftPanel" class="no-print rounded-xl border border-slate-300 bg-white p-3" hidden>
       <h2 class="font-bold text-[#0f2942]">نسخ المسودات المحلية</h2>
       <p class="text-xs">المسودات لن تُرسل تلقائياً. اختر النسخة المقصودة بحسب المديرية والتاريخ؛ تُحفظ النسخ المستقلة ولا تُدمج تلقائياً.</p>
+      <div id="moit567DraftUsage" class="text-xs font-bold text-slate-700 mt-2" role="status"></div>
+      <button type="button" id="moit567DraftExport" class="rounded-lg bg-slate-700 text-white px-3 py-2 text-xs font-bold mt-2">تنزيل نسخة احتياطية للمسودات</button>
       <div id="moit567DraftList" class="max-h-80 overflow-auto space-y-2 my-2"></div>
       <button type="button" id="moit567DraftKeep" class="rounded-lg bg-amber-500 text-[#0f2942] px-3 py-2 text-xs font-bold" hidden>متابعة نسختي بعد مراجعة المسودات</button>
       <button type="button" id="moit567DraftClose" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold">إغلاق</button>
@@ -4154,6 +4159,23 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       // The legacy last-report key remains an interoperability pointer, never
       // the sole copy of edits made in different tabs or scopes.
       const draftPrefix='moit_v567_scoped_draft_v1_',draftWriter=moitUUID();
+      const draftContent=state=>{const {_savedAt,_savedAtIso,...rest}=state||{};return JSON.stringify(rest);};
+      function draftStorageUsage(){
+        let scopedBytes=0,totalBytes=0,count=0;
+        for(let i=0;i<localStorage.length;i++){
+          const key=localStorage.key(i),raw=key?localStorage.getItem(key):null;if(raw===null)continue;
+          const bytes=2*(key.length+raw.length);totalBytes+=bytes;
+          if(key.startsWith(draftPrefix)){scopedBytes+=bytes;count++;}
+        }
+        return {scopedBytes,totalBytes,count};
+      }
+      function renderDraftUsage(){
+        const label=document.getElementById('moit567DraftUsage');
+        try{
+          const u=draftStorageUsage(),mb=n=>(n/1048576).toFixed(2);
+          label.textContent=u.count+' نسخة · '+mb(u.scopedBytes)+' MiB للمسودات · '+mb(u.totalBytes)+' MiB تقدير إجمالي التخزين المحلي. الحجم تقديري وليس الحصة المتاحة. لن تُحذف المسودات تلقائياً.';
+        }catch(_){label.textContent='تعذر قياس التخزين المحلي؛ لا تحذف البيانات قبل أخذ نسخة احتياطية.';}
+      }
       const draftConflicts=new Map();
       const draftScope=state=>JSON.stringify([state?.directorate||'',state?.visitDate||'']);
       const currentDraftScope=()=>draftScope({directorate:document.getElementById('directorateSelect').value,visitDate:document.getElementById('visitDateInput').value});
@@ -4169,6 +4191,15 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       function persistScopedDraft(state){
         const key=draftKeyFor(state);if(!key)return true;
         const raw=JSON.stringify(state);
+        // On reload reuse a verified identical snapshot without writing to another
+        // document's key. A changed snapshot always gets this document's own key.
+        try{
+          const previousKey=sessionStorage.getItem('moit_v567_current_draft');
+          if(previousKey?.startsWith(draftPrefix+encodeURIComponent(state.directorate)+'|'+state.visitDate+'|')){
+            const previousRaw=localStorage.getItem(previousKey),previous=previousRaw?JSON.parse(previousRaw):null;
+            if(previous&&draftContent(previous)===draftContent(state))return true;
+          }
+        }catch(_){/* new independent copy remains possible */}
         if(localStorage.getItem(key)!==raw)localStorage.setItem(key,raw);
         if(localStorage.getItem(key)!==raw)throw Error('SCOPED_DRAFT_VERIFY');
         // Session pointer is a convenience, not the only recovery index.
@@ -4202,7 +4233,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       });
       function showScopedDrafts(){
         const panel=document.getElementById('moit567DraftPanel'),list=document.getElementById('moit567DraftList');
-        list.replaceChildren();panel.hidden=false;
+        list.replaceChildren();panel.hidden=false;renderDraftUsage();
         const keep=document.getElementById('moit567DraftKeep');
         keep.hidden=!pendingDraftConflict();
         try{
@@ -4235,6 +4266,18 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         if(!pendingDraftConflict())return true;
         showScopedDrafts();showToast('راجع المسودات المتعارضة قبل الإرسال؛ لم يُرسل التقرير','⚠️');return false;
       };
+      document.getElementById('moit567DraftExport').addEventListener('click',()=>{
+        try{
+          // Keep raw values, even damaged snapshots, so recovery remains possible.
+          const records=[];
+          for(let i=0;i<localStorage.length;i++){
+            const key=localStorage.key(i);if(key?.startsWith(draftPrefix))records.push({key,raw:localStorage.getItem(key)});
+          }
+          if(!records.length){showToast('لا توجد مسودات لتنزيلها','ℹ️');return;}
+          downloadOutboxBackup(JSON.stringify({format:'moit-v567-scoped-recovery-v1',exportedAt:new Date().toISOString(),records},null,2),'MOIT-scoped-drafts.json');
+          showToast('تم تجهيز النسخة الاحتياطية للتنزيل؛ لا تُحذف المسودات','✅');
+        }catch(_){showToast('تعذر تجهيز النسخة الاحتياطية','⚠️');}
+      });
       document.getElementById('moit567DraftOpen').addEventListener('click',showScopedDrafts);
       document.getElementById('moit567DraftClose').addEventListener('click',()=>document.getElementById('moit567DraftPanel').hidden=true);
 
@@ -5006,6 +5049,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const b=document.createElement('button'),title=document.createElement('strong'),value=document.createElement('span');
         b.type='button';b.className='moit567-review-row';title.textContent=name;b.append(title,value);b.addEventListener('click',()=>goGroup(group,target));reviewRows.append(b);return value;
       });
+      const workbar=document.getElementById('moit567WorkBar');
+      const measureWorkbar=()=>document.documentElement.style.setProperty('--moit567-workbar-height',Math.ceil(workbar.getBoundingClientRect().height)+'px');
+      if(typeof ResizeObserver==='function')new ResizeObserver(measureWorkbar).observe(workbar);
+      window.addEventListener('resize',measureWorkbar,{passive:true});measureWorkbar();
       let reviewFrame=0;
       function scheduleReview(){if(!reviewFrame)reviewFrame=requestAnimationFrame(()=>{reviewFrame=0;reviewFields.forEach((x,i)=>{const v=x[3]();if(reviewLabels[i].textContent!==v)reviewLabels[i].textContent=v;});});}
       document.addEventListener('moit567-kpi-refresh',scheduleReview);document.addEventListener('input',scheduleReview);document.addEventListener('change',scheduleReview);
