@@ -14,7 +14,7 @@ async function main(){
    const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
    const errors=[],posts=[];
    await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(r.method()!=='GET')posts.push(r.method()+' '+u.origin);if(r.method()==='GET'&&(u.origin===origin||['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname)))return route.continue();return route.abort();});
-   const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>d.dismiss());
+   const page=await context.newPage();let acceptConfirm=false;page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>acceptConfirm&&d.type()==='confirm'?d.accept():d.dismiss());
    try{
    await page.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
    await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89&&document.querySelector('#moit567PriceCount')?.textContent?.includes('89 غير مرصودة'));
@@ -79,6 +79,28 @@ async function main(){
    assert.equal(await page.locator('#moit567PasteReview').isVisible(),true,'direct paste preview');
    await page.locator('#moit567PasteCancel').click();
    assert.equal(await first.inputValue(),before);
+   // A06: two historical dates, only an explicitly checked and observed item
+   // is accepted; a different district and today's historical values are excluded.
+   const secondId=await second.getAttribute('data-price-id'),thirdId=await fields.nth(2).getAttribute('data-price-id');
+   await page.evaluate(({secondId,thirdId})=>{
+     const row=(directorate,visitDate,prices)=>({state:{directorate,visitDate,prices,reportExtra:{priceCatalogRevision:MoitAnalytics.PRICE_CATALOG_REVISION}}});
+     localStorage.setItem('moit_aden_saved_history_v1',JSON.stringify([row('المعلا','2026-12-09',{[secondId]:2400}),row('المعلا','2026-12-08',{[thirdId]:3500}),row('صيرة (كريتر)','2026-12-09',{[thirdId]:9999}),row('المعلا','2026-12-10',{[thirdId]:8888})]));
+   },{secondId,thirdId});
+   await page.locator('#loadYesterdayPricesBtn').click();
+   const secondPrior=second.locator('xpath=ancestor::td').locator('.moit567-prior'),thirdPrior=fields.nth(2).locator('xpath=ancestor::td').locator('.moit567-prior');
+   assert.match(await secondPrior.innerText(),/2026-12-09.*2,400/);assert.match(await thirdPrior.innerText(),/2026-12-08.*3,500/);
+   assert.equal(await second.inputValue(),'');assert.equal(await fields.nth(2).inputValue(),'');
+   await second.locator('xpath=ancestor::td').locator('.moit567-prior-check').check();
+   acceptConfirm=true;await page.locator('#moit567ConfirmPrior').click();acceptConfirm=false;
+   assert.equal(await second.inputValue(),'2400');assert.equal(await fields.nth(2).inputValue(),'');
+   assert.equal(await first.inputValue(),before);
+   // A16: failed durable batch must not silently replace accepted prices.
+   await first.focus();await page.locator('#moit567OpenPaste').click();await page.locator('#moit567PasteInput').fill('4000\n5000');
+   await page.locator('#moit567PastePrepare').click();await page.locator('#moit567PasteReview').waitFor({state:'visible'});
+   await page.evaluate(()=>{window.__fixtureStorageSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('moit_v567_scoped_draft_v1_'))throw new DOMException('fixture quota','QuotaExceededError');return window.__fixtureStorageSet.call(this,k,v);};});
+   try{await page.locator('#moit567PasteApply').click();assert.equal(await first.inputValue(),before);assert.equal(await second.inputValue(),'2400');assert.match(await page.locator('#moit567SaveStatus').innerText(),/لم يؤكد الحفظ/);}
+   finally{await page.evaluate(()=>{Storage.prototype.setItem=window.__fixtureStorageSet;delete window.__fixtureStorageSet;});}
+   if(await page.locator('#moit567PasteBox').isVisible())await page.locator('#moit567PasteClose').click();
    await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-prices.png'});
    await page.locator('[data-filter="gas"]').click();
    const row=page.locator('#gasTbody tr').first(),qty=row.locator('.gas-qty');
@@ -88,13 +110,21 @@ async function main(){
    await page.evaluate(()=>{
       getGasAgentsForDirectorate=()=>[{name:'وكيل تجريبي واحد',addr:'عنوان تجريبي',phone:'770000001',source:'central',agentId:'TEST1'},{name:'وكيل تجريبي اثنان',addr:'عنوان ثان',phone:'770000002',source:'local'}];
       const st=document.getElementById('gasStationSelect');st.value=[...st.options].find(o=>o.value).value;
+      const station=st.value;
+      window.moit567ReadCloudHistory=dir=>[{directorate:dir,visitDate:'2026-12-08',reportId:'TEST-PREV',revision:1,gasStation:station,gasRows:[{agent:'وكيل تجريبي واحد',phone:'770000001',qty:999,status:'موقف'},{agent:'وكيل تجريبي اثنان',phone:'770000099',qty:888},{agent:'مجهول',qty:100}]}];
    });
    await page.locator('#moit567OpenAgents').click();
    const options=page.locator('#moit567AgentOptions input');assert.equal(await options.count(),2);
-   await options.nth(0).check();await options.nth(1).check();
+   await page.locator('#moit567PreviousAgents').click();
+   assert.equal(await options.nth(0).isChecked(),true,'matched previous identity');
+   assert.equal(await options.nth(1).isChecked(),false,'phone conflict is not guessed');
+   assert.match(await page.locator('#moit567AgentStatus').innerText(),/2 يحتاج مطابقة/);
+   await options.nth(1).check();
    await page.locator('#moit567AddAgents').click();
    const appended=page.locator('#gasTbody tr').last();assert.equal(await appended.locator('.gas-agent').inputValue(),'وكيل تجريبي اثنان');
    assert.equal(await appended.locator('.gas-phone').inputValue(),'770000002');assert.equal(await appended.locator('.gas-qty').inputValue(),'');
+   const priorAgent=page.locator('#gasTbody tr').nth((await page.locator('#gasTbody tr').count())-2);
+   assert.equal(await priorAgent.locator('.gas-qty').inputValue(),'');assert.equal(await priorAgent.locator('.gas-status').inputValue(),'صرف طبيعي','old stopped status not copied');
    await page.locator('#moit567OpenAgents').click();assert.equal(await page.locator('#moit567AgentOptions input:disabled').count(),2);await page.locator('#moit567CancelAgents').click();
    await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-gas.png'});
    await page.locator('[data-filter="violations"]').click();
@@ -118,10 +148,27 @@ async function main(){
    await other.locator('.price-input').first().fill('54321');
    const saved=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).map(k=>JSON.parse(localStorage.getItem(k))).filter(s=>s.directorate==='المعلا'&&s.visitDate==='2026-12-10').map(s=>s.prices.f1));
    assert.ok(saved.includes('12345')&&saved.includes('54321'),'both writers durable');
+   await page.waitForFunction(()=>document.getElementById('moit567SaveStatus').textContent.includes('تبويب آخر'));
+   assert.equal(await page.evaluate(()=>window.moit567CheckDraftConflict()),false,'concurrent conflict requires explicit review');
+   assert.equal(await page.locator('#moit567DraftPanel').isVisible(),true);
+   await page.locator('#moit567DraftClose').click();
    await page.reload({waitUntil:'load',timeout:60000});
    await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
    assert.equal(await page.locator('.price-input').first().inputValue(),'12,345','tab-specific reload');
    await other.close();
+   // A03: actual browser keyboard traversal across the complete catalog.
+   if(width===1366){
+     await page.locator('[data-filter="prices"]').click();
+     const all=page.locator('.price-input');await all.first().focus();
+     for(let i=0;i<89;i++){
+       const field=all.nth(i);
+       assert.equal(await field.evaluate(e=>document.activeElement===e),true,'keyboard focus '+i);
+       await field.fill(String(16000+i));
+       if(i<88)await field.press('Enter');
+     }
+     const persisted=await page.evaluate(()=>JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')));
+     for(const [i,id] of (await all.evaluateAll(els=>els.map(e=>e.dataset.priceId))).entries())assert.equal(Number(String(persisted.prices[id]).replaceAll(',','')),16000+i);
+   }
    assert.deepEqual(posts,[],'manual entry must not make network POSTs');
    assert.deepEqual(errors,[],'no browser exceptions');
    console.log('PASS '+name+' '+width+' keyboard, filter, reference, gas and network isolation');
