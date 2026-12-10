@@ -77,8 +77,24 @@ async function main(){
    // Direct multiline paste must also be handled, independently of the explicit panel.
    await first.focus();await doPaste('2100\n3100');
    assert.equal(await page.locator('#moit567PasteReview').isVisible(),true,'direct paste preview');
+   const geometry=await page.evaluate(()=>{
+     const panel=document.getElementById('moit567PasteReview'),btn=document.getElementById('moit567PasteApply'),r=btn.getBoundingClientRect();
+     const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+     return {portal:panel.parentElement===document.body,fixed:getComputedStyle(panel).position==='fixed',visible:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth,hit:btn===hit||btn.contains(hit),focus:document.activeElement===btn};
+   });
+   assert.deepEqual(geometry,{portal:true,fixed:true,visible:true,hit:true,focus:true},'paste confirmation remains actionable in viewport');
+   await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-paste-preview.png'});
+   await page.keyboard.press('Escape');
+   assert.equal(await page.locator('#moit567PasteReview').isVisible(),false,'Escape cancels preview');
+   assert.equal(await first.evaluate(e=>document.activeElement===e),true,'cancel restores source focus');
+   assert.equal(await first.inputValue(),before);
+   await doPaste('2100\n3100');
    await page.locator('#moit567PasteCancel').click();
    assert.equal(await first.inputValue(),before);
+   await first.focus();await doPaste('2100\n3100');
+   await page.locator('#moit567PriceFilter').selectOption('observed');
+   assert.equal(await page.locator('#moit567PasteReview').isVisible(),false,'filter change cancels stale preview');
+   await page.locator('#moit567PriceFilter').selectOption('all');
    // A06: two historical dates, only an explicitly checked and observed item
    // is accepted; a different district and today's historical values are excluded.
    const secondId=await second.getAttribute('data-price-id'),thirdId=await fields.nth(2).getAttribute('data-price-id');

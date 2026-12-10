@@ -58,8 +58,10 @@ jobs:
           base=9bbe57da8b1d60b384e0971237182a293be1177c
           git worktree add --detach "$RUNNER_TEMP/moit-v566-reference" "$base"
           bash "$RUNNER_TEMP/moit-v566-reference/prepare-hosting.sh"
+          git worktree add --detach "$RUNNER_TEMP/moit-v567-prefixed" f8fed464601f4f7a2cc483bc2fe658c557149b44
+          bash "$RUNNER_TEMP/moit-v567-prefixed/prepare-hosting.sh"
           mkdir -p smart-entry-acceptance
-          MOIT_V566_DIST="$RUNNER_TEMP/moit-v566-reference/hosting-dist" node tests/smart-entry-performance-v56.7.cjs 2>&1 | tee smart-entry-acceptance/performance.log
+          MOIT_V566_DIST="$RUNNER_TEMP/moit-v566-reference/hosting-dist" MOIT_V567_PRE_FIX_DIST="$RUNNER_TEMP/moit-v567-prefixed/hosting-dist" node tests/smart-entry-performance-v56.7.cjs 2>&1 | tee smart-entry-acceptance/performance.log
       - name: Real v56.5 migration, coordinated updates and exact draft recovery (both browsers)
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |

@@ -1,8 +1,9 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {performance}=require('node:perf_hooks'),{chromium,firefox}=require('playwright');
-const dirs={baseline:path.resolve(process.env.MOIT_V566_DIST||''),candidate:path.resolve('hosting-dist')};
+const dirs={baseline:path.resolve(process.env.MOIT_V566_DIST||''),preFix:path.resolve(process.env.MOIT_V567_PRE_FIX_DIST||''),candidate:path.resolve('hosting-dist')};
 assert.ok(process.env.MOIT_V566_DIST,'exact v56.6 staged build is mandatory');
+assert.ok(process.env.MOIT_V567_PRE_FIX_DIST,'exact failed v56.7 staged build is mandatory');
 const results=[];
 function serverFor(dist){
  const allowed=new Set(fs.readdirSync(dist));
@@ -21,7 +22,13 @@ async function run(browser,engine,origin,kind){
  const ids=await fields.evaluateAll(els=>els.map(e=>e.dataset.priceId));
  assert.equal(ids.length,89);assert.equal(new Set(ids).size,89);
  const pairs=ids.map((id,i)=>[id,12000+i*25]);
- const start=performance.now();
+ // Separate browser click dispatch from actionability/scroll overhead.
+ await page.evaluate(()=>{
+   window.__moitPerfClick={};
+   window.addEventListener('click',e=>{if(e.target.closest?.('#moit567PasteApply'))window.__moitPerfClick.start=performance.now();},true);
+   window.addEventListener('click',e=>{if(e.target.closest?.('#moit567PasteApply'))window.__moitPerfClick.end=performance.now();});
+ });
+ const phaseMs={},start=performance.now();
  if(kind==='baseline'){
    for(let i=0;i<pairs.length;i++)await fields.nth(i).fill(String(pairs[i][1]));
  }else{
@@ -30,18 +37,32 @@ async function run(browser,engine,origin,kind){
    // Synthetic clipboard payload is used only for browser portability; the
    // actual production event handler and save path are exercised.
    await fields.first().focus();
+   phaseMs.focus=performance.now()-start;
    const payload=pairs.map(([id,value])=>id+'\t'+value).join('\n');
+   const pasteStart=performance.now();
    const handled=await fields.first().evaluate((el,text)=>{
      const dt=new DataTransfer();dt.setData('text/plain',text);
      const ev=new Event('paste',{bubbles:true,cancelable:true});
      Object.defineProperty(ev,'clipboardData',{value:dt});
-     el.dispatchEvent(ev);return ev.defaultPrevented;
+     const t=performance.now();el.dispatchEvent(ev);
+     return {handled:ev.defaultPrevented,dispatchMs:performance.now()-t};
    },payload);
-   assert.equal(handled,true,'actual clipboard handler accepted the range');
+   phaseMs.pasteRoundTrip=performance.now()-pasteStart;
+   phaseMs.pasteHandler=handled.dispatchMs;
+   assert.equal(handled.handled,true,'actual clipboard handler accepted the range');
+   const previewStart=performance.now();
    await page.locator('#moit567PasteReview').waitFor({state:'visible'});
+   phaseMs.previewWait=performance.now()-previewStart;
+   const clickStart=performance.now();
    await page.locator('#moit567PasteApply').click();
+   phaseMs.clickRoundTrip=performance.now()-clickStart;
  }
  const elapsed=performance.now()-start;
+ if(kind!=='baseline'){
+   const e=await page.evaluate(()=>window.__moitPerfClick);
+   phaseMs.clickHandler=Number.isFinite(e.start)&&Number.isFinite(e.end)?e.end-e.start:null;
+   phaseMs.clickOutsideHandler=phaseMs.clickHandler===null?null:Math.max(0,phaseMs.clickRoundTrip-phaseMs.clickHandler);
+ }
  const snapshot=await page.evaluate(()=>({state:collectFullFormState(),durable:JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')||'null')}));
  const numeric=v=>Number(String(v).replaceAll(',',''));
  for(const [id,value] of pairs){assert.equal(numeric(snapshot.state.prices[id]),value,'form '+id);assert.equal(numeric(snapshot.durable?.prices[id]),value,'durable '+id);}
@@ -49,7 +70,7 @@ async function run(browser,engine,origin,kind){
  // claim about the duration of actual human field work.
  const samples=await page.evaluate(()=>Array.from({length:30},(_,i)=>{const el=document.querySelectorAll('.price-input')[i],t=performance.now();el.value=String(12500+i*25);el.dispatchEvent(new Event('input',{bubbles:true}));return performance.now()-t;}));
  assert.deepEqual(posts,[],'no network writes');assert.deepEqual(errors,[],'no JS errors');
- return {engine,kind,elapsedMs:elapsed,dispatchP95Ms:p95(samples),ids};
+ return {engine,kind,elapsedMs:elapsed,dispatchP95Ms:p95(samples),phaseMs,ids};
  }finally{await ctx.close();}
 }
 (async()=>{
@@ -60,23 +81,28 @@ async function run(browser,engine,origin,kind){
  for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
    const browser=await engine.launch();
    try{
-     // Three independent, fresh-context repetitions with alternating order.
-     // Keep every sample; do not cherry-pick a fast run.
-     const baseline=[],candidate=[];
-     for(let i=0;i<3;i++){
-       let base,next;
-       if(i%2===0){base=await run(browser,name,origins.baseline,'baseline');next=await run(browser,name,origins.candidate,'candidate');}
-       else{next=await run(browser,name,origins.candidate,'candidate');base=await run(browser,name,origins.baseline,'baseline');}
-       assert.deepEqual(next.ids,base.ids,'catalog order is unchanged');
-       baseline.push(base);candidate.push(next);
+     // Six independent fresh contexts per version with balanced ordering;
+     // retain all samples including the exact previously failing candidate.
+     const samples={baseline:[],preFix:[],candidate:[]};
+     const orders=[['baseline','preFix','candidate'],['preFix','candidate','baseline'],['candidate','baseline','preFix'],['baseline','candidate','preFix'],['preFix','baseline','candidate'],['candidate','preFix','baseline']];
+     for(const order of orders){
+       const trial={};
+       for(const kind of order)trial[kind]=await run(browser,name,origins[kind],kind);
+       assert.deepEqual(trial.candidate.ids,trial.baseline.ids,'catalog order is unchanged');
+       assert.deepEqual(trial.preFix.ids,trial.baseline.ids,'pre-fix catalog is unchanged');
+       for(const kind of order)samples[kind].push(trial[kind]);
      }
-     const median=a=>a.slice().sort((x,y)=>x-y)[1];
-     const baselineMs=median(baseline.map(x=>x.elapsedMs)),candidateBatchMs=median(candidate.map(x=>x.elapsedMs));
-     results.push({engine:name,baselineMs,candidateBatchMs,batchImprovementPct:100*(1-candidateBatchMs/baselineMs),baselineDispatchP95Ms:Math.max(...baseline.map(x=>x.dispatchP95Ms)),candidateDispatchP95Ms:Math.max(...candidate.map(x=>x.dispatchP95Ms)),baselineActions:89,candidateActions:3,baselineSamples:baseline.map(({ids,...r})=>r),candidateSamples:candidate.map(({ids,...r})=>r)});
+     const median=a=>{const s=a.slice().sort((x,y)=>x-y),m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+     const elapsedOf=kind=>median(samples[kind].map(x=>x.elapsedMs));
+     const baselineMs=elapsedOf('baseline'),preFixBatchMs=elapsedOf('preFix'),candidateBatchMs=elapsedOf('candidate');
+     const phasesOf=kind=>Object.fromEntries(Object.keys(samples[kind][0].phaseMs).map(key=>{
+       const v=samples[kind].map(x=>x.phaseMs[key]).filter(Number.isFinite);return [key,v.length?median(v):null];
+     }));
+     results.push({engine:name,baselineMs,preFixBatchMs,candidateBatchMs,batchImprovementPct:100*(1-candidateBatchMs/baselineMs),improvementVsPreFixPct:100*(1-candidateBatchMs/preFixBatchMs),baselineDispatchP95Ms:Math.max(...samples.baseline.map(x=>x.dispatchP95Ms)),candidateDispatchP95Ms:Math.max(...samples.candidate.map(x=>x.dispatchP95Ms)),baselineActions:89,candidateActions:3,preFixPhases:phasesOf('preFix'),candidatePhases:phasesOf('candidate'),baselineSamples:samples.baseline.map(({ids,...r})=>r),preFixSamples:samples.preFix.map(({ids,...r})=>r),candidateSamples:samples.candidate.map(({ids,...r})=>r)});
    }finally{await browser.close();}
  }
  fs.mkdirSync('smart-entry-acceptance',{recursive:true});
- const report={scope:'Automated 89-item fixture: baseline sequential input vs candidate direct Excel clipboard batch with mandatory preview/confirmation; same exact staged catalog, median of three paired runs, all samples retained. The explicit clipboard panel remains covered separately by functional acceptance. Not a human time study.',results};
+ const report={scope:'Automated 89-item fixture: baseline sequential input vs candidate direct Excel clipboard batch with mandatory preview/confirmation; same exact staged catalog, median of six balanced independent runs per version, exact failed pre-fix included, separate focus/paste/preview/confirmation timings and all samples retained. The explicit clipboard panel remains covered separately by functional acceptance. Not a human time study.',results};
  fs.writeFileSync('smart-entry-acceptance/performance.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
  for(const r of results){assert.ok(r.batchImprovementPct>=50,'batch speed target '+r.engine);assert.ok(r.candidateDispatchP95Ms<=100,'manual input P95 target '+r.engine);}
  }finally{await Promise.all(Object.values(servers).map(s=>new Promise(r=>s.close(r))));}
