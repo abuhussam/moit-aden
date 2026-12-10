@@ -1497,7 +1497,7 @@ body.dark-mode #dirPriceOcrGateReason{color:#e2e8f0}
 .moit567-review-row span{color:#475569;overflow-wrap:anywhere}
 main{padding-bottom:120px!important}
 section[data-group],#moit567Review{scroll-margin-top:150px}
-@media(max-width:640px){.moit567-tool-items{position:static;max-width:100%;min-width:0}#moit567WorkBar button{min-height:44px}#moit567WorkBar{gap:4px;padding-inline:6px}body:has(input:focus,textarea:focus) #moit567WorkBar{position:static}}
+@media(max-width:640px){.moit567-tool-items{position:static;max-width:100%;min-width:0}#moit567WorkBar button{min-height:44px}#moit567WorkBar{gap:4px;padding-inline:6px}body:has(input:focus,textarea:focus) #moit567WorkBar{visibility:hidden;pointer-events:none}}
 
 .moit567-prior{display:block;color:#475569;font-size:.7rem;white-space:normal}
 .moit567-gas-presets{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;margin-top:4px}
@@ -2023,7 +2023,14 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           <option value="all">الكل</option><option value="observed">المرصودة</option><option value="missing">غير المرصودة</option><option value="invalid">تحتاج تصحيحاً</option>
         </select>
         <span id="moit567PriceCount" class="text-xs font-bold" role="status"></span><span class="text-xs">Enter: التالي · Shift+Enter: السابق</span>
+        <button id="moit567OpenPaste" type="button" class="rounded-lg bg-teal-700 text-white px-3 py-2 text-xs font-bold">لصق من Excel</button>
         <button id="moit567Undo" type="button" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold" disabled>تراجع عن آخر لصق</button>
+      </div>
+      <div id="moit567PasteBox" class="no-print px-4 py-3 bg-slate-50" hidden>
+        <label for="moit567PasteInput" class="block text-xs font-bold">ألصق المعرف والسعر أو الاسم والعبوة والسعر (أعمدة Excel). العمود الواحد يبدأ من آخر صنف محدد.</label>
+        <textarea id="moit567PasteInput" rows="4" dir="auto" class="input-cell w-full" autocomplete="off"></textarea>
+        <button id="moit567PastePrepare" type="button" class="rounded-lg bg-teal-700 text-white px-3 py-2 text-xs font-bold">معاينة اللصق</button>
+        <button id="moit567PasteClose" type="button" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold">إلغاء</button>
       </div>
       <div id="moit567PasteReview" class="no-print px-4 py-3 bg-amber-50 text-slate-800" hidden>
         <p class="text-xs font-bold">مراجعة اللصق: لن تتغير الأسعار قبل تأكيدك.</p>
@@ -4712,16 +4719,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         catch(_){write(before);try{refresh();saveReportInternally(false,false);}catch(_){}showToast('تعذر تأكيد الحفظ؛ أعدنا القيم في النموذج، تحقق من التخزين قبل الإغلاق','⚠️');return false;}
         return true;
       }
-      document.addEventListener('paste',e=>{
-        if(!e.target.matches?.('.price-input')||!e.clipboardData)return;
-        const text=e.clipboardData.getData('text/plain');
-        if(!/[\t\r\n]/.test(text))return;
-        e.preventDefault();dismissPaste();
+      function prepareClipboard(text,startId){
+        dismissPaste();
         if(window.__moitDirectSubmitBusy){showToast('انتظر انتهاء إرسال التقرير','⚠️');return;}
         const snap=priceSnapshot(),visible=visiblePrices(),catalog=getAllCommoditiesCatalog();
         if(!document.getElementById('directorateSelect').value||!document.getElementById('visitDateInput').value){showToast('حدد المديرية والتاريخ أولاً','⚠️');return;}
         try{
-          const plan=moit567ClipboardPlan(text,visible,e.target.dataset.priceId,catalog,parseNumStrict);
+          const plan=moit567ClipboardPlan(text,visible,startId,catalog,parseNumStrict);
           const map=new Map(snap.fields.map(x=>[x.id,x])),names=new Map(catalog.map(x=>[x.id,x]));
           const changes=plan.map(p=>{const old=map.get(p.id);if(!old)throw Error('IDENTITY');return {...old,newValue:String(p.value)};});
           if(!changes.length){showToast('لا توجد أسعار قابلة للصق','ℹ️');return;}
@@ -4729,12 +4733,26 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           pasteText.textContent=changes.map(x=>{const item=names.get(x.id);return item.name+' '+(item.unit||'')+' : '+(x.value||'—')+' ← '+x.newValue;}).join('\n');
           pastePanel.hidden=false;document.getElementById('moit567PasteApply').focus();
         }catch(err){showToast('لم تُعدّل الأسعار: تحقق من الأعمدة والمعرفات والعبوات والقيم ('+String(err.message).slice(0,40)+')','⚠️');}
-      });
+      }
+      let lastPriceFocus=null;
+      const pasteBox=document.getElementById('moit567PasteBox'),pasteInput=document.getElementById('moit567PasteInput');
+      document.addEventListener('focusin',e=>{if(e.target.matches?.('.price-input'))lastPriceFocus=e.target.dataset.priceId;});
+      // Capture before any other document-level clipboard listener.
+      document.addEventListener('paste',e=>{
+        if(!e.target.matches?.('.price-input')||!e.clipboardData)return;
+        const text=e.clipboardData.getData('text/plain');
+        if(!/[\t\r\n]/.test(text))return;
+        e.preventDefault();prepareClipboard(text,e.target.dataset.priceId);
+      },true);
+      document.getElementById('moit567OpenPaste').addEventListener('click',()=>{dismissPaste();pasteBox.hidden=false;pasteInput.focus();});
+      document.getElementById('moit567PasteClose').addEventListener('click',()=>{pasteBox.hidden=true;pasteInput.value='';dismissPaste();});
+      document.getElementById('moit567PastePrepare').addEventListener('click',()=>{prepareClipboard(pasteInput.value,lastPriceFocus||visiblePrices()[0]);});
       document.getElementById('moit567PasteCancel').addEventListener('click',dismissPaste);
       document.getElementById('moit567PasteApply').addEventListener('click',()=>{
         const p=pastePending;if(!p)return;dismissPaste();
         if(window.__moitDirectSubmitBusy||!sameSnapshot(p.snap,priceSnapshot())||JSON.stringify(p.visible)!==JSON.stringify(visiblePrices())){showToast('تغير التقرير أو نطاق الأسعار؛ أعد اللصق','⚠️');return;}
         if(commitPriceBatch(p.changes.map(x=>({el:x.el,value:x.newValue,error:''})))){
+          pasteBox.hidden=true;pasteInput.value='';
           pasteUndo={after:priceSnapshot(),before:p.changes};undoBtn.disabled=false;
           showToast('تم حفظ الأسعار الملصقة محلياً','✅');
         }
@@ -4744,7 +4762,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(!u||window.__moitDirectSubmitBusy||!sameSnapshot(u.after,priceSnapshot())){showToast('تغيرت الأسعار أو التقرير؛ لا يمكن التراجع بأمان','⚠️');return;}
         if(commitPriceBatch(u.before))showToast('تم التراجع عن اللصق وحفظ المسودة','✅');
       });
-      document.addEventListener('moit567-form-restored',()=>{dismissPaste();pasteUndo=null;undoBtn.disabled=true;document.getElementById('moit567PriceReference').hidden=true;document.querySelectorAll('.moit567-prior').forEach(el=>el.textContent='');smartFilter.value='all';smartScheduleRefresh();});
+      document.addEventListener('moit567-form-restored',()=>{dismissPaste();pasteBox.hidden=true;pasteInput.value='';lastPriceFocus=null;pasteUndo=null;undoBtn.disabled=true;document.getElementById('moit567PriceReference').hidden=true;document.querySelectorAll('.moit567-prior').forEach(el=>el.textContent='');smartFilter.value='all';smartScheduleRefresh();});
       document.addEventListener('moit567-kpi-refresh',smartScheduleRefresh);
       const groups=['all','prices','gas','violations','summary'];
       function goGroup(group,target){
