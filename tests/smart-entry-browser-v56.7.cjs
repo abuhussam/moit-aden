@@ -98,7 +98,9 @@ async function main(){
    await first.focus();await page.locator('#moit567OpenPaste').click();await page.locator('#moit567PasteInput').fill('4000\n5000');
    await page.locator('#moit567PastePrepare').click();await page.locator('#moit567PasteReview').waitFor({state:'visible'});
    await page.evaluate(()=>{window.__fixtureStorageSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('moit_v567_scoped_draft_v1_'))throw new DOMException('fixture quota','QuotaExceededError');return window.__fixtureStorageSet.call(this,k,v);};});
-   try{await page.locator('#moit567PasteApply').click();assert.equal(await first.inputValue(),before);assert.equal(await second.inputValue(),'2400');assert.match(await page.locator('#moit567SaveStatus').innerText(),/لم يؤكد الحفظ/);}
+   try{await page.locator('#moit567PasteApply').click();assert.equal(await first.inputValue(),before);assert.equal(await second.inputValue(),'2400');assert.match(await page.locator('#moit567SaveStatus').innerText(),/فشل حفظ التعديل|لم يؤكد الحفظ/);
+     const durable=await page.evaluate(()=>{const k=sessionStorage.getItem('moit_v567_current_draft');return {primary:JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')),scoped:JSON.parse(localStorage.getItem(k))};});
+     for(const snapshot of [durable.primary,durable.scoped]){assert.equal(Number(String(snapshot.prices.f1).replaceAll(',','')),Number(before.replaceAll(',','')));assert.equal(Number(String(snapshot.prices[secondId]).replaceAll(',','')),2400);}}
    finally{await page.evaluate(()=>{Storage.prototype.setItem=window.__fixtureStorageSet;delete window.__fixtureStorageSet;});}
    if(await page.locator('#moit567PasteBox').isVisible())await page.locator('#moit567PasteClose').click();
    await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-prices.png'});
