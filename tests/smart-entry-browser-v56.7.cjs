@@ -36,12 +36,44 @@ async function main(){
    await second.fill('1,2');await page.locator('#moit567PriceFilter').selectOption('invalid');assert.equal(await second.isVisible(),true);
    await page.locator('#moit567PriceFilter').selectOption('all');await second.fill('');
    await page.locator('[data-filter="prices"]').click();
+   await page.evaluate(()=>{
+     const dir=document.getElementById('directorateSelect');dir.value='المعلا';
+     document.getElementById('visitDateInput').value='2026-12-10';
+     const event=new Event('change',{bubbles:true});dir.dispatchEvent(event);
+   });
+   const doPaste=async text=>first.evaluate((el,text)=>{
+     const dt=new DataTransfer();dt.setData('text/plain',text);
+     el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt}));
+   },text);
+   const before=await first.inputValue();
+   await doPaste('2000\n3000');
+   assert.equal(await page.locator('#moit567PasteReview').isVisible(),true);
+   assert.equal(await first.inputValue(),before,'preview does not modify');
+   await page.locator('#moit567PasteApply').click();
+   assert.equal(await first.inputValue(),'2000');assert.equal(await second.inputValue(),'3000');
+   await page.locator('#moit567Undo').click();
+   assert.equal(await first.inputValue(),before);assert.equal(await second.inputValue(),'');
+   await doPaste('4000\n=1+1');
+   assert.equal(await page.locator('#moit567PasteReview').isVisible(),false);
+   assert.equal(await first.inputValue(),before);
+
    await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-prices.png'});
    await page.locator('[data-filter="gas"]').click();
    const row=page.locator('#gasTbody tr').first(),qty=row.locator('.gas-qty');
    await row.locator('[data-moit567-qty="100"]').click();assert.equal(await qty.inputValue(),'100');
    await row.locator('[data-moit567-qty="150"]').click();assert.equal(await qty.inputValue(),'150','preset replaces instead of accumulating');
    await qty.press('Enter');assert.equal(await page.locator('#gasTbody .gas-qty').nth(1).evaluate(e=>document.activeElement===e),true);
+   await page.evaluate(()=>{
+      getGasAgentsForDirectorate=()=>[{name:'وكيل تجريبي واحد',addr:'عنوان تجريبي',phone:'770000001',source:'central',agentId:'TEST1'},{name:'وكيل تجريبي اثنان',addr:'عنوان ثان',phone:'770000002',source:'local'}];
+      const st=document.getElementById('gasStationSelect');st.value=[...st.options].find(o=>o.value).value;
+   });
+   await page.locator('#moit567OpenAgents').click();
+   const options=page.locator('#moit567AgentOptions input');assert.equal(await options.count(),2);
+   await options.nth(0).check();await options.nth(1).check();
+   await page.locator('#moit567AddAgents').click();
+   const appended=page.locator('#gasTbody tr').last();assert.equal(await appended.locator('.gas-agent').inputValue(),'وكيل تجريبي اثنان');
+   assert.equal(await appended.locator('.gas-phone').inputValue(),'770000002');assert.equal(await appended.locator('.gas-qty').inputValue(),'');
+   await page.locator('#moit567OpenAgents').click();assert.equal(await page.locator('#moit567AgentOptions input:disabled').count(),2);await page.locator('#moit567CancelAgents').click();
    await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-gas.png'});
    assert.deepEqual(posts,[],'manual entry must not make network POSTs');
    assert.deepEqual(errors,[],'no browser exceptions');
