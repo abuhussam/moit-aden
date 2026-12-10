@@ -41,10 +41,20 @@ async function main(){
      document.getElementById('visitDateInput').value='2026-12-10';
      const event=new Event('change',{bubbles:true});dir.dispatchEvent(event);
    });
-   const doPaste=async text=>first.evaluate((el,text)=>{
-     const dt=new DataTransfer();dt.setData('text/plain',text);
-     el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt}));
-   },text);
+   const doPaste=async text=>{
+     // Exercise the app's actual paste event handler with an explicit browser
+     // clipboard payload; untrusted ClipboardEvent constructors can omit data.
+     const result=await first.evaluate((el,text)=>{
+       const dt=new DataTransfer();dt.setData('text/plain',text);
+       const ev=new Event('paste',{bubbles:true,cancelable:true});
+       Object.defineProperty(ev,'clipboardData',{value:dt});
+       const readback=ev.clipboardData.getData('text/plain');
+       el.dispatchEvent(ev);
+       return {readback,cancelled:ev.defaultPrevented};
+     },text);
+     assert.equal(result.readback,text,'browser test clipboard fixture carries the full pasted content');
+     assert.equal(result.cancelled,true,'multiline paste consumed by application handler');
+   };
    const before=await first.inputValue();
    await doPaste('2000\n3000');
    const debug=await page.evaluate(()=>({dir:document.getElementById('directorateSelect').value,date:document.getElementById('visitDateInput').value,hidden:document.getElementById('moit567PasteReview').hidden,preview:document.getElementById('moit567PasteText').textContent,toast:document.getElementById('toastText').textContent,visible:[...document.querySelectorAll('.price-input')].filter(x=>x.getClientRects().length).length,first:document.querySelector('.price-input').dataset.priceId}));
