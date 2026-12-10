@@ -2670,6 +2670,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       <h2 class="font-bold text-[#0f2942]">نسخ المسودات المحلية</h2>
       <p class="text-xs">المسودات لن تُرسل تلقائياً. اختر النسخة المقصودة بحسب المديرية والتاريخ؛ تُحفظ النسخ المستقلة ولا تُدمج تلقائياً.</p>
       <div id="moit567DraftList" class="max-h-80 overflow-auto space-y-2 my-2"></div>
+      <button type="button" id="moit567DraftKeep" class="rounded-lg bg-amber-500 text-[#0f2942] px-3 py-2 text-xs font-bold" hidden>متابعة نسختي بعد مراجعة المسودات</button>
       <button type="button" id="moit567DraftClose" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold">إغلاق</button>
     </section>
     <aside id="moit567WorkBar" class="no-print" aria-label="التنقل والحفظ">
@@ -4153,6 +4154,14 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       // The legacy last-report key remains an interoperability pointer, never
       // the sole copy of edits made in different tabs or scopes.
       const draftPrefix='moit_v567_scoped_draft_v1_',draftWriter=moitUUID();
+      const draftConflicts=new Map();
+      const draftScope=state=>JSON.stringify([state?.directorate||'',state?.visitDate||'']);
+      const currentDraftScope=()=>draftScope({directorate:document.getElementById('directorateSelect').value,visitDate:document.getElementById('visitDateInput').value});
+      const pendingDraftConflict=()=>draftConflicts.has(currentDraftScope());
+      function setDraftStatus(saved){
+        const status=document.getElementById('moit567SaveStatus');
+        if(status)status.textContent=saved?(pendingDraftConflict()?'محفوظ محلياً — راجع النسخ المتعارضة':'محفوظ محلياً'):'لم يؤكد الحفظ — أعد المحاولة';
+      }
       const draftKeyFor=state=>{
         if(!Object.prototype.hasOwnProperty.call(DIRECTORATE_DATA,state?.directorate||'')||!/^\d{4}-\d{2}-\d{2}$/.test(state?.visitDate||''))return null;
         return draftPrefix+encodeURIComponent(state.directorate)+'|'+state.visitDate+'|'+draftWriter;
@@ -4183,7 +4192,9 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         if(!e.key?.startsWith(draftPrefix)||!e.newValue)return;
         try{
           const changed=JSON.parse(e.newValue);
-          if(changed.directorate===document.getElementById('directorateSelect').value&&changed.visitDate===document.getElementById('visitDateInput').value){
+          if(!draftKeyFor(changed)||e.key===draftKeyFor(changed)||draftScope(changed)!==currentDraftScope())return;
+          if(moitFormComparable(changed)!==moitFormComparable(collectFullFormState())){
+            draftConflicts.set(draftScope(changed),true);
             const status=document.getElementById('moit567SaveStatus');
             if(status)status.textContent='تعديل في تبويب آخر — راجع المسودات';
           }
@@ -4192,6 +4203,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       function showScopedDrafts(){
         const panel=document.getElementById('moit567DraftPanel'),list=document.getElementById('moit567DraftList');
         list.replaceChildren();panel.hidden=false;
+        const keep=document.getElementById('moit567DraftKeep');
+        keep.hidden=!pendingDraftConflict();
         try{
           const drafts=readScopedDrafts();
           if(!drafts.length)list.textContent='لا توجد مسودات مستقلة محفوظة بعد.';
@@ -4204,6 +4217,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               if(!saveReportInternally(false,false))return;
               applyFullFormState(d.state);
               if(!saveReportInternally(false,false)){showToast('النسخة في النموذج؛ تعذر تأكيد الحفظ','⚠️');return;}
+              draftConflicts.delete(currentDraftScope());setDraftStatus(true);
               panel.hidden=true;showToast('تم استعادة المسودة المحددة','✅');
             });
             list.append(b);
@@ -4211,6 +4225,16 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         }catch(_){list.textContent='تعذر قراءة المسودات من التخزين المحلي.';}
         panel.scrollIntoView({block:'center'});
       }
+      document.getElementById('moit567DraftKeep').addEventListener('click',()=>{
+        if(!pendingDraftConflict()||!confirm('راجعت النسخ المستقلة وأريد متابعة النسخة الحالية. تبقى النسخ الأخرى محفوظة دون دمج أو حذف. هل تؤكد؟'))return;
+        if(!saveReportInternally(false,false))return;
+        draftConflicts.delete(currentDraftScope());setDraftStatus(true);
+        document.getElementById('moit567DraftPanel').hidden=true;
+      });
+      window.moit567CheckDraftConflict=()=>{
+        if(!pendingDraftConflict())return true;
+        showScopedDrafts();showToast('راجع المسودات المتعارضة قبل الإرسال؛ لم يُرسل التقرير','⚠️');return false;
+      };
       document.getElementById('moit567DraftOpen').addEventListener('click',showScopedDrafts);
       document.getElementById('moit567DraftClose').addEventListener('click',()=>document.getElementById('moit567DraftPanel').hidden=true);
 
@@ -4261,7 +4285,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               if(JSON.stringify(oldState)===JSON.stringify(newState)){
                 persistScopedDraft(previous);
                 saveCurrentPricesAsBaseline();
-                if(status)status.textContent='محفوظ محلياً';
+                setDraftStatus(true);
                 return true;
               }
             }
@@ -4300,7 +4324,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         }
 
         updateSavedBadgeAndHeader(stampLabel);
-        if(status)status.textContent='محفوظ محلياً';
+        setDraftStatus(true);
         if (showSuccessToast) {
           showToast(`تم حفظ التقرير داخل الجوال (${dirName}) وتثبيته للتعبئة التلقائية والتعديل الجديد!`, '💾');
         }
@@ -4356,7 +4380,11 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             if (savedState && typeof savedState === 'object') {
               applyFullFormState(savedState);
               updateSavedBadgeAndHeader(savedState._savedAt || 'محفوظ مسبقاً');
-              if(ownRaw)document.getElementById('moit567SaveStatus').textContent='تم استعادة مسودة التبويب';
+              if(ownRaw){
+                const conflict=readScopedDrafts().some(d=>draftScope(d.state)===draftScope(savedState)&&String(d.state._savedAtIso||'')>String(savedState._savedAtIso||'')&&moitFormComparable(d.state)!==moitFormComparable(savedState));
+                if(conflict)draftConflicts.set(draftScope(savedState),true);
+                document.getElementById('moit567SaveStatus').textContent=conflict?'تم استعادة مسودة التبويب — راجع نسخة أحدث':'تم استعادة مسودة التبويب';
+              }
               return true;
             }
           }
@@ -5104,6 +5132,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           return;
         }
 
+        if(typeof window.moit567CheckDraftConflict==='function'&&!window.moit567CheckDraftConflict())return;
         if(window.__loadedCloudBase&&window.__loadedCloudKey===getReportSyncKey(directorate,document.getElementById('visitDateInput')?.value)){let e={};try{e=JSON.parse(window.__loadedCloudBase.extraDataJson||'{}');}catch(_){}if((!e.violations||!e.actions)&&!confirm('هذا تقرير تاريخي ناقص التفاصيل. تحقق يدوياً من العدادات والبيانات قبل استبدالها. هل راجعتها؟'))return;}
         const invalidInput = [...document.querySelectorAll('.price-input,.gas-qty,.viol-input,.act-input,.seiz-qty,[data-poultry-wt],#usdSell,#usdBuy,#sarSell,#sarBuy,#summaryFirmsCovered,#violatingFirmsInput')].find(el => el.validity?.badInput || !parseNumStrict(el.value,{nonNegative:true,integer:el.matches('.gas-qty,.viol-input,.act-input,#summaryFirmsCovered,#violatingFirmsInput')}).ok);
         if (invalidInput) { invalidInput.focus(); showToast('قيمة رقمية غير صالحة — صحح الحقل قبل الحفظ','⚠️'); return; }
