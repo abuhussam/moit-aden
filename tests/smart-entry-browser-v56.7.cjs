@@ -1,0 +1,54 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const {chromium,firefox}=require('playwright');
+const dist=path.resolve('hosting-dist'),allowed=new Set(fs.readdirSync(dist));
+const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(req.method!=='GET'||!allowed.has(n)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':n.endsWith('.html')?'text/html; charset=utf-8':n.endsWith('.js')?'application/javascript':n.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(dist,n)));});
+async function main(){
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const origin='http://127.0.0.1:'+server.address().port;
+ fs.mkdirSync('smart-entry-acceptance',{recursive:true});
+ try{
+ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
+  const browser=await engine.launch();
+  try{for(const width of [360,1366]){
+   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
+   const errors=[],posts=[];
+   await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(r.method()!=='GET')posts.push(r.method()+' '+u.origin);if(r.method()==='GET'&&(u.origin===origin||['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname)))return route.continue();return route.abort();});
+   const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>d.dismiss());
+   try{
+   await page.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
+   await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89&&document.querySelector('#moit567PriceCount')?.textContent?.includes('89 غير مرصودة'));
+   const fields=page.locator('.price-input');
+   assert.equal(await fields.count(),89);
+   const first=fields.nth(0),second=fields.nth(1);
+   await first.fill('١٬٠٠٠');await first.press('Enter');
+   assert.equal(await second.evaluate(e=>document.activeElement===e),true,'Enter goes to next price');
+   await second.press('Shift+Enter');assert.equal(await first.evaluate(e=>document.activeElement===e),true);
+   await first.locator('..').locator('.price-step-btn').last().click();
+   assert.equal(await first.inputValue(),'1,100');
+   await page.locator('#loadYesterdayPricesBtn').click();
+   assert.equal(await first.inputValue(),'1,100','historical reference cannot overwrite today');
+   await page.locator('#moit567PriceFilter').selectOption('observed');
+   await page.waitForFunction(()=>document.querySelector('#moit567PriceCount').textContent.includes('1 مرصودة'));
+   assert.equal(await second.isVisible(),false,'missing prices filtered');
+   await page.locator('#moit567PriceFilter').selectOption('all');
+   assert.equal(await second.isVisible(),true,'no deletion by filter');
+   await second.fill('1,2');await page.locator('#moit567PriceFilter').selectOption('invalid');assert.equal(await second.isVisible(),true);
+   await page.locator('#moit567PriceFilter').selectOption('all');await second.fill('');
+   await page.locator('[data-filter="prices"]').click();
+   await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-prices.png'});
+   await page.locator('[data-filter="gas"]').click();
+   const row=page.locator('#gasTbody tr').first(),qty=row.locator('.gas-qty');
+   await row.locator('[data-moit567-qty="100"]').click();assert.equal(await qty.inputValue(),'100');
+   await row.locator('[data-moit567-qty="150"]').click();assert.equal(await qty.inputValue(),'150','preset replaces instead of accumulating');
+   await qty.press('Enter');assert.equal(await page.locator('#gasTbody .gas-qty').nth(1).evaluate(e=>document.activeElement===e),true);
+   await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-gas.png'});
+   assert.deepEqual(posts,[],'manual entry must not make network POSTs');
+   assert.deepEqual(errors,[],'no browser exceptions');
+   console.log('PASS '+name+' '+width+' keyboard, filter, reference, gas and network isolation');
+   }finally{await context.close();}
+  }}finally{await browser.close();}
+ }
+ }finally{await new Promise(r=>server.close(r));}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
