@@ -4035,8 +4035,22 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         el.addEventListener('focus',()=>{el._moitPreviousScope=el.value;});
         el.addEventListener('change',e=>{
           const before=el._moitPreviousScope;
-          if(e.isTrusted && before && before!==el.value && hasDistrictObservations() && !confirm('تم تغيير المديرية أو تاريخ النزول بينما يحتوي النموذج على بيانات. هل تقصد نقل بيانات النموذج الحالي إلى النطاق الجديد؟ اختر إلغاء للإبقاء على التقرير السابق.')){
-            el.value=before;e.stopImmediatePropagation();return;
+          if(e.isTrusted&&before&&before!==el.value&&hasDistrictObservations()){
+            const next=el.value;
+            if(!confirm('سيحفظ النظام التقرير الحالي ثم يفتح نموذجًا مستقلًا للنطاق الجديد دون نسخ الأسعار أو الغاز أو المخالفات. يمكنك استعادة المسودات من زر المسودات. هل تتابع؟')){
+              el.value=before;e.stopImmediatePropagation();return;
+            }
+            el.value=before;
+            if(!saveReportInternally(false,false)||!backupDistrictSnapshot('scope-change')){e.stopImmediatePropagation();return;}
+            el.value=next;
+            const directorate=document.getElementById('directorateSelect').value,visitDate=document.getElementById('visitDateInput').value;
+            const empty={directorate,visitDate,cloudKey:'',cloudRevision:0,cloudReportId:'',reportExtra:{priceCatalogRevision:MoitAnalytics.PRICE_CATALOG_REVISION},restoreWarnings:[],requiredEvidenceIds:[],
+              usdSell:'',usdBuy:'',sarSell:'',sarBuy:'',violatingFirms:'0',firmsCovered:'0',supplyStatus:'',supplyDetails:'',notes:'',visitIntro:'',visitAreas:'',visitActivities:'',
+              inspectorName:'',inspectorTitle:'',directorName:'',directorStamp:'',prices:{},poultryWeights:{},poultryStatus:{},gasStation:'',gasRows:[],gasZeroConfirmed:false,violations:{},actions:{},logRows:[],seizRows:[]};
+            applyFullFormState(empty);
+            el._moitPreviousScope=el.value;
+            showToast('تم فتح تقرير مستقل؛ المسودة السابقة محفوظة','✅');
+            return;
           }
           if(before!==el.value){
             const newValue=el.value,newKey=MoitReportIntegrity.scope(document.getElementById('directorateSelect').value,document.getElementById('visitDateInput').value);
@@ -4163,12 +4177,6 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           }catch(_){}
         }
         return rows.sort((a,b)=>String(b.state._savedAtIso||'').localeCompare(String(a.state._savedAtIso||'')));
-      }
-      function activeDraftConflict(state){
-        const own=draftKeyFor(state);if(!own)return false;
-        // A later foreign version is not merged or overwritten silently.
-        // Earlier snapshots remain recoverable without falsely blocking normal edits.
-        return readScopedDrafts().some(x=>x.key!==own&&x.state.directorate===state.directorate&&x.state.visitDate===state.visitDate&&moitFormComparable(x.state)!==moitFormComparable(state));
       }
       window.moit567PersistReceiptDraft=state=>persistScopedDraft({...state,_savedAt:new Date().toISOString(),_savedAtIso:new Date().toISOString()});
       window.addEventListener('storage',e=>{
@@ -4332,12 +4340,21 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           }
         }catch(_){showToast('تعذر استعادة مسودة التحديث؛ النسخة محفوظة في جلسة التبويب','⚠️');}
         try {
-          const raw = localStorage.getItem(LS_LAST_REPORT_KEY);
+          // Reload this tab's own durable snapshot when available, not another
+          // tab's last-report pointer. Handoff above still takes precedence.
+          let ownRaw=null;
+          const ownKey=sessionStorage.getItem('moit_v567_current_draft');
+          if(ownKey?.startsWith(draftPrefix)){
+            const raw=localStorage.getItem(ownKey),st=raw?JSON.parse(raw):null;
+            if(st&&draftKeyFor(st)&&ownKey.startsWith(draftPrefix+encodeURIComponent(st.directorate)+'|'+st.visitDate+'|'))ownRaw=raw;
+          }
+          const raw = ownRaw || localStorage.getItem(LS_LAST_REPORT_KEY);
           if (raw) {
             const savedState = JSON.parse(raw);
             if (savedState && typeof savedState === 'object') {
               applyFullFormState(savedState);
               updateSavedBadgeAndHeader(savedState._savedAt || 'محفوظ مسبقاً');
+              if(ownRaw)document.getElementById('moit567SaveStatus').textContent='تم استعادة مسودة التبويب';
               return true;
             }
           }
@@ -4381,8 +4398,9 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             const idx = Number(btn.getAttribute('data-restore-idx'));
             const item = getSavedHistoryList()[idx];
             if (item && item.state) {
+              if(!saveReportInternally(false,false))return;
               applyFullFormState(item.state);
-              try { localStorage.setItem(LS_LAST_REPORT_KEY, JSON.stringify(item.state)); } catch (err) {}
+              if(!saveReportInternally(false,false)){showToast('تعذر حفظ النسخة المستعادة؛ لا تغلق الصفحة','⚠️');return;}
               updateSavedBadgeAndHeader(item.savedAt);
               document.getElementById('historyModal').classList.add('hidden');
               document.getElementById('historyModal').classList.remove('flex');
@@ -5472,6 +5490,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           refreshDirectorateDropdowns();
         }
         if (state.visitDate !== undefined) document.getElementById('visitDateInput').value = state.visitDate;
+        for(const id of ['directorateSelect','visitDateInput']){const el=document.getElementById(id);el._moitPreviousScope=el.value;}
         if (state.shift !== undefined) document.getElementById('shiftSelect').value = state.shift;
         if (state.usdSell !== undefined) document.getElementById('usdSell').value = fmtNum(state.usdSell);
         if (state.usdBuy !== undefined) document.getElementById('usdBuy').value = fmtNum(state.usdBuy);
@@ -10005,7 +10024,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       const fresh=window.collectFullFormState();
       // Persist revision with the exact accepted snapshot; do not overwrite a different locally saved report.
       try{const key='moit_aden_last_saved_report_v2',old=JSON.parse(localStorage.getItem(key)||'null');
-        if(!old||getReportSyncKey(old.directorate,old.visitDate)===window.__loadedCloudKey){localStorage.setItem(key,JSON.stringify({...fresh,_savedAt:old?._savedAt||new Date().toISOString(),_savedAtIso:new Date().toISOString()}));}
+        if(typeof window.moit567PersistReceiptDraft==='function')window.moit567PersistReceiptDraft(fresh);
+        if(!old||getReportSyncKey(old.directorate,old.visitDate)===window.__loadedCloudKey&&moitFormComparable(old)===moitFormComparable(current)){localStorage.setItem(key,JSON.stringify({...fresh,_savedAt:old?._savedAt||new Date().toISOString(),_savedAtIso:new Date().toISOString()}));}
         const draftKey='MOIT_DIR_AUTODRAFT_V40',draft=JSON.parse(localStorage.getItem(draftKey)||'null');
         if(draft?.fullState&&moitFormComparable(draft.fullState)===moitFormComparable(current)){draft.fullState.cloudRevision=receipt.revision;draft.fullState.cloudKey=window.__loadedCloudKey;draft.fullState.cloudReportId=receipt.reportId;draft.fullState.requiredEvidenceIds=window.__loadedRequiredEvidenceIds;draft.fullState.logRows=fresh.logRows;localStorage.setItem(draftKey,JSON.stringify(draft));}
       }catch(_){showToast('تم الحفظ سحابياً؛ تعذر حفظ الإصدار محلياً. افتح التقرير من السجل السحابي قبل تعديله','⚠️');}
