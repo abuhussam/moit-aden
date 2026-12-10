@@ -4962,7 +4962,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         function write(rows){for(const x of rows){x.el.value=x.value;x.el.setCustomValidity(x.error||'');}}
         function refresh(){recalculateKPIs();if(typeof evaluateAllPriceGuards==='function')evaluateAllPriceGuards();smartScheduleRefresh();}
         try{write(changes);refresh();if(saveReportInternally(false,false)!==true)throw Error('SAVE');}
-        catch(_){write(before);try{refresh();saveReportInternally(false,false);}catch(_){}showToast('تعذر تأكيد الحفظ؛ أعدنا القيم في النموذج، تحقق من التخزين قبل الإغلاق','⚠️');return false;}
+        catch(_){write(before);let restored=false;try{refresh();restored=saveReportInternally(false,false)===true;}catch(_){}
+          const status=document.getElementById('moit567SaveStatus');
+          if(status)status.textContent=restored?'فشل حفظ التعديل — القيم السابقة محفوظة':'لم يؤكد الحفظ — أعد المحاولة';
+          showToast(restored?'لم يُحفظ التعديل؛ تمت استعادة القيم السابقة المحفوظة':'تعذر تأكيد الحفظ؛ أعدنا القيم في النموذج، تحقق من التخزين قبل الإغلاق','⚠️');return false;}
         return true;
       }
       function prepareClipboard(text,startId){
@@ -4977,7 +4980,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if(!changes.length){showToast('لا توجد أسعار قابلة للصق','ℹ️');return;}
           pastePending={snap,visible,changes};
           pasteText.textContent=changes.map(x=>{const item=names.get(x.id);return item.name+' '+(item.unit||'')+' : '+(x.value||'—')+' ← '+x.newValue;}).join('\n');
-          pastePanel.hidden=false;document.getElementById('moit567PasteApply').focus();
+          pastePanel.hidden=false;document.getElementById('moit567PasteApply').focus({preventScroll:true});
         }catch(err){showToast('لم تُعدّل الأسعار: تحقق من الأعمدة والمعرفات والعبوات والقيم ('+String(err.message).slice(0,40)+')','⚠️');}
       }
       let lastPriceFocus=null;
@@ -4990,7 +4993,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(!/[\t\r\n]/.test(text))return;
         e.preventDefault();prepareClipboard(text,e.target.dataset.priceId);
       },true);
-      document.getElementById('moit567OpenPaste').addEventListener('click',()=>{dismissPaste();pasteBox.hidden=false;pasteInput.focus();});
+      document.getElementById('moit567OpenPaste').addEventListener('click',()=>{dismissPaste();pasteBox.hidden=false;pasteInput.focus({preventScroll:true});});
       document.getElementById('moit567PasteClose').addEventListener('click',()=>{pasteBox.hidden=true;pasteInput.value='';dismissPaste();});
       document.getElementById('moit567PastePrepare').addEventListener('click',()=>{prepareClipboard(pasteInput.value,lastPriceFocus||visiblePrices()[0]);});
       document.getElementById('moit567PasteCancel').addEventListener('click',dismissPaste);
