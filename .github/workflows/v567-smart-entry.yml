@@ -40,6 +40,13 @@ jobs:
           node tests/v563-report-formatting.cjs
           node tests/catalog-output-contract-v54.9.1.cjs
           node tests/directorate-price-register.cjs
+      - name: Package exact built preview ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOIT_Aden_v56.7_Smart_Price_Recall_Preview
+          path: hosting-dist/
+          if-no-files-found: error
+          retention-days: 14
       - name: Browser and PDF dependencies
         id: dependencies
         run: |

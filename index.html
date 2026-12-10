@@ -4093,7 +4093,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             const currentDir=document.getElementById('directorateSelect').value,carry=id==='visitDateInput'?getRecallMeta(currentDir,before):null;
             if(carry){
               let blocked=false;
-              try{blocked=Object.values(carry.sources).some(x=>x.date>=next)||readScopedDrafts().some(x=>x.state.directorate===currentDir&&x.state.visitDate===next)||(recallCache?.dir===currentDir&&recallCache.token===moitDirSession(currentDir)&&recallCache.dates.includes(next));}catch(_){blocked=true;}
+              try{blocked=!/^\d{4}-\d{2}-\d{2}$/.test(next)||Object.values(carry.sources).some(x=>x.date>=next)||readScopedDrafts().some(x=>x.state.directorate===currentDir&&x.state.visitDate===next)||(recallCache?.dir===currentDir&&recallCache.token===moitDirSession(currentDir)&&recallCache.dates.includes(next));}catch(_){blocked=true;}
               if(blocked){el.value=before;e.stopImmediatePropagation();showToast('لا يمكن نقل الأسعار لهذا التاريخ؛ توجد نسخة سابقة أو أن تاريخ الرصد ليس أقدم منه. افتح مسودة التاريخ المطلوبة أولاً','⚠️');return;}
             }
             if(!confirm(carry?'سيُحفظ التقرير الحالي ثم تُنقل الأسعار فقط (بما فيها تعديلاتك) إلى مسودة التاريخ الجديد. لن تُنقل بيانات الغاز أو المخالفات أو أي قسم آخر، ولن يتغير أي تقرير سحابي. هل تتابع؟':'سيحفظ النظام التقرير الحالي ثم يفتح نموذجًا مستقلًا للنطاق الجديد دون نسخ الأسعار أو الغاز أو المخالفات. يمكنك استعادة المسودات من زر المسودات. هل تتابع؟')){
@@ -5134,8 +5134,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         for(const [id,v] of Object.entries(m.sources)){if(v&&/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')&&v.date<date&&Number.isFinite(v.value)&&v.value>0)sources[id]={date:v.date,value:v.value};}
         return Object.keys(sources).length?{directorate:dir,targetDate:date,sources}:null;
       }
+      let hadRecallLabels=false;
       function renderRecallSources(){
-        const m=getRecallMeta();
+        const m=getRecallMeta();if(!m&&!hadRecallLabels)return;hadRecallLabels=!!m;
         for(const el of document.querySelectorAll('.price-input')){const label=el.closest('td').querySelector('.moit567-recall-source'),p=m?.sources[el.dataset.priceId];if(!label)continue;
           const value=parseNumStrict(el.value,{nonNegative:true});const text=p?'آخر رصد '+p.date+(value.ok&&value.value===p.value?' · منقول للمراجعة':' · تم تعديل السعر'):'';
           if(label.textContent!==text)label.textContent=text;
@@ -5159,18 +5160,22 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(!validRecallScope(dir,date,snap,token)){recallPhase('error','تغير النموذج؛ أعد تحميل الأسعار.');return;}
         const eligible=snap.fields.filter(x=>plan.prior[x.id]&&!x.el.disabled),targets=eligible.filter(x=>replace||smartPriceStatus(x.el)==='missing'&&!x.error);
         const skipped=eligible.length-targets.length,priorMeta=getRecallMeta(dir,date),sources={...(priorMeta?.sources||{})};
+        // Already-filled exact matches may establish source provenance
+        // without changing even a single current value.
+        for(const x of eligible){const p=plan.prior[x.id],q=parseNumStrict(x.value,{nonNegative:true});if(!x.error&&q.ok&&q.value===p.value)sources[x.id]={date:p.date,value:p.value};}
         const changes=targets.map(x=>{const p=plan.prior[x.id];sources[x.id]={date:p.date,value:p.value};return {el:x.el,value:String(p.value),error:''};});
+        const metadata={directorate:dir,targetDate:date,sources},metadataChanged=Object.keys(sources).length>0&&JSON.stringify(priorMeta)!==JSON.stringify(metadata);
         if(!eligible.length){recallPhase('error','لا توجد أسعار مرصودة سابقة صالحة لهذه المديرية قبل تاريخ التقرير.');return;}
         recallPhase('applying','جارٍ تعبئة الأسعار وحفظ المسودة...');
         const started=performance.now();
-        if(changes.length&&!commitPriceBatch(changes,{directorate:dir,targetDate:date,sources})){recallPhase('error','تعذر حفظ التعبئة؛ تمت استعادة القيم السابقة في النموذج.');return;}
-        if(changes.length){
+        if((changes.length||metadataChanged)&&!commitPriceBatch(changes,metadata)){recallPhase('error','تعذر حفظ التعبئة؛ تمت استعادة القيم السابقة في النموذج.');return;}
+        if(changes.length||metadataChanged){
           pasteUndo={after:priceSnapshot(),before:targets.map(x=>({el:x.el,value:x.value,error:x.error})),recallBefore:priorMeta};undoBtn.disabled=false;
           if(!matchMedia('(prefers-reduced-motion: reduce)').matches){for(const x of changes)x.el.classList.add('moit-recall-flash');setTimeout(()=>changes.forEach(x=>x.el.classList.remove('moit-recall-flash')),700);}
         }
         renderRecallSources();
-        const dates=targets.map(x=>plan.prior[x.id].date).sort(),latest=dates.at(-1),missing=snap.fields.length-eligible.length;
-        recallPhase('success',(changes.length?'تم تحميل '+changes.length+' سعرًا وحفظ المسودة':'لم تُستبدل الأسعار الحالية')+(latest?' — آخر رصد '+latest:'')+(dates[0]&&dates[0]!==latest?' (مصادر متعددة)':'')+(skipped?' · '+skipped+' سعرًا حاليًا محفوظًا':'')+(missing?' · '+missing+' دون سعر سابق صالح':'')+' · راجع الأسعار قبل الإرسال.');
+        const dates=Object.values(sources).map(x=>x.date).sort(),latest=dates.at(-1),missing=snap.fields.length-eligible.length;
+        recallPhase('success',(changes.length?'تم تحميل '+changes.length+' سعرًا وحفظ المسودة':metadataChanged?'تم التحقق من الأسعار المطابقة وحفظ مصدرها دون تغيير القيم':'لم تُستبدل الأسعار الحالية')+(latest?' — آخر رصد '+latest:'')+(dates[0]&&dates[0]!==latest?' (مصادر متعددة)':'')+(skipped?' · '+skipped+' سعرًا حاليًا محفوظًا':'')+(missing?' · '+missing+' دون سعر سابق صالح':'')+' · راجع الأسعار قبل الإرسال.');
         window.__moit567RecallMeasurement={count:changes.length,applyMs:performance.now()-started,readMs:plan.readMs};
         if(skipped&&!replace){recallReplace={plan,dir,date,token,snap:priceSnapshot()};recallReplaceBtn.hidden=false;}else{recallReplace=null;recallReplaceBtn.hidden=true;}
       }
@@ -5185,12 +5190,12 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const flight={controller:new AbortController()};recallFlight=flight;window.__moitPriceRecallBusy=true;recallBtn.disabled=true;
         recallPhase('loading','جارٍ جلب آخر الأسعار المرصودة...');
         try{
-          if(!moitDirSession(dir)){const accepted=await window.promptCloudPinBeforeSubmit(dir,'توثيق المديرية لتحميل آخر الأسعار');if(!accepted)throw Error('AUTH_REQUIRED');}
+          if(!moitDirSession(dir)){const accepted=await window.promptCloudPinBeforeSubmit(dir,'توثيق المديرية لتحميل آخر الأسعار',{priceOnly:true});if(!accepted)throw Error('AUTH_REQUIRED');}
           const token=moitDirSession(dir),current=()=>recallFlight===flight&&validRecallScope(dir,date,snap,token);
           if(!current())throw Error('SCOPE_CHANGED');
           let plan;const started=performance.now(),url=(document.getElementById('gsWebhookUrlInput')?.value||document.getElementById('bakedGsUrlMeta')?.content||'').trim();
           if(!url)throw Error('NO_ENDPOINT');
-          if(recallCache?.dir===dir&&recallCache.date===date&&recallCache.token===token&&Date.now()-recallCache.at<15000){plan={...recallCache.plan,readMs:0};}
+          if(recallCache?.dir===dir&&recallCache.date===date&&recallCache.token===token&&recallCache.url===url&&Date.now()-recallCache.at<15000){plan={...recallCache.plan,readMs:0};}
           else{
             const read=async days=>{
               const j=await moitReadBeforeSubmit(url,{action:'read_data',directorate:dir,days},flight.controller.signal);
@@ -5200,7 +5205,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             plan=await read('60');
             if(plan.count<ids.length){try{plan=await read('all');}catch(err){if(!current()||err?._code==='AUTH_REQUIRED'||['HISTORY_SCOPE','HISTORY_CONFLICT','INVALID_HISTORY'].includes(err.message)||!plan.count)throw err;plan={...plan,limited:true};}}
             plan={...plan,readMs:performance.now()-started};
-            if(!plan.limited)recallCache={dir,date,token,at:Date.now(),plan,dates:plan.dates};
+            if(!plan.limited)recallCache={dir,date,token,url,at:Date.now(),plan,dates:plan.dates};
           }
           if(!current())throw Error('SCOPE_CHANGED');
           recallPhase('matching','جارٍ مطابقة الأصناف...');
@@ -11010,7 +11015,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       return JSON.parse(raw);
     }
 
-    window.promptCloudPinBeforeSubmit = function promptCloudPinBeforeSubmit(directorate, purposeTitle) {
+    window.promptCloudPinBeforeSubmit = function promptCloudPinBeforeSubmit(directorate, purposeTitle, options={}) {
       const existing=moitDirSession(directorate);if(existing){window.__dirSessionToken=existing;return Promise.resolve(true);}
       if(!navigator.onLine)return Promise.resolve(null);
       return new Promise((resolve) => {
@@ -11112,7 +11117,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               savePinLockoutState(directorate, { fails: 0, lockUntil: 0 });
               finish(true);
               scheduleMoitSync(250);
-              if(typeof refreshCentralGasAgents==='function')void refreshCentralGasAgents(false);
+              if(!options.priceOnly&&typeof refreshCentralGasAgents==='function')void refreshCentralGasAgents(false);
               return;
             }
             if (j && j.code === 'LOCKED_OUT') {

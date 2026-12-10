@@ -17,6 +17,7 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
   if(req.method()==='POST'&&u.hostname==='script.google.com'){
    let body;try{body=JSON.parse(req.postData()||'{}');}catch(_){return route.abort();}
    posts.push({action:body.action,dir:body.directorate,days:body.days,token:body.sessionToken});
+   if(body.action==='verify_dir_pin'&&body.directorate==='المعلا'&&body.pin==='2468')return route.fulfill({json:{status:'success',valid:true,directorate:'المعلا',sessionToken:'fixture-recall',expiresAt:Date.now()+3600000}});
    if(body.action!=='read_data'||body.directorate!=='المعلا'||body.sessionToken!=='fixture-recall')return route.fulfill({json:{status:'error',code:'AUTH_REQUIRED'}});
    if(delay)await new Promise(r=>setTimeout(r,delay));
    const rows=responseMode==='partial'&&String(body.days)==='60'?records.slice(0,1):records;
@@ -42,6 +43,7 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
  const priorState=await nonPrices(),initial=await values();
  await btn.scrollIntoViewIfNeeded();await btn.click();await page.waitForFunction(()=>document.getElementById('moit567RecallPrices').dataset.phase==='loading');
  assert.equal(await btn.isDisabled(),true);assert.equal(await page.evaluate(()=>window.__moitPriceRecallBusy),true);
+ const anim=await btn.locator('.moit-recall-icon').evaluate(el=>getComputedStyle(el).animationName);assert.equal(anim,width===1366?'none':'moitRecallSpin','LP20 reduced motion respected');
  await page.screenshot({path:output+'/'+name+'-'+width+'-recall-loading.png'});
  await page.evaluate(()=>document.getElementById('moit567RecallPrices').click());
  await waitDone();assert.match(await status.innerText(),/تم تحميل 89/);
@@ -53,8 +55,14 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
  delay=0;await btn.click();await waitDone();assert.deepEqual(await values(),expected);
  const first=page.locator('.price-input').first(),second=page.locator('.price-input').nth(1);
  await first.fill('30001');await second.fill('30002');
+ // Use the real mandatory-update gate and per-tab handoff, not just an
+ // ordinary reload. The full worker lifecycle is separately exercised.
+ await page.waitForFunction(()=>window.moitPrepareMandatoryUpdate?.()===true,null,{timeout:30000});
+ const handoff=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_DISTRICT_DRAFT_V1')));
+ assert.equal(handoff.state.reportExtra.priceRecallV1.sources[ids[0]].date,'2026-12-07','LP16 provenance in update handoff');
  await page.reload({waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
  assert.equal((await values())[ids[0]],30001,'LP07 manual edit durable');assert.equal((await values())[ids[1]],30002);assert.equal((await values())[ids[2]],expected[ids[2]]);
+ assert.match(await page.locator('.moit567-recall-source').first().innerText(),/2026-12-07.*تم تعديل السعر/,'LP16 provenance restored after handoff');
  await scope();await page.locator('[data-filter="prices"]').click();
  const oldPrices=await values();await $('visitDateInput').focus();await $('visitDateInput').fill('2026-12-11');await $('visitDateInput').press('Tab');
  assert.deepEqual(await values(),oldPrices,'LP06 price-only date carry');assert.equal(await $('visitDateInput').inputValue(),'2026-12-11');
@@ -70,10 +78,20 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
  responseMode='full';records=[cloud('2026-12-09',expected)];const beforeQuota=await values();
  try{await btn.click();await waitDone();assert.match(await status.innerText(),/تعذر حفظ/);assert.deepEqual(await values(),beforeQuota,'LP12 rollback');}
  finally{await page.evaluate(()=>{Storage.prototype.setItem=window.__recallSet;delete window.__recallSet;});}
- await reset('2026-12-14');delay=1200;await btn.click();await page.waitForFunction(()=>window.__moitPriceRecallBusy);
+ // Missing session must use the existing PIN dialog; do not make a
+ // history request until authentication succeeds.
+ await reset('2026-12-14');delay=0;await page.evaluate(()=>moitClearDirSession('المعلا',moitDirSession('المعلا')));
+ const authStart=posts.length;await btn.click();await $('dirCloudPinGateModal').waitFor({state:'visible'});assert.equal(posts.length,authStart);
+ await $('dirPinGateCancelBtn').click();await waitDone();assert.match(await status.innerText(),/توثيق جلسة/);assert.equal(posts.length,authStart);
+ await btn.click();await $('dirCloudPinGateModal').waitFor({state:'visible'});await $('dirPinGateInput').fill('2468');await $('dirPinGateConfirmBtn').click();await waitDone();
+ assert.deepEqual(await values(),expected,'LP11 real PIN gate restores authorized read');
+ assert.deepEqual(posts.slice(authStart).map(x=>x.action),['verify_dir_pin','read_data'],'PIN verification only, no other section request');
+ // Empty history must not clear valid current prices.
+ await reset('2026-12-15');records=[];const emptyBefore=await values();await btn.click();await waitDone();assert.match(await status.innerText(),/لا توجد أسعار/);assert.deepEqual(await values(),emptyBefore,'empty history safe');
+ await reset('2026-12-16');records=[cloud('2026-12-09',expected)];delay=1200;await btn.click();await page.waitForFunction(()=>window.__moitPriceRecallBusy);
  await page.evaluate(()=>{const d=document.getElementById('directorateSelect');d.value='صيرة (كريتر)';d.dispatchEvent(new Event('change',{bubbles:true}));});
  const changed=await values();await page.waitForTimeout(1400);assert.deepEqual(await values(),changed,'LP05 late response rejected');assert.equal(await page.evaluate(()=>!!window.__moitPriceRecallBusy),false);
- assert.equal(posts.filter(p=>p.action!=='read_data').length,0,'LP22 no send/AI');assert.equal(errors.length,0,JSON.stringify(errors));
+ assert.equal(posts.filter(p=>!['read_data','verify_dir_pin'].includes(p.action)).length,0,'LP22 no send/AI');assert.equal(errors.length,0,JSON.stringify(errors));
  results.push({browser:name,width,...metric,requests:posts.length});console.log('PASS last-price recall '+name+' '+width+' '+JSON.stringify(metric));
  }finally{await context.close();}
  }}finally{await browser.close();}
