@@ -48,6 +48,13 @@ jobs:
       - name: Government content, cold loading, safe file selection and measured filtering
         timeout-minutes: 8
         run: node tests/royal-content-browser.cjs
+      - name: Deep tab-by-tab content parity, screenshots and measured aggregation filtering
+        timeout-minutes: 15
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/user-verified-review" f80ab740b76864b98f60abd6e94bff4452321387
+          bash "$RUNNER_TEMP/user-verified-review/prepare-hosting.sh"
+          MOIT_DIST="$RUNNER_TEMP/user-verified-review/hosting-dist" MOIT_EVIDENCE="$PWD/deep-tab-baseline" node tests/deep-tab-browser.cjs
+          MOIT_DEEP_BASELINE="$PWD/deep-tab-baseline" node tests/deep-tab-browser.cjs
       - name: Stage and verify exact portable ZIP
         timeout-minutes: 5
         run: |
@@ -119,6 +126,8 @@ jobs:
             navigation-evidence/
             navigation-baseline/
             royal-content-evidence/
+            deep-tab-baseline/
+            deep-tab-evidence/
             full-review-acceptance/
             pdf-acceptance/
             price-register-acceptance/

@@ -3,26 +3,34 @@
   "branch": "feature/government-experience-protected-nav-v2",
   "baseSha": "a1b8a7265b0cc2dabaa53577be9613a5cc95da10",
   "mainBeforeSha": "a1b8a7265b0cc2dabaa53577be9613a5cc95da10",
-  "lastTestedSha": "82b284f69e04467992de5aef8b58375905841845",
+  "lastTestedSha": "f80ab740b76864b98f60abd6e94bff4452321387",
   "previousCI": {
     "run": 48858283546,
     "conclusion": "success",
     "portableArtifact": 16561579506,
     "evidenceArtifact": 16563055402
   },
-  "checkpoint": "User real local ZIP review exposed missing fields and locked dashboard. Prior CI proved raw hosted file errors (MoitClosure undefined) but full ZIP gate only compared bytes. Replaced review-only packaging with embedded verified core for both pages, compiled ops CSS and pinned libraries, explicit local auth guidance, exact extracted and single-file browser test. Hosted source unchanged.",
-  "nextAction": "Run exact full-review package gate; inspect isolated file and localhost login tests; repair any failure; deliver only verified review artifact. Live auth not tested.",
+  "checkpoint": "Deep tab content: per-panel source context, eight district coverage, aggregation filter no chart redraw, resize coalescing, responsive/table accessibility, comparator and period chart empty states. 128-row matrix initialized. Candidate CI pending.",
+  "nextAction": "Check CI, exact package, inspect images and measurements, close matrix rows individually.",
   "productionReady": false,
   "merged": false,
   "deployed": false,
   "openBlockers": [
-    "New full review package gate pending",
-    "Real production authentication not verified; no production credentials requested",
-    "Full visual review and GX acceptance remain open"
+    "New CI pending",
+    "Visual before/after and PDF review pending",
+    "GX row-level acceptance pending",
+    "Resource and security qualification pending"
   ],
   "failedRun": {
     "id": 48863867569,
     "reason": "ReferenceError gxGasFileAllowed in extracted ai-transport test VM, not a runtime browser result"
   },
-  "previousSuccessfulRun": 48864207352
+  "previousSuccessfulRun": 48864207352,
+  "userVerifiedReview": {
+    "sha": "f80ab740b76864b98f60abd6e94bff4452321387",
+    "backupBranch": "backup/v56.7.1-user-verified-review-20261212",
+    "run": 48869069904,
+    "artifact": 16567417522,
+    "userReported": "All files working; not full operational qualification."
+  }
 }
