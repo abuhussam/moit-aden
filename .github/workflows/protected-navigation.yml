@@ -26,7 +26,7 @@ jobs:
           node tests/smart-outbox-recovery.test.cjs
       - name: Install browser fixtures
         run: |
-          npm install --no-save --package-lock=false playwright@1.51.1 pngjs@7.0.0 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 xlsx-js-style@1.2.0 chart.js@4.4.4
+          npm install --no-save --package-lock=false playwright@1.51.1 pngjs@7.0.0 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 xlsx-js-style@1.2.0 chart.js@4.4.4 qrcode-generator@1.4.4
           npx playwright install --with-deps chromium firefox
           command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Compare main and candidate navigation
@@ -61,15 +61,19 @@ jobs:
           MOIT_PORTABLE="$RUNNER_TEMP/portable-extracted/index.html" MOIT_EVIDENCE="$PWD/release-evidence/extracted-test" node tests/price-entry-experience.cjs
           git rev-parse HEAD > release-evidence/SOURCE_SHA.txt
           cp directorate-local-preview/preview-build.json release-evidence/
-      - name: Package full operations and directorate hosting build for local HTTP review
-        timeout-minutes: 5
+      - name: Package and test the actual full portable review ZIP
+        timeout-minutes: 12
         run: |
           set -euo pipefail
-          (cd hosting-dist && zip -q -r ../release-evidence/MOIT_Aden_Full_Review.zip .)
+          printf '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' > "$RUNNER_TEMP/ops-tailwind-input.css"
+          npm exec --yes --package=tailwindcss@3.4.17 -- tailwindcss -i "$RUNNER_TEMP/ops-tailwind-input.css" -o "$RUNNER_TEMP/ops-tailwind.css" --content "$PWD/ops.html"
+          node scripts/package-full-review.cjs full-review-preview "$RUNNER_TEMP/ops-tailwind.css"
+          (cd full-review-preview && zip -q -r ../release-evidence/MOIT_Aden_Full_Review.zip .)
           (cd release-evidence && sha256sum MOIT_Aden_Full_Review.zip >> SHA256SUMS.txt)
           mkdir -p "$RUNNER_TEMP/full-extracted"
           unzip -q release-evidence/MOIT_Aden_Full_Review.zip -d "$RUNNER_TEMP/full-extracted"
-          diff -qr hosting-dist "$RUNNER_TEMP/full-extracted"
+          diff -qr full-review-preview "$RUNNER_TEMP/full-extracted"
+          MOIT_FULL_REVIEW="$RUNNER_TEMP/full-extracted" node tests/full-review-package-browser.cjs
       - name: Real report PDF and raster acceptance
         timeout-minutes: 12
         run: |
@@ -115,6 +119,7 @@ jobs:
             navigation-evidence/
             navigation-baseline/
             royal-content-evidence/
+            full-review-acceptance/
             pdf-acceptance/
             price-register-acceptance/
             fx-acceptance/

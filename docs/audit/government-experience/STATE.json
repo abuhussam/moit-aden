@@ -3,26 +3,26 @@
   "branch": "feature/government-experience-protected-nav-v2",
   "baseSha": "a1b8a7265b0cc2dabaa53577be9613a5cc95da10",
   "mainBeforeSha": "a1b8a7265b0cc2dabaa53577be9613a5cc95da10",
-  "lastTestedSha": "30400da184697d716792120e4a2f165edc2434aa",
+  "lastTestedSha": "82b284f69e04467992de5aef8b58375905841845",
   "previousCI": {
     "run": 48858283546,
     "conclusion": "success",
     "portableArtifact": 16561579506,
     "evidenceArtifact": 16563055402
   },
-  "checkpoint": "New UI first CI exposed missing DOM/helper dependencies in extracted legacy test harness; updated harness without weakening original assertions and added progress assertion",
-  "nextAction": "Verify rerun build and browser gates, inspect actual artifacts, close individual matrix",
+  "checkpoint": "User real local ZIP review exposed missing fields and locked dashboard. Prior CI proved raw hosted file errors (MoitClosure undefined) but full ZIP gate only compared bytes. Replaced review-only packaging with embedded verified core for both pages, compiled ops CSS and pinned libraries, explicit local auth guidance, exact extracted and single-file browser test. Hosted source unchanged.",
+  "nextAction": "Run exact full-review package gate; inspect isolated file and localhost login tests; repair any failure; deliver only verified review artifact. Live auth not tested.",
   "productionReady": false,
   "merged": false,
   "deployed": false,
   "openBlockers": [
-    "New product SHA not yet qualified",
-    "Complete visual review and 128 individual criteria not yet established",
-    "No direct local Git DNS; connector/API and isolated CI used",
-    "No authenticated live verification or 30-minute resource run"
+    "New full review package gate pending",
+    "Real production authentication not verified; no production credentials requested",
+    "Full visual review and GX acceptance remain open"
   ],
   "failedRun": {
     "id": 48863867569,
     "reason": "ReferenceError gxGasFileAllowed in extracted ai-transport test VM, not a runtime browser result"
-  }
+  },
+  "previousSuccessfulRun": 48864207352
 }
