@@ -1,0 +1,41 @@
+id,status,notes
+LPF01,PASS_SYNTHETIC_SELECTOR,direct fixture only
+LPF02,PASS_SYNTHETIC_SELECTOR,direct fixture only
+LPF03,PASS_SYNTHETIC_SELECTOR,direct fixture only
+LPF04,NOT_RUN,requires CI or live evidence
+LPF05,NOT_RUN,requires CI or live evidence
+LPF06,NOT_RUN,requires CI or live evidence
+LPF07,NOT_RUN,requires CI or live evidence
+LPF08,NOT_RUN,requires CI or live evidence
+LPF09,NOT_RUN,requires CI or live evidence
+LPF10,NOT_RUN,requires CI or live evidence
+LPF11,PASS_SYNTHETIC_SELECTOR,direct fixture only
+LPF12,NOT_RUN,requires CI or live evidence
+LPF13,NOT_RUN,requires CI or live evidence
+LPF14,NOT_RUN,requires CI or live evidence
+LPF15,BLOCKED_LIVE_SESSION,requires CI or live evidence
+LPF16,NOT_RUN,requires CI or live evidence
+LPF17,NOT_RUN,requires CI or live evidence
+LPF18,NOT_RUN,requires CI or live evidence
+LPF19,NOT_RUN,requires CI or live evidence
+LPF20,NOT_RUN,requires CI or live evidence
+LPF21,NOT_RUN,requires CI or live evidence
+LPF22,NOT_RUN,requires CI or live evidence
+LPF23,NOT_RUN,requires CI or live evidence
+LPF24,NOT_RUN,requires CI or live evidence
+LPF25,NOT_RUN,requires CI or live evidence
+LPF26,NOT_RUN,requires CI or live evidence
+LPF27,NOT_RUN,requires CI or live evidence
+LPF28,NOT_RUN,requires CI or live evidence
+LPF29,NOT_RUN,requires CI or live evidence
+LPF30,BLOCKED_LIVE_SESSION,requires CI or live evidence
+LPF31,NOT_RUN,requires CI or live evidence
+LPF32,NOT_RUN,requires CI or live evidence
+LPF33,PASS_SYNTHETIC_SELECTOR,direct fixture only
+LPF34,NOT_RUN,requires CI or live evidence
+LPF35,NOT_RUN,requires CI or live evidence
+LPF36,NOT_RUN,requires CI or live evidence
+LPF37,NOT_RUN,requires CI or live evidence
+LPF38,NOT_RUN,requires CI or live evidence
+LPF39,NOT_RUN,requires CI or live evidence
+LPF40,NOT_RUN,requires CI or live evidence

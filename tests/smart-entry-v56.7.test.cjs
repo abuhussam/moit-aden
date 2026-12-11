@@ -39,11 +39,27 @@ load(false);eq(calls,0,'no automatic reference read');eq(input.value,'42','no pr
 load(true);eq(calls>0,true,'manual reference');eq(input.value,'42','no override');eq(panel.hidden,false,'reference visible');eq(priorLabel.textContent,'محلي غير مؤكد · 2026-12-08 · 500','reference separate');eq(check.checked,false,'no automatic confirmation');
 const recall=Function(html.slice(html.indexOf('function moit567PriorPrices('),html.indexOf('function renderCommodityTable('))+';return moit567RecallPlan;')();
 const cloud=(d,revision,prices,id='R-'+d)=>({directorate:dir,visitDate:d,reportId:id,revision,prices});
-const rr=recall([cloud('2026-12-08',1,{oil1:100,oil2:200}),cloud('2026-12-08',2,{oil1:110,oil2:0}),cloud('2026-12-03',1,{oil2:220,oil3:330}),cloud('2026-12-10',1,{oil1:999}),cloud('2026-12-11',1,{oil1:999}),cloud('2026-02-31',1,{oil1:999})],dir,date,ids,mapPrices,parser);
-eq(rr.count,3,'LP01-03 latest valid per item');eq(rr.prior.oil1.value,110,'latest revision not superseded');eq(rr.prior.oil2.value,220,'fallback to older day, not superseded price');eq(rr.prior.oil2.date,'2026-12-03','independent source date');eq(rr.prior.oil3.value,330,'identity match');
-eq(recall([cloud('2026-12-09',1,{oil1:0,oil2:-1,oil3:'1,2'})],dir,date,ids,mapPrices,parser).count,0,'missing and invalid not zero-filled');
-assert.throws(()=>recall([{...cloud('2026-12-09',1,{oil1:1}),directorate:'صيرة'}],dir,date,ids,mapPrices,parser),/HISTORY_SCOPE/);n++;
-assert.throws(()=>recall([cloud('2026-12-09',1,{oil1:1}),cloud('2026-12-09',1,{oil1:2})],dir,date,ids,mapPrices,parser),/HISTORY_CONFLICT/);n++;
-eq(recall([cloud('2026-12-09',1,JSON.stringify({oil1:99}))],dir,date,ids,mapPrices,parser).prior.oil1.value,99,'serialized cloud prices');
-eq(recall([cloud('2026-12-09',0,{oil1:99})],dir,date,ids,mapPrices,parser).count,0,'reject unversioned report');
+const run=(rows,target=date)=>recall(rows,dir,target,ids,mapPrices,parser,'2026-12-11');
+const a=cloud('2026-12-03',1,{oil1:100,oil2:200,oil3:300}),b=cloud('2026-12-10',2,{oil1:110,oil2:0});
+for(const target of ['2026-12-04','2026-12-10','2026-12-11']){
+ const rr=run([a,b],target);eq(rr.date,'2026-12-10','LPF01-03 same daily snapshot');eq(rr.count,1);eq(rr.prior.oil1.value,110);eq(rr.prior.oil2,undefined);eq(rr.prior.oil3,undefined);
+}
+for(const d of ['10/12/2026','2026/12/10','١٠/١٢/٢٠٢٦',(Date.UTC(2026,11,10)/86400000)+25569]){
+ eq(run([a,{...b,visitDate:d}]).date,'2026-12-10','LPF04 date normalization');
+}
+for(const d of ['2026-02-31','12/31/2026','2026-12-12']){assert.throws(()=>run([a,{...b,visitDate:d}]),/HISTORY_DATE/);n++;}
+for(const row of [{...b,reportId:''},{...b,revision:0}]){assert.throws(()=>run([a,row]),/HISTORY_IDENTITY/);n++;}
+eq(run([a,cloud('2026-12-10',1,{oil1:999,oil2:999}),b]).prior.oil2,undefined,'LPF08/35 no superseded fallback');
+assert.throws(()=>run([b,{...b,prices:{oil1:111}}]),/HISTORY_CONFLICT/);n++;
+eq(run([a,b,cloud('2026-12-11',1,{})]).date,'2026-12-10','LPF31 skip gas-only day');
+eq(run([a,b,{...b,revision:3,state:'DELETED'}]).date,'2026-12-03','LPF10 no resurrection of deleted day');
+eq(run([a,cloud('2026-12-10',2,JSON.stringify({oil1:99}))]).prior.oil1.value,99,'serialized cloud prices');
+eq(run([a,cloud('2026-12-10',2,{oil1:99,oil2:-1,oil3:'1,2'})]).invalid.length,2,'LPF12 invalid not zero-filled');
+assert.throws(()=>run([{...b,directorate:'صيرة'}]),/HISTORY_SCOPE/);n++;
+const core=html.slice(html.indexOf('function moit567RecallDate('),html.indexOf('// END V567_LAST_PRICE_RECALL'));
+const today=Function(core+';return moit567RecallToday;')(),cover=Function(core+';return moit567RecallCoverage;')();
+eq(today(new Date('2026-12-10T21:01:00Z')),'2026-12-11','LPF06 Aden midnight');
+const envelope={status:'success',schemaVersion:'v53-integrity',reports:[a,b],syncMeta:{days:'60',truncated:false}};
+eq(cover(envelope,'60'),true);eq(cover({...envelope,syncMeta:{days:'60',truncated:true}},'60'),false);eq(cover({...envelope,syncMeta:{days:'all'}},'all'),false);eq(cover(envelope,'all'),false);
+eq(new Set(Object.values(run([a,b]).prior).map(x=>x.date)).size,1,'LPF33 single provenance date');
 console.log('PASS '+n+' v56.7 deterministic checks');

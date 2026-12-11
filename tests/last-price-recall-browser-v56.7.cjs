@@ -8,9 +8,9 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
  const results=[],failures=[];
  try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
  const browser=await engine.launch();
- try{for(const width of [360,1366]){
+ try{for(const width of [360,390,1366]){
  const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:width===1366?'reduce':'no-preference'});
- const posts=[],errors=[];let records=[],responseMode='full',delay=0,allowConfirm=true,revision='',stage='startup';
+ const posts=[],errors=[],dialogs=[];let records=[],responseMode='full',delay=0,allowConfirm=true,revision='',stage='startup';
  await context.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());
   if(req.method()==='GET'&&(u.origin===origin||['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname)))return route.continue();
@@ -23,12 +23,12 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
    // Legitimate background reads are valid reads, not authentication errors.
    if(String(body.days)==='30')return route.fulfill({json:{status:'success',reports:[],evidenceRows:[]}});
    if(delay)await new Promise(r=>setTimeout(r,delay));
-   const rows=responseMode==='partial'&&String(body.days)==='60'?records.slice(0,1):records;
-   return route.fulfill({json:{status:'success',reports:rows,evidenceRows:[]}}).catch(()=>{});
+   const rows=responseMode==='truncated'&&String(body.days)==='60'?records.slice(0,1):records;
+   return route.fulfill({json:{status:'success',schemaVersion:'v53-integrity',syncMeta:{days:String(body.days),truncated:responseMode==='truncated'&&String(body.days)==='60'},reports:rows,evidenceRows:[]}}).catch(()=>{});
   }
   return route.abort();
  });
- const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>allowConfirm&&d.type()==='confirm'?d.accept():d.dismiss());
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>{dialogs.push(d.type());return allowConfirm&&d.type()==='confirm'?d.accept():d.dismiss();});
  const $=id=>page.locator('#'+id),btn=$('moit567RecallPrices'),status=$('moit567RecallStatus');
  const values=()=>page.locator('.price-input').evaluateAll(a=>Object.fromEntries(a.map(x=>[x.dataset.priceId,parseNumStrict(x.value,{nonNegative:true}).value])));
  const nonPrices=()=>page.evaluate(()=>{const {prices,reportExtra,...rest}=collectFullFormState();return rest;});
@@ -55,11 +55,11 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
  const bg=await page.evaluate(async()=>{const url=document.querySelector('meta[name=moit-v54-production-endpoint]').content;const r=await fetch(url+'?days=30',{method:'GET'});return (await r.json()).status;});
  assert.equal(bg,'success','parallel legacy read authenticated');
  await waitDone();assert.equal(await page.evaluate(()=>!!moitDirSession('المعلا')),true,'valid session survives parallel reads');
- assert.match(await status.innerText(),/تم تحميل 89/);
+ assert.match(await status.innerText(),/89 صنفًا مرصودًا/);
  assert.deepEqual(await values(),expected,'LP01 LP02 LP04 exact 89 SKUs');assert.deepEqual(await nonPrices(),priorState,'LP13 LP14 LP17 no other field or cloud identity changed');assert.equal(posts.filter(p=>p.action==='read_data'&&String(p.days)==='60').length,1,'LP10 one recall read');assert.equal(posts.filter(p=>p.action==='read_data'&&String(p.days)==='30').length,1,'parallel background read verified');
  const metric=await page.evaluate(()=>window.__moit567RecallMeasurement);assert.equal(metric.count,89);assert.ok(metric.applyMs<1000,'bounded local apply (200ms target measured)');await page.screenshot({path:output+'/'+name+'-'+width+'-recall-loaded.png'});
  const geo=await btn.evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left>=0,right:r.right<=innerWidth};});assert.equal(geo.left&&geo.right,true,'LP19 viewport fit');
- assert.equal(await page.locator('.moit567-recall-source').first().innerText(),'آخر رصد 2026-12-07 · منقول للمراجعة');
+ assert.equal(await page.locator('.moit567-recall-source').first().innerText(),'آخر رصد 2026-12-07');
  stage='undo';await $('moit567Undo').click();assert.deepEqual(await values(),initial,'LP15 undo');
  delay=0;await btn.click();await waitDone();assert.deepEqual(await values(),expected);
  const first=page.locator('.price-input').first(),second=page.locator('.price-input').nth(1);
@@ -77,12 +77,12 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
  assert.deepEqual(await values(),oldPrices,'LP06 price-only date carry');assert.equal(await $('visitDateInput').inputValue(),'2026-12-11');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')).visitDate),'2026-12-11');
  assert.equal(await page.evaluate(()=>window.__loadedCloudReportId||''),'');
- await btn.click();await waitDone();assert.deepEqual(await values(),oldPrices,'LP08 preserve filled fields');assert.equal(await $('moit567RecallReplace').isVisible(),true);
- await $('moit567RecallReplace').click();assert.deepEqual(await values(),expected,'LP08 explicit replacement');
+ const dialogStart=dialogs.length;await btn.click();await waitDone();assert.deepEqual(await values(),expected,'LPF17/37 one-click replacement');assert.equal(dialogs.length,dialogStart,'no confirm');assert.equal(await $('moit567RecallReplace').count(),0);
  await $('moit567Undo').click();assert.deepEqual(await values(),oldPrices);
  await context.setOffline(true);await btn.click();assert.match(await status.innerText(),/لا يوجد اتصال/);assert.deepEqual(await values(),oldPrices);await context.setOffline(false);
- stage='partial';await reset('2026-12-12');responseMode='partial';records=[cloud('2026-12-09',{[ids[0]]:1234,[ids[1]]:0}),cloud('2026-10-01',{[ids[1]]:2345})];const readBefore=posts.length;
- await btn.click();await waitDone();const p=await values();assert.equal(p[ids[0]],1234);assert.equal(p[ids[1]],2345);assert.ok(p[ids[2]]===null||p[ids[2]]===0,'LP03 missing stays original');assert.deepEqual(posts.slice(readBefore).map(x=>String(x.days)),['60','all'],'expanded history at most two reads');
+ stage='partial';await reset('2026-12-12');responseMode='full';records=[cloud('2026-12-09',{[ids[0]]:1234,[ids[1]]:0}),cloud('2026-10-01',{[ids[1]]:2345})];const readBefore=posts.length;
+ await btn.click();await waitDone();const p=await values();assert.equal(p[ids[0]],1234);assert.equal(p[ids[1]],null,'LPF11 no older fallback');assert.equal(p[ids[2]],null);assert.deepEqual(posts.slice(readBefore).map(x=>String(x.days)),['60'],'LPF32 partial day no expansion');
+ stage='truncated';responseMode='truncated';records=[cloud('2026-12-03',expected),cloud('2026-12-10',{[ids[0]]:4321})];const truncStart=posts.length;await btn.click();await waitDone();assert.equal((await values())[ids[0]],4321);assert.equal((await values())[ids[1]],null);assert.deepEqual(posts.slice(truncStart).map(x=>String(x.days)),['60','all'],'LPF13 expand incomplete coverage');
  stage='quota';await reset('2026-12-13');await page.evaluate(()=>{window.__recallSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('moit_v567_scoped_draft_v1_'))throw new DOMException('fixture quota','QuotaExceededError');return window.__recallSet.call(this,k,v);};});
  responseMode='full';records=[cloud('2026-12-09',expected)];const beforeQuota=await values();
  try{await btn.click();await waitDone();assert.match(await status.innerText(),/تعذر حفظ/);assert.deepEqual(await values(),beforeQuota,'LP12 rollback');}
@@ -111,5 +111,5 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
  }}finally{await browser.close();}
  }}finally{await new Promise(r=>server.close(r));}
  fs.writeFileSync(path.join(output,'last-price-recall-results.json'),JSON.stringify({results,failures,scope:'synthetic authenticated read; not live Apps Script',realGeminiCalls:0,productionWrites:0},null,2));
- console.log(JSON.stringify({passedConfigurations:results.length,failedConfigurations:failures.length},null,2));if(failures.length||results.length!==4)process.exitCode=1;
+ console.log(JSON.stringify({passedConfigurations:results.length,failedConfigurations:failures.length},null,2));if(failures.length||results.length!==6)process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           base=9bbe57da8b1d60b384e0971237182a293be1177c
-          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|ops\.html|sw\.js|auto-update-v54\.js|tests/auto-update-v54\.4\.1\.test\.cjs|tests/directorate-price-register-browser\.cjs|tests/silent-update-browser\.cjs|tests/session-sync-v54\.8\.test\.cjs|scripts/package-directorate-preview-v56\.7\.cjs|tests/directorate-local-preview-v56\.7\.cjs|tests/last-price-recall-browser-v56\.7\.cjs|tests/smart-entry(-browser|-performance)?-v56\.7(\.test)?\.cjs|\.github/workflows/v567-smart-entry\.yml)$'; then exit 1; fi
+          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|ops\.html|sw\.js|auto-update-v54\.js|tests/auto-update-v54\.4\.1\.test\.cjs|tests/directorate-price-register-browser\.cjs|tests/silent-update-browser\.cjs|tests/session-sync-v54\.8\.test\.cjs|scripts/package-directorate-preview-v56\.7\.cjs|tests/directorate-local-preview-v56\.7\.cjs|tests/last-price-recall-browser-v56\.7\.cjs|tests/smart-entry(-browser|-performance)?-v56\.7(\.test)?\.cjs|docs/engineering/v56\.7\.1/[^/]+|\.github/workflows/v567-smart-entry\.yml)$'; then exit 1; fi
           node tests/smart-entry-v56.7.test.cjs
           node tests/catalog-v54.9.test.cjs
           node tests/auto-update-v54.4.1.test.cjs
@@ -69,7 +69,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: MOIT_Aden_v56.7_Directorate_Local_HTML
+          name: MOIT_Aden_v56.7.1_Directorate_Local_HTML
           path: directorate-local-preview/
           if-no-files-found: error
           retention-days: 14
