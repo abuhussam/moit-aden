@@ -1,0 +1,2 @@
+# Evidence
+Executed baseline selector and revised selector directly in JS against 03/12 and 10/12 fixtures (synthetic, not live). Baseline 31800 at same date; revised 40000 for 04/12, 10/12, 11/12, no older f1. Browser/CI not executed in this environment. Source coverage requires scoped v53-integrity syncMeta with explicit completeness (truncated:false or complete:true); missing coverage blocks application. Actual deployed district envelope must be verified. No PIN or token logged.

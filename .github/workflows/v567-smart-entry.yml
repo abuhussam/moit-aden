@@ -1,0 +1,135 @@
+name: v56.7 Smart Entry isolated acceptance (partial)
+on:
+  push:
+    branches: [feature/v56.7-smart-entry-turbocore]
+permissions:
+  contents: read
+concurrency:
+  group: v567-smart-entry-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Protected source and deterministic regression
+        run: |
+          set -euo pipefail
+          base=9bbe57da8b1d60b384e0971237182a293be1177c
+          if git diff --name-only "$base" HEAD | grep -vE '^(index\.html|ops\.html|sw\.js|auto-update-v54\.js|tests/auto-update-v54\.4\.1\.test\.cjs|tests/directorate-price-register-browser\.cjs|tests/silent-update-browser\.cjs|tests/session-sync-v54\.8\.test\.cjs|scripts/package-directorate-preview-v56\.7\.cjs|tests/directorate-local-preview-v56\.7\.cjs|tests/last-price-recall-browser-v56\.7\.cjs|tests/smart-entry(-browser|-performance)?-v56\.7(\.test)?\.cjs|docs/engineering/v56\.7\.1/[^/]+|\.github/workflows/v567-smart-entry\.yml)$'; then exit 1; fi
+          node tests/smart-entry-v56.7.test.cjs
+          node tests/catalog-v54.9.test.cjs
+          node tests/auto-update-v54.4.1.test.cjs
+          node tests/smart-outbox-recovery.test.cjs
+          node tests/report-integrity-v54.8.test.cjs
+          node tests/session-sync-v54.8.test.cjs
+          node tests/admin-contract-v54.7.4.test.cjs
+          node tests/admin-lifecycle-v54.7.4.test.cjs
+          node tests/optional-libraries-v54.8.test.cjs
+          bash prepare-hosting.sh
+          node tests/hosting-css-order-v54.8.test.cjs
+          node tests/report-rendering-v56.4.1.test.cjs
+          node tests/v562-admin-sections.cjs
+          node tests/v564-admin-fx.cjs
+          node tests/v563-report-formatting.cjs
+          node tests/catalog-output-contract-v54.9.1.cjs
+          node tests/directorate-price-register.cjs
+      - name: Package exact built preview ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOIT_Aden_v56.7_Smart_Price_Recall_Preview
+          path: hosting-dist/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Browser and PDF dependencies
+        id: dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0 chart.js@4.4.4
+          npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Stage exact historical builds
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/moit-v566-reference" 9bbe57da8b1d60b384e0971237182a293be1177c
+          bash "$RUNNER_TEMP/moit-v566-reference/prepare-hosting.sh"
+          git worktree add --detach "$RUNNER_TEMP/moit-v565-reference" 104eb2a18df544cd0a3090096901c5e2c3a8fb52
+          bash "$RUNNER_TEMP/moit-v565-reference/prepare-hosting.sh"
+      - name: Portable directorate HTML file acceptance against main
+        run: |
+          set -euo pipefail
+          node scripts/package-directorate-preview-v56.7.cjs
+          MOIT_V566_DIST="$RUNNER_TEMP/moit-v566-reference/hosting-dist" node tests/directorate-local-preview-v56.7.cjs
+      - name: Package portable directorate HTML
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOIT_Aden_v56.7.1_Directorate_Local_HTML
+          path: directorate-local-preview/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Smart entry browser acceptance (isolated network)
+        run: |
+          set -o pipefail
+          mkdir -p smart-entry-acceptance
+          MOIT_V566_DIST="$RUNNER_TEMP/moit-v566-reference/hosting-dist" node tests/smart-entry-browser-v56.7.cjs 2>&1 | tee smart-entry-acceptance/browser.log
+      - name: Last price recall browser acceptance (isolated backend)
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          mkdir -p smart-entry-acceptance
+          node tests/last-price-recall-browser-v56.7.cjs 2>&1 | tee smart-entry-acceptance/last-price-recall.log
+      - name: Exact v56.6 vs v56.7 89-price benchmark
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/moit-v567-prefixed" f8fed464601f4f7a2cc483bc2fe658c557149b44
+          bash "$RUNNER_TEMP/moit-v567-prefixed/prepare-hosting.sh"
+          mkdir -p smart-entry-acceptance
+          MOIT_V566_DIST="$RUNNER_TEMP/moit-v566-reference/hosting-dist" MOIT_V567_PRE_FIX_DIST="$RUNNER_TEMP/moit-v567-prefixed/hosting-dist" node tests/smart-entry-performance-v56.7.cjs 2>&1 | tee smart-entry-acceptance/performance.log
+      - name: Real v56.5 migration, coordinated updates and exact draft recovery (both browsers)
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          result=0
+          node tests/report-integrity-browser-v54.8.cjs || result=1
+          set -o pipefail
+          mkdir -p smart-entry-acceptance
+          MOIT_V565_DIST="$RUNNER_TEMP/moit-v565-reference/hosting-dist" node tests/silent-update-browser.cjs 2>&1 | tee smart-entry-acceptance/update.log || result=1
+          exit "$result"
+      - name: Real district PDF and semantic visual regression
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          git show ab9807ccc95344c107d2276414596411bd2aceb1:index.html > /tmp/report-before.html
+          MOIT_BASELINE_HTML=/tmp/report-before.html node tests/smart-pdf-browser.cjs
+      - name: Existing submission and update regressions
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          result=0
+          node tests/storage-resilience-browser-v54.8.cjs || result=1
+          node tests/session-sync-browser-v54.8.cjs || result=1
+          node tests/phase3-release-browser.cjs || result=1
+          exit "$result"
+      - name: Existing operations administration and price reports (synthetic backend)
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          result=0
+          MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs || result=1
+          node tests/directorate-price-register-browser.cjs || result=1
+          exit "$result"
+      - name: Preserve real PDF and raster evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v567-smart-entry-and-pdf-evidence
+          path: |
+            smart-entry-acceptance/
+            pdf-acceptance/
+            price-register-acceptance/
+            fx-acceptance/
+          if-no-files-found: warn
+          retention-days: 14

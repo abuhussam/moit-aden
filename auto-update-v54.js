@@ -1,26 +1,46 @@
-/* MOIT v56.6: coordinated verified updates; page-owned safety and visible diagnostics. */
+/* MOIT v56.7: revision-bound verified updates; page-owned safety and visible diagnostics. */
 (function(){
 'use strict';
 if(!('serviceWorker' in navigator)||!(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))return;
 const sw=navigator.serviceWorker, build=document.querySelector('meta[name="moit-build-id"]')?.content;
 const valid=id=>typeof id==='string'&&/^[a-f0-9]{16}$/.test(id);
-let verifying=null;
+let verifying=null,lastVerification=null;
+const requiredProtocol=6,requiredWorker='silent-v6';
+function workerIdentity(worker){
+ return new Promise(resolve=>{
+  if(!worker)return resolve(null);
+  const ch=new MessageChannel();let ended=false,timer;
+  const done=v=>{if(ended)return;ended=true;clearTimeout(timer);ch.port1.close();resolve(v);};
+  timer=setTimeout(()=>done(null),2000);
+  ch.port1.onmessage=e=>done(e.data||null);
+  try{worker.postMessage({type:'MOIT_WORKER_ID'},[ch.port2]);}catch(_){done(null);}
+ });
+}
 function verify(){
  if(verifying)return verifying;
  verifying=(async()=>{
   if(!sw.controller)return {state:'uncontrolled',current:valid(build)?build:null,remote:null,verified:null};
   const worker=sw.controller;
+  const identity=await workerIdentity(worker);
+  if(worker!==sw.controller||identity?.protocol!==requiredProtocol||identity?.worker!==requiredWorker){
+   // A newly loaded application must not delegate asset verification to the
+   // legacy 8-second transport, even if the legacy worker still controls it.
+   // Request a normal worker update, preserving all caches and form state.
+   void ensureWorkerUpgrade();
+   return {state:'unavailable',current:valid(build)?build:null,remote:null,verified:null,failure:{code:'WORKER_PROTOCOL',worker:identity?.worker||null}};
+  }
   return new Promise(resolve=>{
    const ch=new MessageChannel();let finished=false,timer;
    const finish=result=>{if(finished)return;finished=true;clearTimeout(timer);ch.port1.close();resolve({...result,current:valid(build)?build:null});};
    timer=setTimeout(()=>finish({state:'unavailable',remote:null,verified:null}),180000);
    ch.port1.onmessage=e=>{const v=e.data||{},remote=valid(v.remote)?v.remote:null,verified=valid(v.verified)?v.verified:null;
-    if(worker!==sw.controller||v.state==='ready'&&(!remote||verified!==remote)||v.state==='fallback'&&!verified)return finish({state:'unavailable',remote:null,verified:null});
-    finish({state:v.state==='ready'||v.state==='fallback'?v.state:'unavailable',remote,verified});
+    if(worker!==sw.controller||v.protocol!==requiredProtocol||v.worker!==requiredWorker||v.state==='ready'&&(!remote||verified!==remote)||v.state==='fallback'&&!verified)return finish({state:'unavailable',remote:null,verified:null,failure:{code:'WORKER_RESPONSE_MISMATCH'}});
+    const failure=v.failure&&typeof v.failure.code==='string'?{code:v.failure.code,asset:typeof v.failure.asset==='string'?v.failure.asset:null,elapsedMs:Number.isFinite(v.failure.elapsedMs)?v.failure.elapsedMs:null,worker:v.worker}:null;
+    finish({state:v.state==='ready'||v.state==='fallback'?v.state:'unavailable',remote,verified,worker:v.worker,failure});
    };
-   try{worker.postMessage({type:'MOIT_VERIFY_BUILD'},[ch.port2]);}catch(_){finish({state:'unavailable',remote:null,verified:null});}
+   try{worker.postMessage({type:'MOIT_VERIFY_BUILD_V6'},[ch.port2]);}catch(_){finish({state:'unavailable',remote:null,verified:null});}
   });
- })().finally(()=>{verifying=null;});
+ })().then(result=>{lastVerification=result;return result;}).finally(()=>{verifying=null;});
  return verifying;
 }
 // Separate cheap release discovery from expensive verification. Do not force a
@@ -30,13 +50,13 @@ let retryAfter=0,releaseFailures=0,verifiedRelease=null,observedSlowUntil=0;
 let phase='idle',reason='INITIAL',reloadStarted=0,indicator=null;
 function lastAutomaticUpdate(){try{const v=JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')||'null');return v?.to===build&&valid(v.from)&&Number.isFinite(v.at)?v.at:null;}catch(_){return null;}}
 function mark(p,r){phase=p;reason=r;renderStatus();}
-function status(){return {current:valid(build)?build:null,pending:verifiedRelease?.id||null,phase,reason,retryAfter,interval:discoveryInterval(),lastCheckedAt:Number.isFinite(lastReleaseCheck)?lastReleaseCheck:null,lastAutomaticUpdate:lastAutomaticUpdate()};}
+function status(){return {current:valid(build)?build:null,pending:verifiedRelease?.id||null,phase,reason,retryAfter,interval:discoveryInterval(),lastCheckedAt:Number.isFinite(lastReleaseCheck)?lastReleaseCheck:null,lastAutomaticUpdate:lastAutomaticUpdate(),verification:lastVerification};}
 // A passive footer only: no overlays, buttons, user actions or network traffic.
 function renderStatus(){
  if(!document.body||typeof document.createElement!=='function'||!valid(build))return;
  try{
   if(!indicator?.isConnected){indicator=document.createElement('div');indicator.id='moitReleaseStatus';indicator.dir='rtl';indicator.style.cssText='font:11px system-ui,sans-serif;color:#64748b;text-align:center;padding:5px 8px;overflow-wrap:anywhere';(document.querySelector('footer')||document.body).appendChild(indicator);}
-  const labels={CURRENT:'النظام محدث',INITIAL:'التحقق التلقائي جاهز',MANIFEST:'جارٍ التحقق من الإصدار',STAGING:'جارٍ تجهيز تحديث',VERIFIED:'التحديث جاهز',RELOAD_REQUESTED:'جارٍ تطبيق التحديث',PAGE_OR_CONNECTION_BUSY:'التحديث ينتظر انتهاء العمل',PAGE_SAFETY_GATE:'التحديث ينتظر حفظ العمل',PAGE_HANDOFF_FAILED:'التحديث ينتظر حفظ المسودة',SESSION_STORAGE_UNAVAILABLE:'التحديث مؤجل: التخزين غير متاح',RELOAD_COOLDOWN:'التحديث مؤجل لإعادة المحاولة',VERIFY_FAILED:'سيعاد التحقق من التحديث تلقائياً',DISCOVERY_FAILED:'سيعاد فحص الاتصال تلقائياً',OFFLINE:'بانتظار عودة الإنترنت',PAGE_BUSY:'التحديث ينتظر انتهاء العمل',UNCONTROLLED:'جارٍ تهيئة التحديث',GATE_UNAVAILABLE:'بانتظار اكتمال تهيئة الصفحة',RELOAD_FAILED:'سيعاد تطبيق التحديث تلقائياً'};
+  const labels={CURRENT:'النظام محدث',INITIAL:'التحقق التلقائي جاهز',MANIFEST:'جارٍ التحقق من الإصدار',STAGING:'جارٍ تجهيز تحديث',VERIFIED:'التحديث جاهز',RELOAD_REQUESTED:'جارٍ تطبيق التحديث',PAGE_OR_CONNECTION_BUSY:'التحديث ينتظر انتهاء العمل',PAGE_SAFETY_GATE:'التحديث ينتظر حفظ العمل',PAGE_HANDOFF_FAILED:'التحديث ينتظر حفظ المسودة',SESSION_STORAGE_UNAVAILABLE:'التحديث مؤجل: التخزين غير متاح',RELOAD_COOLDOWN:'التحديث مؤجل لإعادة المحاولة',WORKER_PROTOCOL:'جارٍ ترقية محرك التحديث',VERIFY_FAILED:'سيعاد التحقق من التحديث تلقائياً',DISCOVERY_FAILED:'سيعاد فحص الاتصال تلقائياً',OFFLINE:'بانتظار عودة الإنترنت',PAGE_BUSY:'التحديث ينتظر انتهاء العمل',UNCONTROLLED:'جارٍ تهيئة التحديث',GATE_UNAVAILABLE:'بانتظار اكتمال تهيئة الصفحة',RELOAD_FAILED:'سيعاد تطبيق التحديث تلقائياً'};
   const at=lastAutomaticUpdate(),value=(labels[reason]||'التحديث التلقائي نشط')+' · '+build.slice(0,8)+(at?' · آخر تحديث تلقائي '+new Date(at).toLocaleString('ar-YE'): '');
   if(indicator.textContent!==value)indicator.textContent=value;
   indicator.title='Build: '+build+' | '+reason+(verifiedRelease?' | Pending: '+verifiedRelease.id:'');
@@ -104,7 +124,7 @@ function enforce(){
   if(!verifiedRelease){
     mark('verifying','STAGING');
     const v=await verify();
-    if(v.state!=='ready'||v.remote!==remote||v.verified!==remote){releaseFailure('VERIFY_FAILED');return;}
+    if(v.state!=='ready'||v.remote!==remote||v.verified!==remote){releaseFailure(v.failure?.code==='WORKER_PROTOCOL'?'WORKER_PROTOCOL':'VERIFY_FAILED');return;}
     verifiedRelease={id:remote,worker:sw.controller,at:Date.now()};
   }
   releaseSuccess();mark('pending','VERIFIED');applyVerified();
@@ -125,7 +145,15 @@ window.MoitUpdate54=Object.freeze({verify,enforce,status});
 let reg=null,checking=false,lastCheck=-Infinity;
 function pin(){if(!/^[a-f0-9]{16}$/.test(build||''))return;try{sw.controller?.postMessage({type:'MOIT_BUILD_PIN',build})}catch(_){}}
 async function check(){if(!reg||checking||navigator.onLine===false||Date.now()-lastCheck<(typeof window.moitPrepareMandatoryUpdate==='function'?300000:5000)||postCount)return;checking=true;lastCheck=Date.now();try{await reg.update()}catch(_){}finally{checking=false;pin()}}
-let starting=null;
+let starting=null,workerUpgradeFlight=null,lastWorkerUpgrade=-Infinity;
+function ensureWorkerUpgrade(){
+ if(workerUpgradeFlight||Date.now()-lastWorkerUpgrade<15000)return workerUpgradeFlight;
+ lastWorkerUpgrade=Date.now();
+ workerUpgradeFlight=(async()=>{
+  try{const r=reg||await start();if(r&&!checking)await r.update();}catch(_){}
+ })().finally(()=>{workerUpgradeFlight=null;});
+ return workerUpgradeFlight;
+}
 function start(){
  if(reg)return Promise.resolve(reg);
  if(starting)return starting;
@@ -138,7 +166,7 @@ function start(){
 // It coordinates tabs without a second verification or repeated asset download.
 sw.addEventListener('message',e=>{
  const d=e.data||{};
- if(e.source!==sw.controller||d.type!=='MOIT_RELEASE_READY'||!valid(d.id)||!Number.isFinite(d.at)||Math.abs(Date.now()-d.at)>30000||reloading||releaseFlight||typeof window.moitPrepareMandatoryUpdate!=='function')return;
+ if(e.source!==sw.controller||d.type!=='MOIT_RELEASE_READY'||d.protocol!==requiredProtocol||d.worker!==requiredWorker||!valid(d.id)||!Number.isFinite(d.at)||Math.abs(Date.now()-d.at)>30000||reloading||releaseFlight||typeof window.moitPrepareMandatoryUpdate!=='function')return;
  if(d.id===build){verifiedRelease=null;releaseSuccess();mark('idle','CURRENT');return;}
  verifiedRelease={id:d.id,worker:sw.controller,at:Date.now()};lastReleaseCheck=Date.now();releaseSuccess();mark('pending','VERIFIED');applyVerified();
 });
