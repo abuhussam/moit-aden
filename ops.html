@@ -1317,6 +1317,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 }
 </style>
 <style id="gx-deep-tab-content" media="screen">
+#gxDirDailyGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-block-start:10px}
+.gx-dir-daily{border:1px solid var(--gx-line);border-radius:10px;padding:8px;min-inline-size:0;overflow-wrap:anywhere;background:var(--gx-surface)}
+.gx-dir-daily strong{display:block;font-size:.8rem}.gx-dir-daily span{display:block;font-size:.72rem;color:var(--gx-muted)}
+.gx-dir-daily[data-state=reported]{border-inline-start:3px solid #08736f}.gx-dir-daily[data-state=missing]{border-inline-start:3px solid #b7791f}
+@media(max-width:640px){#gxDirDailyGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .gx-deep-context{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--gx-line);border-inline-start:3px solid var(--gx-gold);border-radius:12px;background:var(--gx-surface);color:var(--gx-text);min-inline-size:0}
 .gx-deep-context>div{flex:1 1 220px;min-inline-size:0}.gx-deep-context strong{font-size:.85rem;font-weight:900}
 .gx-deep-context p{font-size:.75rem;color:var(--gx-muted);line-height:1.6;overflow-wrap:anywhere}
@@ -1340,7 +1345,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 :is(#reportViewerModal,#pdfPreviewModal,#opsAddGasAgentModal,#gasOcrModal,#v562CellDialog) :is(button,input,select,textarea):focus-visible{outline:2px solid #0e938a;outline-offset:2px}
 @media(max-width:640px){.gx-deep-context{padding:9px;gap:6px}.gx-deep-context>div{flex-basis:100%}
 :is(#tab-aggregator,#tab-archive,#tab-comparator,#tab-campaigns,#tab-evidence,.subrep-panel) :is(button[id$=Btn],button[id^=btn],#pCmpRunBtn):not(.subtab-btn):not(.tab-btn){min-block-size:44px}#evTableBody a{min-block-size:44px}}
-</style><style media="print">.gx-deep-context{display:none!important}</style>
+</style><style media="print">.gx-deep-context,#gxDirDailyGrid{display:none!important}</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -1472,7 +1477,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         <div class="gx-coverage-cell"><strong id="gxMissing">—</strong><span>مديريات لم ترسل ضمن النطاق</span></div>
         <div class="gx-coverage-cell"><strong id="gxReports">—</strong><span>تقارير اليوم الواردة</span></div>
         <div class="gx-coverage-cell"><strong id="gxPriceDirs">—</strong><span>مديريات لديها أسعار مرصودة</span></div>
-      </div>
+      </div><div id="gxDirDailyGrid" aria-label="متابعة المديريات الثماني"></div>
     </div>
       <!-- Executive Decision Room (الإيجاز القيادي الفوري — غرفة القرار) -->
       <div id="execDecisionRoomCard" class="rounded-2xl border-2 border-[#c89d3c] bg-gradient-to-l from-[#0b1c36] via-[#102a4e] to-[#163663] text-white shadow-lg p-4 sm:p-5 space-y-3.5">
@@ -3797,6 +3802,17 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     }
 
     let gxCoverageTimer=0,gxCoverageToken=null,gxCoverageDate="",gxCoverageAt=null;
+    function gxRenderDailyDirs(reports,complete,known){
+      const box=document.getElementById('gxDirDailyGrid');if(!box)return;
+      const groups=new Map(ADEN_8_DIRS.map(d=>[d,[]]));
+      for(const r of reports||[]){if(groups.has(r.directorate))groups.get(r.directorate).push(r);}
+      const frag=document.createDocumentFragment();
+      for(const dir of ADEN_8_DIRS){const list=groups.get(dir),cell=document.createElement('div');cell.className='gx-dir-daily';
+        const name=document.createElement('strong');name.textContent=dir;const status=document.createElement('span');
+        cell.dataset.state=list.length?'reported':known&&complete?'missing':'unknown';status.textContent=list.length?fmtNum(list.length)+' تقرير وارد':known&&complete?'لم يرد تقرير ضمن النطاق':'غير متحقق';
+        cell.append(name,status);frag.append(cell);}
+      box.replaceChildren(frag);
+    }
     function gxCoverageState(state) {
       const card=document.getElementById('gxCoverage');if(!card)return;
       const status=document.getElementById('gxCoverageStatus');
@@ -3808,7 +3824,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       card.setAttribute('aria-busy',String(state==='loading'));
       if(state==='loading'){
         card.dataset.state=known?'refreshing':'unknown';status.textContent=known?'جارٍ تحديث الرصد السابق':'جارٍ التحقق من المصدر';
-        if(!known){set(['—','—','—','—']);gxCoverageTimer=setTimeout(()=>{if(token===window.__moitOpsToken&&card.getAttribute('aria-busy')==='true')card.dataset.state='loading'},150);}
+        if(!known){gxRenderDailyDirs([],false,false);set(['—','—','—','—']);gxCoverageTimer=setTimeout(()=>{if(token===window.__moitOpsToken&&card.getAttribute('aria-busy')==='true')card.dataset.state='loading'},150);}
         return;
       }
       if(state==='success'&&token){
@@ -3819,10 +3835,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         const meta=window.__OPS_SYNC_META||{};
         const complete=meta.truncated===false||meta.complete===true;
         const coversToday=complete&&(!meta.cutoff||meta.cutoff<=date);
+        gxRenderDailyDirs(today,coversToday,true);
         set([fmtNum(dirs.size),coversToday?fmtNum(ADEN_8_DIRS.length-dirs.size):'—',fmtNum(today.length),fmtNum(priced.size)]);
         card.dataset.state='ready';status.textContent=(coversToday?'آخر تحقق من المصدر: ':'نطاق غير مكتمل؛ الأعداد الواردة فقط — ')+gxCoverageAt.toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'});
       }else{
-        card.dataset.state=known?'stale':'unknown';if(!known)set(['—','—','—','—']);
+        card.dataset.state=known?'stale':'unknown';if(!known){gxRenderDailyDirs([],false,false);set(['—','—','—','—']);}
         status.textContent=known?'تعذر التحديث — الأرقام من آخر تحقق '+gxCoverageAt.toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'}):'لم يتم التحقق من المصدر؛ لا يمكن تحديد المديريات المتأخرة';
       }
     }
@@ -5376,9 +5393,9 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const d = computeTwoPeriodData();
       destroyChart('repPeriodCmp');
       for(const id of ['pCmpExcelBtn','pCmpWordBtn','pCmpPdfBtn']){const el=document.getElementById(id);if(el)el.disabled=!!d.error;}
-      if(d.error){document.getElementById('repPeriodCmpBody').innerHTML='<tr><td colspan="5" class="text-center py-6 text-amber-800">'+escHtml(d.error)+'</td></tr>';return;}
+      if(d.error){const cv=document.getElementById('repPeriodCmpChart');if(cv){cv.hidden=true;cv.style.display='none';}const empty=document.getElementById('repPeriodCmpChart-empty');if(empty){empty.classList.remove('hidden');empty.style.display='';empty.textContent='تحقق من الفترتين المحددتين.';}document.getElementById('repPeriodCmpBody').innerHTML='<tr><td colspan="5" class="text-center py-6 text-amber-800">'+escHtml(d.error)+'</td></tr>';return;}
       const kpiSubset = d.metrics.slice(1, 5);
-      charts.repPeriodCmp = new Chart(document.getElementById('repPeriodCmpChart').getContext('2d'), {
+      charts.repPeriodCmp = v541Chart('repPeriodCmpChart', {
         type: 'bar',
         data: {
           labels: kpiSubset.map(m => m.label),
