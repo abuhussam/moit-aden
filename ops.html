@@ -1316,6 +1316,31 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
  .tab-panel:not(#tab-reports) :is(input,select,textarea),.subrep-panel :is(input,select,textarea),#gasOcrModal :is(input,select,button),#v562FullLoad,#v562FullSave,#v562FullGas,#v564FxLoad {transition:none}
 }
 </style>
+<style id="gx-deep-tab-content" media="screen">
+.gx-deep-context{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--gx-line);border-inline-start:3px solid var(--gx-gold);border-radius:12px;background:var(--gx-surface);color:var(--gx-text);min-inline-size:0}
+.gx-deep-context>div{flex:1 1 220px;min-inline-size:0}.gx-deep-context strong{font-size:.85rem;font-weight:900}
+.gx-deep-context p{font-size:.75rem;color:var(--gx-muted);line-height:1.6;overflow-wrap:anywhere}
+.gx-deep-source{border:1px solid var(--gx-line);border-radius:999px;padding:5px 10px;font-size:.72rem;font-weight:800;max-inline-size:100%;overflow-wrap:anywhere}
+.gx-deep-context[data-state=ready] .gx-deep-source{border-color:#08736f}
+.gx-deep-context[data-state=loading] .gx-deep-source,.gx-deep-context[data-state=refreshing] .gx-deep-source{border-color:#b7791f}
+.gx-deep-context[data-state=stale] .gx-deep-source,.gx-deep-context[data-state=error] .gx-deep-source{border-color:#be123c}
+#tab-aggregator :is(#aggDirsTableCard,#aggPricesTableCard),#tab-archive .overflow-x-auto,#tab-evidence .overflow-x-auto,#tab-campaigns .overflow-x-auto{min-inline-size:0;max-inline-size:100%}
+#tab-aggregator #aggPriceSearchInput,#tab-archive #arcSearchInput,#tab-evidence #evSearchInput,#subrep-gas_analytics #gasRepSearchInput{min-block-size:40px}
+#tab-comparator :is(#cmpKpiMin,#cmpKpiMax,#cmpKpiAvg,#cmpKpiSpread),#subrep-fx_simulator :is(#fxSimKpiUsd,#fxSimKpiBasket,#fxSimKpiDiff),#subrep-data_auditor :is(#auditKpiCritical,#auditKpiWarn,#auditKpiExcluded,#auditKpiHealth){font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#managedCampaignsList .truncate{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}#managedCampaignsList>div{align-items:flex-start}
+#evTableBody a{display:inline-flex;align-items:center;min-block-size:32px}
+#mergedNarrativeEditor,#aiAnalystOutputEditor{line-height:1.8;min-block-size:160px}
+#subrep-ai_analyst #aiQuestionInput{min-block-size:44px}
+#subrep-period_cmp :is(#p1From,#p1To,#p2From,#p2To){max-inline-size:100%;min-inline-size:0}
+#subrep-fx_simulator #fxSimSlider{min-block-size:32px}
+#tab-archive #arcPaginationBar{flex-wrap:wrap;gap:8px}
+#tab-price-register .pr-scroll:focus-visible,#prDetails:focus-visible{outline:2px solid var(--gx-focus);outline-offset:2px}
+.gx-deep-table-region{max-inline-size:100%;min-inline-size:0}.gx-deep-table-region:focus-visible{outline:2px solid var(--gx-focus);outline-offset:2px}
+.gx-deep-table-region table{font-variant-numeric:tabular-nums}.gx-deep-table-region table th{white-space:normal}
+:is(#reportViewerModal,#pdfPreviewModal,#opsAddGasAgentModal,#gasOcrModal,#v562CellDialog) :is(button,input,select,textarea):focus-visible{outline:2px solid #0e938a;outline-offset:2px}
+@media(max-width:640px){.gx-deep-context{padding:9px;gap:6px}.gx-deep-context>div{flex-basis:100%}
+:is(#tab-aggregator,#tab-archive,#tab-comparator,#tab-campaigns,#tab-evidence,.subrep-panel) :is(button[id$=Btn],button[id^=btn],#pCmpRunBtn):not(.subtab-btn):not(.tab-btn){min-block-size:44px}#evTableBody a{min-block-size:44px}}
+</style><style media="print">.gx-deep-context{display:none!important}</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -1738,6 +1763,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     <!-- TAB: SMART 8-DIRECTORATE AGGREGATOR & ADVANCED BI (NEW)    -->
     <!-- ========================================================== -->
     <section id="tab-aggregator" class="tab-panel moit-reveal hidden space-y-4">
+<div class="gx-deep-context" data-gx-panel="tab-aggregator" data-state="unknown"><div><strong>نطاق التجميع</strong><p>البحث في جدول الأصناف لا يغيّر نطاق التصدير.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
       <!-- Time Filter + Direct Exports Header -->
       <div class="rounded-2xl bg-gradient-to-l from-slate-900 to-[#0f2942] text-white p-3.5 sm:p-4 shadow-md border border-[#c89d3c]/50 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2.5">
@@ -2010,6 +2036,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
       <!-- SUB-REPORT 0: HYBRID AI CONSOLIDATED EXECUTIVE REPORT FOR GENERAL DIRECTOR -->
       <div id="subrep-merged_exec" class="subrep-panel moit-reveal bg-white rounded-2xl border-2 border-[#c89d3c]/70 shadow-sm p-4 space-y-4">
+<div class="gx-deep-context" data-gx-panel="subrep-merged_exec" data-state="unknown"><div><strong>مراجعة التقرير القيادي</strong><p>راجع الفترة والنص قبل التصدير؛ الصياغة الذكية إجراء اختياري.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">📜 التقرير الميداني الشامل المدمج للرفع للمدير العام (فترة من – إلى)</h3>
@@ -2082,6 +2109,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       <!-- Sub-Report 0B: Gas Supervision, Stopped Agents & Official Database -->
       <!-- Sub-Report 0E: Interactive FX-to-Fair-Price Simulator (محاكي أثر الصرف على السعر العادل) -->
       <div id="subrep-fx_simulator" class="subrep-panel moit-reveal hidden bg-white rounded-2xl border-2 border-teal-200 shadow-sm p-4 sm:p-5 space-y-4">
+<div class="gx-deep-context" data-gx-panel="subrep-fx_simulator" data-state="unknown"><div><strong>محاكاة تقديرية</strong><p>قيم ماذا لو؟ ليست أسعاراً مرصودة ولا تحفظ سعر صرف أو سلعة.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">⚖️ محاكي «أثر الصرف على السعر التقديري» (أداة التخطيط والتسعير — ماذا لو؟)</h3>
@@ -2194,6 +2222,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
       <!-- Sub-Report 0D: Phase 2 Interactive Gemini AI Analyst & Ask Your Data (OPS ONLY) -->
       <div id="subrep-ai_analyst" class="subrep-panel moit-reveal hidden bg-white rounded-2xl border-2 border-indigo-200 shadow-sm p-4 sm:p-5 space-y-4">
+<div class="gx-deep-context" data-gx-panel="subrep-ai_analyst" data-state="unknown"><div><strong>مصدر التحليل الذكي</strong><p>حدد الفترة والمديرية ثم اطرح السؤال؛ حالة المصدر ليست حالة انتهاء الذكاء الاصطناعي.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">🧠 المحلل الذكي التفاعلي لغرفة العمليات — اسأل بياناتك بالعربي (Gemini AI)</h3>
@@ -2310,6 +2339,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
       <!-- Sub-Report 0C: Phase 1 Data Quality Auditor, Outlier Exclusion & Aden Family Food Basket vs FX -->
       <div id="subrep-data_auditor" class="subrep-panel moit-reveal hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-5">
+<div class="gx-deep-context" data-gx-panel="subrep-data_auditor" data-state="unknown"><div><strong>جودة البيانات</strong><p>التنبيه الاسترشادي لا يثبت مخالفة.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">🛡️ المدقق الذكي لجودة البيانات + مؤشر كلفة السلة الغذائية مقابل الصرف</h3>
@@ -2450,6 +2480,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       </div>
 
       <div id="subrep-gas_analytics" class="subrep-panel moit-reveal hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+<div class="gx-deep-context" data-gx-panel="subrep-gas_analytics" data-state="unknown"><div><strong>نطاق قاعدة الغاز</strong><p>راجع أسماء الوكلاء والهواتف والإجماليات قبل الاعتماد.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">🔥 منظومة تقارير الإشراف على الغاز وقاعدة بيانات الوكلاء (الشركة اليمنية للغاز — عدن)</h3>
@@ -2771,6 +2802,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
       <!-- SUB-REPORT 1: DIRECTORATES PERFORMANCE & RADAR -->
       <div id="subrep-perf" class="subrep-panel moit-reveal hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+<div class="gx-deep-context" data-gx-panel="subrep-perf" data-state="unknown"><div><strong>تقييم المديريات</strong><p>اقرأ المؤشرات ضمن نطاقها؛ الرادار النسبي لا يمثل اكتمال البيانات.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <!-- FEATURE 3: WEEKLY / MONTHLY DIRECTORATE EXCELLENCE SCORECARD -->
         <div id="dirExcellenceScorecardWrap" class="rounded-2xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-50/60 via-white to-indigo-50/40 p-4 space-y-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2845,6 +2877,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
       <!-- SUB-REPORT 2: TOP PRICE DISPARITY -->
       <div id="subrep-disparity" class="subrep-panel moit-reveal hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+<div class="gx-deep-context" data-gx-panel="subrep-disparity" data-state="unknown"><div><strong>التفاوت السعري</strong><p>التفاوت بين القراءات المؤهلة فقط؛ لا يعد دليلاً على مخالفة.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm sm:text-base font-black text-rose-900">تقرير أعلى السلع تفاوتاً سعرياً بين المديريات (مؤشر الفجوة السعرية)</h3>
@@ -2875,6 +2908,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
       <!-- SUB-REPORT 3: FX vs ESSENTIAL BASKET -->
       <div id="subrep-fx_basket" class="subrep-panel moit-reveal hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+<div class="gx-deep-context" data-gx-panel="subrep-fx_basket" data-state="unknown"><div><strong>الصرف والسلة</strong><p>راجع تاريخ ومصدر القراءات؛ الارتباط لا يثبت السببية.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">تقرير حركة أسعار الصرف وتأثيرها على تكلفة السلة الغذائية الأساسية</h3>
@@ -2905,6 +2939,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
       <!-- SUB-REPORT 4: GAS & SUPPLY STATUS -->
       <div id="subrep-gas_supply" class="subrep-panel moit-reveal hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+<div class="gx-deep-context" data-gx-panel="subrep-gas_supply" data-state="unknown"><div><strong>الوضع التمويني</strong><p>المؤشرات المجملة لا تغني عن مراجعة تفاصيل الوكلاء.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">تقرير توزيع الغاز المنزلي وتحليل الوضع التمويني بالعاصمة</h3>
@@ -2940,6 +2975,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
       <!-- SUB-REPORT 5: TWO-PERIOD COMPARATOR -->
       <div id="subrep-period_cmp" class="subrep-panel moit-reveal hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+<div class="gx-deep-context" data-gx-panel="subrep-period_cmp" data-state="unknown"><div><strong>مقارنة الفترات</strong><p>حدد فترتين صحيحتين؛ لا تحوّل المفقود إلى صفر.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">التقرير المقارن بين فترتين زمنيتين (أسبوعي / شهري / مخصص)</h3>
@@ -2993,6 +3029,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     <!-- TAB 3: ALL REPORTS ARCHIVE                                 -->
     <!-- ========================================================== -->
     <section id="tab-archive" class="tab-panel moit-reveal hidden space-y-4">
+<div class="gx-deep-context" data-gx-panel="tab-archive" data-state="unknown"><div><strong>نطاق الأرشيف</strong><p>البحث ضمن التقارير المحمّلة؛ تصدير المفلتر يشمل جميع الصفحات.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -3065,6 +3102,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     <!-- TAB 4: ADVANCED COMMODITY COMPARATOR                       -->
     <!-- ========================================================== -->
     <section id="tab-price-register" class="tab-panel moit-reveal hidden space-y-4 min-w-0" dir="rtl">
+<div class="gx-deep-context" data-gx-panel="tab-price-register" data-state="unknown"><div><strong>نطاق كشف الأسعار</strong><p>غير مرصود ليس صفراً؛ تاريخ الرصد والوحدة جزء من المقارنة.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
         <div class="pr-hero"><p class="text-xs text-amber-200">وزارة الصناعة والتجارة — العاصمة عدن | غرفة العمليات المركزية</p><h2 class="text-xl font-black mt-1">كشف الرصد الشامل لأسعار السلع</h2><p class="text-xs mt-1">الرصد الفعلي · مؤشرات مقارنة المديريات · تنبيهات سعرية استرشادية</p></div>
         <div class="flex flex-wrap gap-3 items-end">
@@ -3082,8 +3120,10 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       <dialog id="v562CellDialog" aria-labelledby="v562CellTitle" class="w-[min(94vw,540px)] rounded-2xl border border-slate-300 shadow-xl p-4 max-h-[90vh] overflow-y-auto" dir="rtl"><div class="flex justify-between items-center mb-3"><h3 id="v562CellTitle" class="font-black text-[#102a4e]">تعديل السعر مباشرة</h3><button id="v562CellClose" type="button" class="rounded-lg border px-3 py-1">إغلاق</button></div><div class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562CellDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562CellDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562CellLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button></div><p id="v562CellStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562CellRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562CellSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562CellCount" class="text-xs"></span></div></div></dialog>
       <div id="prDetailsWrap" class="hidden bg-white rounded-2xl border border-slate-200 p-3"><h3 class="font-black text-[#102a4e] mb-2">تفاصيل جميع القراءات المؤهلة خلال الفترة</h3><div id="prDetails" class="overflow-auto max-h-[65vh]" tabindex="0"></div></div>
     </section>
-    <section id="tab-admin-sections" class="tab-panel moit-reveal hidden space-y-4 min-w-0" dir="rtl"><div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4"><div class="pr-hero"><p class="text-xs text-amber-200">غرفة العمليات المركزية | الإدارة المباشرة</p><h2 class="text-xl font-black mt-1">إدارة أسعار وغاز وصرف المديريات</h2><p class="text-xs mt-1">حدد المديرية والتاريخ. يحفظ القسم المحدد فقط بصلاحية جلستك الحالية.</p></div><div class="flex gap-2 flex-wrap" role="group" aria-label="القسم الإداري"><button id="v564CommodityTab" type="button" aria-pressed="true" class="rounded-xl border px-4 py-2 font-bold text-sm bg-[#102a4e] text-white">أسعار السلع والغاز</button><button id="v564FxTab" type="button" aria-pressed="false" class="rounded-xl border px-4 py-2 font-bold text-sm">أسعار الصرف</button></div><div id="v564CommodityPanel" class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562FullDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562FullDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562FullLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button><button id="v562FullGas" type="button" class="bg-indigo-700 text-white rounded-xl px-4 py-2 text-xs font-bold">📷 إضافة / استبدال كشف الغاز</button><input id="v562FullSearch" type="search" class="rounded-xl border p-2 text-xs" placeholder="بحث عن صنف أو وحدة"></div><p id="v562FullStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562FullRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562FullSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562FullCount" class="text-xs"></span></div></div><div id="v564FxPanel" hidden class="space-y-3" dir="rtl"><div class="fx-hero"><div><p class="fx-kicker">غرفة العمليات المركزية • مراجعة الرصد</p><h3>أسعار الصرف</h3><p>شراء وبيع الدولار والريال السعودي — ريال يمني لكل وحدة. اختر يوم الرصد وعدّل القيمة المطلوبة فقط.</p></div><div class="fx-emblem" aria-hidden="true"><span>$</span><span>ر.س</span></div></div><div class="fx-filter grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"><label class="text-xs font-bold">تاريخ الرصد<input id="v564FxDate" type="date" class="block w-full rounded-xl border p-2"></label><label class="text-xs font-bold">المديرية<select id="v564FxDir" class="block w-full rounded-xl border p-2"></select></label><button id="v564FxLoad" type="button" class="bg-[#102a4e] rounded-xl px-4 py-2 text-white font-bold text-sm">تحميل / تحديث</button></div><div id="v564FxSummary" class="fx-summary" hidden aria-label="ملخص الرصد"></div><div id="v564FxAverages" class="fx-averages" hidden aria-label="متوسطات الصرف حسب نطاق العرض"></div><p id="v564FxStatus" role="status" aria-live="polite" class="fx-status" data-tone="neutral"></p><div id="v564FxRows" class="space-y-3" aria-busy="false"></div></div></div></section>
+    <section id="tab-admin-sections" class="tab-panel moit-reveal hidden space-y-4 min-w-0" dir="rtl">
+<div class="gx-deep-context" data-gx-panel="tab-admin-sections" data-state="unknown"><div><strong>نطاق التحرير المباشر</strong><p>اختر المديرية واليوم ثم حمّل السجل قبل الحفظ؛ لكل قسم مسودته.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div><div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4"><div class="pr-hero"><p class="text-xs text-amber-200">غرفة العمليات المركزية | الإدارة المباشرة</p><h2 class="text-xl font-black mt-1">إدارة أسعار وغاز وصرف المديريات</h2><p class="text-xs mt-1">حدد المديرية والتاريخ. يحفظ القسم المحدد فقط بصلاحية جلستك الحالية.</p></div><div class="flex gap-2 flex-wrap" role="group" aria-label="القسم الإداري"><button id="v564CommodityTab" type="button" aria-pressed="true" class="rounded-xl border px-4 py-2 font-bold text-sm bg-[#102a4e] text-white">أسعار السلع والغاز</button><button id="v564FxTab" type="button" aria-pressed="false" class="rounded-xl border px-4 py-2 font-bold text-sm">أسعار الصرف</button></div><div id="v564CommodityPanel" class="space-y-3" dir="rtl"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-bold">المديرية<select id="v562FullDir" class="block w-full rounded-xl border p-2"></select></label><label class="text-xs font-bold">تاريخ الرصد<input id="v562FullDate" type="date" class="block w-full rounded-xl border p-2"></label></div><div class="flex flex-wrap gap-2"><button id="v562FullLoad" type="button" class="bg-[#102a4e] text-white rounded-xl px-4 py-2 text-xs font-bold">تحميل البيانات</button><button id="v562FullGas" type="button" class="bg-indigo-700 text-white rounded-xl px-4 py-2 text-xs font-bold">📷 إضافة / استبدال كشف الغاز</button><input id="v562FullSearch" type="search" class="rounded-xl border p-2 text-xs" placeholder="بحث عن صنف أو وحدة"></div><p id="v562FullStatus" role="status" class="text-xs font-bold text-slate-700"></p><div class="max-h-[60vh] overflow-auto rounded-xl border"><table class="w-full text-sm"><thead class="sticky top-0 bg-[#102a4e] text-white"><tr><th class="p-2 text-right">الصنف / الوحدة</th><th class="p-2">السعر (ر.ي)</th></tr></thead><tbody id="v562FullRows"></tbody></table></div><div class="flex gap-3 items-center"><button id="v562FullSave" disabled type="button" class="bg-emerald-700 disabled:opacity-40 text-white rounded-xl px-5 py-2 font-black text-sm">حفظ التعديلات</button><span id="v562FullCount" class="text-xs"></span></div></div><div id="v564FxPanel" hidden class="space-y-3" dir="rtl"><div class="fx-hero"><div><p class="fx-kicker">غرفة العمليات المركزية • مراجعة الرصد</p><h3>أسعار الصرف</h3><p>شراء وبيع الدولار والريال السعودي — ريال يمني لكل وحدة. اختر يوم الرصد وعدّل القيمة المطلوبة فقط.</p></div><div class="fx-emblem" aria-hidden="true"><span>$</span><span>ر.س</span></div></div><div class="fx-filter grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"><label class="text-xs font-bold">تاريخ الرصد<input id="v564FxDate" type="date" class="block w-full rounded-xl border p-2"></label><label class="text-xs font-bold">المديرية<select id="v564FxDir" class="block w-full rounded-xl border p-2"></select></label><button id="v564FxLoad" type="button" class="bg-[#102a4e] rounded-xl px-4 py-2 text-white font-bold text-sm">تحميل / تحديث</button></div><div id="v564FxSummary" class="fx-summary" hidden aria-label="ملخص الرصد"></div><div id="v564FxAverages" class="fx-averages" hidden aria-label="متوسطات الصرف حسب نطاق العرض"></div><p id="v564FxStatus" role="status" aria-live="polite" class="fx-status" data-tone="neutral"></p><div id="v564FxRows" class="space-y-3" aria-busy="false"></div></div></div></section>
     <section id="tab-comparator" class="tab-panel moit-reveal hidden space-y-4">
+<div class="gx-deep-context" data-gx-panel="tab-comparator" data-state="unknown"><div><strong>نطاق المقارنة</strong><p>الفروق من القراءات المرصودة فقط؛ راجع التواريخ والوحدات.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -3205,7 +3245,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
         <h3 id="cmpChartTitle" class="text-sm font-black text-[#102a4e] mb-3">الرسم البياني لمقارنة الأسعار</h3>
-        <div class="h-72 relative"><canvas id="cmpChartCanvas"></canvas></div>
+        <div class="h-72 relative"><p id="gxCmpResult" role="status" class="text-xs font-bold text-slate-600"></p><canvas id="cmpChartCanvas"></canvas></div>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 overflow-x-auto">
@@ -3220,6 +3260,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     <!-- TAB 5: CAMPAIGNS GOVERNANCE & REPORTS                      -->
     <!-- ========================================================== -->
     <section id="tab-campaigns" class="tab-panel moit-reveal hidden space-y-5">
+<div class="gx-deep-context" data-gx-panel="tab-campaigns" data-state="unknown"><div><strong>حوكمة الحملات</strong><p>حالة الحملة مستقلة عن نتائج الضبط؛ الوزن المفقود غير مرصود.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -3340,6 +3381,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     <!-- TAB 6: VIOLATIONS & GOOGLE DRIVE EVIDENCE GALLERY          -->
     <!-- ========================================================== -->
     <section id="tab-evidence" class="tab-panel moit-reveal hidden space-y-4">
+<div class="gx-deep-context" data-gx-panel="tab-evidence" data-state="unknown"><div><strong>مراجعة الأدلة</strong><p>تطابق الأسماء ليس إثباتاً للهوية؛ افتح روابط الأدلة المتحققة فقط.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
       <!-- v47: فلتر سريع لحالة متابعة المخالفات والأدلة -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
@@ -3784,6 +3826,27 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         status.textContent=known?'تعذر التحديث — الأرقام من آخر تحقق '+gxCoverageAt.toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'}):'لم يتم التحقق من المصدر؛ لا يمكن تحديد المديريات المتأخرة';
       }
     }
+
+    function gxDeepSource(){
+      const card=document.getElementById('gxCoverage');
+      const status=card?.dataset.state||'unknown';
+      const meta=window.__OPS_SYNC_META||{},complete=meta.truncated===false||meta.complete===true;
+      const label=status==='ready'?(complete?'تم التحقق من المصدر ضمن نطاق السحب':'تم السحب؛ التغطية غير مؤكدة أو جزئية'):status==='loading'?'جارٍ التحقق من المصدر':status==='refreshing'?'جارٍ تحديث المصدر — العرض السابق محفوظ':status==='stale'?'تعذر التحديث — آخر عرض سابق':'المصدر غير متحقق';
+      document.querySelectorAll('.gx-deep-context').forEach(e=>{e.dataset.state=status;const n=e.querySelector('.gx-deep-source');if(n.textContent!==label)n.textContent=label;});
+    }
+    function gxEnhanceDeepTables(){
+      const map={"tab-aggregator":["aggDirsTbody","aggPricesTbody"],"tab-archive":["arcTableBody"],"tab-price-register":["prMatrix"],"tab-admin-sections":[],"tab-comparator":["cmpTableBody"],"tab-campaigns":["campDirSummaryBody","campDetailsBody"],"tab-evidence":["repeatOffendersBody","evTableBody"],"subrep-merged_exec":["mergedDirPreviewBody"],"subrep-gas_analytics":["gasAgentLedgerBody","gasDirSummaryBody","gasMasterDbBody"],"subrep-data_auditor":["auditFindingsBody","basketComponentsBody"],"subrep-ai_analyst":[],"subrep-fx_simulator":["fxSimTableBody"],"subrep-perf":["scorecardTableBody","repPerfTableBody"],"subrep-disparity":["repDispTableBody"],"subrep-fx_basket":["repFxTableBody"],"subrep-gas_supply":["repGasTableBody"],"subrep-period_cmp":["repPeriodCmpBody"]};
+      for(const [id,ids] of Object.entries(map)){const panel=document.getElementById(id);if(!panel)continue;
+        for(const tid of ids){const table=document.getElementById(tid)?.closest('table');const region=table?.closest('.overflow-x-auto,.overflow-auto,.pr-scroll');
+          if(region&&panel.contains(region)){region.classList.add('gx-deep-table-region');if(!region.hasAttribute('tabindex'))region.tabIndex=0;if(!region.hasAttribute('aria-label'))region.setAttribute('aria-label','جدول قابل للتمرير — '+panel.querySelector('.gx-deep-context strong')?.textContent);}
+          if(table)for(const th of table.querySelectorAll('thead th'))if(!th.hasAttribute('scope'))th.scope='col';
+        }}
+      const card=document.getElementById('gxCoverage');
+      if(card)new MutationObserver(gxDeepSource).observe(card,{attributes:true,attributeFilter:['data-state']});
+      gxDeepSource();
+    }
+    window.addEventListener('DOMContentLoaded',gxEnhanceDeepTables);
+
     function setSyncStatus(state, text) {
       gxCoverageState(state);
       document.getElementById('syncDot').className = 'w-2.5 h-2.5 rounded-full shrink-0 ' + (
@@ -5594,6 +5657,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       document.getElementById('cmpMatrixHint').classList.toggle('hidden', mode !== 'matrix');
 
       const d = computeComparatorData();
+      const cmpContext=document.getElementById('gxCmpResult');if(cmpContext)cmpContext.textContent=d.invalid?'تحقق من نطاق المقارنة المحدد.':d.validPoints.length?fmtNum(d.validPoints.length)+' قراءة مرصودة ضمن المقارنة':'لا توجد قراءات مؤهلة للمقارنة في النطاق المحدد.';
       ['cmpExportExcelBtn','cmpExportWordBtn','cmpExportPdfBtn'].forEach(id=>{document.getElementById(id).disabled=d.invalid||!d.validPoints.length;});
       document.getElementById('cmpChartTitle').textContent = `${d.item.name} (${d.item.unit}) — ${d.subtitle}`;
 
