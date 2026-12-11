@@ -26,7 +26,7 @@ async function main(){
     const orderGroups=[["o11","o1","o2","o12","o3","o4","o13","o5","o6","o7","o8","o14","o9","o10"],["pf6","pf5","pf4","pf3","pf2","pf1"]];
     for(const group of orderGroups){assert.deepEqual(ids.filter(id=>group.includes(id)),group,'district descending package order');count++;}
     for(const [key,n] of [['flour',15],['rice',12],['sugar',11],['oil',14]])ok((await page.locator('#'+key+'CatalogCount').innerText()).trim()===n+' صنفاً','actual category badge '+key);
-    ok(await page.evaluate(changed=>changed.every(id=>document.querySelector('[data-price-id="'+id+'"]').value==='0'),changed),'initial affected prices exactly 0');
+    ok(await page.evaluate(changed=>changed.every(id=>document.querySelector('[data-price-id="'+id+'"]').value===''),changed),'unobserved catalog prices start empty');
     ok(await page.locator('#kpiPricedCount').innerText()==='0','zero is not observation');
     const fixture=await page.evaluate(changed=>{
       const st=collectFullFormState();st.directorate='المعلا';st.visitDate='2026-12-02';st.notes='fixture unaffected';
@@ -34,7 +34,7 @@ async function main(){
       st.prices={f2:'45000',s9:'12000',r1:'30000',o1:'12000',m11:'93000',m12:'91000',f4:'90000',f5:'80000',f6:'70000',s7:'60000',s8:'50000',o11:'99999'};
       window.applyFullFormState(st);
       const restored=collectFullFormState();
-      return {restored,legacy:st,allReset:changed.every(id=>restored.prices[id]==='0')};
+      return {restored,legacy:st,allReset:changed.every(id=>restored.prices[id]==='')};
     },changed);
     ok(fixture.allReset&&fixture.restored.notes==='fixture unaffected','old changed prices cleared but other fields preserved');
     ok(fixture.restored.prices.f2==='45,000'&&fixture.restored.prices.s9==='12,000'&&fixture.restored.prices.r1==='30,000','unaffected prices preserved');

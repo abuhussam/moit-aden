@@ -1,0 +1,14 @@
+{
+  "archiveSha256": "f18d743f2d86986a4429271776300e36a0dd2ab6e73e62f6be148daf497c2a63",
+  "priorArchiveMembers": {
+    "index.html": "78e0b55f9eda651c2d8903822204ace81dbf9a553b6c5b5863a4390c9c2eb6b5",
+    "preview-build.json": "865f3659726f19b9273402b85c1990caa5fd4c9bf9c009e1d3c76336960832e6",
+    "README.txt": "4b791ab6cf54eec274d0fa4243ae5f4974dfd636936d90ede73cef5817cd1fd7"
+  },
+  "rebuiltMainMembers": {
+    "index.html": "78e0b55f9eda651c2d8903822204ace81dbf9a553b6c5b5863a4390c9c2eb6b5",
+    "preview-build.json": "865f3659726f19b9273402b85c1990caa5fd4c9bf9c009e1d3c76336960832e6",
+    "README.txt": "4b791ab6cf54eec274d0fa4243ae5f4974dfd636936d90ede73cef5817cd1fd7"
+  },
+  "htmlMatch": true
+}

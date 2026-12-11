@@ -1241,6 +1241,23 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
 @media(prefers-reduced-motion:reduce){#v564FxPanel *,#v564FxPanel *:before{animation:none!important;transition:none!important}}
 </style>
 
+<style media="screen" id="moit-operations-content">
+.tab-panel :is(input[type="search"],input[type="date"],input[type="text"],select):focus-visible,
+#gasOcrRowsBody :is(input,select):focus-visible {outline:2px solid #08736f;outline-offset:2px}
+#v562FullRows tr:focus-within {box-shadow:inset -3px 0 #08736f}
+#v562FullRows input {font-variant-numeric:tabular-nums;direction:ltr}
+@media(max-width:640px) {
+  #gasOcrResultWrap .moit-gas-review-scroll {max-height:none;overflow:visible;border:none}
+  #gasOcrResultWrap table, #gasOcrRowsBody {display:block;width:100%;min-width:0}
+  #gasOcrResultWrap thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #gasOcrRowsBody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;padding:.65rem;margin-block:.5rem;border:1px solid #94a3b8;border-radius:.75rem}
+  #gasOcrRowsBody td {display:block;min-width:0;padding:0;text-align:start;grid-column:1/-1}
+  #gasOcrRowsBody td:nth-child(5),#gasOcrRowsBody td:nth-child(6) {grid-column:span 1}
+  #gasOcrRowsBody [data-label]::before {content:attr(data-label);display:block;font-weight:700;margin-block-end:.15rem}
+  #gasOcrRowsBody :is(input, select) {width:100%;min-width:0;min-height:44px;font-size:16px}
+  #v562FullRows input {min-height:44px;font-size:16px}
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -2595,9 +2612,10 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
             <div id="gasOcrResultWrap" class="hidden space-y-3">
               <div class="flex items-center justify-between">
                 <span class="font-black text-[#102a4e]">2️⃣ راجع الصفوف المستخرجة (يمكنك التعديل قبل الحفظ):</span>
-                <span id="gasOcrTotalBadge" class="rounded-full bg-amber-100 text-amber-900 px-3 py-0.5 font-black">0 أسطوانة</span>
+                <span id="gasOcrTotalBadge" class="rounded-full bg-amber-100 text-amber-900 px-3 py-0.5 font-black">الكميات غير مكتملة</span>
               </div>
-              <div class="overflow-x-auto rounded-xl border border-slate-200 max-h-64 overflow-y-auto">
+              <p id="gasPrintedTotals" class="text-xs font-bold" hidden></p>
+              <div class="moit-gas-review-scroll overflow-x-auto rounded-xl border border-slate-200 max-h-64 overflow-y-auto">
                 <table class="w-full text-xs text-right">
                   <thead class="bg-[#0b1c36] text-white sticky top-0">
                     <tr>
@@ -4183,7 +4201,7 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
             <td class="text-center">
               <div class="flex flex-wrap items-center justify-center gap-1">
                 <button type="button" onclick="openItemInComparator('${it.id}')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-2 py-1 rounded-lg text-[11px] font-extrabold">⚖️ قارن</button>
-                ${(it.count >= 2 && it.spreadPct >= 100) ? `<button type="button" onclick="switchMainTab('reports'); setTimeout(() => switchSubReport('data_auditor'), 60);" title="قيمة شاذة تسببت بتفاوت حاد — اضغط لاستبعادها في مدقق الجودة" class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-2 py-1 rounded-lg text-[10px] font-black">🛡️ استبعاد شاذ</button>` : ''}
+                ${(it.count >= 2 && it.spreadPct >= 100) ? `<button type="button" onclick="switchTab('reports'); switchSubReport('data_auditor');" title="قيمة شاذة تسببت بتفاوت حاد — اضغط لاستبعادها في مدقق الجودة" class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-2 py-1 rounded-lg text-[10px] font-black">🛡️ استبعاد شاذ</button>` : ''}
               </div>
             </td>
           </tr>`;
@@ -6471,36 +6489,39 @@ body.dark-mode #opsGeminiMonitor542 .gx-label,body.dark-mode #opsGeminiMonitor54
       if(v562Editors.has(prefix))return v562Editors.get(prefix);
       const el=k=>document.getElementById(prefix+k),dir=el('Dir'),date=el('Date'),rows=el('Rows'),save=el('Save'),load=el('Load'),status=el('Status'),count=el('Count');
       dir.innerHTML='<option value="">اختر المديرية</option>'+ADEN_8_DIRS.map(d=>'<option value="'+escHtml(d)+'">'+escHtml(d)+'</option>').join('');date.max=todayIso();date.value=todayIso();
-      let head=null,itemId=null,pending=null,busy=false,token='',gen=0,sourceDate='';
+      let head=null,itemId=null,pending=null,busy=false,token='',gen=0,sourceDate='',stale=false;
       const delta=()=>v562Changes(head?.prices||{},Object.fromEntries([...rows.querySelectorAll('input[data-price-id]')].map(i=>[i.dataset.priceId,i.value])));
       function dirty(){try{return !!head&&Object.keys(delta()).length>0;}catch(_){return !!head;}}
       function update(){let n=0,valid=true;try{n=head?Object.keys(delta()).length:0;}catch(_){valid=false;}
         const current=head&&token===window.__moitOpsToken&&dir.value===head.directorate&&date.value===head.visitDate;
-        save.disabled=busy||!current||!!v562Pending()&&!pending||!pending&&(!valid||!n);save.textContent=pending?'التحقق من الحفظ / إعادة المحاولة':'حفظ التعديلات';
-        count.textContent=pending?'عملية غير مؤكدة — لا تغيّر المحتوى':valid?n+' تعديل':'قيمة غير صالحة';
-        dir.disabled=busy||!!pending||(!full&&!!head);date.disabled=busy||!!pending||(!full&&!!head);load.disabled=busy||!!pending||(!full&&!!head);for(const i of rows.querySelectorAll('input'))i.disabled=busy||!!pending;
+        save.disabled=busy||stale||!current||!!v562Pending()&&!pending||!pending&&(!valid||!n);save.textContent=pending?'التحقق من الحفظ / إعادة المحاولة':'حفظ التعديلات';
+        count.textContent=stale?'نسخة قديمة — التعديلات معروضة للمراجعة':pending?'عملية غير مؤكدة — لا تغيّر المحتوى':valid?n+' تعديل':'قيمة غير صالحة';
+        dir.disabled=busy||!!pending||(!full&&!!head);date.disabled=busy||!!pending||(!full&&!!head);load.disabled=busy||!!pending||(!full&&!!head&&!stale);for(const i of rows.querySelectorAll('input'))i.disabled=busy||!!pending||stale;
       }
-      function reset(){gen++;head=null;token='';sourceDate='';rows.replaceChildren();status.textContent='حمّل التقرير من المصدر.';update();}
+      function reset(){gen++;head=null;token='';sourceDate='';stale=false;rows.replaceChildren();status.textContent='حمّل التقرير من المصدر.';update();}
       async function read(){
         if(busy||pending)return;const d=dir.value,t=date.value,s=window.__moitOpsToken,g=++gen;head=null;rows.replaceChildren();busy=true;status.textContent='جارٍ جلب البيانات...';update();
         try{const j=await v562SectionRead(d,t,s);if(g!==gen||s!==window.__moitOpsToken||d!==dir.value||t!==date.value)return;
-          head=j;token=s;sourceDate=full&&!Object.values(j.prices).some(n=>Number(n)>0)&&j.previous?.visitDate||'';const initial=sourceDate?j.previous.prices:j.prices;
+          head=j;token=s;stale=false;sourceDate=full&&!Object.values(j.prices).some(n=>Number(n)>0)&&j.previous?.visitDate||'';const initial=sourceDate?j.previous.prices:j.prices;
+          const query=el('Search')?.value.trim() || '';
+          const fragment=document.createDocumentFragment();
           for(const item of full?ALL_ITEMS:ALL_ITEMS.filter(i=>i.id===itemId)){
-            const tr=document.createElement('tr');tr.className='border-b odd:bg-white even:bg-slate-50';tr.dataset.search=item.name+' '+item.unit+' '+item.groupLabel;
+            const tr=document.createElement('tr');tr.className='border-b odd:bg-white even:bg-slate-50';tr.dataset.search=item.name+' '+item.unit+' '+item.groupLabel;tr.hidden=!tr.dataset.search.includes(query);
             const td=document.createElement('td');td.className='p-2 font-bold';td.textContent=item.name+' / '+item.unit;
-            const cell=document.createElement('td'),input=document.createElement('input');cell.className='p-2';input.type='text';input.inputMode='decimal';input.dataset.priceId=item.id;input.className='w-full border rounded-lg p-2 text-center font-bold';input.setAttribute('aria-label','سعر '+item.name+' '+item.unit);input.placeholder='غير مرصود';input.value=Number(initial[item.id])>0?String(initial[item.id]):'';input.addEventListener('input',update);cell.append(input);tr.append(td,cell);rows.append(tr);
+            const cell=document.createElement('td'),input=document.createElement('input');cell.className='p-2';input.type='text';input.inputMode='decimal';input.dataset.priceId=item.id;input.className='w-full border rounded-lg p-2 text-center font-bold';input.setAttribute('aria-label','سعر '+item.name+' '+item.unit);input.placeholder='غير مرصود';input.value=Number(initial[item.id])>0?String(initial[item.id]):'';input.addEventListener('input',update);cell.append(input);tr.append(td,cell);fragment.append(tr);
           }
+          rows.replaceChildren(fragment);
           status.textContent=sourceDate?'لا توجد أسعار مسجلة ليوم '+t+' — أسعار '+sourceDate+' معبأة للمراجعة، ولا تحفظ إلا بعد اعتمادك.':j.found?'تم تحميل تقرير '+t+' — عدّل الأسعار المطلوبة فقط.':'يوم جديد — أدخل الأسعار المرصودة.';
           if(!full)rows.querySelector('input')?.focus();
         }catch(e){if(g===gen)status.textContent=e.message||'تعذر التحميل';}finally{if(g===gen){busy=false;update();}}
       }
       async function write(){
-        if(busy||!head||token!==window.__moitOpsToken)return;if(v562Pending()&&!pending){status.textContent='تحقق من العملية المعلقة أولاً.';return;}const s=token,retry=!!pending;
+        if(busy||stale||!head||token!==window.__moitOpsToken)return;if(v562Pending()&&!pending){status.textContent='تحقق من العملية المعلقة أولاً.';return;}const s=token,retry=!!pending;
         try{if(!pending){const changes=delta();if(!Object.keys(changes).length)return;if(sourceDate&&!confirm('سيحفظ رصد جديد بتاريخ '+head.visitDate+' بالقيم المعروضة. تأكد أنها أسعار هذا اليوم.'))return;
           pending={action:'admin_section_patch',section:'prices',directorate:head.directorate,visitDate:head.visitDate,baseRevision:head.revision,operationId:'OP-'+moitUUID(),changes};}
           busy=true;status.textContent='جارٍ التحقق والحفظ...';update();const j=await v562Commit(pending,head,s,retry);if(s!==window.__moitOpsToken)return;
           pending=null;showToast('تم حفظ أسعار المديرية — إصدار '+j.revision,'✅');busy=false;await read();await syncFromCloud();if(!full&&s===window.__moitOpsToken)document.getElementById('v562CellDialog').close();
-        }catch(e){if(!v562Pending()){pending=null;if(e.code==='REVISION_CONFLICT'){head=null;rows.replaceChildren();}}status.textContent=(e.message||'تعذر تأكيد الحفظ')+(pending?' — أعد التحقق من نفس العملية.':'');}finally{busy=false;update();}
+        }catch(e){if(!v562Pending()){pending=null;if(e.code==='REVISION_CONFLICT')stale=true;}status.textContent=(e.message||'تعذر تأكيد الحفظ')+(pending?' — أعد التحقق من نفس العملية.':'');}finally{busy=false;update();}
       }
       const scopeChange=()=>{if(dirty()&&!confirm('توجد تعديلات غير محفوظة. هل تريد تغيير النطاق؟')){dir.value=head.directorate;date.value=head.visitDate;return;}reset();};dir.addEventListener('change',scopeChange);date.addEventListener('change',scopeChange);load.addEventListener('click',()=>{if(!dirty()||confirm('إعادة التحميل ستلغي التعديلات غير المحفوظة. متابعة؟'))read();});save.addEventListener('click',write);
       el('Search')?.addEventListener('input',e=>{for(const tr of rows.children)tr.hidden=!tr.dataset.search.includes(e.target.value.trim());});
@@ -8173,21 +8194,30 @@ ${txt}`;
     let _gasOcrCompressedB64 = '';
     let _gasOcrExtractedRows = [];
 
-    function renderGasOcrEditableTable() {
+    function updateGasReviewTotals(printedTotals) {
+      const total = MoitClosure.gasOcrTotal(_gasOcrExtractedRows);
+      const badge = document.getElementById('gasOcrTotalBadge');
+      badge.textContent = total === null ? 'الكميات غير مكتملة' : 'المجموع المحسوب: ' + fmtNum(total) + ' أسطوانة';
+      const printed = document.getElementById('gasPrintedTotals');
+      printed.hidden = !printedTotals?.length;
+      printed.textContent = (printedTotals || []).map(t => 'صفحة ' + t.page + ': ' + fmtNum(t.value)).join(' · ');
+      if (!printed.hidden) printed.textContent = 'الإجمالي المطبوع — ' + printed.textContent +
+        (MoitAi547.gasPrintedTotalsMatch56(_gasOcrExtractedRows, printedTotals) ? '' : ' — راجع الكميات');
+    }
+
+    function renderGasOcrEditableTable(printedTotals = []) {
       const tbody = document.getElementById('gasOcrRowsBody');
-      const totBadge = document.getElementById('gasOcrTotalBadge');
       if (!tbody) return;
-      const tot = MoitClosure.gasOcrTotal(_gasOcrExtractedRows);
-      if (totBadge) totBadge.textContent = `${fmtNum(tot)} أسطوانة (${_gasOcrExtractedRows.length} صف)`;
+      updateGasReviewTotals(printedTotals);
       tbody.innerHTML = _gasOcrExtractedRows.map((r, i) => `
         <tr class="${r.status === 'موقف' ? 'bg-rose-50' : r.status === 'تغطية مربع وكيل' ? 'bg-emerald-50' : ''}">
           <td class="p-1 text-center font-bold">${i + 1}${r.sourcePage?` <small title="صفحة المصدر">(${Number(r.sourcePage)})</small>`:''}${r.sourceRow?` <small>صف ${Number(r.sourceRow)}</small>`:''}</td>
-          <td class="p-1"><input type="text" data-ocr-f="agent" list="opsGasLink554" placeholder="اختر وكيل الصف" data-ocr-i="${i}" value="${escHtml(r.agent || '')}" class="w-full border border-slate-300 rounded px-1.5 py-1 text-xs font-bold" /></td>
-          <td class="p-1"><input type="text" data-ocr-f="loc" data-ocr-i="${i}" value="${escHtml(r.loc || '')}" class="w-full border border-slate-300 rounded px-1.5 py-1 text-xs" /></td>
-          <td class="p-1"><input type="text" dir="ltr" data-ocr-f="phone" data-ocr-i="${i}" value="${escHtml(r.phone || '')}" class="w-24 border border-slate-300 rounded px-1.5 py-1 text-xs text-center font-mono" /></td>
-          <td class="p-1"><input type="number" data-ocr-f="qty" data-ocr-i="${i}" value="${r.qty??''}" class="w-16 border border-slate-300 rounded px-1.5 py-1 text-xs text-center font-black" /></td>
-          <td class="p-1">
-            <select data-ocr-f="status" data-ocr-i="${i}" class="border border-slate-300 rounded px-1 py-1 text-[11px] font-bold">
+          <td class="p-1" data-label="اسم الوكيل"><input type="text" aria-label="اسم الوكيل — صف ${i + 1}" data-ocr-f="agent" list="opsGasLink554" placeholder="اختر وكيل الصف" data-ocr-i="${i}" value="${escHtml(r.agent || '')}" class="w-full border border-slate-300 rounded px-1.5 py-1 text-xs font-bold" /></td>
+          <td class="p-1" data-label="العنوان"><input type="text" aria-label="العنوان — صف ${i + 1}" data-ocr-f="loc" data-ocr-i="${i}" value="${escHtml(r.loc || '')}" class="w-full border border-slate-300 rounded px-1.5 py-1 text-xs" /></td>
+          <td class="p-1" data-label="الجوال"><input type="tel" dir="ltr" aria-label="الجوال — صف ${i + 1}" data-ocr-f="phone" data-ocr-i="${i}" value="${escHtml(r.phone || '')}" class="w-24 border border-slate-300 rounded px-1.5 py-1 text-xs text-center font-mono" /></td>
+          <td class="p-1" data-label="الكمية"><input type="number" aria-label="الكمية — صف ${i + 1}" data-ocr-f="qty" data-ocr-i="${i}" value="${escHtml(String(r.qty??''))}" class="w-16 border border-slate-300 rounded px-1.5 py-1 text-xs text-center font-black" /></td>
+          <td class="p-1" data-label="الحالة">
+            <select aria-label="الحالة — صف ${i + 1}" data-ocr-f="status" data-ocr-i="${i}" class="border border-slate-300 rounded px-1 py-1 text-[11px] font-bold">
               <option value="غير محدد" ${!['صرف طبيعي','موقف','تغطية مربع وكيل','معرض الشركة'].includes(r.status) ? 'selected' : ''}>غير محدد</option>
               <option value="صرف طبيعي" ${r.status === 'صرف طبيعي' ? 'selected' : ''}>صرف طبيعي</option>
               <option value="موقف" ${r.status === 'موقف' ? 'selected' : ''}>موقف</option>
@@ -8195,7 +8225,7 @@ ${txt}`;
               <option value="معرض الشركة" ${r.status === 'معرض الشركة' ? 'selected' : ''}>معرض الشركة</option>
             </select>
           </td>
-          <td class="p-1"><input type="text" data-ocr-f="notes" data-ocr-i="${i}" value="${escHtml(r.notes || '')}" class="w-full border border-slate-300 rounded px-1.5 py-1 text-xs" /></td>
+          <td class="p-1" data-label="الملاحظات"><input type="text" aria-label="الملاحظات — صف ${i + 1}" data-ocr-f="notes" data-ocr-i="${i}" value="${escHtml(r.notes || '')}" class="w-full border border-slate-300 rounded px-1.5 py-1 text-xs" /></td>
         </tr>`).join('');
 
       const dl=document.createElement('datalist');dl.id='opsGasLink554';document.getElementById(dl.id)?.remove();const registry=getAllOpsGasAgentsFlat().filter(a=>a.dir===document.getElementById('gasOcrDirSelect')?.value);for(const a of registry){const opt=document.createElement('option');opt.value=a.name;dl.append(opt)}tbody.closest('table')?.insertAdjacentElement('afterend',dl);
@@ -8206,8 +8236,7 @@ ${txt}`;
           if (_gasOcrExtractedRows[idx]) {
             const parsed=f==='qty'?toNumStrict(el.value,{nonNegative:true,integer:true}):null;_gasOcrExtractedRows[idx][f] = f === 'qty' ? (parsed.ok?parsed.value:null) : el.value;
             // Selecting or editing a name must not overwrite the address or phone in the reviewed row.
-            const t2 = MoitClosure.gasOcrTotal(_gasOcrExtractedRows);
-            if (totBadge) totBadge.textContent = `${fmtNum(t2)} أسطوانة (${_gasOcrExtractedRows.length} صف)`;
+            updateGasReviewTotals(printedTotals);
           }
         });
       });
@@ -8475,7 +8504,7 @@ ${txt}`;
             };
           });
 
-          renderGasOcrEditableTable();
+          renderGasOcrEditableTable(gasOcrDeclaredTotal554);
           document.getElementById('gasOcrResultWrap')?.classList.remove('hidden');
           document.getElementById('commitGasOcrBtn').disabled = !snapshot.complete||!_gasOcrExtractedRows.length;
           stEl.textContent = `${snapshot.completed}/${snapshot.total} صفحة؛ ${_gasOcrExtractedRows.length} صف للمراجعة. ${snapshot.complete?'راجع الكميات قبل الدمج.':'نتيجة جزئية؛ الاعتماد معطل. '+snapshot.pending.map(p=>'صفحة '+p.page+': '+(p.code||'معلقة')).join('، ')+(firstError?' — '+firstError.message:'')}`+(!MoitAi547.gasPrintedTotalsMatch56(_gasOcrExtractedRows,gasOcrDeclaredTotal554)?' — الإجمالي المطبوع يحتاج مراجعة.':'');

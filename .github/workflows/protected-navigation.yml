@@ -1,0 +1,52 @@
+name: Protected navigation and directorate acceptance
+on:
+  push:
+    branches: [feature/government-experience-protected-nav-v2]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build validated source and portable form
+        run: |
+          bash prepare-hosting.sh
+          node scripts/package-directorate-preview-v56.7.cjs
+          node tests/smart-entry-v56.7.test.cjs
+          node tests/catalog-ocr-v54.9.1.cjs
+          node tests/report-rendering-v56.4.1.test.cjs
+          node tests/smart-outbox-recovery.test.cjs
+      - name: Install browser fixtures
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pngjs@7.0.0 pdf-lib@1.17.1
+          npx playwright install --with-deps chromium firefox
+      - name: Compare main and candidate navigation
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/main-reference" a1b8a7265b0cc2dabaa53577be9613a5cc95da10
+          bash "$RUNNER_TEMP/main-reference/prepare-hosting.sh"
+          MOIT_DIST="$RUNNER_TEMP/main-reference/hosting-dist" MOIT_EVIDENCE="$RUNNER_TEMP/nav-before" node tests/protected-navigation-browser.cjs
+          MOIT_NAV_BASELINE="$RUNNER_TEMP/nav-before" node tests/protected-navigation-browser.cjs
+      - name: Test offline entry, recall and central administration
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/reference566" 9bbe57da8b1d60b384e0971237182a293be1177c
+          bash "$RUNNER_TEMP/reference566/prepare-hosting.sh"
+          MOIT_V566_DIST="$RUNNER_TEMP/reference566/hosting-dist" node tests/directorate-local-preview-v56.7.cjs
+          node tests/price-entry-experience.cjs
+          node tests/last-price-recall-browser-v56.7.cjs
+          MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: protected-navigation-evidence
+          path: |
+            navigation-evidence/
+            price-evidence/
+            smart-entry-acceptance/*results.json
