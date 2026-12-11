@@ -26,13 +26,16 @@ jobs:
           node tests/smart-outbox-recovery.test.cjs
       - name: Install browser fixtures
         run: |
-          npm install --no-save --package-lock=false playwright@1.51.1 pngjs@7.0.0 pdf-lib@1.17.1
+          npm install --no-save --package-lock=false playwright@1.51.1 pngjs@7.0.0 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 xlsx-js-style@1.2.0 chart.js@4.4.4
           npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Compare main and candidate navigation
         run: |
           git worktree add --detach "$RUNNER_TEMP/main-reference" a1b8a7265b0cc2dabaa53577be9613a5cc95da10
           bash "$RUNNER_TEMP/main-reference/prepare-hosting.sh"
           MOIT_DIST="$RUNNER_TEMP/main-reference/hosting-dist" MOIT_EVIDENCE="$RUNNER_TEMP/nav-before" node tests/protected-navigation-browser.cjs
+          mkdir -p navigation-baseline
+          cp -a "$RUNNER_TEMP/nav-before/." navigation-baseline/
           MOIT_NAV_BASELINE="$RUNNER_TEMP/nav-before" node tests/protected-navigation-browser.cjs
       - name: Test offline entry, recall and central administration
         run: |
@@ -42,11 +45,65 @@ jobs:
           node tests/price-entry-experience.cjs
           node tests/last-price-recall-browser-v56.7.cjs
           MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs
+      - name: Stage and verify exact portable ZIP
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          mkdir -p release-evidence
+          (cd directorate-local-preview && zip -q -r ../release-evidence/MOIT_Aden_Protected_Navigation_Directorate.zip index.html README.txt preview-build.json)
+          (cd release-evidence && sha256sum MOIT_Aden_Protected_Navigation_Directorate.zip > SHA256SUMS.txt)
+          mkdir -p "$RUNNER_TEMP/portable-extracted"
+          unzip -q release-evidence/MOIT_Aden_Protected_Navigation_Directorate.zip -d "$RUNNER_TEMP/portable-extracted"
+          cmp directorate-local-preview/index.html "$RUNNER_TEMP/portable-extracted/index.html"
+          MOIT_PORTABLE="$RUNNER_TEMP/portable-extracted/index.html" MOIT_EVIDENCE="$PWD/release-evidence/extracted-test" node tests/price-entry-experience.cjs
+          git rev-parse HEAD > release-evidence/SOURCE_SHA.txt
+          cp directorate-local-preview/preview-build.json release-evidence/
+      - name: Real report PDF and raster acceptance
+        timeout-minutes: 12
+        run: |
+          git show ab9807ccc95344c107d2276414596411bd2aceb1:index.html > "$RUNNER_TEMP/report-before.html"
+          MOIT_BASELINE_HTML="$RUNNER_TEMP/report-before.html" node tests/smart-pdf-browser.cjs
+      - name: Price register export and integrity
+        timeout-minutes: 8
+        run: |
+          node tests/directorate-price-register-browser.cjs
+      - name: Regression of entry, recovery and automatic update
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          mkdir -p smart-entry-acceptance
+          git worktree add --detach "$RUNNER_TEMP/reference565" 104eb2a18df544cd0a3090096901c5e2c3a8fb52
+          bash "$RUNNER_TEMP/reference565/prepare-hosting.sh"
+          result=0
+          MOIT_V566_DIST="$RUNNER_TEMP/reference566/hosting-dist" node tests/smart-entry-browser-v56.7.cjs 2>&1 | tee smart-entry-acceptance/browser.log || result=1
+          node tests/report-integrity-browser-v54.8.cjs || result=1
+          MOIT_V565_DIST="$RUNNER_TEMP/reference565/hosting-dist" node tests/silent-update-browser.cjs 2>&1 | tee smart-entry-acceptance/update.log || result=1
+          node tests/storage-resilience-browser-v54.8.cjs || result=1
+          node tests/session-sync-browser-v54.8.cjs || result=1
+          node tests/phase3-release-browser.cjs || result=1
+          exit "$result"
+      - name: Reuse exact historical performance benchmark
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/reference567-prefixed" f8fed464601f4f7a2cc483bc2fe658c557149b44
+          bash "$RUNNER_TEMP/reference567-prefixed/prepare-hosting.sh"
+          MOIT_V566_DIST="$RUNNER_TEMP/reference566/hosting-dist" MOIT_V567_PRE_FIX_DIST="$RUNNER_TEMP/reference567-prefixed/hosting-dist" node tests/smart-entry-performance-v56.7.cjs 2>&1 | tee smart-entry-acceptance/performance.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: protected-navigation-portable-preview
+          path: release-evidence/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: protected-navigation-evidence
           path: |
             navigation-evidence/
+            navigation-baseline/
+            pdf-acceptance/
+            price-register-acceptance/
+            fx-acceptance/
             price-evidence/
-            smart-entry-acceptance/*results.json
+            smart-entry-acceptance/

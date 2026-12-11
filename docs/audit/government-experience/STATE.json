@@ -1,1 +1,29 @@
-{"project":"MOIT Aden","branch":"feature/government-experience-protected-nav-v2","baseSha":"a1b8a7265b0cc2dabaa53577be9613a5cc95da10","checkpoint":"Product and regression tests","nextAction":"Collect candidate tests, compare navigation, review PDF pages and package exact artifacts","productionReady":false,"merged":false,"deployed":false}
+{
+  "project": "MOIT Aden",
+  "branch": "feature/government-experience-protected-nav-v2",
+  "baseSha": "a1b8a7265b0cc2dabaa53577be9613a5cc95da10",
+  "mainBeforeSha": "a1b8a7265b0cc2dabaa53577be9613a5cc95da10",
+  "checkpoint": "First product regression CI verified; expanded qualification and exact package workflow added",
+  "lastTestedProductSha": "ef242325b6223dc4d31f36eb32e316b020cf5d46",
+  "firstRun": {
+    "id": 48849179175,
+    "job": 150209673091,
+    "conclusion": "success",
+    "artifact": 16556584221,
+    "artifactDigest": "sha256:6d5619736650930d8a7dfc9cd96037d4d56922d4581343419dc32084c1ac187e",
+    "navigationChromiumViewports": 6,
+    "recallBrowserConfigurations": 6,
+    "offlineBrowserConfigurations": 4,
+    "adminBrowserAssertions": 576
+  },
+  "nextAction": "Read extended branch push CI, investigate any failed steps; inspect actual screenshots and PDF rasters; record measured acceptance and remaining gates; deliver exact tested preview ZIP only when verified",
+  "openBlockers": [
+    "Previous chat transport disconnected; exact backend cause not observable",
+    "Expanded qualification not yet executed at time of checkpoint",
+    "Human/visual review of artifacts and full GX acceptance not completed",
+    "Local container DNS cannot reach GitHub; connector works"
+  ],
+  "productionReady": false,
+  "merged": false,
+  "deployed": false
+}
