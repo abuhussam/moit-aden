@@ -1,0 +1,161 @@
+{
+  "mainTabsTrack": [
+    {
+      "key": "overview",
+      "label": "📊لوحة القيادة",
+      "classes": "tab-btn active px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0",
+      "target": "tab-overview",
+      "badges": []
+    },
+    {
+      "key": "aggregator",
+      "label": "🏛️مُجمّع المديريات الذكي تحليل متقدم",
+      "classes": "tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0",
+      "target": "tab-aggregator",
+      "badges": []
+    },
+    {
+      "key": "reports",
+      "label": "📑مركز التقارير الموسعة 10 تقارير",
+      "classes": "tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0",
+      "target": "tab-reports",
+      "badges": []
+    },
+    {
+      "key": "archive",
+      "label": "📁أرشيف التقارير 0",
+      "classes": "tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0",
+      "target": "tab-archive",
+      "badges": [
+        "tabBadgeArchive"
+      ]
+    },
+    {
+      "key": "price-register",
+      "label": "📋كشف الأسعار الشامل للمديريات",
+      "classes": "tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0",
+      "target": "tab-price-register",
+      "badges": []
+    },
+    {
+      "key": "admin-sections",
+      "label": "✎ إدارة أسعار وغاز وصرف المديريات",
+      "classes": "tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0",
+      "target": "tab-admin-sections",
+      "badges": []
+    },
+    {
+      "key": "comparator",
+      "label": "⚖️مقارن السلع المتقدم",
+      "classes": "tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0",
+      "target": "tab-comparator",
+      "badges": []
+    },
+    {
+      "key": "campaigns",
+      "label": "📢الحملات وتقاريرها 0",
+      "classes": "tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0",
+      "target": "tab-campaigns",
+      "badges": [
+        "tabBadgeCampaigns"
+      ]
+    },
+    {
+      "key": "evidence",
+      "label": "🖼️المخالفات والأدلة 0",
+      "classes": "tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0",
+      "target": "tab-evidence",
+      "badges": [
+        "tabBadgeEvidence"
+      ]
+    }
+  ],
+  "reportsSubtabsTrack": [
+    {
+      "key": "merged_exec",
+      "label": "✨ التقرير الشامل المدمج للمدير العام (AI هجين)",
+      "classes": "subtab-btn active px-3.5 py-2 rounded-xl border border-amber-400 bg-white text-[#102a4e] text-xs font-black shrink-0 shadow",
+      "target": "subrep-merged_exec",
+      "badges": []
+    },
+    {
+      "key": "gas_analytics",
+      "label": "🔥 تقارير وقاعدة بيانات الغاز والوكلاء",
+      "classes": "subtab-btn px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-black shrink-0",
+      "target": "subrep-gas_analytics",
+      "badges": []
+    },
+    {
+      "key": "data_auditor",
+      "label": "🛡️ مدقق جودة البيانات والسلة الغذائية",
+      "classes": "subtab-btn px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 text-rose-900 text-xs font-black shrink-0",
+      "target": "subrep-data_auditor",
+      "badges": []
+    },
+    {
+      "key": "ai_analyst",
+      "label": "🧠 المحلل الذكي (اسأل بياناتك)",
+      "classes": "subtab-btn px-3.5 py-2 rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-900 text-xs font-black shrink-0",
+      "target": "subrep-ai_analyst",
+      "badges": []
+    },
+    {
+      "key": "fx_simulator",
+      "label": "⚖️ محاكي أثر الصرف (ماذا لو؟)",
+      "classes": "subtab-btn px-3.5 py-2 rounded-xl border border-teal-300 bg-teal-50 text-teal-900 text-xs font-black shrink-0",
+      "target": "subrep-fx_simulator",
+      "badges": []
+    },
+    {
+      "key": "perf",
+      "label": "🎯 أداء وتقييم المديريات (راداري)",
+      "classes": "subtab-btn bg-white text-slate-700 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-extrabold shrink-0",
+      "target": "subrep-perf",
+      "badges": []
+    },
+    {
+      "key": "disparity",
+      "label": "🔥 مؤشر التفاوت السعري",
+      "classes": "subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-extrabold shrink-0",
+      "target": "subrep-disparity",
+      "badges": []
+    },
+    {
+      "key": "fx_basket",
+      "label": "💱 الصرف وتأثيره على السلة",
+      "classes": "subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-extrabold shrink-0",
+      "target": "subrep-fx_basket",
+      "badges": []
+    },
+    {
+      "key": "gas_supply",
+      "label": "⛽ الغاز والوضع التمويني",
+      "classes": "subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-extrabold shrink-0",
+      "target": "subrep-gas_supply",
+      "badges": []
+    },
+    {
+      "key": "period_cmp",
+      "label": "📅 مقارنة فترتين زمنيتين",
+      "classes": "subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-extrabold shrink-0",
+      "target": "subrep-period_cmp",
+      "badges": []
+    }
+  ],
+  "admin": {
+    "v564CommodityTab": "v564CommodityPanel",
+    "v564FxTab": "v564FxPanel",
+    "opsViewGemini551": "مركز Gemini",
+    "opsViewPins551": "الأقفال والتدقيق"
+  },
+  "shortcuts": {
+    "v562FullGas": [
+      "reports",
+      "gas_analytics",
+      "opsOpenGasOcrBtn",
+      "gasOcrDirSelect",
+      "gasOcrDateInput"
+    ]
+  },
+  "baseSha": "a1b8a7265b0cc2dabaa53577be9613a5cc95da10"
+}

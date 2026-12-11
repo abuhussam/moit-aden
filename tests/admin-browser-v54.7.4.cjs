@@ -188,6 +188,7 @@ async function main(){
       await page.locator('#v562FullRows [data-price-id="f1"]').fill('41000');conflict=true;await page.locator('#v562FullSave').click();
       await page.waitForFunction(()=>document.getElementById('v562FullStatus').textContent.includes('تغير التقرير'));
       check(sectionRows.get(key).prices.f1===38000&&!await page.evaluate(()=>sessionStorage.getItem('MOIT_V562_ADMIN_PENDING_V1')),'stale revision rejected');
+      check(await page.locator('#v562FullRows [data-price-id="f1"]').inputValue()==='41000' && await page.locator('#v562FullSave').isDisabled(),'conflict preserves the draft for review and prevents stale writes');
       await page.locator('#v562FullGas').click();await page.locator('#gasOcrModal').waitFor({state:'visible'});
       check(await page.locator('#gasOcrDirSelect').inputValue()===district&&await page.locator('#gasOcrDateInput').inputValue()===date,'gas scope selected before file');
       const png=new (require('pngjs').PNG)({width:320,height:420});png.data.fill(255);
