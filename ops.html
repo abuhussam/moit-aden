@@ -4619,6 +4619,10 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         </tr>`;
 
       // 9. City-Wide Min/Max/Avg Prices Table
+      gxRenderAggPriceFilter(catalogPriceStats);
+    }
+    // Filtering changes only the table projection, not the report or chart state.
+    function gxRenderAggPriceFilter(catalogPriceStats=aggLastState?.priceStats||[]) {
       const q = (document.getElementById('aggPriceSearchInput')?.value || '').trim().toLowerCase();
       const filtPrices = q ? catalogPriceStats.filter(s => `${s.item.groupLabel} ${s.item.name} ${s.item.unit}`.toLowerCase().includes(q)) : catalogPriceStats;
       document.getElementById('aggPricesTbody').innerHTML = filtPrices.length ? filtPrices.map((s, i) => `
@@ -6407,8 +6411,12 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     }
 
     // ==================== NAVIGATION ====================
+    let gxChartResizePending=false;
     function resizeAllCharts() {
+      if(gxChartResizePending)return;
+      gxChartResizePending=true;
       requestAnimationFrame(() => {
+        gxChartResizePending=false;
         Object.values(charts).forEach(c => { try { c.resize(); } catch (_) {} });
       });
     }
@@ -7005,7 +7013,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         aggSpecificDate = e.target.value || '';
         renderAggregatorTab();
       });
-      document.getElementById('aggPriceSearchInput').addEventListener('input', renderAggregatorTab);
+      document.getElementById('aggPriceSearchInput').addEventListener('input', () => gxRenderAggPriceFilter());
       moitVisualBind551(document.getElementById('aggExportExcelBtn'),'excel', exportAggExcel);
       moitVisualBind551(document.getElementById('aggExportWordBtn'),'word', () => {
         downloadWordDoc('التقرير التجميعي الذكي لمديريات العاصمة عدن', `تاريخ الإصدار: ${fmtDateDMY(todayIso())}`, buildAggDocBody(false), `التقرير_التجميعي_عدن_${todayIso()}.doc`);
