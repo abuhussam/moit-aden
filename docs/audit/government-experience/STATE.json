@@ -10,8 +10,8 @@
     "portableArtifact": 16561579506,
     "evidenceArtifact": 16563055402
   },
-  "checkpoint": "Scoped royal content design, real coverage and cold skeleton, gas file drop and real progress, overview filtering memoization, full local review ZIP and new browser gate implemented",
-  "nextAction": "Inspect current branch push CI, repair failures, review all screenshots and PDF pages, close GX matrix with evidence; do not merge or deploy",
+  "checkpoint": "New UI first CI exposed missing DOM/helper dependencies in extracted legacy test harness; updated harness without weakening original assertions and added progress assertion",
+  "nextAction": "Verify rerun build and browser gates, inspect actual artifacts, close individual matrix",
   "productionReady": false,
   "merged": false,
   "deployed": false,
@@ -20,5 +20,9 @@
     "Complete visual review and 128 individual criteria not yet established",
     "No direct local Git DNS; connector/API and isolated CI used",
     "No authenticated live verification or 30-minute resource run"
-  ]
+  ],
+  "failedRun": {
+    "id": 48863867569,
+    "reason": "ReferenceError gxGasFileAllowed in extracted ai-transport test VM, not a runtime browser result"
+  }
 }
