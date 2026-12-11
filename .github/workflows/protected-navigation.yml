@@ -45,6 +45,9 @@ jobs:
           node tests/price-entry-experience.cjs
           node tests/last-price-recall-browser-v56.7.cjs
           MOIT_ADMIN_SECTIONS_ONLY=1 node tests/admin-browser-v54.7.4.cjs
+      - name: Government content, cold loading, safe file selection and measured filtering
+        timeout-minutes: 8
+        run: node tests/royal-content-browser.cjs
       - name: Stage and verify exact portable ZIP
         timeout-minutes: 5
         run: |
@@ -58,6 +61,15 @@ jobs:
           MOIT_PORTABLE="$RUNNER_TEMP/portable-extracted/index.html" MOIT_EVIDENCE="$PWD/release-evidence/extracted-test" node tests/price-entry-experience.cjs
           git rev-parse HEAD > release-evidence/SOURCE_SHA.txt
           cp directorate-local-preview/preview-build.json release-evidence/
+      - name: Package full operations and directorate hosting build for local HTTP review
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          (cd hosting-dist && zip -q -r ../release-evidence/MOIT_Aden_Full_Review.zip .)
+          (cd release-evidence && sha256sum MOIT_Aden_Full_Review.zip >> SHA256SUMS.txt)
+          mkdir -p "$RUNNER_TEMP/full-extracted"
+          unzip -q release-evidence/MOIT_Aden_Full_Review.zip -d "$RUNNER_TEMP/full-extracted"
+          diff -qr hosting-dist "$RUNNER_TEMP/full-extracted"
       - name: Real report PDF and raster acceptance
         timeout-minutes: 12
         run: |
@@ -102,6 +114,7 @@ jobs:
           path: |
             navigation-evidence/
             navigation-baseline/
+            royal-content-evidence/
             pdf-acceptance/
             price-register-acceptance/
             fx-acceptance/
