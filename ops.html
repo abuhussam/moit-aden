@@ -5364,13 +5364,6 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
     // MERGED_EXECUTIVE_PDF_V5672_START
     // Read-only report projection. Do not loosen the shared same-date spatial comparison.
-    function mergedPdfPeriodPrices(snapshot){
-      return snapshot.prices.map(p=>{
-        const valid=p.uniqueDirCount>=2&&Number.isFinite(p.min)&&p.min>0&&Number.isFinite(p.max)&&p.max>=p.min;
-        const gap=valid?p.max-p.min:null;
-        return {...p,periodGap:gap,periodGapPct:valid?gap/p.min*100:null,periodUnaligned:valid&&p.comparability==='unaligned_dates'};
-      });
-    }
     const MERGED_PDF_ACTION_TYPES=Object.freeze([
       ['a8','أمر إحضار قهري'],['a4','إغلاق / تنفيذ إغلاق'],['a1','تكليف حضور / استدعاء'],
       ['a2','تحرير محضر ضبط'],['a3','إنذار / تعهد'],['a5','تحريز / حفظ مواد'],
@@ -5397,15 +5390,6 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       };
       const scoped=parsed.filter(r=>dirs.includes(r.dir));
       return {rows:dirs.map(dir=>summarize(scoped.filter(r=>r.dir===dir),dir)),total:summarize(scoped,'الإجمالي العام')};
-    }
-    function mergedPdfGapText(v,percent=false){
-      if(v===null)return '—';
-      if(v>0&&v<(percent?0.005:0.00005))return percent?'أقل من 0.01%':'أقل من 0.0001';
-      return percent?fmtNum(v,2)+'%':v549PriceText(v);
-    }
-    function mergedPdfCatalogHtml(snapshot){
-      const prices=mergedPdfPeriodPrices(snapshot);
-      return '<p>رصد '+snapshot.coverage.items+' من '+snapshot.catalog.length+' صنفاً. الأدنى والأعلى هما أدنى وأعلى متوسطات المديريات خلال الفترة، والمتوسط متوازن بين المديريات الراصدة. الفارق = الأعلى − الأدنى؛ النسبة = الفارق ÷ الأدنى × 100. المقارنة وصفية للفترة، وليست مقارنة يومية متزامنة. (أيام مختلفة) تعني اختلاف أيام الرصد؛ الشرطة تعني رصداً غير كافٍ للمقارنة بين مديريتين على الأقل.</p><table class="rep v549-catalog" dir="rtl"><thead><tr><th>م</th><th>السلعة والعبوة</th><th>الرصد</th><th>أدنى متوسط</th><th>أعلى متوسط</th><th>المتوسط</th><th>الفارق</th><th>التفاوت %</th></tr></thead><tbody>'+prices.map((p,n)=>'<tr class="v549-item-'+escHtml(p.id)+'"><td>'+(n+1)+'</td><td><strong>'+escHtml(p.name)+'</strong> ('+escHtml(p.unit)+')<br><small>'+escHtml(p.groupLabel)+'</small></td><td>'+p.count+'</td><td>'+v549PriceText(p.min)+(p.min===null?'':'<br><small>'+escHtml(p.minDir)+'</small>')+'</td><td>'+v549PriceText(p.max)+(p.max===null?'':'<br><small>'+escHtml(p.maxDir)+'</small>')+'</td><td><strong>'+v549PriceText(p.avg)+'</strong></td><td>'+mergedPdfGapText(p.periodGap)+'</td><td>'+mergedPdfGapText(p.periodGapPct,true)+(p.periodUnaligned?'<br><small>أيام مختلفة</small>':'')+'</td></tr>').join('')+'</tbody></table>';
     }
     function mergedPdfActionsHtml(d){
       const a=mergedPdfActionBreakdown(d.snapshot.reports,ADEN_8_DIRS);
@@ -5439,15 +5423,19 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       });
       return '<div class="merged-enforcement-chart" dir="rtl" style="margin:8px 0 12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px"><img alt="رسم المخالفات والإجراءات حسب المديريات الثماني" src="'+canvas.toDataURL('image/png')+'" style="display:block;width:100%;height:auto"/><p style="font-size:10px;color:#475569">الأعداد المصرح بها في الفترة المختارة. الإجراء قد يكون مستقلاً عن مخالفة واحدة؛ لا يُقرأ الرسم كنسبة معالجة. الشرطة تعني غير مرصود، والنجمة تعني مجموعاً جزئياً بسبب نقص بيانات بعض التقارير.</p></div>';
     }
+    function mergedPdfDayRegister(d){
+      const day=d.t||todayIso();
+      return buildDirectoratePriceRegister(d.snapshot.reports,ALL_ITEMS,ADEN_8_DIRS,day,day,'day',(r,id)=>MoitAnalytics.price(r,id,isOutlierExcluded));
+    }
     function mergedPdfNarrative(d,narrative){
-      // Only the verified generated FX clause is removed. Leave the original editor, Word and Excel untouched.
       let txt=narrative.replace(/[,،]\s*بمتوسط صرف \([^\n]*?ريال للسعودي\)\./u,'.');
       const title='ثانياً: أبرز المتغيرات والفجوات السعرية المرصودة:';
-      const top=mergedPdfPeriodPrices(d.snapshot).filter(p=>p.periodGap>0).sort((a,b)=>b.periodGapPct-a.periodGapPct||String(a.id).localeCompare(String(b.id))).slice(0,5);
-      const section=top.length?title+'\n'+top.map(p=>'• '+p.name+' ('+p.unit+'): متوسط المديريات الراصدة '+v549PriceText(p.avg)+' ريال؛ أدنى متوسط '+v549PriceText(p.min)+' في '+p.minDir+'، أعلى متوسط '+v549PriceText(p.max)+' في '+p.maxDir+'؛ تفاوت وصفي للفترة '+mergedPdfGapText(p.periodGapPct,true)+(p.periodUnaligned?' (أيام رصد مختلفة)':'')+'.').join('\n')+'\n\n':'';
       const closing='وتفضلوا بقبول خالص التحية والتقدير،،،';
-      const end=txt.indexOf(closing),start=txt.indexOf(title);
-      if(end>=0){const before=start>=0&&start<end?txt.slice(0,start):txt.slice(0,end);txt=before+section+txt.slice(end);}
+      const start=txt.indexOf(title),end=txt.indexOf(closing);
+      if(end>=0){
+        const before=start>=0&&start<end?txt.slice(0,start):txt.slice(0,end);
+        txt=before.trimEnd()+'\n\nيرفق كشف الرصد الشامل لأسعار السلع في اليوم الأخير للفترة ('+fmtDateDMY(d.t||todayIso())+')، دون ترحيل أسعار أيام سابقة.\n\n'+txt.slice(end);
+      }
       return txt;
     }
     // MERGED_EXECUTIVE_PDF_V5672_END
@@ -5458,15 +5446,15 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const originalNarrative = (document.getElementById('mergedNarrativeEditor')?.value || '').trim();
       const narrative=pdf?mergedPdfNarrative(d,originalNarrative):originalNarrative;
       const narrativeHtml = narrative.split('\n').map(l => l.trim() ? `<p style="margin:4px 0; text-align:justify; line-height:1.7;">${escHtml(l)}</p>` : '<br/>').join('');
-      return `
-        <div dir="rtl" style="font-size:12.5px; font-weight:900; color:#0b1c36; margin-bottom:8px; padding:6px 10px; background:#f8fafc; border-right:4px solid #c89d3c;">${escHtml(recipient)}</div>
+      const main=`
+        <div dir="rtl" style="font-size:14px; font-weight:900; color:#0b1c36; margin-bottom:8px; padding:6px 10px; background:#f8fafc; border-right:4px solid #c89d3c;">${escHtml(recipient)}</div>
         ${buildKpiCardsRow([
           { label: 'المنشآت المستهدفة', value: fmtNum(d.totFirms), tone: 'emerald' },
           { label: 'أسطوانات الغاز', value: fmtNum(d.totGas), tone: 'amber' },
           ...(pdf?[{label:'المخالفات',value:fmtNum(d.totViols),tone:'rose'},{label:'الإجراءات القانونية',value:fmtNum(d.totActs),tone:'indigo'}]:[{ label: 'المخالفات / الإجراءات', value: `${fmtNum(d.totViols)} / ${fmtNum(d.totActs)}`, tone: 'rose' },{ label: 'متوسط الصرف (بيع)', value: `${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} / ${d.avgSar ? v564FxAverage(d.avgSar) : '-'}`, tone: 'indigo' }])
         ])}
         ${buildSecTitle('01', 'الخلاصة التنفيذية ونشاط المديريات الثمان')}
-        <div dir="rtl" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:11.5px;">${narrativeHtml || '<p>اضغط زر توليد التقرير أولاً.</p>'}</div>
+        <div dir="rtl" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:${pdf?'14':'11.5'}px;">${narrativeHtml || '<p>اضغط زر توليد التقرير أولاً.</p>'}</div>
         ${buildSecTitle('02', 'ملخص نشاط ومناطق المديريات الثمان')}
         <table class="rep">
           <tr><th>المديرية</th><th>التقارير</th><th>مناطق النزول</th><th>المنشآت</th><th>الغاز</th><th>المخالفات</th><th>الإجراءات</th></tr>
@@ -5474,8 +5462,10 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           <tr class="total-row"><td colspan="3">الإجمالي العام (${fmtNum(d.reps.length)} تقرير)</td><td>${fmtNum(d.totFirms)}</td><td>${fmtNum(d.totGas)}</td><td>${fmtNum(d.totViols)}</td><td>${fmtNum(d.totActs)}</td></tr>
         </table>
         ${pdf?buildSecTitle('03','تفصيل الإجراءات القانونية حسب المديريات الثمان')+mergedPdfActionsHtml(d)+buildSecTitle('04','المخالفات والإجراءات — مقارنة المديريات')+mergedPdfChart(d):''}
-        ${buildSecTitle(pdf?'05':'03', 'متوسط أسعار السلع الأساسية بالعاصمة عدن خلال الفترة')}
-        ${pdf?mergedPdfCatalogHtml(d.snapshot):v549CatalogHtml(d.snapshot)}`;
+        `;
+      if(!pdf)return main+buildSecTitle('03','متوسط أسعار السلع الأساسية بالعاصمة عدن خلال الفترة')+v549CatalogHtml(d.snapshot);
+      const register=mergedPdfDayRegister(d);
+      return '<section class="merged-exec-main">'+main+'</section><section class="merged-exec-annex">'+buildOfficialLetterheadHtml('ملحق كشف الرصد الشامل لأسعار السلع — العاصمة عدن','تاريخ الرصد: '+fmtDateDMY(register.to)+' | الأسعار بالريال اليمني')+buildSecTitle('05','كشف الأسعار الشامل — آخر يوم محدد في الفترة')+(register.observed?'':'<p style="font-weight:bold;color:#92400e">لا توجد أسعار مؤهلة في البيانات المحملة لهذا اليوم؛ لم تُرحّل قراءات أيام سابقة.</p>')+priceRegisterDoc(register)+'</section>';
     }
 
     function buildTwoPeriodExportBody(d) {
@@ -6238,6 +6228,81 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       showToast(`تم تجهيز ملف وورد (عربي RTL) وإرسال طلب التنزيل: ${filename} — تحقق من تنزيلات المتصفح`, '📝');
     }
 
+
+    // Mixed report layout: use the existing matrix and page-slice engine.
+    function mergedPdfStyle(root){
+      for(const section of root.querySelectorAll('.merged-exec-main,.merged-exec-annex')){
+        const annex=section.classList.contains('merged-exec-annex');
+        for(const table of section.querySelectorAll('table.rep')){
+          table.style.tableLayout='fixed';table.style.width='100%';
+          if(!annex&&!table.classList.contains('merged-actions-matrix')){
+            const first=table.rows[0];if(first?.cells.length===7){[15,7,38,10,10,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}
+          }
+          if(table.classList.contains('merged-actions-matrix')){const first=table.rows[0];if(first?.cells.length===10){[17,9,9,9,9,9,9,9,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}}
+          for(const cell of table.querySelectorAll('th,td')){
+            cell.style.textAlign='center';cell.style.verticalAlign='middle';cell.style.fontSize=annex?'13px':table.classList.contains('merged-actions-matrix')?'12px':'13px';
+            cell.style.lineHeight='1.55';cell.style.padding=annex?'6px 3px':'7px 4px';cell.style.overflowWrap='anywhere';
+          }
+          for(const small of table.querySelectorAll('small'))small.style.fontSize=annex?'11.5px':'11px';
+        }
+        for(const p of section.querySelectorAll(':scope > p')){p.style.fontSize=annex?'13px':'12px';p.style.lineHeight='1.7';}
+        for(const title of section.querySelectorAll('.pdf-sec-title'))title.style.fontSize='15px';
+      }
+    }
+    function mergedPdfParts(source){
+      const t=document.createElement('template');t.innerHTML=source;
+      const root=t.content.firstElementChild,annex=root?.querySelector(':scope > .merged-exec-annex');
+      if(!annex)return null;
+      const main=root.cloneNode(true);main.querySelector(':scope > .merged-exec-annex').remove();
+      main.querySelectorAll(':scope > .moit-report-terminal-footer').forEach(e=>e.remove());
+      const wide=root.cloneNode(false);wide.append(annex.cloneNode(true));
+      const footer=root.querySelector(':scope > .moit-report-terminal-footer');if(footer)wide.append(footer.cloneNode(true));
+      return [{html:main.outerHTML,wide:false},{html:wide.outerHTML,wide:true}];
+    }
+    async function downloadMergedMixedPdf(source,filename,token,parts,btn){
+      btn.disabled=true;btn.textContent='⏳ جارٍ التوليد...';
+      let host=null,pdf=null,pageCount=0;
+      const assertCurrent=()=>{if(token!==window.__moitOpsToken||source!==currentPdfHtml||filename!==currentPdfFilename)throw Error('تغيرت المعاينة أو الجلسة');};
+      try{
+        const {jsPDF}=window.jspdf;
+        for(const part of parts){
+          assertCurrent();
+          const orientation=part.wide?'landscape':'portrait',renderWidth=part.wide?1122:794;
+          const pageW=part.wide?297:210,pageH=part.wide?210:297,margin=8,bodyW=pageW-margin*2,bodyH=pageH-margin*2;
+          host=document.createElement('div');host.style.cssText='position:fixed;left:-9999px;top:0;width:'+renderWidth+'px;background:#fff;padding:24px 28px 24px;direction:ltr;';
+          host.innerHTML='<div class="pdf-doc" dir="rtl" style="direction:rtl;width:100%;">'+part.html+'</div>';
+          document.body.appendChild(host);
+          if(document.fonts?.ready)await document.fonts.ready;
+          await Promise.all([...host.querySelectorAll('img')].map(img=>img.decode?img.decode().catch(()=>{if(!img.complete||!img.naturalWidth)throw Error('صورة غير مكتملة');}):Promise.resolve()));
+          const width=host.offsetWidth,box=host.getBoundingClientRect(),headings=[];
+          for(const table of host.querySelectorAll('table.rep')){
+            if(table.scrollWidth>table.parentElement.clientWidth+1)throw Error('PDF_TABLE_OVERFLOW');
+            const head=table.tHead;if(!head||!head.rows.length||table.rows.length<=head.rows.length)continue;
+            const hr=head.getBoundingClientRect(),tr=table.getBoundingClientRect(),top=Math.round(hr.top-box.top),bottom=Math.round(hr.bottom-box.top),end=Math.round(tr.bottom-box.top);
+            if(bottom>top&&end>bottom)headings.push({id:headings.length,top,height:bottom-top,end});
+          }
+          const slices=v549PdfSlices(host,Math.floor(width*bodyH/bodyW),headings),headers=new Map();
+          const capture=async(y,height)=>{
+            const canvas=await html2canvas(host,{scale:2,useCORS:true,backgroundColor:'#fff',windowWidth:renderWidth,width,height,y});
+            try{if(canvas.width!==width*2||canvas.height!==height*2)throw Error('PDF_CAPTURE');return canvas.toDataURL('image/jpeg',0.94);}finally{canvas.width=canvas.height=0;}
+          };
+          for(const slice of slices){
+            assertCurrent();window.MoitVisual551?.stage('تجهيز صفحة '+(pageCount+1)+' — '+(part.wide?'كشف الأسعار':'التقرير التنفيذي'),pageCount,pageCount+slices.length);
+            const headerMm=slice.header?slice.header.height*bodyW/width:0,height=(slice.end-slice.start)*bodyW/width;
+            if(headerMm+height>bodyH+0.1)throw Error('PDF_PAGE_OVERFLOW');
+            if(!pdf)pdf=new jsPDF({orientation,unit:'mm',format:'a4'});else pdf.addPage('a4',orientation);
+            if(slice.header){if(!headers.has(slice.header.id))headers.set(slice.header.id,await capture(slice.header.top,slice.header.height));pdf.addImage(headers.get(slice.header.id),'JPEG',margin,margin,bodyW,headerMm);}
+            pdf.addImage(await capture(slice.start,slice.end-slice.start),'JPEG',margin,margin+headerMm,bodyW,height);
+            if(++pageCount>150)throw Error('PDF_PAGE_LIMIT');
+          }
+          host.remove();host=null;
+        }
+        for(let n=1;n<=pageCount;n++){pdf.setPage(n);pdf.setFontSize(8);pdf.setTextColor(100);pdf.text(n+' / '+pageCount,pdf.internal.pageSize.getWidth()/2,pdf.internal.pageSize.getHeight()-3,{align:'center'});}
+        assertCurrent();window.MoitVisual551?.stage('إرسال طلب تنزيل الملف إلى المتصفح',pageCount,pageCount);pdf.save(filename);showToast('تم تنزيل PDF: '+filename,'🖨️');
+      }catch(e){console.warn('MERGED_MIXED_PDF',e.message);showToast('تعذر توليد التقرير كاملاً — تحقق من المعاينة وحاول مرة أخرى','⚠️');}
+      finally{if(host)host.remove();btn.disabled=false;btn.textContent='⬇️ تحميل PDF';}
+    }
+
     function openPdfPreview(title, subtitle, bodyHtml, filename) {
       currentPdfFilename = filename;
       title=MoitClosure.reportTitle(title);subtitle=MoitClosure.reportTitle(subtitle);
@@ -6245,6 +6310,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       currentPdfHtml = `<div class="pdf-doc" dir="rtl" style="direction:rtl; text-align:right; font-family:'Cairo',sans-serif; color:#0f172a; padding-bottom:30px;">${enforceRtlTables(buildOfficialLetterheadHtml(title, subtitle))}${cleanBody}${buildQrVerificationFooterHtml(title, subtitle)}</div>`;
       document.getElementById('pdfModalTitle').textContent = title;
       currentPdfHtml=MoitClosure.safeReportHtml(currentPdfHtml,document);
+      if(bodyHtml.includes('class="merged-exec-annex"')){const t=document.createElement('template');t.innerHTML=currentPdfHtml;mergedPdfStyle(t.content);currentPdfHtml=t.innerHTML;}
       document.getElementById('pdfPreviewPaper').innerHTML = currentPdfHtml;
       const m = document.getElementById('pdfPreviewModal'); m.classList.toggle('pr-wide-preview',bodyHtml.includes('class="rep pr-print"'));m.classList.remove('hidden'); m.classList.add('flex');
     }
@@ -6296,6 +6362,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const source=currentPdfHtml, filename=currentPdfFilename, token=window.__moitOpsToken;
       const prWide=source.includes('class="rep pr-print"'),renderWidth=prWide?1122:794;
       if(!source||!token){showToast('لا توجد معاينة موثقة أو جلسة صالحة','⚠️');return;}
+      const mixed=mergedPdfParts(source);if(mixed)return downloadMergedMixedPdf(source,filename,token,mixed,btn);
       btn.disabled=true;btn.textContent='⏳ جارٍ التوليد...';let host=null;
       try {
         host=document.createElement('div');host.style.cssText='position:fixed; left:-9999px; top:0; width:'+renderWidth+'px; background:#ffffff; padding:24px 28px 42px 28px; direction:ltr;';
@@ -6354,6 +6421,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     function printCurrentHtmlViaIframe() {
       const source=currentPdfHtml,token=window.__moitOpsToken;
       if(!source||!token){showToast('لا توجد معاينة موثقة أو جلسة صالحة','⚠️');return;}
+      if(mergedPdfParts(source)){showToast('سيتم تجهيز PDF بالاتجاهين؛ افتح الملف الناتج للطباعة','🖨️');return downloadCurrentPdf();}
       const iframe = document.createElement('iframe');
       iframe.style.cssText = 'position:fixed; width:0; height:0; border:0;';
       document.body.appendChild(iframe);
