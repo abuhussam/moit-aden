@@ -5434,7 +5434,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       rows.forEach((r,i)=>{
         const y=110+i*55;
         if(i%2===0){c.fillStyle='rgba(16,42,78,0.035)';c.fillRect(40,y-6,1240,52);}
-        c.fillStyle='#102a4e';c.direction='rtl';c.textAlign='right';c.font='bold 23px Cairo, Arial, sans-serif';c.fillText(r.dir,1280,y+27);
+        c.fillStyle='#102a4e';c.direction='rtl';c.textAlign='right';c.font='bold 23px Cairo, Arial, sans-serif';c.fillText(mergedPdfDisplayName(r.dir),1280,y+27);
         [[r.viols,'#b45338',y,r.violKnown],[r.acts,'#087f7b',y+23,r.actKnown]].forEach(([v,color,yy,coverage])=>{
           const known=Number.isFinite(v)&&v>=0,len=known?v/max*width:0;
           if(len>0){c.fillStyle=color;c.fillRect(right-len,yy,len,17);}
@@ -5503,8 +5503,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     // html2canvas can paint mirrored punctuation in RTL text runs.
     // Keep numeric/date parentheses in a single independent LTR box.
     // Arabic parenthetical aliases are rendered as ordinary Arabic separators.
+    function mergedPdfDisplayName(value){
+      return String(value??'').replace(/صيرة\s*(?:\(\s*كريتر\s*\)|[-–—]\s*كريتر)/gu,'صيرة');
+    }
     function mergedPdfBidiText(value){
-      const text=String(value??'');
+      const text=mergedPdfDisplayName(value);
       const re=/\(([^()\n]*)\)/gu;
       const plain=t=>escHtml(t.replace(/[()]/g,' '));
       let result='',pos=0;
@@ -6359,7 +6362,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const walker=document.createTreeWalker(root,4),nodes=[];
       while(walker.nextNode()){
         const n=walker.currentNode;
-        if(/[()]/.test(n.nodeValue)&&!n.parentElement?.closest('.merged-ltr-token'))nodes.push(n);
+        if((/[()]/.test(n.nodeValue)||mergedPdfDisplayName(n.nodeValue)!==n.nodeValue)&&!n.parentElement?.closest('.merged-ltr-token'))nodes.push(n);
       }
       for(const node of nodes){
         const t=document.createElement('template');t.innerHTML=mergedPdfBidiText(node.nodeValue);
@@ -6403,6 +6406,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       if(!annex)return root?.querySelector(':scope > .merged-exec-main')?[{html:root.outerHTML,wide:false}]:null;
       const main=root.cloneNode(true);main.querySelector(':scope > .merged-exec-annex').remove();
       main.querySelectorAll(':scope > .moit-report-terminal-footer').forEach(e=>e.remove());
+      main.style.paddingBottom='0';
       const wide=root.cloneNode(false);wide.append(annex.cloneNode(true));
       const footer=root.querySelector(':scope > .moit-report-terminal-footer');if(footer)wide.append(footer.cloneNode(true));
       return [{html:main.outerHTML,wide:false},{html:wide.outerHTML,wide:false}];
@@ -6495,6 +6499,19 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       if(doc?.classList.contains('pdf-doc')&&footer?.classList.contains('moit-report-terminal-footer')&&footer.tagName==='TABLE'){
         const bottom=footer.getBoundingClientRect().bottom-origin;
         if(Number.isFinite(bottom)&&bottom>0)total=Math.min(total,Math.ceil(bottom)+1);
+      }
+      // The executive part intentionally has no terminal QR footer when a price
+      // annex follows. Its scrollHeight nevertheless includes wrapper padding,
+      // section margins and rounding slack. Bound capture to its actual final
+      // content block, not those empty pixels. Never inspect color to drop data.
+      const mergedMain=doc?.querySelector?.(':scope > .merged-exec-main');
+      if(mergedMain&&footer===mergedMain){
+        const children=Array.from(mergedMain.children).filter(el=>el.getBoundingClientRect().height>0&&(el.textContent.trim()||el.querySelector('img,table')));
+        const last=children.at(-1);
+        if(last){
+          const bottom=Math.round(last.getBoundingClientRect().bottom-origin);
+          if(Number.isFinite(bottom)&&bottom>0)total=Math.min(total,bottom);
+        }
       }
       if(!Number.isFinite(maxHeight)||maxHeight<100||!total)throw Error('PDF_GEOMETRY');
       const intervals=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,.report-title-band,.report-letterhead,.kpi-tbl,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);

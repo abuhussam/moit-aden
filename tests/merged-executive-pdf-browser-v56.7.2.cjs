@@ -99,6 +99,18 @@ const portraitAudit=await p.evaluate(()=>{
 });
 assert(portraitAudit.portrait&&portraitAudit.unisolated===0&&portraitAudit.priceFit&&!portraitAudit.widePreview);
 assert.equal(portraitAudit.font,'16px');assert.equal(portraitAudit.priceFont,'15px');
+assert(!(await preview.innerText()).includes('كريتر'));
+assert.equal(await preview.locator('.merged-exec-annex .pr-print thead th').nth(2).textContent(),'صيرة');
+assert.equal(await preview.locator('.merged-districts-matrix tr').nth(1).locator('td').first().textContent(),'صيرة');
+assert.equal(await preview.locator('.merged-actions-matrix tbody tr').first().locator('td').first().textContent(),'صيرة');
+// A full final content page plus wrapper padding must not create an empty sheet.
+const trailing=await p.evaluate(()=>{
+ const host=document.createElement('div');host.style.cssText='position:fixed;top:0;left:-9999px;width:300px;padding-bottom:20px';
+ host.innerHTML='<div><div class="pdf-doc" style="padding-bottom:30px"><section class="merged-exec-main"><div style="height:300px">محتوى التقرير</div></section></div></div>';
+ document.body.append(host);
+ try{return v549PdfSlices(host,300).map(x=>[x.start,x.end]);}finally{host.remove();}
+});
+assert.deepEqual(trailing,[[0,300]]);
 assert(await preview.locator('.merged-exec-signatures').evaluate(el=>{
  const cells=el.querySelectorAll('td'),r=cells[0].getBoundingClientRect(),l=cells[1].getBoundingClientRect();
  return r.left>l.left&&Math.abs(r.top-l.top)<1&&getComputedStyle(cells[0]).textAlign==='center'&&getComputedStyle(cells[1]).textAlign==='center';
@@ -134,7 +146,13 @@ const [download]=await Promise.all([p.waitForEvent('download',{timeout:180000}),
 const filename=path.join(out,name+'-merged.pdf');await download.saveAs(filename);const doc=await PDFDocument.load(fs.readFileSync(filename));assert(doc.getPageCount()>=3);const orientations=doc.getPages().map(p=>{const w=p.getWidth(),h=p.getHeight();assert(Math.abs(Math.min(w,h)-595.28)<1&&Math.abs(Math.max(w,h)-841.89)<1);return w>h?'L':'P';});assert.match(orientations.join(''),/^P+$/);const countText=doc.getPageCount();assert(countText>=3);
 execFileSync('pdftoppm',['-r','90','-png',filename,path.join(out,name+'-page')],{timeout:120000});
 const pages=fs.readdirSync(out).filter(f=>f.startsWith(name+'-page-')&&f.endsWith('.png'));assert.equal(pages.length,doc.getPageCount());
-for(const f of pages){const im=PNG.sync.read(fs.readFileSync(path.join(out,f)));let headerInk=0,footerInk=0;for(let y=0;y<im.height;y++){if(y>im.height*.21&&y<im.height*.9)continue;for(let x=0;x<im.width;x++){const i=(y*im.width+x)*4;if(im.data[i]<145&&im.data[i+1]<145&&im.data[i+2]<145){if(y<im.height*.21)headerInk++;if(y>im.height*.9)footerInk++;}}}assert(headerInk>150&&footerInk>60,'stationery missing on '+f);let ink=0;for(let i=0;i<im.data.length;i+=4)if(im.data[i]<215||im.data[i+1]<215||im.data[i+2]<215)ink++;assert(ink>im.width*im.height*.005,'blank page '+f);}
+for(const f of pages){const im=PNG.sync.read(fs.readFileSync(path.join(out,f)));let headerInk=0,footerInk=0;for(let y=0;y<im.height;y++){if(y>im.height*.21&&y<im.height*.9)continue;for(let x=0;x<im.width;x++){const i=(y*im.width+x)*4;if(im.data[i]<145&&im.data[i+1]<145&&im.data[i+2]<145){if(y<im.height*.21)headerInk++;if(y>im.height*.9)footerInk++;}}}assert(headerInk>150&&footerInk>60,'stationery missing on '+f);let ink=0;for(let i=0;i<im.data.length;i+=4)if(im.data[i]<215||im.data[i+1]<215||im.data[i+2]<215)ink++;assert(ink>im.width*im.height*.005,'blank page '+f);
+ // Stationery alone must never make a blank page pass the acceptance gate.
+ let bodyInk=0;const y0=Math.ceil(im.height*.16),y1=Math.floor(im.height*.925);
+ for(let y=y0;y<y1;y++)for(let x=0;x<im.width;x++){
+   const i=(y*im.width+x)*4;if(Math.max(im.data[i],im.data[i+1],im.data[i+2])<150)bodyInk++;
+ }
+ assert(bodyInk>im.width*(y1-y0)*.0005,'empty report body '+f);}
 assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,name+'-results.json'),JSON.stringify({...result,pages:pages.length,orientations},null,2));console.log('PASS '+name+' actual merged PDF: '+pages.length+' pages, 89 prices, eight directorates and eight action types');await ctx.close();
 }finally{await browser.close();}}
 })().catch(e=>{console.error(e);process.exitCode=1});
