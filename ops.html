@@ -5496,9 +5496,28 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       ].filter(Boolean);
     }
     function mergedOfficialDirectorateLine(x,idx){
-      const areas=x.areas.length?' شملت مناطق ('+x.areas.slice(0,8).join('، ')+')':'';
+      const areas=x.areas.length?' شملت مناطق: '+x.areas.slice(0,8).join('، '):'';
       const clauses=mergedOfficialActivityClauses(x);
       return (idx+1)+'. مديرية '+x.dir+': نفّذت ('+fmtNum(x.count)+') نزولاً ميدانياً'+areas+(clauses.length?'، حيث '+clauses.join('، و'):'')+'.';
+    }
+    // html2canvas can paint mirrored punctuation in RTL text runs.
+    // Keep numeric/date parentheses in a single independent LTR box.
+    // Arabic parenthetical aliases are rendered as ordinary Arabic separators.
+    function mergedPdfBidiText(value){
+      const text=String(value??'');
+      const re=/\(([^()\n]*)\)/gu;
+      let result='',pos=0;
+      for(const m of text.matchAll(re)){
+        result+=escHtml(text.slice(pos,m.index));
+        const inner=m[1].trim();
+        if(/^[0-9٠-٩۰-۹][0-9٠-٩۰-۹,.٫٬/:%٪\-–\s]*$/u.test(inner)){
+          result+='<span class="merged-ltr-token" dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap;text-align:left;letter-spacing:normal;">'+escHtml('('+inner+')')+'</span>';
+        }else{
+          result+=inner?' — '+escHtml(inner)+' ':'';
+        }
+        pos=m.index+m[0].length;
+      }
+      return result+escHtml(text.slice(pos));
     }
     function mergedPdfNarrative(d,narrative){
       let txt=narrative.replace(/[,،]\s*بمتوسط صرف \([^\n]*?ريال للسعودي\)\./u,'.');
@@ -5521,7 +5540,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const recipient = document.getElementById('mergedRecipientInput')?.value || 'الأخ / مدير عام مكتب وزارة الصناعة والتجارة / العاصمة عدن المحترم';
       const originalNarrative = (document.getElementById('mergedNarrativeEditor')?.value || '').trim();
       const narrative=pdf?mergedPdfNarrative(d,originalNarrative):originalNarrative;
-      const narrativeHtml = narrative.split('\n').map(l => l.trim() ? `<p style="margin:4px 0; text-align:justify; line-height:1.7;">${escHtml(l)}</p>` : '<br/>').join('');
+      const narrativeHtml = narrative.split('\n').map(l => l.trim() ? `<p dir="rtl" style="direction:rtl;margin:4px 0; text-align:justify; line-height:1.7;">${pdf?mergedPdfBidiText(l):escHtml(l)}</p>` : '<br/>').join('');
       const main=`
         <div dir="rtl" style="font-size:14px; font-weight:900; color:#0b1c36; margin-bottom:8px; padding:6px 10px; background:#f8fafc; border-right:4px solid #c89d3c;">${escHtml(recipient)}</div>
         ${show('kpis')?buildKpiCardsRow([

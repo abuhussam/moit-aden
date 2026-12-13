@@ -7,7 +7,7 @@ const v549PriceText=n=>n==null?'غير مرصود':n.toLocaleString('en-US',{max
 const scope={MoitAnalytics,fmtNum,v549PriceText,escHtml:s=>String(s),ADEN_8_DIRS:['A','B','C','D','E','F','G','H']};
 const core=src.split('// PRICE_REGISTER_CORE_START')[1].split('// PRICE_REGISTER_CORE_END')[0];
 Object.assign(scope,{todayIso:()=> '2026-12-13',fmtDateDMY:s=>s,isOutlierExcluded:(dir,date,id)=>dir==='D'&&id==='f2'});
-const api=vm.runInNewContext(core+chunk+'\n({mergedPdfDayRegister,buildDirectoratePriceRegister,mergedPdfActionBreakdown,mergedPdfNarrative,mergedPdfActionsHtml,mergedPdfOfficialPriceDoc,mergedOfficialActivityClauses,mergedOfficialDirectorateLine})',scope);
+const api=vm.runInNewContext(core+chunk+'\n({mergedPdfDayRegister,buildDirectoratePriceRegister,mergedPdfActionBreakdown,mergedPdfNarrative,mergedPdfActionsHtml,mergedPdfOfficialPriceDoc,mergedOfficialActivityClauses,mergedOfficialDirectorateLine,mergedPdfBidiText})',scope);
 const mk=(directorate,visitDate,prices,actions,total)=>({directorate,visitDate,prices,actTotal:total,extraDataJson:JSON.stringify(actions===undefined?{}:{actions})});
 const a=(x={})=>Object.assign(Object.fromEntries(Array.from({length:8},(_,i)=>['a'+(i+1),'0'])),x);
 const reports=[mk('A','2026-12-06',{f1:34900,f2:100,f3:50},a({a1:'1',a8:'2'}),3),mk('B','2026-12-07',{f1:38600,f2:100},a({a4:'3'}),3),mk('A','2026-12-08',{f1:34900},undefined,4),mk('C','2026-12-09',{},a({a2:'1'}),5),mk('D','2026-12-10',{f1:45000,f2:500}, {a1:'٣',a8:'bad'},3),mk('E','2026-12-11',{},a({a1:'100'}),100)];
@@ -41,4 +41,6 @@ const mixedActivity=api.mergedOfficialDirectorateLine({dir:'دار سعد',count
 assert(mixedActivity.includes('(46) منشأة')&&mixedActivity.includes('(3) مخالفة'));assert(!/أسطوانة|إجراء|—|مصرح/.test(mixedActivity));
 const positiveActivity=api.mergedOfficialDirectorateLine({dir:'المنصورة',count:5,areas:[],firms:0,gas:3600,viols:1,acts:2},2);
 assert(positiveActivity.includes('(3,600) أسطوانة')&&positiveActivity.includes('(2) إجراء'));assert(!positiveActivity.includes('منشأة'));
+const rtl=api.mergedPdfBidiText('مديرية صيرة (كريتر): نفّذت (5) نزولات من (06/12/2026) إلى (10/12/2026)، بإجمالي (15,300).');
+assert.equal((rtl.match(/class="merged-ltr-token"/g)||[]).length,4);assert(rtl.includes('dir="ltr"')&&rtl.includes('unicode-bidi:isolate')&&rtl.includes('>(15,300)</span>')&&rtl.includes('>(06/12/2026)</span>'));assert(!rtl.includes('(كريتر)')&&rtl.includes('كريتر'));
 console.log('PASS merged PDF exact final-day shared price register, 8 action types, missing/mismatch, period exclusion, FX removal and verified narrative preservation');
