@@ -1,0 +1,29 @@
+name: Evidence direct download v56.8.1
+on:
+  push:
+    branches: [feature/evidence-direct-download-v56.8.1]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify direct link contracts
+        run: |
+          bash prepare-hosting.sh
+          node tests/evidence-direct-download-v56.8.1.test.cjs
+          node tests/report-integrity-v54.8.test.cjs
+          node tests/executive-analytics-v56.8.test.cjs
+      - name: Install browser fixtures
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium firefox
+      - name: Test synthetic image download
+        run: node tests/evidence-direct-download-browser-v56.8.1.cjs

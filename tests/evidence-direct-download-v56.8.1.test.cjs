@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync('ops.html','utf8'),core=src.split('// EVIDENCE_DOWNLOAD_V5681_START')[1].split('// EVIDENCE_DOWNLOAD_V5681_END')[0];
+const escHtml=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const a=vm.runInNewContext(core+'\n({evidenceDirectDownloadV5681,evidenceDownloadLinkV5681})',{URL,escHtml});
+const id='FixtureImageID_12345678',expected='https://drive.google.com/uc?export=download&id='+id;
+for(const url of ['https://drive.google.com/file/d/'+id+'/view?usp=sharing','https://drive.google.com/file/d/'+id+'/preview','https://drive.google.com/file/u/2/d/'+id+'/view','https://drive.google.com/open?id='+id+'&authuser=3','https://drive.google.com/uc?export=view&id='+id])assert.equal(a.evidenceDirectDownloadV5681(url),expected);
+assert.equal(a.evidenceDirectDownloadV5681('https://drive.google.com/file/d/'+id+'/view?resourcekey=0-Test_Key&authuser=2'),expected+'&resourcekey=0-Test_Key');
+for(const raw of ['',null,'javascript:alert(1)','http://drive.google.com/file/d/'+id+'/view','https://drive.google.com.evil.test/file/d/'+id+'/view','https://drive.google.com@evil.test/file/d/'+id+'/view','https://abc@drive.google.com/file/d/'+id+'/view','https://drive.google.com/drive/folders/'+id,'https://drive.google.com/open?id='+id+'&id=OtherFixtureId','https://drive.google.com/file/d/'+id+'/view?id='+id,'https://drive.google.com/open?id='+id+'&resourcekey=a&resourcekey=b','https://drive.google.com/open?id='+id+'&resourcekey=%22%3E','https://drive.google.com/open?id=short'])assert.equal(a.evidenceDirectDownloadV5681(raw),null,String(raw));
+const raw='https://drive.google.com/file/d/'+id+'/view';
+assert.equal(a.evidenceDownloadLinkV5681(raw,false,1),'');assert.equal(a.evidenceDownloadLinkV5681(raw,'true',1),'');assert.equal(a.evidenceDownloadLinkV5681(raw,true,3),'');
+const link=a.evidenceDownloadLinkV5681(raw,true,1);
+assert(link.includes('export=download&amp;id='+id));assert(link.includes('data-evidence-download="1"'));assert(link.includes('rel="noopener noreferrer"'));assert(!link.includes('authuser'));
+assert(src.includes('evidenceDownloadLinkV5681(e.photo1,e.labPhoto1Verified,1)'));assert(src.includes('evidenceDownloadLinkV5681(e.photo2,e.labPhoto2Verified,2)'));
+console.log('PASS verified-only Drive download links, resource keys, account selector removal, unsafe links blocked');
