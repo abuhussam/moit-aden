@@ -2754,6 +2754,15 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       <p class="text-xs">المسودات لن تُرسل تلقائياً. اختر النسخة المقصودة بحسب المديرية والتاريخ؛ تُحفظ النسخ المستقلة ولا تُدمج تلقائياً.</p>
       <div id="moit567DraftUsage" class="text-xs font-bold text-slate-700 mt-2" role="status"></div>
       <button type="button" id="moit567DraftExport" class="rounded-lg bg-slate-700 text-white px-3 py-2 text-xs font-bold mt-2">إنقاذ بيانات التقرير والمسودات</button>
+      <div class="flex flex-wrap gap-2 mt-2">
+        <button type="button" id="moitP1ArchiveRelease" class="moit567-review-row">أرشفة نسخ التعارض وتحرير المساحة</button>
+        <button type="button" id="moitP1ArchiveBrowse" class="moit567-review-row">أرشيف الاسترداد</button>
+        <button type="button" id="moitP1ArchiveExport" class="moit567-review-row">تنزيل الأرشيف</button>
+        <button type="button" id="moitP1ArchiveImport" class="moit567-review-row">استيراد نسخة للمعاينة</button>
+        <input type="file" id="moitP1ArchiveFile" accept=".json,application/json" hidden>
+      </div>
+      <div id="moitP1ArchiveStatus" class="text-xs font-bold mt-2" role="status"></div>
+      <div id="moitP1ArchiveList" class="max-h-64 overflow-auto space-y-2 my-2" hidden></div>
       <div id="moit567DraftList" class="max-h-80 overflow-auto space-y-2 my-2"></div>
       <button type="button" id="moit567DraftKeep" class="rounded-lg bg-amber-500 text-[#0f2942] px-3 py-2 text-xs font-bold" hidden>متابعة نسختي بعد مراجعة المسودات</button>
       <button type="button" id="moit567DraftClose" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold">إغلاق</button>
@@ -4327,6 +4336,110 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       // The legacy last-report key remains an interoperability pointer, never
       // the sole copy of edits made in different tabs or scopes.
       const draftPrefix='moit_v567_scoped_draft_v1_',draftWriter=moitUUID();
+      // BEGIN P1_ARCHIVE_CORE
+      const MoitP1Archive=(()=>{
+        const name='MOIT_P1_DRAFT_ARCHIVE_V1',store='copies',prefix='moit_v567_scoped_draft_v1_';
+        let opening=null;
+        const error=code=>Object.assign(Error(code),{code});
+        const legacyKey=k=>typeof k==='string'&&k.startsWith(prefix)&&/\|legacy-[0-9a-f-]{1,80}$/i.test(k);
+        // Fast bucket fingerprint only. Exact raw equality is always checked in the same transaction.
+        function fingerprint(raw){let a=2166136261,b=5381;for(let i=0;i<raw.length;i++){const c=raw.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return raw.length+':'+(a>>>0)+':'+(b>>>0);}
+        function open(){
+          if(opening)return opening;
+          opening=new Promise((resolve,reject)=>{
+            let r,done=false,t;
+            const finish=(e,db)=>{if(done){if(db)db.close();return;}done=true;clearTimeout(t);e?reject(e):resolve(db);};
+            t=setTimeout(()=>finish(error('IDB_OPEN_TIMEOUT')),5000);
+            try{if(!globalThis.indexedDB)throw error('IDB_UNAVAILABLE');r=indexedDB.open(name,1);}catch(e){finish(e);return;}
+            r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains(store)){const s=db.createObjectStore(store,{keyPath:'id',autoIncrement:true});s.createIndex('fingerprint','fingerprint',{unique:false});}};
+            r.onblocked=()=>finish(error('IDB_BLOCKED'));r.onerror=()=>finish(r.error||error('IDB_OPEN'));
+            r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>{db.close();opening=null;globalThis.dispatchEvent?.(new Event('moit-p1-archive-invalidated'));};finish(null,db);};
+          }).catch(e=>{opening=null;throw e;});return opening;
+        }
+        const origin=r=>JSON.stringify([r.source,r.key??null]);
+        function prepare(r){if(!r||typeof r.raw!=='string'||typeof r.source!=='string')throw error('ARCHIVE_RECORD');return {raw:r.raw,origin:origin(r),fingerprint:fingerprint(r.raw)};}
+        function writeBatch(db,rows){
+          return new Promise((resolve,reject)=>{
+            let tx,failure,i=0;const ids=[];
+            try{tx=db.transaction(store,'readwrite');}catch(e){reject(e);return;}
+            const s=tx.objectStore(store),ix=s.index('fingerprint');
+            tx.oncomplete=()=>resolve(ids);
+            tx.onabort=()=>reject(failure||tx.error||error('TX_ABORT'));
+            const abort=e=>{failure=e;try{tx.abort();}catch(_){reject(e);}};
+            function next(){
+              if(i>=rows.length)return;
+              const row=rows[i++],q=ix.getAll(row.fingerprint);
+              q.onsuccess=()=>{try{
+                const match=q.result.find(x=>x.raw===row.raw);
+                if(match){if(match.origins.includes(row.origin)){ids.push(match.id);next();return;}
+                  const put=s.put({...match,origins:[...match.origins,row.origin]});put.onsuccess=()=>{ids.push(match.id);next();};return;}
+                const add=s.add({raw:row.raw,fingerprint:row.fingerprint,origins:[row.origin],archivedAt:new Date().toISOString()});
+                add.onsuccess=()=>{ids.push(add.result);next();};
+              }catch(e){abort(e);}};
+            }
+            try{next();}catch(e){abort(e);}
+          });
+        }
+        function verifyBatch(db,ids,rows){return new Promise((resolve,reject)=>{
+          let tx;try{tx=db.transaction(store,'readonly');}catch(e){reject(e);return;}
+          const s=tx.objectStore(store);let verified=true;
+          tx.oncomplete=()=>verified?resolve():reject(error('VERIFY_FAILED'));
+          tx.onabort=()=>reject(tx.error||error('VERIFY_ABORT'));
+          ids.forEach((id,i)=>{const q=s.get(id);q.onsuccess=()=>{const x=q.result;if(!x||x.raw!==rows[i].raw||!x.origins.includes(rows[i].origin))verified=false;};});
+        });}
+        async function stage(records,{progress=()=>{}}={}){
+          const db=await open(),ids=[];
+          for(let i=0;i<records.length;i+=32){
+            const rows=records.slice(i,i+32).map(prepare),batchIds=await writeBatch(db,rows);await verifyBatch(db,batchIds,rows);
+            ids.push(...batchIds);progress(ids.length,records.length);
+          }
+          return {verified:ids.length,ids};
+        }
+        function get(id){return open().then(db=>new Promise((resolve,reject)=>{
+          let tx;try{tx=db.transaction(store,'readonly');}catch(e){reject(e);return;}const q=tx.objectStore(store).get(id);let row;
+          q.onsuccess=()=>{row=q.result;};tx.oncomplete=()=>resolve(row||null);tx.onabort=()=>reject(tx.error||error('READ_ABORT'));
+        }));}
+        function stateOf(row){
+          try{const s=JSON.parse(row.raw);if(!s||typeof s!=='object'||Array.isArray(s)||typeof s.directorate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s.visitDate)||!s.prices||typeof s.prices!=='object'||Array.isArray(s.prices)||!Array.isArray(s.gasRows)||!Array.isArray(s.logRows)||!Array.isArray(s.seizRows))return null;return s;}catch(_){return null;}
+        }
+        function deviceRecord(row){return row?.origins?.some(x=>{try{return ['device','event'].includes(JSON.parse(x)[0]);}catch(_){return false;}})===true;}
+        function page(after=0,limit=25){return open().then(db=>new Promise((resolve,reject)=>{
+          let tx;try{tx=db.transaction(store,'readonly');}catch(e){reject(e);return;}const rows=[];
+          const q=tx.objectStore(store).openCursor(after?IDBKeyRange.lowerBound(after,true):undefined);
+          q.onsuccess=()=>{const c=q.result;if(!c||rows.length>=limit)return;const r=c.value,s=stateOf(r);rows.push({id:r.id,dir:s?.directorate||'',date:s?.visitDate||'',savedAt:s?._savedAtIso||'',restorable:!!s&&deviceRecord(r),bytes:r.raw.length*2});c.continue();};
+          tx.oncomplete=()=>resolve(rows);tx.onabort=()=>reject(tx.error||error('READ_ABORT'));
+        }));}
+        function all(){return open().then(db=>new Promise((resolve,reject)=>{let tx;try{tx=db.transaction(store,'readonly');}catch(e){reject(e);return;}const q=tx.objectStore(store).getAll();let rows;q.onsuccess=()=>{rows=q.result;};tx.oncomplete=()=>resolve(rows||[]);tx.onabort=()=>reject(tx.error||error('READ_ABORT'));}));}
+        async function releaseLegacy(records,storage,{confirmed=false,progress=()=>{}}={}){
+          if(!confirmed)throw error('CONFIRM_REQUIRED');
+          const eligible=records.filter(r=>r.source==='device'&&legacyKey(r.key));
+          // All candidates must be committed and verified before reclaiming ANY source.
+          const staged=await stage(eligible,{progress});const result={verified:staged.verified,reclaimed:0,changed:0,failed:0};
+          for(let i=0;i<eligible.length;i++){
+            const r=eligible[i],verified=await get(staged.ids[i]);
+            if(!verified||verified.raw!==r.raw||!verified.origins.includes(origin(r)))throw error('VERIFY_FAILED');
+            // Only legacy UUID keys, never an active writer's key or a pointer.
+            try{if(storage.getItem(r.key)!==r.raw){result.changed++;continue;}storage.removeItem(r.key);if(storage.getItem(r.key)===null)result.reclaimed++;else result.changed++;}catch(_){result.failed++;}
+          }
+          return result;
+        }
+        function importRecords(bundle){
+          if(!bundle||!Array.isArray(bundle.records)||bundle.records.length>50000)throw error('BACKUP_FORMAT');
+          const version=bundle.format,old=version==='moit-v567-scoped-recovery-v1',rescue=version==='moit-p1-draft-recovery-v2',archive=version==='moit-p1-draft-archive-v1';
+          if(!old&&!rescue&&!archive)throw error('BACKUP_VERSION');
+          let size=0;const known=new Set(['moit_aden_last_saved_report_v2','moit_aden_saved_history_v1','MOIT_DIR_AUTODRAFT_V40','MOIT_MANDATORY_DISTRICT_DRAFT_V1']);
+          return bundle.records.map(r=>{
+            if(!r||typeof r.raw!=='string')throw error('BACKUP_RECORD');size+=r.raw.length;if(size>64*1024*1024)throw error('BACKUP_TOO_LARGE');
+            const key=r.key??null;
+            if(key!==null&&!(typeof key==='string'&&(key.startsWith(prefix)||known.has(key))))throw error('BACKUP_SOURCE');
+            // Never trust a supplied device-origin label. Imported raw values are quarantined.
+            return {source:'import',key,raw:r.raw};
+          });
+        }
+        return {stage,get,page,all,releaseLegacy,importRecords,stateOf,deviceRecord,legacyKey};
+      })();
+      // END P1_ARCHIVE_CORE
+
       const draftContent=state=>{const {_savedAt,_savedAtIso,...rest}=state||{};return JSON.stringify(rest);};
       function draftStorageUsage(){
         let scopedBytes=0,totalBytes=0,count=0;
@@ -4393,6 +4506,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       // New-client pointer events are deduplicated against their scoped copy.
       function findScopedDraftForRaw(raw,state){
         if(!draftKeyFor(state))return null;
+        if(typeof p1ArchiveRecent!=='undefined'&&p1ArchiveRecent.has(raw))return {key:null,state,raw,archived:true};
         const prefix=draftPrefix+encodeURIComponent(state.directorate)+'|'+state.visitDate+'|';
         let own=null;try{own=sessionStorage.getItem('moit_v567_current_draft');}catch(_){}
         const checked=new Set();
@@ -4431,20 +4545,64 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       function markDraftConflict(scope,message){
         draftConflicts.set(scope,true);
         const status=document.getElementById('moit567SaveStatus');
-        if(status)status.textContent=message||'تعديل في تبويب آخر — راجع المسودات';
+        if(status&&scope===currentDraftScope())status.textContent=message||'تعديل في تبويب آخر — راجع المسودات';
         const rescue=document.getElementById('moitP1RescueShortcut');if(rescue)rescue.hidden=false;
       }
       // Keep every distinct snapshot which could not be archived. A later
       // successful write must not silently discard an earlier failed snapshot.
       const pendingLegacyDrafts=new Set();
-      function flushPendingLegacyDrafts(){
-        for(const raw of pendingLegacyDrafts){preserveLegacyDraft(raw);pendingLegacyDrafts.delete(raw);}
+      const p1ArchiveJobs=new Map(),p1ArchiveRecent=new Map();
+      let p1ArchiveRecentBytes=0,p1DraftDirty=false,p1SaveTimer=null,p1FirstDirty=0,p1ArchiveDrainTimer=null,p1ArchiveDraining=false;
+      window.addEventListener('moit-p1-archive-invalidated',()=>{p1ArchiveRecent.clear();p1ArchiveRecentBytes=0;});
+      function p1RememberArchive(raw){
+        if(p1ArchiveRecent.has(raw))return;
+        p1ArchiveRecent.set(raw,true);p1ArchiveRecentBytes+=raw.length*2;
+        while(p1ArchiveRecent.size>1&&(p1ArchiveRecent.size>64||p1ArchiveRecentBytes>4*1024*1024)){const old=p1ArchiveRecent.keys().next().value;p1ArchiveRecent.delete(old);p1ArchiveRecentBytes-=old.length*2;}
+      }
+      function p1RawScope(raw){try{return draftScope(JSON.parse(raw));}catch(_){return null;}}
+      function p1PendingForScope(scope){for(const raw of pendingLegacyDrafts){const s=p1RawScope(raw);if(s===null||s===scope)return true;}return false;}
+      function p1QueueLegacyArchive(raw){
+        if(p1ArchiveRecent.has(raw)){pendingLegacyDrafts.delete(raw);return Promise.resolve(true);}
+        if(p1ArchiveJobs.has(raw))return p1ArchiveJobs.get(raw).promise;
+        pendingLegacyDrafts.add(raw);
+        let resolve;const promise=new Promise(r=>{resolve=r;});p1ArchiveJobs.set(raw,{promise,resolve});
+        if(!p1ArchiveDraining&&!p1ArchiveDrainTimer)p1ArchiveDrainTimer=setTimeout(p1DrainLegacyArchives,20);
+        return promise;
+      }
+      async function p1DrainLegacyArchives(){
+        p1ArchiveDrainTimer=null;if(p1ArchiveDraining)return;p1ArchiveDraining=true;
+        try{
+          while(p1ArchiveJobs.size){
+            const batch=[...p1ArchiveJobs.entries()].slice(0,32);
+            let durable=false;try{await MoitP1Archive.stage(batch.map(([raw])=>({source:'event',key:null,raw})));durable=true;}catch(_){}
+            for(const [raw,job] of batch){
+              let saved=durable;
+              if(durable)p1RememberArchive(raw);
+              else{try{preserveLegacyDraft(raw);saved=true;}catch(_){const scope=p1RawScope(raw);if(scope!==null)markDraftConflict(scope,'تعذر تأكيد حفظ نسخة التعارض — أنقذ البيانات قبل الإغلاق');}}
+              if(saved)pendingLegacyDrafts.delete(raw);
+              p1ArchiveJobs.delete(raw);job.resolve(saved);
+            }
+          }
+        }finally{p1ArchiveDraining=false;if(p1ArchiveJobs.size&&!p1ArchiveDrainTimer)p1ArchiveDrainTimer=setTimeout(p1DrainLegacyArchives,20);}
+      }
+      function flushPendingLegacyDrafts(scope=null){
+        for(const raw of pendingLegacyDrafts){
+          if(p1ArchiveRecent.has(raw)){pendingLegacyDrafts.delete(raw);continue;}
+          if(scope!==null&&p1RawScope(raw)!==scope)continue;
+          if(scope!==null&&p1ArchiveJobs.has(raw))continue;
+          preserveLegacyDraft(raw);pendingLegacyDrafts.delete(raw);
+        }
+      }
+      function p1ScheduleDraftSave(){
+        p1DraftDirty=true;const now=Date.now();if(!p1FirstDirty)p1FirstDirty=now;
+        const status=document.getElementById('moit567SaveStatus');if(status)status.textContent='تغييرات بانتظار الحفظ';
+        clearTimeout(p1SaveTimer);p1SaveTimer=setTimeout(()=>saveReportInternally(false,false),Math.min(350,Math.max(0,2000-(now-p1FirstDirty))));
       }
       // An unresolved quota failure is not just an on-screen notification:
       // it is unsaved work owned by this document. Automatic navigation must
       // not destroy it. Warn only while such a recovery snapshot is pending.
       window.addEventListener('beforeunload',e=>{
-        if(pendingLegacyDrafts.size){e.preventDefault();e.returnValue='';}
+        if(pendingLegacyDrafts.size||p1DraftDirty||window.__moitP1ArchiveBusy){e.preventDefault();e.returnValue='';}
       });
       window.addEventListener('storage',e=>{
         if(!e.newValue||(!e.key?.startsWith(draftPrefix)&&e.key!==LS_LAST_REPORT_KEY))return;
@@ -4453,8 +4611,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           if(!draftKeyFor(changed)||e.key===draftKeyFor(changed))return;
           const sameScope=draftScope(changed)===currentDraftScope();
           if(e.key===LS_LAST_REPORT_KEY){
-            try{preserveLegacyDraft(e.newValue);pendingLegacyDrafts.delete(e.newValue);}
-            catch(_){pendingLegacyDrafts.add(e.newValue);markDraftConflict(draftScope(changed),'تعديل في تبويب قديم — تعذر حفظ نسخة التعارض؛ لا تغلق الصفحة');return;}
+            if(findScopedDraftForRaw(e.newValue,changed))pendingLegacyDrafts.delete(e.newValue);
+            else void p1QueueLegacyArchive(e.newValue);
           }
           if(sameScope&&moitFormComparable(changed)!==moitFormComparable(collectFullFormState()))markDraftConflict(draftScope(changed));
         }catch(_){}
@@ -4498,7 +4656,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         document.getElementById('moit567DraftPanel').hidden=true;
       });
       window.moit567CheckDraftConflict=()=>{
-        if(pendingLegacyDrafts.size){showScopedDrafts();showToast('تعذر حفظ نسخة من تبويب قديم؛ نزّل النسخة الاحتياطية وأعد الحفظ قبل الإرسال','⚠️');return false;}
+        if(p1PendingForScope(currentDraftScope())){showScopedDrafts();showToast('نسخة تعارض لهذا التقرير لم يؤكد حفظها؛ أنقذ البيانات وأعد المحاولة','⚠️');return false;}
         if(!pendingDraftConflict())return true;
         showScopedDrafts();showToast('راجع المسودات المتعارضة قبل الإرسال؛ لم يُرسل التقرير','⚠️');return false;
       };
@@ -4515,7 +4673,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           for(const key of keys){try{const raw=storage.getItem(key);if(raw===null&&seen.has(key))errors.push({source:'local',key,code:'SOURCE_CHANGED'});else add('local',key,raw);}catch(e){error('local',key,e);}}
         }catch(e){error('local',null,e);}
         try{const key='MOIT_MANDATORY_DISTRICT_DRAFT_V1';add('session',key,getSession().getItem(key));}catch(e){error('session',null,e);}
-        const manifest={recordCount:records.length,estimatedBytes:records.reduce((n,r)=>n+2*(String(r.key||'').length+r.raw.length),0),completeForListedSources:errors.length===0,outboxIncluded:false};
+        const manifest={recordCount:records.length,estimatedBytes:records.reduce((n,r)=>n+2*(String(r.key||'').length+r.raw.length),0),completeForListedSources:errors.length===0,outboxIncluded:false,archiveIncluded:false};
         return {format:'moit-p1-draft-recovery-v2',exportedAt:new Date().toISOString(),manifest,records,errors};
       }
       // END P1_DRAFT_RESCUE_EXPORT
@@ -4529,6 +4687,67 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       }
       document.getElementById('moit567DraftExport').addEventListener('click',exportP1DraftRescue);
       document.getElementById('moitP1RescueShortcut').addEventListener('click',exportP1DraftRescue);
+      const p1ArchiveStatus=(message)=>{const el=document.getElementById('moitP1ArchiveStatus');if(el)el.textContent=message;};
+      async function p1ArchiveAction(fn){
+        if(window.__moitP1ArchiveBusy||window.__moitDirectSubmitBusy)return;
+        window.__moitP1ArchiveBusy=true;
+        try{await fn();}catch(e){p1ArchiveStatus('تعذرت عملية الأرشفة أو التحقق؛ لا تغلق الصفحة. '+String(e?.code||e?.name||'ERROR'));}
+        finally{window.__moitP1ArchiveBusy=false;}
+      }
+      const p1Snapshot=()=>collectP1DraftRescue({collect:()=>collectFullFormState(),getLocal:()=>localStorage,getSession:()=>sessionStorage,pending:pendingLegacyDrafts});
+      document.getElementById('moitP1ArchiveRelease').addEventListener('click',()=>p1ArchiveAction(async()=>{
+        if(!confirm('قبل تحرير المساحة: نزّل ملف إنقاذ البيانات وتحقق من فتحه، وأمّن بيانات أي تبويب آخر ثم أغلقه. ستُنقل نسخ التعارض القديمة فقط إلى أرشيف قابل للاسترداد بعد تحقق كامل؛ لن تُحذف المسودة الحالية أو طابور الإرسال. هل تؤكد؟'))return;
+        const backup=p1Snapshot();if(backup.errors.length||!backup.records.some(r=>r.source==='live'))throw Error('INCOMPLETE_BACKUP');
+        const records=backup.records.map(r=>({source:'device',key:r.key,raw:r.raw}));
+        const progress=(n,total)=>p1ArchiveStatus('جارٍ تأمين النسخ '+n+' / '+total);
+        await MoitP1Archive.stage(records,{progress});
+        const result=await MoitP1Archive.releaseLegacy(records,localStorage,{confirmed:true,progress});
+        for(const r of records)if(MoitP1Archive.legacyKey(r.key))p1RememberArchive(r.raw);
+        const saved=saveReportInternally(false,false);
+        renderDraftUsage();
+        p1ArchiveStatus('نُقلت '+result.reclaimed+' نسخة قديمة بعد التحقق؛ '+result.changed+' تغيرت، '+result.failed+' تعذر تحريرها. '+(saved?'حُفظ النموذج الحالي.':'لم يؤكد حفظ النموذج الحالي؛ أبق الصفحة مفتوحة.'));
+        showScopedDrafts();
+      }));
+      let p1ArchiveAfter=0;
+      async function p1RenderArchive(reset=true){
+        const list=document.getElementById('moitP1ArchiveList');list.hidden=false;
+        if(reset){p1ArchiveAfter=0;list.replaceChildren();}
+        const rows=await MoitP1Archive.page(p1ArchiveAfter,25);
+        list.querySelector('[data-p1-more]')?.remove();
+        if(!rows.length&&!p1ArchiveAfter)list.textContent='لا توجد نسخ مؤرشفة.';
+        for(const row of rows){
+          const wrap=document.createElement('div'),label=document.createElement('span'),download=document.createElement('button');
+          wrap.className='moit567-review-row';label.textContent=(row.dir||'نسخة خام')+' · '+(row.date||'—')+' · '+(row.savedAt||'')+' ';
+          download.type='button';download.textContent='تنزيل';download.addEventListener('click',()=>p1ArchiveAction(async()=>{
+            const r=await MoitP1Archive.get(row.id);if(!r)throw Error('ARCHIVE_MISSING');downloadOutboxBackup(r.raw,'MOIT-archived-'+row.id+'.json');p1ArchiveStatus('جُهزت النسخة؛ تحقق من تنزيلها.');
+          }));wrap.append(label,download);
+          if(row.restorable){const restore=document.createElement('button');restore.type='button';restore.textContent='استعادة';
+            restore.addEventListener('click',()=>p1ArchiveAction(async()=>{
+              const r=await MoitP1Archive.get(row.id),state=r&&MoitP1Archive.stateOf(r);
+              if(!state||!MoitP1Archive.deviceRecord(r)||!draftKeyFor(state))throw Error('ARCHIVE_STATE');
+              if(!confirm('استعادة نسخة '+state.directorate+' بتاريخ '+state.visitDate+' بعد حفظ النموذج الحالي؟'))return;
+              if(!saveReportInternally(false,false))return;
+              applyFullFormState(state);
+              if(!saveReportInternally(false,false)){p1ArchiveStatus('النسخة في النموذج؛ بقيت نسخة الأرشيف. لا تغلق الصفحة.');return;}
+              draftConflicts.delete(currentDraftScope());setDraftStatus(true);p1ArchiveStatus('تمت استعادة النسخة المختارة وحفظها.');
+            }));wrap.append(restore);}
+          list.append(wrap);p1ArchiveAfter=row.id;
+        }
+        if(rows.length===25){const more=document.createElement('button');more.type='button';more.dataset.p1More='1';more.textContent='المزيد من الأرشيف';more.addEventListener('click',()=>p1ArchiveAction(()=>p1RenderArchive(false)));list.append(more);}
+      }
+      document.getElementById('moitP1ArchiveBrowse').addEventListener('click',()=>p1ArchiveAction(()=>p1RenderArchive(true)));
+      document.getElementById('moitP1ArchiveExport').addEventListener('click',()=>p1ArchiveAction(async()=>{
+        const records=await MoitP1Archive.all();downloadOutboxBackup(JSON.stringify({format:'moit-p1-draft-archive-v1',records},null,2),'MOIT-draft-archive.json');p1ArchiveStatus('جُهز ملف الأرشيف؛ تحقق من تنزيله وفتحه.');
+      }));
+      document.getElementById('moitP1ArchiveImport').addEventListener('click',()=>document.getElementById('moitP1ArchiveFile').click());
+      document.getElementById('moitP1ArchiveFile').addEventListener('change',e=>{
+        const file=e.target.files?.[0];e.target.value='';if(!file)return;
+        void p1ArchiveAction(async()=>{if(file.size>96*1024*1024)throw Error('BACKUP_TOO_LARGE');
+          const records=MoitP1Archive.importRecords(JSON.parse(await file.text()));const r=await MoitP1Archive.stage(records,{progress:(n,total)=>p1ArchiveStatus('جارٍ التحقق '+n+' / '+total)});
+          p1ArchiveStatus('تم تأمين '+r.verified+' سجل مستورد للمعاينة والتنزيل؛ لم يتغير النموذج ولم يُرسل شيء.');await p1RenderArchive(true);
+        });
+      });
+
       document.getElementById('moit567DraftOpen').addEventListener('click',showScopedDrafts);
       document.getElementById('moit567DraftClose').addEventListener('click',()=>document.getElementById('moit567DraftPanel').hidden=true);
 
@@ -4555,6 +4774,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       }
 
       function saveReportInternally(showSuccessToast, downloadBackupCopy) {
+        clearTimeout(p1SaveTimer);p1SaveTimer=null;p1FirstDirty=0;p1DraftDirty=true;
         const status=document.getElementById('moit567SaveStatus');
         if(status)status.textContent='جارٍ الحفظ المحلي';
         const currentState = collectFullFormState();
@@ -4568,14 +4788,14 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         currentState._savedAtIso = now.toISOString();
 
         try {
-          flushPendingLegacyDrafts();
+          flushPendingLegacyDrafts(draftScope(currentState));
           // Preserve an unindexed legacy pointer even when the employee
           // switches report scope. The indexed normal path is constant-time.
           const legacyRaw=localStorage.getItem(LS_LAST_REPORT_KEY);
           if(legacyRaw){
             let legacy=null;try{legacy=JSON.parse(legacyRaw);}catch(_){}
             if(draftKeyFor(legacy)&&!(draftScope(legacy)===draftScope(currentState)&&draftContent(legacy)===draftContent(currentState))&&!findScopedDraftForRaw(legacyRaw,legacy)){
-              try{preserveLegacyDraft(legacyRaw);}catch(err){pendingLegacyDrafts.add(legacyRaw);throw err;}
+              try{preserveLegacyDraft(legacyRaw);}catch(err){void p1QueueLegacyArchive(legacyRaw);throw err;}
               // First migration has no session pointer. Avoid a false alert.
               if(sessionStorage.getItem('moit_v567_current_draft')&&draftScope(legacy)===draftScope(currentState)&&moitFormComparable(legacy)!==moitFormComparable(currentState))markDraftConflict(draftScope(legacy));
             }
@@ -4591,7 +4811,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               if(JSON.stringify(oldState)===JSON.stringify(newState)){
                 persistScopedDraft(previous);
                 saveCurrentPricesAsBaseline();
-                setDraftStatus(true);
+                p1DraftDirty=false;setDraftStatus(true);
                 return true;
               }
             }
@@ -4630,7 +4850,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         }
 
         updateSavedBadgeAndHeader(stampLabel);
-        setDraftStatus(true);
+        p1DraftDirty=false;setDraftStatus(true);
         if (showSuccessToast) {
           showToast(`تم حفظ التقرير داخل الجوال (${dirName}) وتثبيته للتعبئة التلقائية والتعديل الجديد!`, '💾');
         }
@@ -4642,7 +4862,9 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       const updateDraftKey='MOIT_MANDATORY_DISTRICT_DRAFT_V1';
       window.moitPrepareMandatoryUpdate=()=>{
         try{
+          if(window.__moitP1ArchiveBusy||p1ArchiveJobs.size)return false;
           if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||window.__moitPriceRecallBusy||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork)||pdfExportInFlight||previewBuilding)return false;
+          if(p1DraftDirty&&!saveReportInternally(false,false))return false;
           // Pending conflict snapshots are memory-only until archived; the
           // per-tab handoff below carries the current form, not those copies.
           // Fail closed while storage is full rather than losing another draft.
@@ -5075,14 +5297,14 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
   });});
   review.addEventListener('click',()=>{if(busy||!pending)return;const p=pending;try{apply(p.s,p.plan);}catch(e){error(e);}});
 })();
-      // Auto-save draft silently whenever any input or select changes so nothing is ever lost
+      // Coalesce rapid typing; explicit save/change remains synchronous and verified.
       document.querySelector('main').addEventListener('input', (event) => {
-        if(['directorateSelect','visitDateInput'].includes(event.target?.id))return; // wait for the scope change confirmation
-        saveReportInternally(false, false);
+        if(['directorateSelect','visitDateInput','moitP1ArchiveFile'].includes(event.target?.id))return;
+        p1ScheduleDraftSave();
       });
-      document.querySelector('main').addEventListener('change', () => {
-        saveReportInternally(false, false);
-      });
+      document.querySelector('main').addEventListener('change', event => {if(event.target?.id!=='moitP1ArchiveFile')saveReportInternally(false,false);});
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&p1DraftDirty)saveReportInternally(false,false);});
+      window.addEventListener('pagehide',()=>{if(p1DraftDirty)saveReportInternally(false,false);});
 
       // Load the last saved report immediately on startup (falls back to yesterday's baseline prices if first time)
       const hadSavedReport = loadLastSavedReportOnStartup();
@@ -5573,6 +5795,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           return;
         }
 
+        if(window.__moitP1ArchiveBusy){showToast('انتظر اكتمال تأمين نسخ الاسترداد','⚠️');return;}
+        if(p1DraftDirty&&!saveReportInternally(false,false))return;
         if(typeof window.moit567CheckDraftConflict==='function'&&!window.moit567CheckDraftConflict())return;
         if(window.__loadedCloudBase&&window.__loadedCloudKey===getReportSyncKey(directorate,document.getElementById('visitDateInput')?.value)){let e={};try{e=JSON.parse(window.__loadedCloudBase.extraDataJson||'{}');}catch(_){}if((!e.violations||!e.actions)&&!confirm('هذا تقرير تاريخي ناقص التفاصيل. تحقق يدوياً من العدادات والبيانات قبل استبدالها. هل راجعتها؟'))return;}
         const invalidInput = [...document.querySelectorAll('.price-input,.gas-qty,.viol-input,.act-input,.seiz-qty,[data-poultry-wt],#usdSell,#usdBuy,#sarSell,#sarBuy,#summaryFirmsCovered,#violatingFirmsInput')].find(el => el.validity?.badInput || !parseNumStrict(el.value,{nonNegative:true,integer:el.matches('.gas-qty,.viol-input,.act-input,#summaryFirmsCovered,#violatingFirmsInput')}).ok);

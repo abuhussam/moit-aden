@@ -13,9 +13,26 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/p1-draft-rescue-checkpoint.test.cjs
-      - name: Package checkpoint source (not a deployment)
-        run: git archive --format=zip --output=MOIT-P1-checkpoint-source.zip HEAD
+      - name: Protected regression gates and official build
+        run: |
+          node tests/report-integrity-v54.8.test.cjs
+          node tests/smart-outbox-recovery.test.cjs
+          bash prepare-hosting.sh
+      - name: Package portable isolated district candidate
+        run: node scripts/package-directorate-preview-v56.7.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: MOIT-P1-checkpoint-source
-          path: MOIT-P1-checkpoint-source.zip
+          name: MOIT-P1-portable-RC-WITH-BLOCKERS
+          path: directorate-local-preview/
+          if-no-files-found: error
+  archive-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/p1-draft-archive-browser.cjs
