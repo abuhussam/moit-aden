@@ -50,3 +50,9 @@ const gasSummary=api.mergedPdfGasSummary({byDir:[{dir:'صيرة (كريتر)',ga
 assert(gasSummary.includes('merged-gas-summary-matrix')&&gasSummary.includes('<td>صيرة</td><td>1,800</td>'));
 assert(gasSummary.includes('<td>خور مكسر</td><td>غير مرصود</td>')&&gasSummary.includes('<td>المعلا</td><td>0</td>')&&gasSummary.includes('<td>الإجمالي العام</td><td>1,800</td>'));
 console.log('PASS merged PDF exact final-day shared price register, 8 action types, missing/mismatch, period exclusion, FX removal and verified narrative preservation');
+
+const signatureCode=src.slice(src.indexOf('    function mergedExecutiveSignatures(){'),src.indexOf('    function buildMergedExecutiveDocBody'));
+const signatureHtml=vm.runInNewContext(signatureCode+'\nmergedExecutiveSignatures();',{});
+const signatureCells=[...signatureHtml.matchAll(/<td\b[^>]*>(.*?)<\/td>/g)].map(m=>[...m[1].matchAll(/<div(?: [^>]*)?>(.*?)<\/div>/g)].map(v=>v[1]));
+assert.deepEqual(signatureCells,[['خالد عبدالناصر عماد','مدير غرفة العمليات',''],['عمر محمد عباد','مدير إدارة الأسواق','وحماية المستهلك','']]);
+console.log('PASS executive PDF signature name precedes title; left signature unchanged');

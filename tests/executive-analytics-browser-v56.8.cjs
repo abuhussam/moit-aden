@@ -63,7 +63,7 @@ const result=await p.evaluate(()=>{
    const sig=container.querySelectorAll('.merged-exec-signatures');
    if(sig.length!==1)return false;
    const cells=sig[0].querySelectorAll('td');
-   return cells.length===2&&cells[0].textContent.includes('مدير غرفة العمليات')&&cells[0].textContent.includes('خالد عبدالناصر عماد')&&cells[1].textContent.includes('عمر محمد عباد')&&cells[1].textContent.includes('مدير إدارة الأسواق')&&cells[1].textContent.includes('وحماية المستهلك')&&sig[0].parentElement.lastElementChild===sig[0];
+   return cells.length===2&&cells[0].children[0]?.textContent==='خالد عبدالناصر عماد'&&cells[0].children[1]?.textContent==='مدير غرفة العمليات'&&cells[1].textContent.includes('عمر محمد عباد')&&cells[1].textContent.includes('مدير إدارة الأسواق')&&cells[1].textContent.includes('وحماية المستهلك')&&sig[0].parentElement.lastElementChild===sig[0];
  };
  const gasSummary=box.querySelector('.merged-gas-summary-matrix');
  const gasSeparate=box.querySelector('.merged-districts-matrix thead tr').cells.length===6&&!box.querySelector('.merged-districts-matrix thead').textContent.includes('الغاز')&&gasSummary?.tBodies[0].rows.length===9&&Array.from(gasSummary.tBodies[0].rows).slice(0,8).every((r,i)=>r.cells[1].textContent===fmtNum(d.byDir[i].gas))&&gasSummary.tBodies[0].rows[8].cells[1].textContent===fmtNum(d.totGas)&&!gasBox.querySelector('.merged-gas-summary-matrix');
