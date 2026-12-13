@@ -5533,6 +5533,13 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     }
     // MERGED_EXECUTIVE_PDF_V5672_END
 
+    function mergedExecutiveSignatures(){
+      return '<div class="merged-exec-signatures" dir="rtl" style="margin-top:22px;padding:8px 0 0;break-inside:avoid;page-break-inside:avoid">'+
+        '<table dir="rtl" style="width:100%;table-layout:fixed;border-collapse:collapse;border:none"><tbody><tr>'+
+        '<td style="width:50%;border:none;padding:4px 8px;text-align:center;vertical-align:top;font-size:15px;font-weight:800;line-height:1.8;color:#0b1c36"><div>مدير غرفة العمليات</div><div>خالد عبدالناصر عماد</div><div style="height:28px"></div></td>'+
+        '<td style="width:50%;border:none;padding:4px 8px;text-align:center;vertical-align:top;font-size:15px;font-weight:800;line-height:1.8;color:#0b1c36"><div>عمر محمد عباد</div><div>مدير إدارة الأسواق</div><div>وحماية المستهلك</div><div style="height:28px"></div></td>'+
+        '</tr></tbody></table></div>';
+    }
     function buildMergedExecutiveDocBody({pdf=false}={}) {
       const d = {...computeMergedExecutiveData(),priceDay:document.getElementById('mergedPriceDate')?.value||'',pdfSections:pdf?mergedPdfSectionOptions():null};
       const show=k=>!pdf||d.pdfSections[k]!==false;
@@ -5559,10 +5566,10 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         ${pdf&&d.pdfSections.gas===true?sec('كشف توزيع الغاز المنزلي حسب المديريات')+mergedPdfGasDoc(d):''}
         `;
       if(!pdf)return main+buildSecTitle('03','متوسط أسعار السلع الأساسية بالعاصمة عدن خلال الفترة')+v549CatalogHtml(d.snapshot);
-      const mainSection='<section class="merged-exec-main">'+main+'</section>';
+      const mainSection='<section class="merged-exec-main">'+main+(show('prices')?'':mergedExecutiveSignatures())+'</section>';
       if(!show('prices'))return mainSection;
       const register=mergedPdfDayRegister(d);
-      return mainSection+'<section class="merged-exec-annex">'+buildOfficialLetterheadHtml('ملحق كشف الرصد الشامل لأسعار السلع — العاصمة عدن','تاريخ الرصد: '+fmtDateDMY(register.to)+' | الأسعار بالريال اليمني')+sec('كشف أسعار السلع حسب المديريات')+(register.observed?'':'<p style="font-weight:bold;color:#92400e">لا توجد أسعار مرصودة لهذا التاريخ.</p>')+mergedPdfOfficialPriceDoc(register)+'</section>';
+      return mainSection+'<section class="merged-exec-annex">'+buildOfficialLetterheadHtml('ملحق كشف الرصد الشامل لأسعار السلع — العاصمة عدن','تاريخ الرصد: '+fmtDateDMY(register.to)+' | الأسعار بالريال اليمني')+sec('كشف أسعار السلع حسب المديريات')+(register.observed?'':'<p style="font-weight:bold;color:#92400e">لا توجد أسعار مرصودة لهذا التاريخ.</p>')+mergedPdfOfficialPriceDoc(register)+mergedExecutiveSignatures()+'</section>';
     }
 
     function buildTwoPeriodExportBody(d) {
@@ -6434,6 +6441,14 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       // A merged chart and its section heading must appear on the same page.
       for(const group of host.querySelectorAll('.merged-chart-group')){
         const r=group.getBoundingClientRect(),start=Math.max(0,Math.floor(r.top-origin)),end=Math.min(total,Math.ceil(r.bottom-origin));
+        if(end>start&&end-start<maxHeight)intervals.push({start,end});
+      }
+      // Keep the two signature fields and the terminal identification footer together.
+      const signatures=host.querySelector('.merged-exec-signatures');
+      if(signatures){
+        const footer=host.querySelector('.moit-report-terminal-footer');
+        const start=Math.max(0,Math.floor(signatures.getBoundingClientRect().top-origin));
+        const end=Math.min(total,Math.ceil(Math.max(signatures.getBoundingClientRect().bottom,footer?.getBoundingClientRect().bottom??0)-origin));
         if(end>start&&end-start<maxHeight)intervals.push({start,end});
       }
       // Keep each section title and table heading with its first data row, when possible.
