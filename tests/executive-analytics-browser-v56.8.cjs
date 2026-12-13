@@ -20,6 +20,18 @@ const result=await p.evaluate(()=>{
  });
  document.getElementById('mergedDateFrom').value='2026-12-06';document.getElementById('mergedDateTo').value='2026-12-10';
  switchTab('reports');switchSubReport('merged_exec');generateLocalMergedNarrative(true);
+
+ const studio=document.getElementById('v568ReportStudio'),sp=document.getElementById('v568Preset'),sc=()=>[...studio.querySelectorAll('[data-merged-pdf-section]')],count=()=>Number(document.getElementById('v568Total').textContent),choose=v=>{sp.value=v;sp.dispatchEvent(new Event('change',{bubbles:true}));},command=(k,scope=studio)=>scope.querySelector('[data-v568-command="'+k+'"]').click();
+ if(sc().length!==34||count()!==7)throw Error('studio initial selection');
+ choose('gas');if(count()!==6||!mergedPdfSectionOptions().gas||mergedPdfSectionOptions().prices)throw Error('auto preset');
+ const basic=studio.querySelector('[data-rs-group=basic]');command('groupAll',basic);if(count()!==12||sp.value!=='custom'||basic.querySelector('.rs-count').textContent!=='8 / 8')throw Error('group selection');
+ command('groupNone',basic);if(count()!==4)throw Error('group clear');
+ command('all');if(count()!==34||studio.querySelectorAll('.rs-option.is-selected').length!==34)throw Error('select all state');
+ command('none');if(count()!==0||!studio.querySelector('[data-v568-command=preview]').disabled)throw Error('empty state');
+ command('expand');if([...studio.querySelectorAll('[data-rs-group]')].some(g=>!g.open))throw Error('expand all');
+ command('collapse');if([...studio.querySelectorAll('[data-rs-group]')].some(g=>g.open))throw Error('collapse all');
+ choose('official');basic.open=true;
+ if(count()!==7||studio.querySelector('[role=progressbar]').getAttribute('aria-valuenow')!=='7')throw Error('restore official');
  const d=computeMergedExecutiveData(),word=buildMergedExecutiveDocBody(),pdf=buildMergedExecutiveDocBody({pdf:true});
  const box=document.createElement('div');box.innerHTML=pdf;
  const prose=box.querySelector('.merged-narrative-section').textContent;
@@ -67,7 +79,21 @@ const result=await p.evaluate(()=>{
 assert.equal(result.firstOld,'غير مرصود');assert.equal(result.firstNew,'38,600');assert.equal(result.secondNew,'100');assert.equal(result.thirdOld,'غير مرصود');assert.equal(result.prices,89);assert.equal(result.cols,10);assert(result.exact&&result.same&&result.alternate&&result.reset&&result.optional&&result.cleanProse&&result.bidi&&result.chartGrouped&&result.signatureChecks&&result.gasSeparate&&result.gasToggleOk&&!result.forbidden);assert.equal(result.missing,0);assert.equal(result.day,'2026-12-10');assert(!result.oldComparison&&!result.oldCatalog);assert.equal(result.actions.length,9);
 assert.equal(result.actions[0][1],'2');assert.equal(result.actions[1][2],'5');assert.equal(result.actions[6][1],'0');assert.equal(result.actions[7][1],'—');assert.equal(result.actions[8][9],'38');assert.equal(result.sum,38);assert.equal(result.viol,24);
 assert(!result.fxInPdf);assert(result.wordFx);assert.equal(result.globalSpread,null);assert(result.chart);
-await p.locator('#mergedExportPdfBtn').click();await p.waitForFunction(()=>document.getElementById('pdfPreviewPaper').querySelector('.merged-enforcement-chart img')?.complete);
+
+const studio=p.locator('#v568ReportStudio');
+await studio.scrollIntoViewIfNeeded();
+await studio.screenshot({path:path.join(out,name+'-studio-desktop.png')});
+await p.setViewportSize({width:390,height:844});
+const mobile=await studio.evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,scroll:el.scrollWidth,client:el.clientWidth,visible:r.width>0};});
+assert(mobile.visible&&mobile.scroll<=mobile.client+2,'studio mobile overflow '+JSON.stringify(mobile));
+await studio.screenshot({path:path.join(out,name+'-studio-mobile.png')});
+await p.evaluate(()=>document.body.classList.add('dark-mode'));
+await studio.screenshot({path:path.join(out,name+'-studio-dark.png')});
+await p.evaluate(()=>document.body.classList.remove('dark-mode'));
+await p.setViewportSize({width:1366,height:900});
+console.log('PASS '+name+' studio auto presets, group selection, live counters, mobile layout');
+await studio.locator('[data-v568-command="preview"]').click();
+await p.waitForFunction(()=>document.getElementById('pdfPreviewPaper').querySelector('.merged-enforcement-chart img')?.complete);
 const preview=p.locator('#pdfPreviewPaper');assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody tr').count(),89);assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody td').first().evaluate(e=>getComputedStyle(e).fontSize),'15px');assert.equal(await preview.locator('.merged-exec-main .merged-actions-matrix td').first().evaluate(e=>getComputedStyle(e).textAlign),'center');assert.equal(await preview.locator('.merged-actions-matrix tbody tr').count(),9);assert(!/متوسط الصرف|بمتوسط صرف/.test(await preview.innerText()));
 assert(await preview.locator('.merged-narrative-section .merged-ltr-token').first().evaluate(e=>getComputedStyle(e).direction==='ltr'&&getComputedStyle(e).display==='inline-block'));
 await preview.locator('.merged-narrative-section').screenshot({path:path.join(out,name+'-narrative.png')});
