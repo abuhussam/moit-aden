@@ -2,8 +2,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const MoitAnalytics=require('../analytics-v54.js');
 const src=fs.readFileSync('ops.html','utf8'),chunk=src.split('// V568_EXECUTIVE_ANALYTICS_START')[1].split('// V568_EXECUTIVE_ANALYTICS_END')[0];
-const context={MoitAnalytics};const a=vm.runInNewContext(chunk+'\n({v568Reference,v568MatchedPriceChange,v568Buckets,V568_GROUPS,V568_PRESETS})',context);
+const context={MoitAnalytics,fmtNum:(v,decimals=0)=>v.toLocaleString('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals})};const a=vm.runInNewContext(chunk+'\n({v568Reference,v568MatchedPriceChange,v568Buckets,V568_GROUPS,V568_PRESETS,v568Text})',context);
 const json=v=>JSON.parse(JSON.stringify(v));
+assert.equal(a.v568Text(0),'0');assert.equal(a.v568Text(2),'2');assert.equal(a.v568Text(1234),'1,234');assert.equal(a.v568Text(12.345),'12.35');assert.equal(a.v568Text(-1.25),'-1.25');assert.equal(a.v568Text(null),'غير مرصود');assert.equal(a.v568Text(NaN),'غير مرصود');
 assert.deepEqual(json(a.v568Reference('2026-12-06','2026-12-10','','')),{from:'2026-12-01',to:'2026-12-05'});
 assert.equal(a.v568Reference('2026-12-06','2026-12-10','2026-12-08','2026-12-13'),null);
 assert.equal(a.v568Reference('2026-12-06','2026-12-10','2026-12-01',''),null);

@@ -5395,7 +5395,8 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     const V568_OFFICIAL=['kpis','narrative','districts','actions','chart','gasSummary','prices'];
     const V568_PRESETS={official:V568_OFFICIAL,brief:['kpis','narrative','districts','coverage'],field:['kpis','narrative','districts','actions','chart','fieldRates','actionTotals','actionMix','activityTrend','fieldNotes'],gas:['gasSummary','gas','gasChart','gasAgents','gasStations','gasTrend'],market:['prices','priceCoverage','priceCoverageChart','priceStats','priceSpread','priceAlerts','priceSelected','priceTrend','priceChanges','priceHeat'],analysis:['kpis','narrative','districts','actions','gasSummary','coverage','fieldRates','firmsChart','actionChart','gasChart','priceCoverageChart','priceSpread','periodCompare','recommend'],weekly:['kpis','narrative','districts','actions','gasSummary','prices','coverage','activityTrend','gasTrend','periodCompare','recommend']};
     const v568Finite=v=>typeof v==='number'&&Number.isFinite(v);
-    const v568Text=v=>v568Finite(v)?fmtNum(v,2):'غير مرصود';
+    // Integer counts must stay integer; keep two decimals only for fractional metrics.
+    const v568Text=v=>v568Finite(v)?fmtNum(v,Number.isInteger(v)?0:2):'غير مرصود';
     const v568DateAdd=(d,n)=>{if(!MoitAnalytics.validDate(d)||!Number.isFinite(n))return '';const x=new Date(Date.parse(d+'T00:00:00Z')+n*86400000);return Number.isFinite(+x)?x.toISOString().slice(0,10):'';};
     function v568Reference(f,t,rf,rt){
       if(!MoitAnalytics.validDate(f)||!MoitAnalytics.validDate(t)||f>t)return null;
