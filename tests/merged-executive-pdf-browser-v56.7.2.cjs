@@ -47,16 +47,28 @@ const result=await p.evaluate(()=>{
  const gasBox=document.createElement('div');gasBox.innerHTML=buildMergedExecutiveDocBody({pdf:true});
  const optional=!!gasBox.querySelector('.merged-gas-section')&&!gasBox.querySelector('.merged-exec-annex,.merged-actions-matrix,.merged-districts-matrix,.merged-enforcement-chart,.merged-narrative-section')&&mergedPdfParts('<div>'+gasBox.innerHTML+'</div>').length===1;
  controls.forEach((c,i)=>c.checked=defaults[i]);
+ const signatureOk=container=>{
+   const sig=container.querySelectorAll('.merged-exec-signatures');
+   if(sig.length!==1)return false;
+   const cells=sig[0].querySelectorAll('td');
+   return cells.length===2&&cells[0].textContent.includes('مدير غرفة العمليات')&&cells[0].textContent.includes('خالد عبدالناصر عماد')&&cells[1].textContent.includes('عمر محمد عباد')&&cells[1].textContent.includes('مدير إدارة الأسواق')&&cells[1].textContent.includes('وحماية المستهلك')&&sig[0].parentElement.lastElementChild===sig[0];
+ };
+ const gasSummary=box.querySelector('.merged-gas-summary-matrix');
+ const gasSeparate=box.querySelector('.merged-districts-matrix thead tr').cells.length===6&&!box.querySelector('.merged-districts-matrix thead').textContent.includes('الغاز')&&gasSummary?.tBodies[0].rows.length===9&&Array.from(gasSummary.tBodies[0].rows).slice(0,8).every((r,i)=>r.cells[1].textContent===fmtNum(d.byDir[i].gas))&&gasSummary.tBodies[0].rows[8].cells[1].textContent===fmtNum(d.totGas)&&!gasBox.querySelector('.merged-gas-summary-matrix');
+ const gasToggle=controls.find(c=>c.dataset.mergedPdfSection==='gasSummary');gasToggle.checked=false;
+ const hiddenGas=document.createElement('div');hiddenGas.innerHTML=buildMergedExecutiveDocBody({pdf:true});
+ const gasToggleOk=!hiddenGas.querySelector('.merged-gas-summary-matrix')&&!!hiddenGas.querySelector('.merged-districts-matrix')&&!!hiddenGas.querySelector('.merged-exec-annex');gasToggle.checked=true;
+ const signatureChecks=signatureOk(box)&&signatureOk(gasBox)&&!!annex.querySelector('.merged-exec-signatures')&&!box.querySelector('.merged-exec-main .merged-exec-signatures');
  const same=JSON.stringify(reg)===JSON.stringify(standalone);
  const missing=mergedPdfDayRegister({...d,t:'2026-12-09'}).observed;
  const actions=Array.from(box.querySelectorAll('.merged-actions-matrix tbody tr')).map(r=>Array.from(r.cells).map(c=>c.textContent));
- return {firstOld:firstRow.cells[2].textContent,firstNew:firstRow.cells[3].textContent,secondNew:secondRow.cells[3].textContent,thirdOld:thirdRow.cells[2].textContent,prices:matrix.tBodies[0].rows.length,cols:matrix.tHead.rows[0].cells.length,exact,same,forbidden,alternate,reset,optional,cleanProse,bidi,chartGrouped,missing,day:reg.to,actions,fxInPdf:/متوسط الصرف|بمتوسط صرف|1,488.05|503.5/.test(box.textContent),wordFx:word.includes('متوسط الصرف (بيع)'),oldComparison:box.textContent.includes('أبرز المتغيرات والفجوات السعرية المرصودة'),oldCatalog:!!box.querySelector('.v549-catalog'),globalSpread:d.snapshot.prices[0].spread,chart:box.querySelector('.merged-enforcement-chart img').getAttribute('src').startsWith('data:image/png;base64,'),sum:d.totActs,viol:d.totViols};
+ return {firstOld:firstRow.cells[2].textContent,firstNew:firstRow.cells[3].textContent,secondNew:secondRow.cells[3].textContent,thirdOld:thirdRow.cells[2].textContent,prices:matrix.tBodies[0].rows.length,cols:matrix.tHead.rows[0].cells.length,exact,same,forbidden,alternate,reset,optional,cleanProse,bidi,chartGrouped,signatureChecks,gasSeparate,gasToggleOk,missing,day:reg.to,actions,fxInPdf:/متوسط الصرف|بمتوسط صرف|1,488.05|503.5/.test(box.textContent),wordFx:word.includes('متوسط الصرف (بيع)'),oldComparison:box.textContent.includes('أبرز المتغيرات والفجوات السعرية المرصودة'),oldCatalog:!!box.querySelector('.v549-catalog'),globalSpread:d.snapshot.prices[0].spread,chart:box.querySelector('.merged-enforcement-chart img').getAttribute('src').startsWith('data:image/png;base64,'),sum:d.totActs,viol:d.totViols};
 });
-assert.equal(result.firstOld,'غير مرصود');assert.equal(result.firstNew,'38,600');assert.equal(result.secondNew,'100');assert.equal(result.thirdOld,'غير مرصود');assert.equal(result.prices,89);assert.equal(result.cols,10);assert(result.exact&&result.same&&result.alternate&&result.reset&&result.optional&&result.cleanProse&&result.bidi&&result.chartGrouped&&!result.forbidden);assert.equal(result.missing,0);assert.equal(result.day,'2026-12-10');assert(!result.oldComparison&&!result.oldCatalog);assert.equal(result.actions.length,9);
+assert.equal(result.firstOld,'غير مرصود');assert.equal(result.firstNew,'38,600');assert.equal(result.secondNew,'100');assert.equal(result.thirdOld,'غير مرصود');assert.equal(result.prices,89);assert.equal(result.cols,10);assert(result.exact&&result.same&&result.alternate&&result.reset&&result.optional&&result.cleanProse&&result.bidi&&result.chartGrouped&&result.signatureChecks&&result.gasSeparate&&result.gasToggleOk&&!result.forbidden);assert.equal(result.missing,0);assert.equal(result.day,'2026-12-10');assert(!result.oldComparison&&!result.oldCatalog);assert.equal(result.actions.length,9);
 assert.equal(result.actions[0][1],'2');assert.equal(result.actions[1][2],'5');assert.equal(result.actions[6][1],'0');assert.equal(result.actions[7][1],'—');assert.equal(result.actions[8][9],'38');assert.equal(result.sum,38);assert.equal(result.viol,24);
 assert(!result.fxInPdf);assert(result.wordFx);assert.equal(result.globalSpread,null);assert(result.chart);
 await p.locator('#mergedExportPdfBtn').click();await p.waitForFunction(()=>document.getElementById('pdfPreviewPaper').querySelector('.merged-enforcement-chart img')?.complete);
-const preview=p.locator('#pdfPreviewPaper');assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody tr').count(),89);assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody td').first().evaluate(e=>getComputedStyle(e).fontSize),'13px');assert.equal(await preview.locator('.merged-exec-main .merged-actions-matrix td').first().evaluate(e=>getComputedStyle(e).textAlign),'center');assert.equal(await preview.locator('.merged-actions-matrix tbody tr').count(),9);assert(!/متوسط الصرف|بمتوسط صرف/.test(await preview.innerText()));
+const preview=p.locator('#pdfPreviewPaper');assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody tr').count(),89);assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody td').first().evaluate(e=>getComputedStyle(e).fontSize),'15px');assert.equal(await preview.locator('.merged-exec-main .merged-actions-matrix td').first().evaluate(e=>getComputedStyle(e).textAlign),'center');assert.equal(await preview.locator('.merged-actions-matrix tbody tr').count(),9);assert(!/متوسط الصرف|بمتوسط صرف/.test(await preview.innerText()));
 assert(await preview.locator('.merged-narrative-section .merged-ltr-token').first().evaluate(e=>getComputedStyle(e).direction==='ltr'&&getComputedStyle(e).display==='inline-block'));
 await preview.locator('.merged-narrative-section').screenshot({path:path.join(out,name+'-narrative.png')});
 const layout=await p.evaluate(()=>{
@@ -66,13 +78,94 @@ const layout=await p.evaluate(()=>{
 });
 assert.deepEqual(layout,[[0,260],[260,480]]);
 assert(await preview.locator('.merged-districts-matrix th').nth(1).evaluate(e=>e.style.width==='10%'));
+assert.equal(await preview.locator('.merged-gas-summary-matrix tbody tr').count(),9);
+const headerAudit=await preview.locator('.merged-districts-matrix th').nth(4).evaluate(e=>{
+ const r=document.createRange();r.selectNodeContents(e);const rects=[...r.getClientRects()];
+ return e.textContent==='المخالفات'&&rects.length===1&&r.getBoundingClientRect().width<=e.clientWidth&&getComputedStyle(e).whiteSpace==='nowrap'&&getComputedStyle(e).direction==='rtl';
+});
+assert(headerAudit,'Arabic violations header must fit on one line');
+await preview.locator('.merged-districts-matrix').screenshot({path:path.join(out,name+'-districts.png')});
+await preview.locator('.merged-gas-summary-matrix').screenshot({path:path.join(out,name+'-gas-summary.png')});
+assert.equal(await preview.locator('.merged-exec-signatures').count(),1);
+assert.equal(await preview.locator('.merged-stationery-preview img').count(),3);
+assert.equal(await preview.locator('.merged-official-closing').textContent(),'وتفضلوا بقبول خالص الشكر والتقدير،،،');
+assert.equal(await preview.locator('.merged-official-closing').evaluate(e=>getComputedStyle(e).textAlign),'center');
+const stationery=await p.evaluate(()=>{
+ const parts=mergedPdfParts(currentPdfHtml);
+ const sizes=[mergedStationeryGeometry(210,297),mergedStationeryGeometry(297,210)];
+ return parts.every(part=>!part.html.includes('class="merged-stationery-preview"'))&&sizes.every(g=>g.bodyTop+g.bodyH<g.footerY&&g.headerY+g.headerH<g.bodyTop)&&Object.values(MERGED_STATIONERY).every(v=>v.startsWith('data:image/jpeg;base64,'));
+});
+assert(stationery);
+const headerLayout=await p.evaluate(async()=>{
+ const images=[...document.querySelectorAll('#pdfPreviewPaper .merged-stationery-preview img')].slice(0,2);
+ await Promise.all(images.map(i=>i.decode()));
+ const p=mergedStationeryGeometry(210,297),l=mergedStationeryGeometry(297,210);
+ return images[0].naturalWidth===1856&&images[0].naturalHeight===351&&images[1].naturalWidth===1856&&images[1].naturalHeight===351&&p.headerW===p.bodyW&&l.headerW===l.bodyW&&Math.abs(p.headerH-l.headerH)<0.2&&!document.querySelector('#pdfPreviewPaper').textContent.includes('مكتب وزارة الصناعة والتجارة / العاصمة عدن — إدارة الأسواق وحماية المستهلك — غرفة العمليات');
+});
+assert(headerLayout);
+const portraitAudit=await p.evaluate(()=>{
+ const paper=document.querySelector('#pdfPreviewPaper'),parts=mergedPdfParts(currentPdfHtml);
+ const walker=document.createTreeWalker(paper,4);let unisolated=0;
+ while(walker.nextNode()){const n=walker.currentNode;if(/[()]/.test(n.nodeValue)&&!n.parentElement?.closest('.merged-ltr-token'))unisolated++;}
+ const prices=[...paper.querySelectorAll('.merged-exec-annex .pr-value')];
+ return {portrait:parts.length===2&&parts.every(part=>!part.wide),unisolated,priceFit:prices.every(v=>v.getBoundingClientRect().width<=v.closest('td').clientWidth+1),font:getComputedStyle(paper.querySelector('.merged-narrative-section')).fontSize,priceFont:getComputedStyle(prices[0]).fontSize,widePreview:document.querySelector('#pdfPreviewModal').classList.contains('pr-wide-preview')};
+});
+assert(portraitAudit.portrait&&portraitAudit.unisolated===0&&portraitAudit.priceFit&&!portraitAudit.widePreview);
+assert.equal(portraitAudit.font,'16px');assert.equal(portraitAudit.priceFont,'15px');
+assert(!(await preview.innerText()).includes('كريتر'));
+assert.equal(await preview.locator('.merged-exec-annex .pr-print thead th').nth(2).textContent(),'صيرة');
+assert.equal(await preview.locator('.merged-districts-matrix tr').nth(1).locator('td').first().textContent(),'صيرة');
+assert.equal(await preview.locator('.merged-actions-matrix tbody tr').first().locator('td').first().textContent(),'صيرة');
+// A full final content page plus wrapper padding must not create an empty sheet.
+const trailing=await p.evaluate(()=>{
+ const host=document.createElement('div');host.style.cssText='position:fixed;top:0;left:-9999px;width:300px;padding-bottom:20px';
+ host.innerHTML='<div><div class="pdf-doc" style="padding-bottom:30px"><section class="merged-exec-main"><div style="height:300px">محتوى التقرير</div></section></div></div>';
+ document.body.append(host);
+ try{return v549PdfSlices(host,300).map(x=>[x.start,x.end]);}finally{host.remove();}
+});
+assert.deepEqual(trailing,[[0,300]]);
+assert(await preview.locator('.merged-exec-signatures').evaluate(el=>{
+ const cells=el.querySelectorAll('td'),r=cells[0].getBoundingClientRect(),l=cells[1].getBoundingClientRect();
+ return r.left>l.left&&Math.abs(r.top-l.top)<1&&getComputedStyle(cells[0]).textAlign==='center'&&getComputedStyle(cells[1]).textAlign==='center';
+}));
+await preview.locator('.merged-exec-signatures').screenshot({path:path.join(out,name+'-signatures.png')});
+const signatureLayout=await p.evaluate(()=>{
+ const host=document.createElement('div');host.style.cssText='position:fixed;top:0;left:-9999px;width:300px';
+ host.innerHTML='<div style="height:260px"></div><div class="merged-exec-signatures" style="height:80px"></div><div class="moit-report-terminal-footer" style="height:50px"></div>';
+ document.body.append(host);try{return v549PdfSlices(host,300).map(x=>[x.start,x.end]);}finally{host.remove();}
+});
+assert.deepEqual(signatureLayout,[[0,260],[260,390]]);
+const pagination=await p.evaluate(()=>{
+ const host=document.createElement('div');host.style.cssText='position:fixed;top:0;left:-9999px;width:400px';
+ const rows=n=>Array.from({length:n},(_,i)=>'<tr style="height:30px"><td>'+i+'</td></tr>').join('');
+ host.innerHTML='<div style="height:250px"></div><h3 style="margin:0;height:25px">الإجراءات</h3><table class="rep merged-actions-matrix" style="border-collapse:collapse"><thead><tr style="height:30px"><th>عنوان</th></tr></thead><tbody>'+rows(8)+'</tbody></table>';
+ document.body.append(host);
+ try{
+  const table=host.querySelector('table'),a=table.getBoundingClientRect(),o=host.getBoundingClientRect().top;
+  const pages=v549PdfSlices(host,400);
+  const whole=pages.some(p=>p.start<=Math.round(a.top-o)&&p.end>=Math.round(a.bottom-o))&&pages[0].end===250;
+  host.innerHTML='<section class="merged-exec-annex"><table class="rep pr-print" style="border-collapse:collapse"><thead><tr style="height:30px"><th>عنوان</th></tr></thead><tbody>'+rows(21)+'</tbody></table><div class="merged-exec-signatures" style="height:50px"></div></section>';
+  const t=host.querySelector('table'),h=t.tHead.getBoundingClientRect(),r=t.getBoundingClientRect(),origin=host.getBoundingClientRect().top;
+  const heads=[{id:0,top:Math.round(h.top-origin),height:Math.round(h.height),end:Math.round(r.bottom-origin)}];
+  const plan=v549PdfSlices(host,340,heads),last=plan.at(-1);
+  const count=Array.from(t.tBodies[0].rows).filter(row=>Math.round(row.getBoundingClientRect().top-origin)>=last.start).length;
+  return {whole,tailCount:count,contiguous:plan.every((p,i)=>!i||p.start===plan[i-1].end),bounded:plan.every(p=>p.end-p.start+(p.header?.height||0)<=340)};
+ }finally{host.remove();}
+});
+assert(pagination.whole&&pagination.tailCount>=5&&pagination.contiguous&&pagination.bounded);
 await preview.locator('.merged-actions-matrix').screenshot({path:path.join(out,name+'-actions.png')});
 await preview.locator('.merged-enforcement-chart img').screenshot({path:path.join(out,name+'-chart.png')});
 const [download]=await Promise.all([p.waitForEvent('download',{timeout:180000}),p.evaluate(()=>downloadCurrentPdf())]);assert.equal(await download.failure(),null);
-const filename=path.join(out,name+'-merged.pdf');await download.saveAs(filename);const doc=await PDFDocument.load(fs.readFileSync(filename));assert(doc.getPageCount()>=3);const orientations=doc.getPages().map(p=>{const w=p.getWidth(),h=p.getHeight();assert(Math.abs(Math.min(w,h)-595.28)<1&&Math.abs(Math.max(w,h)-841.89)<1);return w>h?'L':'P';});assert.match(orientations.join(''),/^P+L+$/);const countText=doc.getPageCount();assert(countText>=3);
+const filename=path.join(out,name+'-merged.pdf');await download.saveAs(filename);const doc=await PDFDocument.load(fs.readFileSync(filename));assert(doc.getPageCount()>=3);const orientations=doc.getPages().map(p=>{const w=p.getWidth(),h=p.getHeight();assert(Math.abs(Math.min(w,h)-595.28)<1&&Math.abs(Math.max(w,h)-841.89)<1);return w>h?'L':'P';});assert.match(orientations.join(''),/^P+$/);const countText=doc.getPageCount();assert(countText>=3);
 execFileSync('pdftoppm',['-r','90','-png',filename,path.join(out,name+'-page')],{timeout:120000});
 const pages=fs.readdirSync(out).filter(f=>f.startsWith(name+'-page-')&&f.endsWith('.png'));assert.equal(pages.length,doc.getPageCount());
-for(const f of pages){const im=PNG.sync.read(fs.readFileSync(path.join(out,f)));let ink=0;for(let i=0;i<im.data.length;i+=4)if(im.data[i]<215||im.data[i+1]<215||im.data[i+2]<215)ink++;assert(ink>im.width*im.height*.005,'blank page '+f);}
+for(const f of pages){const im=PNG.sync.read(fs.readFileSync(path.join(out,f)));let headerInk=0,footerInk=0;for(let y=0;y<im.height;y++){if(y>im.height*.21&&y<im.height*.9)continue;for(let x=0;x<im.width;x++){const i=(y*im.width+x)*4;if(im.data[i]<145&&im.data[i+1]<145&&im.data[i+2]<145){if(y<im.height*.21)headerInk++;if(y>im.height*.9)footerInk++;}}}assert(headerInk>150&&footerInk>60,'stationery missing on '+f);let ink=0;for(let i=0;i<im.data.length;i+=4)if(im.data[i]<215||im.data[i+1]<215||im.data[i+2]<215)ink++;assert(ink>im.width*im.height*.005,'blank page '+f);
+ // Stationery alone must never make a blank page pass the acceptance gate.
+ let bodyInk=0;const y0=Math.ceil(im.height*.16),y1=Math.floor(im.height*.925);
+ for(let y=y0;y<y1;y++)for(let x=0;x<im.width;x++){
+   const i=(y*im.width+x)*4;if(Math.max(im.data[i],im.data[i+1],im.data[i+2])<150)bodyInk++;
+ }
+ assert(bodyInk>im.width*(y1-y0)*.0005,'empty report body '+f);}
 assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,name+'-results.json'),JSON.stringify({...result,pages:pages.length,orientations},null,2));console.log('PASS '+name+' actual merged PDF: '+pages.length+' pages, 89 prices, eight directorates and eight action types');await ctx.close();
 }finally{await browser.close();}}
 })().catch(e=>{console.error(e);process.exitCode=1});

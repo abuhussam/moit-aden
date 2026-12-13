@@ -1,7 +1,7 @@
 name: Merged executive PDF accuracy v56.7.2
 on:
   push:
-    branches: [feature/merged-executive-pdf-accuracy-v56.7.2]
+    branches: [feature/merged-executive-pdf-accuracy-v56.7.2, feature/merged-executive-signatures-v56.7.2]
 permissions:
   contents: read
 jobs:

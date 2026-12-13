@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const MoitAnalytics=require('../analytics-v54.js');
+const src=fs.readFileSync('ops.html','utf8'),chunk=src.split('// V568_EXECUTIVE_ANALYTICS_START')[1].split('// V568_EXECUTIVE_ANALYTICS_END')[0];
+const context={MoitAnalytics,fmtNum:(v,decimals=0)=>v.toLocaleString('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals})};const a=vm.runInNewContext(chunk+'\n({v568Reference,v568MatchedPriceChange,v568Buckets,V568_GROUPS,V568_PRESETS,v568Text})',context);
+const json=v=>JSON.parse(JSON.stringify(v));
+assert.equal(a.v568Text(0),'0');assert.equal(a.v568Text(2),'2');assert.equal(a.v568Text(1234),'1,234');assert.equal(a.v568Text(12.345),'12.35');assert.equal(a.v568Text(-1.25),'-1.25');assert.equal(a.v568Text(null),'غير مرصود');assert.equal(a.v568Text(NaN),'غير مرصود');
+assert.deepEqual(json(a.v568Reference('2026-12-06','2026-12-10','','')),{from:'2026-12-01',to:'2026-12-05'});
+assert.equal(a.v568Reference('2026-12-06','2026-12-10','2026-12-08','2026-12-13'),null);
+assert.equal(a.v568Reference('2026-12-06','2026-12-10','2026-12-01',''),null);
+const c=(dir,v)=>({dir,latest:v==null?null:{value:v}});
+const first={cells:[c('A',100),c('B',200),c('C',null)]},last={cells:[c('A',110),c('B',null),c('C',500)]};
+assert.deepEqual(json(a.v568MatchedPriceChange(first,last)),{old:100,now:110,pct:10,count:1});
+assert.equal(a.v568MatchedPriceChange({cells:[c('A',null)]},last),null);
+const reports=[{visitDate:'2026-12-01'},{visitDate:'2026-12-03'},{visitDate:'2026-12-31'}];
+const daily=a.v568Buckets(reports,'2026-12-01','2026-12-03');assert.equal(daily.length,3);assert.equal(daily[1].reports.length,0);assert.equal(daily.flatMap(x=>x.reports).length,2);
+const longer=a.v568Buckets(reports,'2026-12-01','2026-12-31');assert(longer.length<=12);assert.equal(longer.flatMap(x=>x.reports).length,3);assert.equal(longer.at(-1).to,'2026-12-31');
+assert.equal(a.v568Buckets([],'','').length,0);
+const keys=a.V568_GROUPS.flatMap(g=>g[1]);assert.equal(keys.length,26);assert.equal(new Set(keys).size,26);for(const k of keys){assert(src.includes('data-merged-pdf-section="'+k+'" data-v568-advanced'));assert(src.includes("'"+k+"'"));}
+assert(a.V568_PRESETS.official.includes('prices'));assert(!a.V568_PRESETS.gas.includes('prices'));
+console.log('PASS v56.8 26 section contracts, reference dates, matched prices, bounded time buckets, missing values');
