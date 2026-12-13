@@ -1,0 +1,41 @@
+name: District premium controls v56.8.2
+on:
+  push:
+    branches: [feature/district-premium-controls-v56.8.2]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and deterministic regressions
+        run: |
+          bash prepare-hosting.sh
+          node tests/smart-entry-v56.7.test.cjs
+          node tests/report-integrity-v54.8.test.cjs
+          node tests/auto-update-v54.4.1.test.cjs
+          node tests/catalog-v54.9.test.cjs
+          node tests/report-rendering-v56.4.1.test.cjs
+          node tests/executive-analytics-v56.8.test.cjs
+      - name: Install browsers
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium firefox
+      - name: Verify premium controls on desktop and mobile
+        run: node tests/district-premium-controls-v56.8.2.cjs
+      - name: Existing full recall regression
+        run: node tests/last-price-recall-browser-v56.7.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: district-premium-controls-evidence
+          path: |
+            district-premium-acceptance/
+            smart-entry-acceptance/
