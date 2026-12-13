@@ -5257,15 +5257,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const activeDirs = d.byDir.filter(x => x.count > 0);
       let lines = [
         `تحية طيبة وبعد،،،`,
-        `بالإشارة إلى الموضوع أعلاه، نرفع لسيادتكم خلاصة النشاط الرقابي والميداني الموحّد لمكاتب الصناعة والتجارة بمديريات العاصمة عدن ${periodLabel}، حيث تم استلام وتحليل (${fmtNum(d.reps.length)}) تقريراً ميدانياً غطّت (${activeDirs.length}/8) مديريات، وشملت التفتيش على (${fmtNum(d.totFirms)}) منشأة تجارية، وكمية الغاز المرصودة (${fmtNum(MoitAnalytics.aggregate(d.reps,'gasTotal').value)}) أسطوانة، دون افتراض اكتمال الكشوف، وضبط (${fmtNum(d.totViols)}) مخالفة وتنفيذ (${fmtNum(d.totActs)}) إجراءً مصرحًا به، بمتوسط صرف (${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} ريال للدولار، و${d.avgSar ? v564FxAverage(d.avgSar) : '-'} ريال للسعودي).`,
+        `بالإشارة إلى الموضوع أعلاه، نرفع لسيادتكم خلاصة النشاط الرقابي والميداني الموحّد لمكاتب الصناعة والتجارة بمديريات العاصمة عدن ${periodLabel}، حيث تم استلام (${fmtNum(d.reps.length)}) تقريراً ميدانياً شملت ${activeDirs.length===8?'المديريات الثماني':'('+activeDirs.length+') مديريات'}${mergedOfficialActivityClauses({firms:d.totFirms,gas:d.totGas,viols:d.totViols,acts:d.totActs}).map(v=>'، و'+v).join('')}، بمتوسط صرف (${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} ريال للدولار، و${d.avgSar ? v564FxAverage(d.avgSar) : '-'} ريال للسعودي).`,
         ``,
         `أولاً: خلاصة النزول الميداني ومناطق الاستهداف حسب المديريات:`
       ];
-      activeDirs.forEach((x, idx) => {
-        const areaTxt = x.areas.length ? `شملت مناطق (${x.areas.slice(0, 8).join('، ')})` : 'لم تحدد مناطق النزول في التقرير';
-        const introExcerpt = ''; // Raw field notes are not verified facts.
-        lines.push(`${idx + 1}. مديرية ${x.dir}: نفّذت (${x.count}) نزولاً ميدانياً ${areaTxt}، استهدفت (${fmtNum(x.firms)}) منشأة، وكمية الغاز المرصودة (${fmtNum(MoitAnalytics.aggregate(d.reps.filter(r=>r.directorate===x.dir),'gasTotal').value)}) أسطوانة، وضبطت (${fmtNum(x.viols)}) مخالفة مقابل (${fmtNum(x.acts)}) إجراءً مصرحًا به.${introExcerpt}`);
-      });
+      activeDirs.forEach((x,idx)=>lines.push(mergedOfficialDirectorateLine(x,idx)));
       if (d.topSpread.length) {
         lines.push(``);
         lines.push(`ثانياً: أبرز المتغيرات والفجوات السعرية المرصودة:`);
@@ -5488,6 +5484,21 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         return heading+'<table class="rep merged-gas-matrix" dir="rtl" style="width:100%;table-layout:fixed"><thead><tr><th style="width:5%">#</th><th style="width:24%">اسم الوكيل / المسوق</th><th style="width:23%">العنوان</th><th style="width:17%">الجوال</th><th style="width:12%">الكمية</th><th style="width:19%">الحالة والملاحظات</th></tr></thead><tbody>'+gas.rows.map((g,i)=>'<tr><td>'+(i+1)+'</td><td>'+escHtml(g.agent||'—')+'</td><td>'+escHtml(g.loc||'—')+'</td><td dir="ltr">'+escHtml(g.phone||'—')+'</td><td>'+escHtml(MoitClosure.reportGasQty(g,MoitAnalytics.number))+'</td><td>'+escHtml([g.status,g.notes].filter(Boolean).join(' — ')||'—')+'</td></tr>').join('')+'<tr class="total-row"><td colspan="4">'+escHtml(gas.totalLabel)+'</td><td colspan="2">'+escHtml(gas.totalText)+'</td></tr></tbody></table>'+(gas.messages.length?'<p style="font-size:11px;color:#475569">'+escHtml(gas.messages.join(' '))+'</p>':'');
       }).join('');
       return '<div class="merged-gas-section">'+(blocks||'<p>لا تتوفر كشوف توزيع الغاز للفترة المحددة.</p>')+'</div>';
+    }
+    // Official prose lists only positively observed activity; tables retain zero/missing distinctions.
+    function mergedOfficialActivityClauses({firms,gas,viols,acts}){
+      const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
+      return [
+        positive(firms)?'شمل التفتيش ('+fmtNum(firms)+') منشأة تجارية':'',
+        positive(gas)?'تم الإشراف على توزيع ('+fmtNum(gas)+') أسطوانة غاز بحسب الكميات المرصودة':'',
+        positive(viols)?'تم ضبط ('+fmtNum(viols)+') مخالفة':'',
+        positive(acts)?'تم اتخاذ ('+fmtNum(acts)+') إجراءً':''
+      ].filter(Boolean);
+    }
+    function mergedOfficialDirectorateLine(x,idx){
+      const areas=x.areas.length?' شملت مناطق ('+x.areas.slice(0,8).join('، ')+')':'';
+      const clauses=mergedOfficialActivityClauses(x);
+      return (idx+1)+'. مديرية '+x.dir+': نفّذت ('+fmtNum(x.count)+') نزولاً ميدانياً'+areas+(clauses.length?'، حيث '+clauses.join('، و'):'')+'.';
     }
     function mergedPdfNarrative(d,narrative){
       let txt=narrative.replace(/[,،]\s*بمتوسط صرف \([^\n]*?ريال للسعودي\)\./u,'.');

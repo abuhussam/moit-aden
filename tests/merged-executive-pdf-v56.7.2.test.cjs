@@ -7,7 +7,7 @@ const v549PriceText=n=>n==null?'غير مرصود':n.toLocaleString('en-US',{max
 const scope={MoitAnalytics,fmtNum,v549PriceText,escHtml:s=>String(s),ADEN_8_DIRS:['A','B','C','D','E','F','G','H']};
 const core=src.split('// PRICE_REGISTER_CORE_START')[1].split('// PRICE_REGISTER_CORE_END')[0];
 Object.assign(scope,{todayIso:()=> '2026-12-13',fmtDateDMY:s=>s,isOutlierExcluded:(dir,date,id)=>dir==='D'&&id==='f2'});
-const api=vm.runInNewContext(core+chunk+'\n({mergedPdfDayRegister,buildDirectoratePriceRegister,mergedPdfActionBreakdown,mergedPdfNarrative,mergedPdfActionsHtml,mergedPdfOfficialPriceDoc})',scope);
+const api=vm.runInNewContext(core+chunk+'\n({mergedPdfDayRegister,buildDirectoratePriceRegister,mergedPdfActionBreakdown,mergedPdfNarrative,mergedPdfActionsHtml,mergedPdfOfficialPriceDoc,mergedOfficialActivityClauses,mergedOfficialDirectorateLine})',scope);
 const mk=(directorate,visitDate,prices,actions,total)=>({directorate,visitDate,prices,actTotal:total,extraDataJson:JSON.stringify(actions===undefined?{}:{actions})});
 const a=(x={})=>Object.assign(Object.fromEntries(Array.from({length:8},(_,i)=>['a'+(i+1),'0'])),x);
 const reports=[mk('A','2026-12-06',{f1:34900,f2:100,f3:50},a({a1:'1',a8:'2'}),3),mk('B','2026-12-07',{f1:38600,f2:100},a({a4:'3'}),3),mk('A','2026-12-08',{f1:34900},undefined,4),mk('C','2026-12-09',{},a({a2:'1'}),5),mk('D','2026-12-10',{f1:45000,f2:500}, {a1:'٣',a8:'bad'},3),mk('E','2026-12-11',{},a({a1:'100'}),100)];
@@ -35,4 +35,10 @@ assert.equal(b.rows[1].cells[0].value,0);assert.equal(b.rows[1].cells[1].value,3
 const body=api.mergedPdfActionsHtml({snapshot:snap});assert.ok(body.includes('أمر إحضار قهري')&&body.includes('2*')&&!body.includes('مطابق')&&body.includes('قد تختلف الإجماليات'));
 const narrative='مقدمة، بمتوسط صرف (1,488.05 ريال للدولار، و503.5 ريال للسعودي).\n\nوتفضلوا بقبول خالص التحية والتقدير،،،\nتوصيات للمراجعة:\nاختبار';
 const txt=api.mergedPdfNarrative({snapshot:snap,t:'2026-12-10'},narrative.replace('وتفضلوا','ثانياً: أبرز المتغيرات والفجوات السعرية المرصودة:\n• مقارنة قديمة\nوتفضلوا'));assert.ok(!txt.includes('1,488.05')&&!txt.includes('503.5')&&!txt.includes('مقارنة قديمة')&&txt.includes('2026-12-10')&&txt.includes('اختبار'));
+const noActivity=api.mergedOfficialDirectorateLine({dir:'صيرة',count:5,areas:['الخساف'],firms:null,gas:0,viols:0,acts:null},0);
+assert(!/منشأة|أسطوانة|مخالفة|إجراء|—|مصرح/.test(noActivity));assert(noActivity.includes('الخساف'));
+const mixedActivity=api.mergedOfficialDirectorateLine({dir:'دار سعد',count:5,areas:[],firms:46,gas:null,viols:3,acts:0},1);
+assert(mixedActivity.includes('(46) منشأة')&&mixedActivity.includes('(3) مخالفة'));assert(!/أسطوانة|إجراء|—|مصرح/.test(mixedActivity));
+const positiveActivity=api.mergedOfficialDirectorateLine({dir:'المنصورة',count:5,areas:[],firms:0,gas:3600,viols:1,acts:2},2);
+assert(positiveActivity.includes('(3,600) أسطوانة')&&positiveActivity.includes('(2) إجراء'));assert(!positiveActivity.includes('منشأة'));
 console.log('PASS merged PDF exact final-day shared price register, 8 action types, missing/mismatch, period exclusion, FX removal and verified narrative preservation');
