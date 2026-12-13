@@ -83,6 +83,13 @@ const stationery=await p.evaluate(()=>{
  return parts.every(part=>!part.html.includes('class="merged-stationery-preview"'))&&sizes.every(g=>g.bodyTop+g.bodyH<g.footerY&&g.headerY+g.headerH<g.bodyTop)&&Object.values(MERGED_STATIONERY).every(v=>v.startsWith('data:image/jpeg;base64,'));
 });
 assert(stationery);
+const headerLayout=await p.evaluate(async()=>{
+ const images=[...document.querySelectorAll('#pdfPreviewPaper .merged-stationery-preview img')].slice(0,2);
+ await Promise.all(images.map(i=>i.decode()));
+ const p=mergedStationeryGeometry(210,297),l=mergedStationeryGeometry(297,210);
+ return images[0].naturalWidth===1856&&images[0].naturalHeight===351&&images[1].naturalWidth===2688&&images[1].naturalHeight===351&&p.headerW===p.bodyW&&l.headerW===l.bodyW&&Math.abs(p.headerH-l.headerH)<0.2&&!document.querySelector('#pdfPreviewPaper').textContent.includes('مكتب وزارة الصناعة والتجارة / العاصمة عدن — إدارة الأسواق وحماية المستهلك — غرفة العمليات');
+});
+assert(headerLayout);
 assert(await preview.locator('.merged-exec-signatures').evaluate(el=>{
  const cells=el.querySelectorAll('td'),r=cells[0].getBoundingClientRect(),l=cells[1].getBoundingClientRect();
  return r.left>l.left&&Math.abs(r.top-l.top)<1&&getComputedStyle(cells[0]).textAlign==='center'&&getComputedStyle(cells[1]).textAlign==='center';
