@@ -77,6 +77,13 @@ const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://local
  await other.waitForFunction(()=>Number((document.querySelector('.price-input')?.value||'').replaceAll(',',''))===9362,null,{timeout:20000});
  await other.close();
  console.log('PASS P1-C07 actual competing district tabs retain both snapshots and candidate reload');
+ // Seed genuine legacy historical keys and verify migration from a fresh document.
+ const seed=await page.evaluate(()=>{const s=window.collectFullFormState(),date='2026-11-29',prefix='moit_v567_scoped_draft_v1_'+encodeURIComponent(s.directorate)+'|'+date+'|legacy-';const old=JSON.stringify({...s,visitDate:date,prices:{...s.prices,f1:'6111'},_savedAtIso:'2026-11-29T01:00:00Z'}),fresh=JSON.stringify({...s,visitDate:date,prices:{...s.prices,f1:'6222'},_savedAtIso:'2026-11-29T02:00:00Z'});localStorage.setItem(prefix+'aa11',old);localStorage.setItem(prefix+'bb22',fresh);return {dir:s.directorate,date,records:[[prefix+'aa11',old],[prefix+'bb22',fresh]]};});
+ const migration=await app.newPage();migration.on('pageerror',e=>errors.push(String(e)));await migration.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
+ await waitRecord(seed.dir,seed.date,6222);
+ assert(await page.evaluate(records=>records.every(([k,v])=>localStorage.getItem(k)===v),seed.records),'legacy raw source retained');
+ await migration.close();
+ console.log('PASS P1-C08 automatic historical scope migration; latest raw candidate; original versions retained');
  assert.equal(posts,0);assert.deepEqual(errors,[]);
  await app.close();await ctx.close();
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

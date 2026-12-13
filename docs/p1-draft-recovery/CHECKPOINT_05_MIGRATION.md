@@ -1,0 +1,2 @@
+# P1 checkpoint — primary migration safety and explicit conflict review
+Parent 8e9a1aa0b4435cee24fee8a65ac9ea5e7283b49f. Seed only absent historical scopes after archive commit/read-back, preserve all original localStorage data; keep active/latest pointer. Verify exact current snapshot across awaited primary save. Explicit current conflict choice uses CAS and resolves only reviewed IDs. Existing synchronous workbook, evidence, scope-change and batch compatibility paths remain and require further qualification. No deployment.
