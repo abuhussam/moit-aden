@@ -85,6 +85,24 @@ const signatureLayout=await p.evaluate(()=>{
  document.body.append(host);try{return v549PdfSlices(host,300).map(x=>[x.start,x.end]);}finally{host.remove();}
 });
 assert.deepEqual(signatureLayout,[[0,260],[260,390]]);
+const pagination=await p.evaluate(()=>{
+ const host=document.createElement('div');host.style.cssText='position:fixed;top:0;left:-9999px;width:400px';
+ const rows=n=>Array.from({length:n},(_,i)=>'<tr style="height:30px"><td>'+i+'</td></tr>').join('');
+ host.innerHTML='<div style="height:250px"></div><h3 style="margin:0;height:25px">الإجراءات</h3><table class="rep merged-actions-matrix" style="border-collapse:collapse"><thead><tr style="height:30px"><th>عنوان</th></tr></thead><tbody>'+rows(8)+'</tbody></table>';
+ document.body.append(host);
+ try{
+  const table=host.querySelector('table'),a=table.getBoundingClientRect(),o=host.getBoundingClientRect().top;
+  const pages=v549PdfSlices(host,400);
+  const whole=pages.some(p=>p.start<=Math.round(a.top-o)&&p.end>=Math.round(a.bottom-o))&&pages[0].end===250;
+  host.innerHTML='<section class="merged-exec-annex"><table class="rep pr-print" style="border-collapse:collapse"><thead><tr style="height:30px"><th>عنوان</th></tr></thead><tbody>'+rows(21)+'</tbody></table><div class="merged-exec-signatures" style="height:50px"></div></section>';
+  const t=host.querySelector('table'),h=t.tHead.getBoundingClientRect(),r=t.getBoundingClientRect(),origin=host.getBoundingClientRect().top;
+  const heads=[{id:0,top:Math.round(h.top-origin),height:Math.round(h.height),end:Math.round(r.bottom-origin)}];
+  const plan=v549PdfSlices(host,340,heads),last=plan.at(-1);
+  const count=Array.from(t.tBodies[0].rows).filter(row=>Math.round(row.getBoundingClientRect().top-origin)>=last.start).length;
+  return {whole,tailCount:count,contiguous:plan.every((p,i)=>!i||p.start===plan[i-1].end),bounded:plan.every(p=>p.end-p.start+(p.header?.height||0)<=340)};
+ }finally{host.remove();}
+});
+assert(pagination.whole&&pagination.tailCount>=5&&pagination.contiguous&&pagination.bounded);
 await preview.locator('.merged-actions-matrix').screenshot({path:path.join(out,name+'-actions.png')});
 await preview.locator('.merged-enforcement-chart img').screenshot({path:path.join(out,name+'-chart.png')});
 const [download]=await Promise.all([p.waitForEvent('download',{timeout:180000}),p.evaluate(()=>downloadCurrentPdf())]);assert.equal(await download.failure(),null);

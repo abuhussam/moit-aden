@@ -6345,7 +6345,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           if(table.classList.contains('merged-actions-matrix')){const first=table.rows[0];if(first?.cells.length===10){[17,9,9,9,9,9,9,9,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}}
           for(const cell of table.querySelectorAll('th,td')){
             cell.style.textAlign='center';cell.style.verticalAlign='middle';cell.style.fontSize=annex?'13px':table.classList.contains('merged-actions-matrix')?'12px':'13px';
-            cell.style.lineHeight='1.55';cell.style.padding=annex?'6px 3px':'7px 4px';cell.style.overflowWrap='anywhere';
+            cell.style.lineHeight=annex?'1.4':'1.55';cell.style.padding=annex?'4px 3px':'7px 4px';cell.style.overflowWrap='anywhere';
           }
           for(const small of table.querySelectorAll('small'))small.style.fontSize=annex?'11.5px':'11px';
         }
@@ -6444,7 +6444,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         if(end>start&&end-start<maxHeight)intervals.push({start,end});
       }
       // Keep the two signature fields and the terminal identification footer together.
-      const signatures=host.querySelector('.merged-exec-signatures');
+      const signatures=host.querySelector?.('.merged-exec-signatures');
       if(signatures){
         const footer=host.querySelector('.moit-report-terminal-footer');
         const start=Math.max(0,Math.floor(signatures.getBoundingClientRect().top-origin));
@@ -6459,6 +6459,14 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           const group={start:Math.max(0,Math.round(a.top-origin)),end:Math.min(total,Math.round(b.bottom-origin))};
           intervals.push(group);
           const title=el.previousElementSibling;
+          // Short executive tables should never start with one row on the preceding page.
+          // Only keep a table whole if its measured height fits an otherwise empty page.
+          if(el.matches('.merged-districts-matrix,.merged-actions-matrix,.merged-gas-matrix')){
+            const bounds=el.getBoundingClientRect();
+            const top=Math.max(0,Math.round((title?.matches('h1,h2,h3,h4,.pdf-sec-title')?title.getBoundingClientRect().top:bounds.top)-origin));
+            const bottom=Math.min(total,Math.round(bounds.bottom-origin));
+            if(bottom>top&&bottom-top<=maxHeight-8)intervals.push({start:top,end:bottom});
+          }
           if(title?.matches('h1,h2,h3,h4,.pdf-sec-title')){
             const start=Math.max(0,Math.round(title.getBoundingClientRect().top-origin));
             if(group.end-start<maxHeight/2)intervals.push({start,end:group.end});
@@ -6473,6 +6481,26 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         while(end<total){const crossed=intervals.filter(r=>r.start<end&&r.end>end);if(!crossed.length)break;end=Math.min(...crossed.map(r=>r.start));}
         if(end<=start)throw Error('PDF_ROW_EXCEEDS_PAGE');
         out.push(header?{start,end,header}:{start,end});start=end;
+      }
+      // Rebalance only the merged price annex when the final page has a tiny
+      // table fragment. Preserve source order and every measured row boundary.
+      const priceTable=host.querySelector?.('.merged-exec-annex table.pr-print');
+      if(priceTable&&out.length>1){
+        const rows=Array.from(priceTable.tBodies[0]?.rows||[]).map(row=>{
+          const r=row.getBoundingClientRect();return {start:Math.round(r.top-origin),end:Math.round(r.bottom-origin)};
+        });
+        const last=out.at(-1),previous=out.at(-2);
+        const tail=rows.filter(r=>r.start>=last.start&&r.end<=last.end);
+        if(rows.length>=5&&tail.length<5){
+          const candidate=rows[rows.length-5].start;
+          const header=headings.find(h=>candidate>=h.top+h.height-1&&candidate<h.end-1)||null;
+          const available=maxHeight-(header?.height||0);
+          const safe=!intervals.some(r=>r.start<candidate&&r.end>candidate);
+          if(candidate>previous.start&&candidate<last.start&&safe&&last.end-candidate<=available){
+            previous.end=candidate;
+            out[out.length-1]=header?{start:candidate,end:last.end,header}:{start:candidate,end:last.end};
+          }
+        }
       }
       if(out.length>150)throw Error('PDF_PAGE_LIMIT');
       return out;
