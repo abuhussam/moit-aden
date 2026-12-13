@@ -7,13 +7,13 @@ const v549PriceText=n=>n==null?'غير مرصود':n.toLocaleString('en-US',{max
 const scope={MoitAnalytics,fmtNum,v549PriceText,escHtml:s=>String(s),ADEN_8_DIRS:['A','B','C','D','E','F','G','H']};
 const core=src.split('// PRICE_REGISTER_CORE_START')[1].split('// PRICE_REGISTER_CORE_END')[0];
 Object.assign(scope,{todayIso:()=> '2026-12-13',fmtDateDMY:s=>s,isOutlierExcluded:(dir,date,id)=>dir==='D'&&id==='f2'});
-const api=vm.runInNewContext(core+chunk+'\n({mergedPdfDayRegister,buildDirectoratePriceRegister,mergedPdfActionBreakdown,mergedPdfNarrative,mergedPdfActionsHtml})',scope);
+const api=vm.runInNewContext(core+chunk+'\n({mergedPdfDayRegister,buildDirectoratePriceRegister,mergedPdfActionBreakdown,mergedPdfNarrative,mergedPdfActionsHtml,mergedPdfOfficialPriceDoc})',scope);
 const mk=(directorate,visitDate,prices,actions,total)=>({directorate,visitDate,prices,actTotal:total,extraDataJson:JSON.stringify(actions===undefined?{}:{actions})});
 const a=(x={})=>Object.assign(Object.fromEntries(Array.from({length:8},(_,i)=>['a'+(i+1),'0'])),x);
 const reports=[mk('A','2026-12-06',{f1:34900,f2:100,f3:50},a({a1:'1',a8:'2'}),3),mk('B','2026-12-07',{f1:38600,f2:100},a({a4:'3'}),3),mk('A','2026-12-08',{f1:34900},undefined,4),mk('C','2026-12-09',{},a({a2:'1'}),5),mk('D','2026-12-10',{f1:45000,f2:500}, {a1:'٣',a8:'bad'},3),mk('E','2026-12-11',{},a({a1:'100'}),100)];
 const catalog=['f1','f2','f3','f4'].map(id=>({id,name:id,unit:'كجم',groupLabel:'مواد'}));
 const snap=MoitAnalytics.snapshot({reports,catalog,dirs:scope.ADEN_8_DIRS,scope:{from:'2026-12-06',to:'2026-12-10'}});
-scope.ALL_ITEMS=catalog;
+scope.ALL_ITEMS=catalog;scope.allReports=reports;scope.priceRegisterNumber=v=>String(v);
 const d=api.mergedPdfDayRegister({snapshot:snap,t:'2026-12-10'});
 assert.equal(snap.prices[0].spread,null,'global strict comparison unchanged');
 assert.equal(d.observed,1);assert.equal(d.total,32);assert.equal(d.rows[0].cells[3].latest.value,45000);
@@ -23,6 +23,10 @@ assert.equal(api.mergedPdfDayRegister({snapshot:snap,t:'2026-12-09'}).observed,0
 assert.equal(api.mergedPdfDayRegister({snapshot:snap,t:'2026-12-13'}).observed,0);
 const direct=api.buildDirectoratePriceRegister(snap.reports,catalog,scope.ADEN_8_DIRS,'2026-12-10','2026-12-10','day',(r,id)=>MoitAnalytics.price(r,id,scope.isOutlierExcluded));
 assert.equal(JSON.stringify(d),JSON.stringify(direct));
+const chosen=api.mergedPdfDayRegister({snapshot:snap,t:'2026-12-10',priceDay:'2026-12-06'});
+assert.equal(chosen.observed,3);assert.equal(chosen.rows[0].cells[0].latest.value,34900);assert.equal(chosen.rows[0].cells[3].latest,null);
+const outside=api.mergedPdfDayRegister({snapshot:snap,t:'2026-12-10',priceDay:'2026-12-11'});assert.equal(outside.observed,0);
+const official=api.mergedPdfOfficialPriceDoc(chosen);assert(!/أدنى سعر|أعلى سعر|متوسط السعر|ملاحظات|تنبيه|لقطة/.test(official));assert(official.includes('34900')&&official.includes('غير مرصود'));
 const b=api.mergedPdfActionBreakdown(snap.reports,scope.ADEN_8_DIRS);
 assert.equal(b.rows.length,8);assert.equal(b.total.count,5);assert.equal(b.total.verified,2);assert.equal(b.total.mismatch,1);assert.equal(b.total.declared.value,18);
 assert.equal(b.rows[0].cells[0].value,2);assert.equal(b.rows[0].cells[0].known,1);assert.equal(b.rows[0].cells[0].total,2);assert.equal(b.rows[0].declared.value,7);
