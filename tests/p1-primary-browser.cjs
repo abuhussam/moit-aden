@@ -47,6 +47,36 @@ const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://local
    assert(rec&&JSON.parse(rec.raw).prices.f1===String(7000+i),'actual app draft '+dir+' '+JSON.stringify({errors,status:await page.locator('#moit567SaveStatus').innerText()}));
  }
  console.log('PASS P1-C04 all 8 district primary autosaves; no production requests');
+ const lastDir=dirs.at(-1),day='2026-12-13';
+ const waitRecord=async(dir,date,value)=>{let rec;for(let j=0;j<100;j++){rec=await dbRecord(dir,date);if(rec&&Number(String(JSON.parse(rec.raw).prices.f1).replaceAll(',',''))===Number(value))return rec;await page.waitForTimeout(100);}throw Error('record not durable '+dir+' '+value);};
+ const filled=await page.evaluate(()=>{let n=0;try{for(;n<200;n++)localStorage.setItem('p1-fixture-fill-'+n,'x'.repeat(65536));}catch(e){if(e.name!=='QuotaExceededError')throw e;}return n;});
+ assert(filled<200);
+ await page.locator('.price-input').first().fill('8191');await waitRecord(lastDir,day,8191);
+ await page.evaluate(n=>{for(let i=0;i<n;i++)localStorage.removeItem('p1-fixture-fill-'+i);},filled);
+ console.log('PASS P1-C05 actual district UI autosaves while LocalStorage quota is full');
+ const backup=await page.evaluate(()=>{const s=window.collectFullFormState();s.prices.f1='9251';return {format:'moit-v567-scoped-recovery-v1',records:[{key:'moit_v567_scoped_draft_v1_'+encodeURIComponent(s.directorate)+'|'+s.visitDate+'|legacy-aa11',raw:JSON.stringify(s)}]};});
+ await page.locator('#moit567DraftOpen').click();
+ await page.locator('#moitP1ArchiveFile').setInputFiles({name:'fixture-recovery.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+ await page.waitForFunction(()=>document.getElementById('moitP1ArchiveStatus').textContent.includes('تم تأمين'));
+ assert.equal(Number((await page.locator('.price-input').first().inputValue()).replaceAll(',','')),8191,'import must not auto-apply');
+ const imported=page.locator('#moitP1ArchiveList button').filter({hasText:/^استعادة$/}).last();
+ await imported.click();await waitRecord(lastDir,day,9251);
+ await page.waitForFunction(()=>Number(document.querySelector('.price-input').value.replaceAll(',',''))===9251);
+ console.log('PASS P1-C06 old-format local backup import, explicit restore and exact durable value; no send');
+ await page.locator('#moit567DraftClose').click();
+ const other=await app.newPage();other.on('pageerror',e=>errors.push(String(e)));other.on('dialog',d=>d.type()==='confirm'?d.accept():d.dismiss());
+ await other.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
+ await other.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+ await other.evaluate(({dir,date})=>{const d=document.getElementById('directorateSelect'),t=document.getElementById('visitDateInput');d.value=dir;t.value=date;}, {dir:lastDir,date:day});
+ await other.locator('.price-input').first().fill('9362');
+ await page.waitForFunction(async({dir,date})=>{const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('MOIT_P1_PRIMARY_DRAFT_V1',1);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});try{return await new Promise((resolve,reject)=>{const q=db.transaction('conflicts','readonly').objectStore('conflicts').index('scope').getAll(JSON.stringify([dir,date]));q.onsuccess=()=>resolve(q.result.some(x=>!x.resolvedAt&&Number(String(JSON.parse(x.raw).prices.f1).replaceAll(',',''))===9362));q.onerror=()=>reject(q.error);});}finally{db.close();}},{dir:lastDir,date:day},{timeout:20000});
+ await waitRecord(lastDir,day,9251);
+ await page.waitForFunction(()=>document.getElementById('moit567SaveStatus').textContent.includes('تبويب آخر'));
+ assert.equal(await page.evaluate(()=>window.moit567CheckDraftConflict()),false,'real conflict blocks current scope');
+ await other.reload({waitUntil:'load'});
+ await other.waitForFunction(()=>Number((document.querySelector('.price-input')?.value||'').replaceAll(',',''))===9362,null,{timeout:20000});
+ await other.close();
+ console.log('PASS P1-C07 actual competing district tabs retain both snapshots and candidate reload');
  assert.equal(posts,0);assert.deepEqual(errors,[]);
  await app.close();await ctx.close();
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

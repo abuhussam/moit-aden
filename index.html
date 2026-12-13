@@ -4408,7 +4408,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         function page(after=0,limit=25){return open().then(db=>new Promise((resolve,reject)=>{
           let tx;try{tx=db.transaction(store,'readonly');}catch(e){reject(e);return;}const rows=[];
           const q=tx.objectStore(store).openCursor(after?IDBKeyRange.lowerBound(after,true):undefined);
-          q.onsuccess=()=>{const c=q.result;if(!c||rows.length>=limit)return;const r=c.value,s=stateOf(r);rows.push({id:r.id,dir:s?.directorate||'',date:s?.visitDate||'',savedAt:s?._savedAtIso||'',restorable:!!s&&deviceRecord(r),bytes:r.raw.length*2});c.continue();};
+          q.onsuccess=()=>{const c=q.result;if(!c||rows.length>=limit)return;const r=c.value,s=stateOf(r);rows.push({id:r.id,dir:s?.directorate||'',date:s?.visitDate||'',savedAt:s?._savedAtIso||'',restorable:!!s,bytes:r.raw.length*2});c.continue();};
           tx.oncomplete=()=>resolve(rows);tx.onabort=()=>reject(tx.error||error('READ_ABORT'));
         }));}
         function all(){return open().then(db=>new Promise((resolve,reject)=>{let tx;try{tx=db.transaction(store,'readonly');}catch(e){reject(e);return;}const q=tx.objectStore(store).getAll();let rows;q.onsuccess=()=>{rows=q.result;};tx.oncomplete=()=>resolve(rows||[]);tx.onabort=()=>reject(tx.error||error('READ_ABORT'));}));}
@@ -4488,6 +4488,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           const q=tx.objectStore('meta').get('latest');q.onsuccess=safe(()=>{if(!q.result){done(null);return;}const d=tx.objectStore('drafts').get(q.result.scope);d.onsuccess=safe(()=>done(d.result||null));});
         });}
         function conflict(id){return transaction(['conflicts'],'readonly',(tx,done,safe)=>{const q=tx.objectStore('conflicts').get(id);q.onsuccess=safe(()=>done(q.result||null));});}
+        function pending(s){return transaction(['conflicts'],'readonly',(tx,done,safe)=>{const q=tx.objectStore('conflicts').index('scope').getAll(s);q.onsuccess=safe(()=>done(q.result.filter(x=>!x.resolvedAt)));});}
+        function resolveScope(s,revision,identity,reviewedIds=[]){const reviewed=new Set(reviewedIds);return transaction(['drafts','conflicts'],'readwrite',(tx,done,safe)=>{const q=tx.objectStore('drafts').get(s);q.onsuccess=safe(()=>{if(!q.result||q.result.revision!==revision||q.result.content!==identity)throw err('RESOLVE_CHANGED');const store=tx.objectStore('conflicts'),cur=store.index('scope').openCursor(s),stamp=new Date().toISOString();let count=0;cur.onsuccess=safe(()=>{const c=cur.result;if(!c){done(count);return;}if(!c.value.resolvedAt&&reviewed.has(c.value.id)){c.update({...c.value,resolvedAt:stamp});count++;}c.continue();});});});}
         function list(){return transaction(['drafts','conflicts'],'readonly',(tx,done,safe)=>{let drafts=[],conflicts=[];const a=tx.objectStore('drafts').getAll(),b=tx.objectStore('conflicts').getAll();a.onsuccess=safe(()=>{drafts=a.result;done({drafts,conflicts});});b.onsuccess=safe(()=>{conflicts=b.result;done({drafts,conflicts});});});}
         function write(state,expectedRevision,{replace=false,writer=''}={}){
           const s=scope(state),raw=JSON.stringify(state),identity=content(state),stamp=new Date().toISOString();
@@ -4498,7 +4500,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               const ix=conflicts.index('scope').getAll(s);
               ix.onsuccess=safe(()=>{
                 const existing=ix.result.find(x=>x.content===oldContent);
-                if(existing){cb(existing.id);return;}
+                if(existing){if(existing.resolvedAt){const put=conflicts.put({...existing,resolvedAt:null});put.onsuccess=safe(()=>cb(existing.id));}else cb(existing.id);return;}
                 const add=conflicts.add({scope:s,raw:oldRaw,content:oldContent,baseRevision:revision,createdAt:stamp});
                 add.onsuccess=safe(()=>cb(add.result));
               });
@@ -4511,7 +4513,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             q.onsuccess=safe(()=>{
               const old=q.result;
               if(old&&old.content===identity){meta.put({key:'latest',scope:s});done({status:'unchanged',scope:s,revision:old.revision,raw:old.raw});return;}
-              if((old?.revision||0)!==expectedRevision){
+              if((old?.revision||0)!==expectedRevision||(!replace&&old?.writer&&writer&&old.writer!==writer)){
+                // A second live writer is not allowed to silently replace a different form.
                 preserve(raw,identity,expectedRevision,id=>done({status:'conflict',scope:s,revision:old?.revision||0,id,raw}));
                 return;
               }
@@ -4527,7 +4530,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           if(!x||x.revision!==r.revision||x.content!==content(state))throw err('PRIMARY_VERIFY');
           return r;
         }
-        return {scope,content,get,latest,conflict,list,commit};
+        return {scope,content,get,latest,conflict,list,pending,resolveScope,commit};
       })();
       // END P1_PRIMARY_STORE
 
@@ -4816,12 +4819,32 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           if(row.restorable){const restore=document.createElement('button');restore.type='button';restore.textContent='استعادة';
             restore.addEventListener('click',()=>p1ArchiveAction(async()=>{
               const r=await MoitP1Archive.get(row.id),state=r&&MoitP1Archive.stateOf(r);
-              if(!state||!MoitP1Archive.deviceRecord(r)||!draftKeyFor(state))throw Error('ARCHIVE_STATE');
-              if(!confirm('استعادة نسخة '+state.directorate+' بتاريخ '+state.visitDate+' بعد حفظ النموذج الحالي؟'))return;
-              if(!saveReportInternally(false,false))return;
-              applyFullFormState(state);
-              if(!saveReportInternally(false,false)){p1ArchiveStatus('النسخة في النموذج؛ بقيت نسخة الأرشيف. لا تغلق الصفحة.');return;}
-              draftConflicts.delete(currentDraftScope());setDraftStatus(true);p1ArchiveStatus('تمت استعادة النسخة المختارة وحفظها.');
+              if(!state||!draftKeyFor(state))throw Error('ARCHIVE_STATE');
+              if(!MoitP1Archive.deviceRecord(r)){
+                const plain=x=>x&&typeof x==='object'&&!Array.isArray(x),scalar=x=>x===null||['string','number','boolean'].includes(typeof x);
+                const maps=['prices','poultryWeights','poultryStatus','violations','actions'];
+                if(state.cloudReportId||state.cloudKey||Number(state.cloudRevision)||state.requiredEvidenceIds?.length||
+                   !maps.every(k=>plain(state[k])&&Object.values(state[k]).every(scalar))||
+                   !['gasRows','logRows','seizRows'].every(k=>Array.isArray(state[k])&&state[k].length<=2000&&state[k].every(plain))||
+                   state.logRows.some(x=>x.ownerReportId||x.cloudPhotoRefs?.some(Boolean)||x.photos?.some(Boolean)||x.photoDataUrl))throw Error('IMPORT_REVIEW_REQUIRED');
+                const allowed=new Set(Object.keys(collectFullFormState()).concat(['_savedAt','_savedAtIso']));
+                if(Object.keys(state).some(k=>!allowed.has(k)))throw Error('IMPORT_UNKNOWN_FIELDS');
+                const check=x=>{if(typeof x==='string'&&/[<>]/.test(x))throw Error('IMPORT_MARKUP');if(x&&typeof x==='object')for(const [k,v] of Object.entries(x)){if(['__proto__','constructor','prototype'].includes(k))throw Error('IMPORT_KEYS');check(v);}};check(state);
+              }
+              const reviewed=await MoitP1Primary.pending(MoitP1Primary.scope(state));
+              if(!confirm('استعادة نسخة '+state.directorate+' بتاريخ '+state.visitDate+' بعد تأمين النموذج الحالي؟ تبقى '+reviewed.length+' نسخة تعارض محفوظة. لن يُرسل شيء.'))return;
+              const before=collectFullFormState(),identity=MoitP1Primary.content(before);
+              await MoitP1Archive.stage([{source:'device',key:null,raw:JSON.stringify(before)}]);
+              if(MoitP1Primary.content(collectFullFormState())!==identity)throw Error('FORM_CHANGED');
+              const active=await MoitP1Primary.get(MoitP1Primary.scope(state));
+              if(MoitP1Primary.content(collectFullFormState())!==identity)throw Error('FORM_CHANGED');
+              const selected=await p1EnqueuePrimary(p1Stamped(state),{replace:true,expected:active?.revision||0});
+              if(selected.status==='conflict'||MoitP1Primary.content(collectFullFormState())!==identity)throw Error('FORM_CHANGED');
+              applyFullFormState(state,{updateHandoff:true});
+              p1DraftDirty=!window.moitP1IsPrimaryConfirmed(collectFullFormState());setDraftStatus(!p1DraftDirty);if(p1DraftDirty&&!await p1SavePrimary(false))return;
+              const verified=await MoitP1Primary.get(selected.scope);if(!verified||verified.content!==MoitP1Primary.content(collectFullFormState()))throw Error('RESTORE_VERIFY');
+              await MoitP1Primary.resolveScope(selected.scope,verified.revision,verified.content,[...reviewed.map(x=>x.id),selected.archivedId].filter(Boolean));draftConflicts.delete(selected.scope);await p1CheckPrimaryConflict(selected.scope);setDraftStatus(true);p1Signal(selected.scope);
+              p1ArchiveStatus('تمت استعادة النسخة المختارة؛ بقي المصدر محفوظاً ولم يُرسل شيء.');
             }));wrap.append(restore);}
           list.append(wrap);p1ArchiveAfter=row.id;
         }
@@ -4836,7 +4859,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         const file=e.target.files?.[0];e.target.value='';if(!file)return;
         void p1ArchiveAction(async()=>{if(file.size>96*1024*1024)throw Error('BACKUP_TOO_LARGE');
           const records=MoitP1Archive.importRecords(JSON.parse(await file.text()));const r=await MoitP1Archive.stage(records,{progress:(n,total)=>p1ArchiveStatus('جارٍ التحقق '+n+' / '+total)});
-          p1ArchiveStatus('تم تأمين '+r.verified+' سجل مستورد للمعاينة والتنزيل؛ لم يتغير النموذج ولم يُرسل شيء.');await p1RenderArchive(true);
+          p1ArchiveStatus('تم تأمين '+r.verified+' سجل مستورد. يمكن استعادة النسخ المحلية السليمة بعد المراجعة؛ لم يتغير النموذج ولم يُرسل شيء.');await p1RenderArchive(true);
         });
       });
 
@@ -4847,7 +4870,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         const append=()=>{more.remove();for(const r of rows.slice(offset,offset+25)){
           const state=JSON.parse(r.raw),b=document.createElement('button');b.type='button';b.className='moit567-review-row w-full';b.textContent=state.directorate+' · '+state.visitDate+' · '+(r.kind==='conflict'?'تعارض محفوظ':'المسودة الأساسية');
           b.addEventListener('click',()=>p1ArchiveAction(async()=>{
-            if(!draftKeyFor(state)||!confirm('استعادة النسخة المحددة بعد تأمين النموذج الحالي؟'))return;
+            const reviewed=await MoitP1Primary.pending(r.scope);
+            if(!draftKeyFor(state)||!confirm('اعتماد النسخة المحددة بعد تأمين النموذج الحالي؟ ستبقى '+reviewed.length+' نسخة تعارض محفوظة دون حذف.'))return;
             const before=collectFullFormState(),identity=MoitP1Primary.content(before);
             await MoitP1Archive.stage([{source:'device',key:null,raw:JSON.stringify(before)}]);
             if(MoitP1Primary.content(collectFullFormState())!==identity)throw Error('FORM_CHANGED');
@@ -4857,7 +4881,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             if(MoitP1Primary.content(collectFullFormState())!==identity)throw Error('FORM_CHANGED');
             const selected=await p1EnqueuePrimary(p1Stamped(state),{replace:true,expected:active?.revision||0});
             if(selected.status==='conflict'||MoitP1Primary.content(collectFullFormState())!==identity)throw Error('FORM_CHANGED');
-            applyFullFormState(state,{updateHandoff:true});draftConflicts.delete(r.scope);p1PrimaryConflict=false;p1DraftDirty=!window.moitP1IsPrimaryConfirmed(collectFullFormState());setDraftStatus(!p1DraftDirty);if(p1DraftDirty&&!await p1SavePrimary(false))return;
+            applyFullFormState(state,{updateHandoff:true});p1PrimaryConflict=false;p1DraftDirty=!window.moitP1IsPrimaryConfirmed(collectFullFormState());setDraftStatus(!p1DraftDirty);if(p1DraftDirty&&!await p1SavePrimary(false))return;
+            const confirmed=await MoitP1Primary.get(r.scope);if(!confirmed||confirmed.content!==MoitP1Primary.content(collectFullFormState()))throw Error('RESTORE_VERIFY');await MoitP1Primary.resolveScope(r.scope,confirmed.revision,confirmed.content,[...reviewed.map(x=>x.id),selected.archivedId].filter(Boolean));draftConflicts.delete(r.scope);await p1CheckPrimaryConflict(r.scope);setDraftStatus(true);p1Signal(r.scope);
             p1ArchiveStatus('تم تأمين النسخة واستعادتها؛ لم يُرسل شيء.');
           }));list.append(b);
         }offset+=25;if(offset<rows.length)list.append(more);};
@@ -4896,9 +4921,29 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       const p1ConfirmedContent=new Map();
       window.moitP1IsPrimaryConfirmed=state=>{try{return p1ConfirmedContent.get(MoitP1Primary.scope(state))===MoitP1Primary.content(state);}catch(_){return false;}};
       const p1PrimarySession='moit_p1_primary_scope_v1';
+      const p1WriterSession='moit_p1_primary_writer_v1';let p1PrimaryWriter=draftWriter,p1WriterClaimed=false;
+      async function p1ClaimWriter(preferred){
+        if(p1WriterClaimed)return p1PrimaryWriter;
+        let token;try{token=sessionStorage.getItem(p1WriterSession)||preferred||moitUUID();}catch(_){token=preferred||moitUUID();}
+        if(!/^[0-9a-f-]{36}$/i.test(token))token=moitUUID();
+        if(navigator.locks?.request){
+          for(let i=0;i<3;i++){
+            const acquired=await new Promise(resolve=>{try{void navigator.locks.request('moit-p1-writer:'+token,{ifAvailable:true},lock=>{resolve(!!lock);if(lock)return new Promise(()=>{});}).catch(()=>resolve(false));}catch(_){resolve(false);}});
+            if(acquired){p1PrimaryWriter=token;p1WriterClaimed=true;try{sessionStorage.setItem(p1WriterSession,token);}catch(_){}return token;}token=moitUUID();
+          }
+        }
+        // A browser without Web Locks uses a fresh document writer, never a shared token.
+        p1PrimaryWriter=draftWriter;p1WriterClaimed=true;return p1PrimaryWriter;
+      }
+      let p1PrimaryChannel=null;try{if(typeof BroadcastChannel==='function')p1PrimaryChannel=new BroadcastChannel('moit-p1-primary-v1');}catch(_){}
+      function p1Signal(scope){try{p1PrimaryChannel?.postMessage({scope});}catch(_){}}
+      async function p1CheckPrimaryConflict(scope){
+        try{if((await MoitP1Primary.pending(scope)).length){markDraftConflict(scope,'تعديل في تبويب آخر — راجع المسودات الأساسية');return false;}const active=await MoitP1Primary.get(scope);if(active&&p1PrimaryRevisions.has(scope)&&active.revision!==p1PrimaryRevisions.get(scope)&&scope===currentDraftScope()&&active.content!==MoitP1Primary.content(collectFullFormState())){markDraftConflict(scope,'تعديل في تبويب آخر — راجع المسودات الأساسية');return false;}return true;}catch(_){return false;}
+      }
+      if(p1PrimaryChannel)p1PrimaryChannel.onmessage=e=>{const s=e.data?.scope;if(typeof s==='string'&&s===currentDraftScope())void p1CheckPrimaryConflict(s);};
       function p1RememberPrimary(r){
         p1PrimaryRevisions.set(r.scope,r.revision);if(r.raw)p1ConfirmedContent.set(r.scope,MoitP1Primary.content(JSON.parse(r.raw)));
-        try{sessionStorage.setItem(p1PrimarySession,r.scope);}catch(_){}
+        try{sessionStorage.setItem(p1PrimarySession,JSON.stringify({scope:r.scope,revision:r.revision}));}catch(_){}
       }
       function p1EnqueuePrimary(state,{replace=false,expected=null}={}){
         if(!draftKeyFor(state))return Promise.reject(Error('DRAFT_SCOPE'));
@@ -4906,11 +4951,11 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         p1PrimaryPending++;
         const job=p1PrimaryTail.then(async()=>{
           const revision=expected===null?(p1PrimaryRevisions.get(scope)||0):expected;
-          const result=await MoitP1Primary.commit(snapshot,revision,{replace,writer:draftWriter});
+          const result=await MoitP1Primary.commit(snapshot,revision,{replace,writer:p1PrimaryWriter});
           if(result.status==='conflict'){
-            p1PrimaryConflict=true;markDraftConflict(scope,'تعارض محفوظ في مخزن المسودات — راجع النسخة');
+            p1PrimaryConflict=true;try{sessionStorage.setItem(p1PrimarySession,JSON.stringify({scope,revision,conflictId:result.id}));}catch(_){}markDraftConflict(scope,'تعديل في تبويب آخر — تعارض محفوظ في مخزن المسودات');
           }else p1RememberPrimary(result);
-          return result;
+          p1Signal(scope);return result;
         });
         p1PrimaryTail=job.catch(()=>{}).finally(()=>{p1PrimaryPending--;});
         return job;
@@ -4918,7 +4963,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       function p1Stamped(state){
         const now=new Date();return {...state,_savedAt:(state.visitDate||'')+' ('+now.toLocaleTimeString('ar-YE',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Aden'})+')',_savedAtIso:now.toISOString()};
       }
-      async function p1SavePrimary(manual=false){
+      async function p1SavePrimary(manual=false,compatibilityPointer=false){
         clearTimeout(p1SaveTimer);p1SaveTimer=null;p1FirstDirty=0;p1DraftDirty=true;
         if(p1PrimaryInitial)await p1PrimaryInitial;
         const state=p1Stamped(collectFullFormState());
@@ -4927,18 +4972,18 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         const status=document.getElementById('moit567SaveStatus');if(status)status.textContent='جارٍ الحفظ المحلي';
         try{
           const result=await p1EnqueuePrimary(state);
-          if(result.status==='conflict'){setDraftStatus(false);return false;}
+          if(result.status==='conflict'){p1DraftDirty=MoitP1Primary.content(collectFullFormState())!==identity;setDraftStatus(false);return false;}
           if(MoitP1Primary.content(collectFullFormState())!==identity){p1DraftDirty=true;return false;}
           // Mirror the old pointer only if it is absent or belongs to this exact writer lineage.
           // A failing compatibility write must not turn an IDB-confirmed draft into a false failure.
           try{
             const oldRaw=localStorage.getItem(LS_LAST_REPORT_KEY),old=JSON.parse(oldRaw||'null');
-            if(manual&&oldRaw&&old&&draftKeyFor(old)&&MoitP1Primary.content(old)!==identity&&!findScopedDraftForRaw(oldRaw,old)){
+            if((manual||compatibilityPointer)&&oldRaw&&old&&draftKeyFor(old)&&MoitP1Primary.content(old)!==identity&&!findScopedDraftForRaw(oldRaw,old)){
               await MoitP1Archive.stage([{source:'device',key:LS_LAST_REPORT_KEY,raw:oldRaw}]);p1RememberArchive(oldRaw);
             }
             if(MoitP1Primary.content(collectFullFormState())!==identity){p1DraftDirty=true;return false;}
             // Do not overwrite a pointer changed by an older tab while archive awaited.
-            if(manual&&localStorage.getItem(LS_LAST_REPORT_KEY)===oldRaw&&(!old||MoitP1Primary.content(old)!==identity))localStorage.setItem(LS_LAST_REPORT_KEY,JSON.stringify(state));
+            if((manual||compatibilityPointer)&&localStorage.getItem(LS_LAST_REPORT_KEY)===oldRaw&&(!old||MoitP1Primary.content(old)!==identity))localStorage.setItem(LS_LAST_REPORT_KEY,JSON.stringify(state));
             saveCurrentPricesAsBaseline();
             if(manual){
               const history=getSavedHistoryList();
@@ -4957,36 +5002,39 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       }
       async function p1InitializePrimary(){
         const initial=collectFullFormState(),initialContent=MoitP1Primary.content(initial);
-        let handoff=false,preferred=null,legacy=null;try{handoff=!!sessionStorage.getItem(updateDraftKey);preferred=sessionStorage.getItem(p1PrimarySession);const k=sessionStorage.getItem('moit_v567_current_draft');legacy=JSON.parse((k&&localStorage.getItem(k))||localStorage.getItem(LS_LAST_REPORT_KEY)||'null');}catch(_){}
+        let handoff=false,preferred=null,preferredRef=null,legacy=null;try{handoff=!!sessionStorage.getItem(updateDraftKey);const raw=sessionStorage.getItem(p1PrimarySession);if(raw){try{const x=JSON.parse(raw);if(x&&typeof x.scope==='string')preferredRef=x;else preferredRef={scope:raw};}catch(_){preferredRef={scope:raw};}preferred=preferredRef.scope;}const k=sessionStorage.getItem('moit_v567_current_draft');legacy=JSON.parse((k&&localStorage.getItem(k))||localStorage.getItem(LS_LAST_REPORT_KEY)||'null');}catch(_){}
         try{
           let rec=preferred?await MoitP1Primary.get(preferred):null;
           if(!rec&&draftKeyFor(initial))rec=await MoitP1Primary.get(MoitP1Primary.scope(initial));
           if(!rec&&!legacy)rec=await MoitP1Primary.latest();
+          await p1ClaimWriter(rec?.writer);
           // Archive all existing scoped/legacy snapshots non-destructively. Old clients
           // may still be open, so automatic migration never removes LocalStorage keys.
           const backup=p1Snapshot(),records=backup.records.filter(r=>r.source==='local'||r.source==='pending'||r.source==='session').map(r=>({source:'device',key:r.key,raw:r.raw}));
           if(records.length)await MoitP1Archive.stage(records);
           if(MoitP1Primary.content(collectFullFormState())!==initialContent||p1DraftDirty)return;
+          if(!handoff&&preferredRef?.conflictId){const candidate=await MoitP1Primary.conflict(preferredRef.conflictId);if(candidate&&candidate.scope===preferred&&!candidate.resolvedAt){const state=JSON.parse(candidate.raw);if(draftKeyFor(state)&&!p1DraftDirty&&MoitP1Primary.content(collectFullFormState())===initialContent){applyFullFormState(state,{updateHandoff:true});p1PrimaryRevisions.set(candidate.scope,preferredRef.revision||0);markDraftConflict(candidate.scope,'تعارض محفوظ — اختر النسخة قبل الإرسال');return;}}}
           if(rec){
             const state=JSON.parse(rec.raw);
             if(!draftKeyFor(state))throw Error('PRIMARY_STATE');
-            if(rec.content===initialContent){p1RememberPrimary(rec);return;}
+            if(rec.content===initialContent){p1RememberPrimary(rec);await p1CheckPrimaryConflict(rec.scope);return;}
             // Prefer a known per-tab primary record only when no newer legacy draft exists.
             // A different live/handoff snapshot is always preserved and requires review.
-            const safe=!handoff&&(!legacy||(draftKeyFor(legacy)&&rec.scope===MoitP1Primary.scope(legacy)&&String(state._savedAtIso||'')>String(legacy._savedAtIso||'')));
-            if(safe&&(preferred===rec.scope||!legacy)){
+            const safe=!handoff&&(!legacy||(draftKeyFor(legacy)&&(rec.scope!==MoitP1Primary.scope(legacy)?preferred===rec.scope:String(state._savedAtIso||'')>String(legacy._savedAtIso||''))));
+            if(safe&&(preferred===rec.scope||!legacy||p1PrimaryWriter===rec.writer)){
               await MoitP1Archive.stage([{source:'device',key:null,raw:JSON.stringify(initial)}]);
               if(p1DraftDirty||MoitP1Primary.content(collectFullFormState())!==initialContent)return;
               applyFullFormState(state,{updateHandoff:true});p1RememberPrimary(rec);
-              setDraftStatus(true);return;
+              p1DraftDirty=!window.moitP1IsPrimaryConfirmed(collectFullFormState());setDraftStatus(!p1DraftDirty);await p1CheckPrimaryConflict(rec.scope);return;
             }
             markDraftConflict(rec.scope,'توجد مسودة أساسية مختلفة — افتح المسودات للمراجعة');p1PrimaryConflict=true;return;
           }
           if(draftKeyFor(initial)){
-            const r=await MoitP1Primary.commit(p1Stamped(initial),0,{writer:draftWriter});if(r.status!=='conflict')p1RememberPrimary(r);
+            const r=await MoitP1Primary.commit(p1Stamped(initial),0,{writer:p1PrimaryWriter});if(r.status!=='conflict')p1RememberPrimary(r);
             if(r.status!=='conflict'&&MoitP1Primary.content(collectFullFormState())===initialContent&&!p1DraftDirty)setDraftStatus(true);
           }
         }catch(_){p1ArchiveStatus('تعذر إكمال ترحيل المسودات؛ بقيت المصادر القديمة دون حذف.');}
+        finally{if(!p1WriterClaimed)await p1ClaimWriter(null);}
       }
 
       function saveReportInternally(showSuccessToast, downloadBackupCopy) {
@@ -5518,7 +5566,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(['directorateSelect','visitDateInput','moitP1ArchiveFile'].includes(event.target?.id))return;
         p1ScheduleDraftSave();
       });
-      document.querySelector('main').addEventListener('change', event => {if(event.target?.id!=='moitP1ArchiveFile')p1ScheduleDraftSave();});
+      document.querySelector('main').addEventListener('change', event => {if(event.target?.id==='moitP1ArchiveFile')return;if(['directorateSelect','visitDateInput'].includes(event.target?.id)){void p1SavePrimary(false,true);return;}p1ScheduleDraftSave();});
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&p1DraftDirty)void p1SavePrimary(false);});
       window.addEventListener('pagehide',()=>{if(p1DraftDirty)void p1SavePrimary(false);});
 
@@ -6016,6 +6064,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(p1PrimaryInitial)await p1PrimaryInitial;
         if(p1PrimaryPending)await p1PrimaryTail;
         if(!await p1SavePrimary(false))return;
+        if(!await p1CheckPrimaryConflict(currentDraftScope())){showScopedDrafts();return;}
         if(typeof window.moit567CheckDraftConflict==='function'&&!window.moit567CheckDraftConflict())return;
         if(window.__loadedCloudBase&&window.__loadedCloudKey===getReportSyncKey(directorate,document.getElementById('visitDateInput')?.value)){let e={};try{e=JSON.parse(window.__loadedCloudBase.extraDataJson||'{}');}catch(_){}if((!e.violations||!e.actions)&&!confirm('هذا تقرير تاريخي ناقص التفاصيل. تحقق يدوياً من العدادات والبيانات قبل استبدالها. هل راجعتها؟'))return;}
         const invalidInput = [...document.querySelectorAll('.price-input,.gas-qty,.viol-input,.act-input,.seiz-qty,[data-poultry-wt],#usdSell,#usdBuy,#sarSell,#sarBuy,#summaryFirmsCovered,#violatingFirmsInput')].find(el => el.validity?.badInput || !parseNumStrict(el.value,{nonNegative:true,integer:el.matches('.gas-qty,.viol-input,.act-input,#summaryFirmsCovered,#violatingFirmsInput')}).ok);
