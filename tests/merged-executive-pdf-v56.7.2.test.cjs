@@ -32,7 +32,7 @@ assert.equal(b.rows.length,8);assert.equal(b.total.count,5);assert.equal(b.total
 assert.equal(b.rows[0].cells[0].value,2);assert.equal(b.rows[0].cells[0].known,1);assert.equal(b.rows[0].cells[0].total,2);assert.equal(b.rows[0].declared.value,7);
 assert.equal(b.rows[3].cells[2].value,3);assert.equal(b.rows[3].cells[0].value,null);assert.equal(b.rows[4].declared.value,null);
 assert.equal(b.rows[1].cells[0].value,0);assert.equal(b.rows[1].cells[1].value,3);
-const body=api.mergedPdfActionsHtml({snapshot:snap});assert.ok(body.includes('أمر إحضار قهري')&&body.includes('2*')&&body.includes('تعارض 1'));
+const body=api.mergedPdfActionsHtml({snapshot:snap});assert.ok(body.includes('أمر إحضار قهري')&&body.includes('2*')&&!body.includes('مطابق')&&body.includes('قد تختلف الإجماليات'));
 const narrative='مقدمة، بمتوسط صرف (1,488.05 ريال للدولار، و503.5 ريال للسعودي).\n\nوتفضلوا بقبول خالص التحية والتقدير،،،\nتوصيات للمراجعة:\nاختبار';
 const txt=api.mergedPdfNarrative({snapshot:snap,t:'2026-12-10'},narrative.replace('وتفضلوا','ثانياً: أبرز المتغيرات والفجوات السعرية المرصودة:\n• مقارنة قديمة\nوتفضلوا'));assert.ok(!txt.includes('1,488.05')&&!txt.includes('503.5')&&!txt.includes('مقارنة قديمة')&&txt.includes('2026-12-10')&&txt.includes('اختبار'));
 console.log('PASS merged PDF exact final-day shared price register, 8 action types, missing/mismatch, period exclusion, FX removal and verified narrative preservation');
