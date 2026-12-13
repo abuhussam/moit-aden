@@ -2025,7 +2025,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       <div class="flex items-center gap-1.5">
         <button id="subtabsScrollRightBtn" type="button" title="تمرير لليمين" class="shrink-0 h-9 w-8 rounded-xl bg-white hover:bg-[#102a4e] hover:text-white border border-slate-300 text-[#102a4e] font-black text-xs shadow-sm transition">▶</button>
         <div id="reportsSubtabsTrack" class="flex-1 flex items-center gap-2 overflow-x-auto subtabs-scrollbar pb-2">
-        <button data-subrep="merged_exec" class="subtab-btn active px-3.5 py-2 rounded-xl border border-amber-400 bg-white text-[#102a4e] text-xs font-black shrink-0 shadow">✨ التقرير الشامل المدمج للمدير العام (AI هجين)</button>
+        <button data-subrep="merged_exec" class="subtab-btn active px-3.5 py-2 rounded-xl border border-amber-400 bg-white text-[#102a4e] text-xs font-black shrink-0 shadow">التقرير الشامل المدمج للمدير العام</button>
         <button data-subrep="gas_analytics" class="subtab-btn px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-black shrink-0">🔥 تقارير وقاعدة بيانات الغاز والوكلاء</button>
         <button data-subrep="data_auditor" class="subtab-btn px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 text-rose-900 text-xs font-black shrink-0">🛡️ مدقق جودة البيانات والسلة الغذائية</button>
         <button data-subrep="ai_analyst" class="subtab-btn px-3.5 py-2 rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-900 text-xs font-black shrink-0">🧠 المحلل الذكي (اسأل بياناتك)</button>
@@ -2045,7 +2045,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-sm sm:text-base font-black text-[#102a4e]">📜 التقرير الميداني الشامل المدمج للرفع للمدير العام (فترة من – إلى)</h3>
-            <p data-active-catalog-count class="text-xs text-slate-500">يدمج مقدمات ومناطق النزول للمديريات الثمان مع متوسط أسعار العاصمة (89 صنفاً) والغاز والمخالفات والحملات في تقرير واحد جاهز للرفع.</p>
+            <p data-active-catalog-count class="text-xs text-slate-500">يجمع نشاط المديريات الثمان والإجراءات القانونية والغاز والمخالفات، ويرفق كشف أسعار يوم محدد في تقرير رسمي واحد.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             <button id="mergedExportWordBtn" type="button" class="flex-1 sm:flex-none bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl shadow">📝 تصدير وورد للمدير العام (A4)</button>
@@ -2079,6 +2079,29 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
             <input id="mergedRecipientInput" type="text" value="الأخ / مدير عام مكتب وزارة الصناعة والتجارة / العاصمة عدن — الأستاذ وسيم محمد فاضل العمري المحترم" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-extrabold text-[#102a4e]" />
           </div>
         </div>
+
+        <div class="flex flex-wrap items-end gap-2 bg-white border border-slate-200 rounded-xl p-3">
+          <div class="min-w-[180px]">
+            <label for="mergedPriceDate" class="block text-xs font-extrabold text-[#102a4e] mb-1">تاريخ كشف الأسعار المرفق (PDF)</label>
+            <input id="mergedPriceDate" type="date" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+          </div>
+          <button id="mergedPriceDateReset" type="button" class="bg-slate-100 rounded-xl px-3 py-2 text-xs font-bold">استخدام آخر يوم للفترة</button>
+          <p id="mergedPriceDateStatus" role="status" aria-live="polite" class="text-xs font-bold text-slate-600 flex-1">ترك التاريخ فارغاً يعتمد آخر يوم للفترة تلقائياً. يمكن تحديد يوم رصد آخر دون تغيير فترة النشاط.</p>
+        </div>
+
+        <fieldset class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <legend class="px-2 text-xs font-black text-[#102a4e]">محتويات التقرير الرسمي (PDF)</legend>
+          <div class="flex flex-wrap gap-3 text-xs font-bold text-slate-700">
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="kpis" checked class="accent-[#102a4e] w-4 h-4" />المؤشرات الإجمالية</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="narrative" checked class="accent-[#102a4e] w-4 h-4" />الخلاصة التنفيذية</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="districts" checked class="accent-[#102a4e] w-4 h-4" />ملخص نشاط المديريات</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="actions" checked class="accent-[#102a4e] w-4 h-4" />تفصيل الإجراءات القانونية</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="chart" checked class="accent-[#102a4e] w-4 h-4" />الرسم البياني</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="gas"  class="accent-[#102a4e] w-4 h-4" />كشف توزيع الغاز التفصيلي</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="prices" checked class="accent-[#102a4e] w-4 h-4" />كشف أسعار السلع</label>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-2">اختر الأقسام التي تريد إرفاقها. كشف الغاز التفصيلي يشمل فترة التقرير؛ وتظل المجاميع العامة ضمن الأقسام المختارة.</p>
+        </fieldset>
 
         <!-- Hybrid Engine Action Buttons -->
         <div class="flex flex-wrap items-center gap-2.5">
@@ -5166,7 +5189,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     function computeMergedExecutiveData() {
       const f = document.getElementById('mergedDateFrom')?.value || '';
       const t = document.getElementById('mergedDateTo')?.value || '';
-      const reps = getMergedPeriodReports();
+      const reps = getMergedPeriodReports().filter(r=>ADEN_8_DIRS.includes(r.directorate));
       const byDir = ADEN_8_DIRS.map(dir => {
         const dReps = reps.filter(r => r.directorate === dir);
         const areasSet = new Set();
@@ -5186,7 +5209,9 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           firms: MoitAnalytics.aggregate(dReps,'firmsCovered').value,
           gas: MoitAnalytics.aggregate(dReps,'gasTotal').value,
           viols: MoitAnalytics.aggregate(dReps,'violTotal').value,
-          acts: MoitAnalytics.aggregate(dReps,'actTotal').value
+          acts: MoitAnalytics.aggregate(dReps,'actTotal').value,
+          violKnown:MoitAnalytics.aggregate(dReps,'violTotal').known,
+          actKnown:MoitAnalytics.aggregate(dReps,'actTotal').known
         };
       });
       const snap=MoitAnalytics.snapshot({reports:reps,catalog:ALL_ITEMS,dirs:ADEN_8_DIRS,scope:{from:f,to:t},evidence:allEvidence,exclusions:[...getExcludedOutliersSet()],excluded:isOutlierExcluded,fxRows:allFxObservations.length?v564FxScope(f,t):null});
@@ -5209,6 +5234,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     function generateLocalMergedNarrative(autoPopulate = true) {
       const mf=document.getElementById('mergedDateFrom')?.value||'',mt=document.getElementById('mergedDateTo')?.value||'';if(mf&&mt&&mf>mt){v54MergedDraftKey=null;document.getElementById('mergedAiStatusPill').textContent='الفترة غير صالحة؛ صحح التواريخ.';document.getElementById('mergedDirPreviewBody').innerHTML='';return;}
       const d = computeMergedExecutiveData();
+      refreshMergedPriceDateStatus(d);
       const periodLabel = (d.f || d.t) ? `خلال الفترة من (${d.f ? fmtDateDMY(d.f) : 'البداية'}) إلى (${fmtDateDMY(d.t || todayIso())})` : `وفق جميع التقارير المحملة (تاريخ الإصدار ${fmtDateDMY(todayIso())})`;
       document.getElementById('mergedPeriodSummaryBadge').textContent = `${fmtNum(d.reps.length)} تقرير مشمول`;
 
@@ -5231,15 +5257,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const activeDirs = d.byDir.filter(x => x.count > 0);
       let lines = [
         `تحية طيبة وبعد،،،`,
-        `بالإشارة إلى الموضوع أعلاه، نرفع لسيادتكم خلاصة النشاط الرقابي والميداني الموحّد لمكاتب الصناعة والتجارة بمديريات العاصمة عدن ${periodLabel}، حيث تم استلام وتحليل (${fmtNum(d.reps.length)}) تقريراً ميدانياً غطّت (${activeDirs.length}/8) مديريات، وشملت التفتيش على (${fmtNum(d.totFirms)}) منشأة تجارية، وكمية الغاز المرصودة (${fmtNum(MoitAnalytics.aggregate(d.reps,'gasTotal').value)}) أسطوانة، دون افتراض اكتمال الكشوف، وضبط (${fmtNum(d.totViols)}) مخالفة وتنفيذ (${fmtNum(d.totActs)}) إجراءً مصرحًا به، بمتوسط صرف (${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} ريال للدولار، و${d.avgSar ? v564FxAverage(d.avgSar) : '-'} ريال للسعودي).`,
+        `بالإشارة إلى الموضوع أعلاه، نرفع لسيادتكم خلاصة النشاط الرقابي والميداني الموحّد لمكاتب الصناعة والتجارة بمديريات العاصمة عدن ${periodLabel}، حيث تم استلام (${fmtNum(d.reps.length)}) تقريراً ميدانياً شملت ${activeDirs.length===8?'المديريات الثماني':'('+activeDirs.length+') مديريات'}${mergedOfficialActivityClauses({firms:d.totFirms,gas:d.totGas,viols:d.totViols,acts:d.totActs}).map(v=>'، و'+v).join('')}، بمتوسط صرف (${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} ريال للدولار، و${d.avgSar ? v564FxAverage(d.avgSar) : '-'} ريال للسعودي).`,
         ``,
         `أولاً: خلاصة النزول الميداني ومناطق الاستهداف حسب المديريات:`
       ];
-      activeDirs.forEach((x, idx) => {
-        const areaTxt = x.areas.length ? `شملت مناطق (${x.areas.slice(0, 8).join('، ')})` : 'لم تحدد مناطق النزول في التقرير';
-        const introExcerpt = ''; // Raw field notes are not verified facts.
-        lines.push(`${idx + 1}. مديرية ${x.dir}: نفّذت (${x.count}) نزولاً ميدانياً ${areaTxt}، استهدفت (${fmtNum(x.firms)}) منشأة، وكمية الغاز المرصودة (${fmtNum(MoitAnalytics.aggregate(d.reps.filter(r=>r.directorate===x.dir),'gasTotal').value)}) أسطوانة، وضبطت (${fmtNum(x.viols)}) مخالفة مقابل (${fmtNum(x.acts)}) إجراءً مصرحًا به.${introExcerpt}`);
-      });
+      activeDirs.forEach((x,idx)=>lines.push(mergedOfficialDirectorateLine(x,idx)));
       if (d.topSpread.length) {
         lines.push(``);
         lines.push(`ثانياً: أبرز المتغيرات والفجوات السعرية المرصودة:`);
@@ -5359,29 +5381,188 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       finally{btn.disabled = false; btn.innerHTML = '<span>✨</span><span>صياغة وتحليل متقدم عبر Gemini AI</span>';}
     }
 
-    function buildMergedExecutiveDocBody() {
-      const d = computeMergedExecutiveData();
+
+    // MERGED_EXECUTIVE_PDF_V5672_START
+    // Read-only report projection. Do not loosen the shared same-date spatial comparison.
+    const MERGED_PDF_ACTION_TYPES=Object.freeze([
+      ['a8','أمر إحضار قهري'],['a4','إغلاق / تنفيذ إغلاق'],['a1','تكليف حضور / استدعاء'],
+      ['a2','تحرير محضر ضبط'],['a3','إنذار / تعهد'],['a5','تحريز / حفظ مواد'],
+      ['a6','إتلاف مواد'],['a7','إحالة للجهة المختصة / النيابة']
+    ]);
+    function mergedPdfActionBreakdown(reports,dirs){
+      const parsed=reports.map(r=>{
+        let extra=r.extraDataJson;try{if(typeof extra==='string')extra=JSON.parse(extra);}catch(_){extra=null;}
+        const raw=extra?.actions;
+        const values=MERGED_PDF_ACTION_TYPES.map(([id])=>MoitAnalytics.number(raw&&typeof raw==='object'&&!Array.isArray(raw)&&Object.prototype.hasOwnProperty.call(raw,id)?raw[id]:null,{integer:true}).value);
+        const total=MoitAnalytics.metric(r,'actTotal').value;
+        const allKnown=values.every(v=>v!==null);
+        const sum=allKnown?values.reduce((a,b)=>a+b,0):null;
+        const comparable=allKnown&&total!==null&&Number.isSafeInteger(sum);
+        return {dir:r.directorate,values,total,verified:comparable&&sum===total,mismatch:comparable&&sum!==total};
+      });
+      const summarize=(rows,dir)=>{
+        const cells=MERGED_PDF_ACTION_TYPES.map((_,i)=>{
+          const known=rows.filter(r=>r.values[i]!==null);const sum=known.reduce((a,r)=>a+r.values[i],0);
+          return {value:known.length&&Number.isSafeInteger(sum)?sum:null,known:known.length,total:rows.length};
+        });
+        const knownTotals=rows.filter(r=>r.total!==null),total=knownTotals.reduce((a,r)=>a+r.total,0);
+        return {dir,cells,count:rows.length,verified:rows.filter(r=>r.verified).length,mismatch:rows.filter(r=>r.mismatch).length,declared:{value:knownTotals.length&&Number.isSafeInteger(total)?total:null,known:knownTotals.length,total:rows.length}};
+      };
+      const scoped=parsed.filter(r=>dirs.includes(r.dir));
+      return {rows:dirs.map(dir=>summarize(scoped.filter(r=>r.dir===dir),dir)),total:summarize(scoped,'الإجمالي العام')};
+    }
+    function mergedPdfActionsHtml(d){
+      const a=mergedPdfActionBreakdown(d.snapshot.reports,ADEN_8_DIRS);
+      const cell=x=>x.value===null?'—':fmtNum(x.value)+(x.known<x.total?'*':'');
+      const row=(r,total=false)=>'<tr'+(total?' class="total-row"':'')+'><td><strong>'+escHtml(r.dir)+'</strong></td>'+r.cells.map(c=>'<td>'+cell(c)+'</td>').join('')+'<td><strong>'+cell(r.declared)+'</strong></td></tr>';
+      return '<table class="rep merged-actions-matrix" dir="rtl" style="width:100%;table-layout:fixed;font-size:9px"><thead><tr><th style="width:17%">المديرية</th>'+MERGED_PDF_ACTION_TYPES.map(x=>'<th>'+escHtml(x[1])+'</th>').join('')+'<th style="width:10%">الإجمالي المصرح به</th></tr></thead><tbody>'+a.rows.map(r=>row(r)).join('')+row(a.total,true)+'</tbody></table>'+((a.total.mismatch||a.total.cells.some(c=>c.known<c.total)||a.total.declared.known<a.total.declared.total)?'<p style="font-size:10px;color:#475569">الشرطة تعني عدم توفر البيانات، والنجمة تعني أن المجموع جزئي. قد تختلف الإجماليات المسجلة عن تفاصيل الأنواع عند نقص البيانات أو اختلافها.</p>':'');
+    }
+    function mergedPdfChart(d){
+      // A dedicated, synchronous report chart, never dependent on a visible dashboard canvas.
+      const rows=d.byDir,values=rows.flatMap(r=>[r.viols,r.acts]).filter(v=>Number.isFinite(v)&&v>=0);
+      const max=Math.max(1,...values),canvas=document.createElement('canvas');
+      canvas.width=1320;canvas.height=610;
+      const c=canvas.getContext('2d');if(!c)throw Error('تعذر إنشاء الرسم البياني');
+      const left=90,right=990,width=right-left-120;
+      c.fillStyle='#f8fafc';c.fillRect(0,0,1320,610);
+      c.fillStyle='#102a4e';c.font='bold 29px Cairo, Arial, sans-serif';c.textAlign='right';c.direction='rtl';c.fillText('المخالفات والإجراءات حسب المديرية',1280,43);
+      const legend=(x,color,label)=>{c.fillStyle=color;c.fillRect(x,59,25,18);c.fillStyle='#334155';c.font='bold 22px Cairo, Arial, sans-serif';c.textAlign='right';c.fillText(label,x-10,76);};
+      legend(1275,'#b45338','المخالفات');legend(1090,'#087f7b','الإجراءات');
+      c.font='20px Arial';c.direction='ltr';c.textAlign='center';
+      const tickCount=Math.min(4,Math.max(1,Math.floor(max)));
+      for(let i=0;i<=tickCount;i++){const v=i*max/tickCount,x=right-v/max*width;c.strokeStyle='#d5dee8';c.beginPath();c.moveTo(x,101);c.lineTo(x,551);c.stroke();c.fillStyle='#475569';c.fillText(Number(v.toFixed(2)).toLocaleString('en-US'),x,579);}
+      rows.forEach((r,i)=>{
+        const y=110+i*55;
+        if(i%2===0){c.fillStyle='rgba(16,42,78,0.035)';c.fillRect(40,y-6,1240,52);}
+        c.fillStyle='#102a4e';c.direction='rtl';c.textAlign='right';c.font='bold 23px Cairo, Arial, sans-serif';c.fillText(r.dir,1280,y+27);
+        [[r.viols,'#b45338',y,r.violKnown],[r.acts,'#087f7b',y+23,r.actKnown]].forEach(([v,color,yy,coverage])=>{
+          const known=Number.isFinite(v)&&v>=0,len=known?v/max*width:0;
+          if(len>0){c.fillStyle=color;c.fillRect(right-len,yy,len,17);}
+          c.font='bold 20px Arial';c.direction='ltr';c.textAlign='right';c.fillStyle='#102a4e';c.fillText(known?fmtNum(v)+(coverage<r.count?'*':''):'—',right-len-10,yy+16);
+        });
+      });
+      return '<div class="merged-enforcement-chart" dir="rtl" style="margin:8px 0 12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px"><img alt="رسم المخالفات والإجراءات حسب المديريات الثماني" src="'+canvas.toDataURL('image/png')+'" style="display:block;width:100%;height:auto"/><p style="font-size:10px;color:#475569">الأعداد المصرح بها في الفترة المختارة. الإجراء قد يكون مستقلاً عن مخالفة واحدة؛ لا يُقرأ الرسم كنسبة معالجة. الشرطة تعني غير مرصود، والنجمة تعني مجموعاً جزئياً بسبب نقص بيانات بعض التقارير.</p></div>';
+    }
+    function mergedPdfPriceDay(d){
+      return d.priceDay||d.t||todayIso();
+    }
+    function mergedPdfDayRegister(d){
+      const day=mergedPdfPriceDay(d);
+      return buildDirectoratePriceRegister(allReports,ALL_ITEMS,ADEN_8_DIRS,day,day,'day',(r,id)=>MoitAnalytics.price(r,id,isOutlierExcluded));
+    }
+    function refreshMergedPriceDateStatus(d){
+      const input=document.getElementById('mergedPriceDate'),status=document.getElementById('mergedPriceDateStatus');
+      if(!input||!status)return;
+      input.max=todayIso();
+      try{
+        const reg=mergedPdfDayRegister({...d,priceDay:input.value});
+        const outside=(d.f&&reg.to<d.f)||(d.t&&reg.to>d.t);
+        status.textContent='تاريخ الرصد: '+fmtDateDMY(reg.to)+(outside?' (خارج فترة النشاط)':'')+' — '+(reg.observed?'خانات الأسعار المرصودة: '+fmtNum(reg.observed)+' من '+fmtNum(reg.total):'لا توجد أسعار مرصودة في البيانات المحملة؛ اختر يوماً آخر عند الحاجة.');
+      }catch(e){status.textContent='تاريخ كشف الأسعار غير صالح.';}
+    }
+    function mergedPdfOfficialPriceDoc(d){
+      const headers=['#','الصنف / الوحدة',...d.dirs];
+      const cols='<colgroup>'+[4,20,...d.dirs.map(()=>76/d.dirs.length)].map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>';
+      const head='<thead><tr>'+headers.map(h=>'<th scope="col">'+escHtml(h)+'</th>').join('')+'</tr></thead>';
+      const rows=d.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><strong>'+escHtml(r.item.name)+'</strong><br><small>'+escHtml(r.item.unit)+'</small></td>'+r.cells.map(c=>'<td class="pr-district">'+(c.latest?'<strong class="pr-value">'+escHtml(priceRegisterNumber(c.latest.value))+'</strong>':'<span class="pr-missing">غير مرصود</span>')+'</td>').join('')+'</tr>').join('');
+      return '<table class="rep pr-print" dir="rtl" style="width:100%;table-layout:fixed">'+cols+head+'<tbody>'+rows+'</tbody></table>';
+    }
+    function mergedPdfSectionOptions(){
+      const controls=[...document.querySelectorAll('[data-merged-pdf-section]')];
+      return Object.fromEntries(controls.map(el=>[el.dataset.mergedPdfSection,el.checked]));
+    }
+    function mergedPdfGasDoc(d){
+      const ordered=[...d.snapshot.reports].sort((a,b)=>ADEN_8_DIRS.indexOf(a.directorate)-ADEN_8_DIRS.indexOf(b.directorate)||String(a.visitDate).localeCompare(String(b.visitDate)));
+      const blocks=ordered.map(r=>{
+        let extra=r.extraDataJson;try{if(typeof extra==='string')extra=JSON.parse(extra)}catch(_){extra=null;}
+        const numeric=r._numericStates?.gasTotal;
+        const declared=r.missingFields?.includes('gasTotal')||numeric?.state==='missing'?null:numeric?.state==='invalid'?'غير صالح':numeric?.value??r.gasTotal;
+        const gas=MoitClosure.reportGasProjection(r.gasRows,{historical:true,unavailable:r.pdfGasUnavailable===true||!Array.isArray(r.gasRows)||r.missingFields?.includes('gasRows'),observation:extra?.observationStates?.gasTotal,declared,station:r.gasStation},MoitAnalytics.number);
+        if(!gas.rows.length&&declared==null)return '';
+        const heading='<h3 style="font-size:13px;color:#102a4e;margin:12px 0 5px">'+escHtml(r.directorate)+' — '+escHtml(fmtDateDMY(r.visitDate))+(gas.station?' — المحطة: '+escHtml(gas.station):'')+'</h3>';
+        if(!gas.rows.length)return heading+'<p>'+(gas.confirmed?'لم يتم توزيع الغاز (0 أسطوانة).':'لا يتوفر كشف تفصيلي لهذا اليوم.')+(declared!=null?' الإجمالي المسجل: '+escHtml(fmtNum(MoitAnalytics.metric(r,'gasTotal').value))+' أسطوانة.':'')+'</p>';
+        return heading+'<table class="rep merged-gas-matrix" dir="rtl" style="width:100%;table-layout:fixed"><thead><tr><th style="width:5%">#</th><th style="width:24%">اسم الوكيل / المسوق</th><th style="width:23%">العنوان</th><th style="width:17%">الجوال</th><th style="width:12%">الكمية</th><th style="width:19%">الحالة والملاحظات</th></tr></thead><tbody>'+gas.rows.map((g,i)=>'<tr><td>'+(i+1)+'</td><td>'+escHtml(g.agent||'—')+'</td><td>'+escHtml(g.loc||'—')+'</td><td dir="ltr">'+escHtml(g.phone||'—')+'</td><td>'+escHtml(MoitClosure.reportGasQty(g,MoitAnalytics.number))+'</td><td>'+escHtml([g.status,g.notes].filter(Boolean).join(' — ')||'—')+'</td></tr>').join('')+'<tr class="total-row"><td colspan="4">'+escHtml(gas.totalLabel)+'</td><td colspan="2">'+escHtml(gas.totalText)+'</td></tr></tbody></table>'+(gas.messages.length?'<p style="font-size:11px;color:#475569">'+escHtml(gas.messages.join(' '))+'</p>':'');
+      }).join('');
+      return '<div class="merged-gas-section">'+(blocks||'<p>لا تتوفر كشوف توزيع الغاز للفترة المحددة.</p>')+'</div>';
+    }
+    // Official prose lists only positively observed activity; tables retain zero/missing distinctions.
+    function mergedOfficialActivityClauses({firms,gas,viols,acts}){
+      const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
+      return [
+        positive(firms)?'شمل التفتيش ('+fmtNum(firms)+') منشأة تجارية':'',
+        positive(gas)?'تم الإشراف على توزيع ('+fmtNum(gas)+') أسطوانة غاز بحسب الكميات المرصودة':'',
+        positive(viols)?'تم ضبط ('+fmtNum(viols)+') مخالفة':'',
+        positive(acts)?'تم اتخاذ ('+fmtNum(acts)+') إجراءً':''
+      ].filter(Boolean);
+    }
+    function mergedOfficialDirectorateLine(x,idx){
+      const areas=x.areas.length?' شملت مناطق: '+x.areas.slice(0,8).join('، '):'';
+      const clauses=mergedOfficialActivityClauses(x);
+      return (idx+1)+'. مديرية '+x.dir+': نفّذت ('+fmtNum(x.count)+') نزولاً ميدانياً'+areas+(clauses.length?'، حيث '+clauses.join('، و'):'')+'.';
+    }
+    // html2canvas can paint mirrored punctuation in RTL text runs.
+    // Keep numeric/date parentheses in a single independent LTR box.
+    // Arabic parenthetical aliases are rendered as ordinary Arabic separators.
+    function mergedPdfBidiText(value){
+      const text=String(value??'');
+      const re=/\(([^()\n]*)\)/gu;
+      let result='',pos=0;
+      for(const m of text.matchAll(re)){
+        result+=escHtml(text.slice(pos,m.index));
+        const inner=m[1].trim();
+        if(/^[0-9٠-٩۰-۹][0-9٠-٩۰-۹,.٫٬/:%٪\-–\s]*$/u.test(inner)){
+          result+='<span class="merged-ltr-token" dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap;text-align:left;letter-spacing:normal;">'+escHtml('('+inner+')')+'</span>';
+        }else{
+          result+=inner?' — '+escHtml(inner)+' ':'';
+        }
+        pos=m.index+m[0].length;
+      }
+      return result+escHtml(text.slice(pos));
+    }
+    function mergedPdfNarrative(d,narrative){
+      let txt=narrative.replace(/[,،]\s*بمتوسط صرف \([^\n]*?ريال للسعودي\)\./u,'.');
+      const title='ثانياً: أبرز المتغيرات والفجوات السعرية المرصودة:';
+      const closing='وتفضلوا بقبول خالص التحية والتقدير،،،';
+      const start=txt.indexOf(title),end=txt.indexOf(closing);
+      if(end>=0){
+        const before=start>=0&&start<end?txt.slice(0,start):txt.slice(0,end);
+        const attachments=[d.pdfSections?.prices!==false?'يرفق كشف الرصد الشامل لأسعار السلع بتاريخ ('+fmtDateDMY(mergedPdfPriceDay(d))+').':'',d.pdfSections?.gas===true?'يرفق كشف توزيع الغاز المنزلي للفترة المحددة.':''].filter(Boolean);
+        txt=before.trimEnd()+'\n\n'+(attachments.length?attachments.join('\n')+'\n\n':'')+txt.slice(end);
+      }
+      return txt;
+    }
+    // MERGED_EXECUTIVE_PDF_V5672_END
+
+    function buildMergedExecutiveDocBody({pdf=false}={}) {
+      const d = {...computeMergedExecutiveData(),priceDay:document.getElementById('mergedPriceDate')?.value||'',pdfSections:pdf?mergedPdfSectionOptions():null};
+      const show=k=>!pdf||d.pdfSections[k]!==false;
+      let seq=0;const sec=(title)=>buildSecTitle(String(++seq).padStart(2,'0'),title);
       const recipient = document.getElementById('mergedRecipientInput')?.value || 'الأخ / مدير عام مكتب وزارة الصناعة والتجارة / العاصمة عدن المحترم';
-      const narrative = (document.getElementById('mergedNarrativeEditor')?.value || '').trim();
-      const narrativeHtml = narrative.split('\n').map(l => l.trim() ? `<p style="margin:4px 0; text-align:justify; line-height:1.7;">${escHtml(l)}</p>` : '<br/>').join('');
-      return `
-        <div dir="rtl" style="font-size:12.5px; font-weight:900; color:#0b1c36; margin-bottom:8px; padding:6px 10px; background:#f8fafc; border-right:4px solid #c89d3c;">${escHtml(recipient)}</div>
-        ${buildKpiCardsRow([
+      const originalNarrative = (document.getElementById('mergedNarrativeEditor')?.value || '').trim();
+      const narrative=pdf?mergedPdfNarrative(d,originalNarrative):originalNarrative;
+      const narrativeHtml = narrative.split('\n').map(l => l.trim() ? `<p dir="rtl" style="direction:rtl;margin:4px 0; text-align:justify; line-height:1.7;">${pdf?mergedPdfBidiText(l):escHtml(l)}</p>` : '<br/>').join('');
+      const main=`
+        <div dir="rtl" style="font-size:14px; font-weight:900; color:#0b1c36; margin-bottom:8px; padding:6px 10px; background:#f8fafc; border-right:4px solid #c89d3c;">${escHtml(recipient)}</div>
+        ${show('kpis')?buildKpiCardsRow([
           { label: 'المنشآت المستهدفة', value: fmtNum(d.totFirms), tone: 'emerald' },
           { label: 'أسطوانات الغاز', value: fmtNum(d.totGas), tone: 'amber' },
-          { label: 'المخالفات / الإجراءات', value: `${fmtNum(d.totViols)} / ${fmtNum(d.totActs)}`, tone: 'rose' },
-          { label: 'متوسط الصرف (بيع)', value: `${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} / ${d.avgSar ? v564FxAverage(d.avgSar) : '-'}`, tone: 'indigo' }
-        ])}
-        ${buildSecTitle('01', 'الخلاصة التنفيذية ونشاط المديريات الثمان')}
-        <div dir="rtl" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:11.5px;">${narrativeHtml || '<p>اضغط زر توليد التقرير أولاً.</p>'}</div>
-        ${buildSecTitle('02', 'ملخص نشاط ومناطق المديريات الثمان')}
-        <table class="rep">
+          ...(pdf?[{label:'المخالفات',value:fmtNum(d.totViols),tone:'rose'},{label:'الإجراءات القانونية',value:fmtNum(d.totActs),tone:'indigo'}]:[{ label: 'المخالفات / الإجراءات', value: `${fmtNum(d.totViols)} / ${fmtNum(d.totActs)}`, tone: 'rose' },{ label: 'متوسط الصرف (بيع)', value: `${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} / ${d.avgSar ? v564FxAverage(d.avgSar) : '-'}`, tone: 'indigo' }])
+        ]):''}
+        ${show('narrative')?sec('الخلاصة التنفيذية ونشاط المديريات الثمان')+`<div class="merged-narrative-section" dir="rtl" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:${pdf?'14':'11.5'}px;">${narrativeHtml || '<p>اضغط زر توليد التقرير أولاً.</p>'}</div>`:''}
+        ${show('districts')?sec('ملخص نشاط ومناطق المديريات الثمان')+`<table class="rep merged-districts-matrix">
           <tr><th>المديرية</th><th>التقارير</th><th>مناطق النزول</th><th>المنشآت</th><th>الغاز</th><th>المخالفات</th><th>الإجراءات</th></tr>
           ${d.byDir.map(x => `<tr><td><strong>${escHtml(x.dir)}</strong></td><td>${fmtNum(x.count)}</td><td>${escHtml(x.areas.join('، ') || '-')}</td><td>${fmtNum(x.firms)}</td><td>${fmtNum(x.gas)}</td><td>${fmtNum(x.viols)}</td><td>${fmtNum(x.acts)}</td></tr>`).join('')}
           <tr class="total-row"><td colspan="3">الإجمالي العام (${fmtNum(d.reps.length)} تقرير)</td><td>${fmtNum(d.totFirms)}</td><td>${fmtNum(d.totGas)}</td><td>${fmtNum(d.totViols)}</td><td>${fmtNum(d.totActs)}</td></tr>
-        </table>
-        ${buildSecTitle('03', 'متوسط أسعار السلع الأساسية بالعاصمة عدن خلال الفترة')}
-        ${v549CatalogHtml(d.snapshot)}`;
+        </table>`:''}
+        ${pdf&&show('actions')?sec('تفصيل الإجراءات القانونية حسب المديريات الثمان')+mergedPdfActionsHtml(d):''}
+        ${pdf&&show('chart')?'<div class="merged-chart-group">'+sec('المخالفات والإجراءات — مقارنة المديريات')+mergedPdfChart(d)+'</div>':''}
+        ${pdf&&d.pdfSections.gas===true?sec('كشف توزيع الغاز المنزلي حسب المديريات')+mergedPdfGasDoc(d):''}
+        `;
+      if(!pdf)return main+buildSecTitle('03','متوسط أسعار السلع الأساسية بالعاصمة عدن خلال الفترة')+v549CatalogHtml(d.snapshot);
+      const mainSection='<section class="merged-exec-main">'+main+'</section>';
+      if(!show('prices'))return mainSection;
+      const register=mergedPdfDayRegister(d);
+      return mainSection+'<section class="merged-exec-annex">'+buildOfficialLetterheadHtml('ملحق كشف الرصد الشامل لأسعار السلع — العاصمة عدن','تاريخ الرصد: '+fmtDateDMY(register.to)+' | الأسعار بالريال اليمني')+sec('كشف أسعار السلع حسب المديريات')+(register.observed?'':'<p style="font-weight:bold;color:#92400e">لا توجد أسعار مرصودة لهذا التاريخ.</p>')+mergedPdfOfficialPriceDoc(register)+'</section>';
     }
 
     function buildTwoPeriodExportBody(d) {
@@ -6144,6 +6325,85 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       showToast(`تم تجهيز ملف وورد (عربي RTL) وإرسال طلب التنزيل: ${filename} — تحقق من تنزيلات المتصفح`, '📝');
     }
 
+
+    // Mixed report layout: use the existing matrix and page-slice engine.
+    function mergedPdfStyle(root){
+      for(const section of root.querySelectorAll('.merged-exec-main,.merged-exec-annex')){
+        const annex=section.classList.contains('merged-exec-annex');
+        for(const table of section.querySelectorAll('table.rep')){
+          table.style.tableLayout='fixed';table.style.width='100%';
+          if(!annex&&!table.classList.contains('merged-actions-matrix')){
+            const first=table.rows[0];if(first?.cells.length===7){[15,10,35,10,10,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}
+          }
+          if(table.classList.contains('merged-actions-matrix')){const first=table.rows[0];if(first?.cells.length===10){[17,9,9,9,9,9,9,9,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}}
+          for(const cell of table.querySelectorAll('th,td')){
+            cell.style.textAlign='center';cell.style.verticalAlign='middle';cell.style.fontSize=annex?'13px':table.classList.contains('merged-actions-matrix')?'12px':'13px';
+            cell.style.lineHeight='1.55';cell.style.padding=annex?'6px 3px':'7px 4px';cell.style.overflowWrap='anywhere';
+          }
+          for(const small of table.querySelectorAll('small'))small.style.fontSize=annex?'11.5px':'11px';
+        }
+        for(const p of section.querySelectorAll(':scope > p')){p.style.fontSize=annex?'13px':'12px';p.style.lineHeight='1.7';}
+        for(const title of section.querySelectorAll('.pdf-sec-title')){
+          title.style.fontSize='15px';title.style.lineHeight='1.6';title.style.display='block';
+          const badge=title.querySelector('.pdf-sec-num');
+          if(badge){badge.style.display='inline-block';badge.style.lineHeight='1.6';badge.style.verticalAlign='middle';badge.style.marginLeft='8px';badge.style.padding='2px 7px';}
+        }
+      }
+    }
+    function mergedPdfParts(source){
+      const t=document.createElement('template');t.innerHTML=source;
+      const root=t.content.firstElementChild,annex=root?.querySelector(':scope > .merged-exec-annex');
+      if(!annex)return root?.querySelector(':scope > .merged-exec-main')?[{html:root.outerHTML,wide:false}]:null;
+      const main=root.cloneNode(true);main.querySelector(':scope > .merged-exec-annex').remove();
+      main.querySelectorAll(':scope > .moit-report-terminal-footer').forEach(e=>e.remove());
+      const wide=root.cloneNode(false);wide.append(annex.cloneNode(true));
+      const footer=root.querySelector(':scope > .moit-report-terminal-footer');if(footer)wide.append(footer.cloneNode(true));
+      return [{html:main.outerHTML,wide:false},{html:wide.outerHTML,wide:true}];
+    }
+    async function downloadMergedMixedPdf(source,filename,token,parts,btn){
+      btn.disabled=true;btn.textContent='⏳ جارٍ التوليد...';
+      let host=null,pdf=null,pageCount=0;
+      const assertCurrent=()=>{if(token!==window.__moitOpsToken||source!==currentPdfHtml||filename!==currentPdfFilename)throw Error('تغيرت المعاينة أو الجلسة');};
+      try{
+        const {jsPDF}=window.jspdf;
+        for(const part of parts){
+          assertCurrent();
+          const orientation=part.wide?'landscape':'portrait',renderWidth=part.wide?1122:794;
+          const pageW=part.wide?297:210,pageH=part.wide?210:297,margin=8,bodyW=pageW-margin*2,bodyH=pageH-margin*2;
+          host=document.createElement('div');host.style.cssText='position:fixed;left:-9999px;top:0;width:'+renderWidth+'px;background:#fff;padding:24px 28px 24px;direction:ltr;';
+          host.innerHTML='<div class="pdf-doc" dir="rtl" style="direction:rtl;width:100%;">'+part.html+'</div>';
+          document.body.appendChild(host);
+          if(document.fonts?.ready)await document.fonts.ready;
+          await Promise.all([...host.querySelectorAll('img')].map(img=>img.decode?img.decode().catch(()=>{if(!img.complete||!img.naturalWidth)throw Error('صورة غير مكتملة');}):Promise.resolve()));
+          const width=host.offsetWidth,box=host.getBoundingClientRect(),headings=[];
+          for(const table of host.querySelectorAll('table.rep')){
+            if(table.scrollWidth>table.parentElement.clientWidth+1)throw Error('PDF_TABLE_OVERFLOW');
+            const head=table.tHead;if(!head||!head.rows.length||table.rows.length<=head.rows.length)continue;
+            const hr=head.getBoundingClientRect(),tr=table.getBoundingClientRect(),top=Math.round(hr.top-box.top),bottom=Math.round(hr.bottom-box.top),end=Math.round(tr.bottom-box.top);
+            if(bottom>top&&end>bottom)headings.push({id:headings.length,top,height:bottom-top,end});
+          }
+          const slices=v549PdfSlices(host,Math.floor(width*bodyH/bodyW),headings),headers=new Map();
+          const capture=async(y,height)=>{
+            const canvas=await html2canvas(host,{scale:2,useCORS:true,backgroundColor:'#fff',windowWidth:renderWidth,width,height,y});
+            try{if(canvas.width!==width*2||canvas.height!==height*2)throw Error('PDF_CAPTURE');return canvas.toDataURL('image/jpeg',0.94);}finally{canvas.width=canvas.height=0;}
+          };
+          for(const slice of slices){
+            assertCurrent();window.MoitVisual551?.stage('تجهيز صفحة '+(pageCount+1)+' — '+(part.wide?'كشف الأسعار':'التقرير التنفيذي'),pageCount,pageCount+slices.length);
+            const headerMm=slice.header?slice.header.height*bodyW/width:0,height=(slice.end-slice.start)*bodyW/width;
+            if(headerMm+height>bodyH+0.1)throw Error('PDF_PAGE_OVERFLOW');
+            if(!pdf)pdf=new jsPDF({orientation,unit:'mm',format:'a4'});else pdf.addPage('a4',orientation);
+            if(slice.header){if(!headers.has(slice.header.id))headers.set(slice.header.id,await capture(slice.header.top,slice.header.height));pdf.addImage(headers.get(slice.header.id),'JPEG',margin,margin,bodyW,headerMm);}
+            pdf.addImage(await capture(slice.start,slice.end-slice.start),'JPEG',margin,margin+headerMm,bodyW,height);
+            if(++pageCount>150)throw Error('PDF_PAGE_LIMIT');
+          }
+          host.remove();host=null;
+        }
+        for(let n=1;n<=pageCount;n++){pdf.setPage(n);pdf.setFontSize(8);pdf.setTextColor(100);pdf.text(n+' / '+pageCount,pdf.internal.pageSize.getWidth()/2,pdf.internal.pageSize.getHeight()-3,{align:'center'});}
+        assertCurrent();window.MoitVisual551?.stage('إرسال طلب تنزيل الملف إلى المتصفح',pageCount,pageCount);pdf.save(filename);showToast('تم تنزيل PDF: '+filename,'🖨️');
+      }catch(e){console.warn('MERGED_MIXED_PDF',e.message);showToast('تعذر توليد التقرير كاملاً — تحقق من المعاينة وحاول مرة أخرى','⚠️');}
+      finally{if(host)host.remove();btn.disabled=false;btn.textContent='⬇️ تحميل PDF';}
+    }
+
     function openPdfPreview(title, subtitle, bodyHtml, filename) {
       currentPdfFilename = filename;
       title=MoitClosure.reportTitle(title);subtitle=MoitClosure.reportTitle(subtitle);
@@ -6151,6 +6411,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       currentPdfHtml = `<div class="pdf-doc" dir="rtl" style="direction:rtl; text-align:right; font-family:'Cairo',sans-serif; color:#0f172a; padding-bottom:30px;">${enforceRtlTables(buildOfficialLetterheadHtml(title, subtitle))}${cleanBody}${buildQrVerificationFooterHtml(title, subtitle)}</div>`;
       document.getElementById('pdfModalTitle').textContent = title;
       currentPdfHtml=MoitClosure.safeReportHtml(currentPdfHtml,document);
+      if(bodyHtml.includes('class="merged-exec-main"')){const t=document.createElement('template');t.innerHTML=currentPdfHtml;mergedPdfStyle(t.content);currentPdfHtml=t.innerHTML;}
       document.getElementById('pdfPreviewPaper').innerHTML = currentPdfHtml;
       const m = document.getElementById('pdfPreviewModal'); m.classList.toggle('pr-wide-preview',bodyHtml.includes('class="rep pr-print"'));m.classList.remove('hidden'); m.classList.add('flex');
     }
@@ -6170,6 +6431,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       }
       if(!Number.isFinite(maxHeight)||maxHeight<100||!total)throw Error('PDF_GEOMETRY');
       const intervals=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,.report-title-band,.report-letterhead,.kpi-tbl,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);
+      // A merged chart and its section heading must appear on the same page.
+      for(const group of host.querySelectorAll('.merged-chart-group')){
+        const r=group.getBoundingClientRect(),start=Math.max(0,Math.floor(r.top-origin)),end=Math.min(total,Math.ceil(r.bottom-origin));
+        if(end>start&&end-start<maxHeight)intervals.push({start,end});
+      }
       // Keep each section title and table heading with its first data row, when possible.
       for(const el of host.querySelectorAll('table.rep')){
         const rows=Array.from(el.rows),count=el.tHead?.rows.length||(rows[0]?.querySelector('th')?1:0);
@@ -6202,6 +6468,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const source=currentPdfHtml, filename=currentPdfFilename, token=window.__moitOpsToken;
       const prWide=source.includes('class="rep pr-print"'),renderWidth=prWide?1122:794;
       if(!source||!token){showToast('لا توجد معاينة موثقة أو جلسة صالحة','⚠️');return;}
+      const mixed=mergedPdfParts(source);if(mixed)return downloadMergedMixedPdf(source,filename,token,mixed,btn);
       btn.disabled=true;btn.textContent='⏳ جارٍ التوليد...';let host=null;
       try {
         host=document.createElement('div');host.style.cssText='position:fixed; left:-9999px; top:0; width:'+renderWidth+'px; background:#ffffff; padding:24px 28px 42px 28px; direction:ltr;';
@@ -6260,6 +6527,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     function printCurrentHtmlViaIframe() {
       const source=currentPdfHtml,token=window.__moitOpsToken;
       if(!source||!token){showToast('لا توجد معاينة موثقة أو جلسة صالحة','⚠️');return;}
+      if(mergedPdfParts(source)){showToast('سيتم تجهيز PDF بالاتجاهين؛ افتح الملف الناتج للطباعة','🖨️');return downloadCurrentPdf();}
       const iframe = document.createElement('iframe');
       iframe.style.cssText = 'position:fixed; width:0; height:0; border:0;';
       document.body.appendChild(iframe);
@@ -7112,6 +7380,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       document.getElementById('btnGenerateLocalMerged')?.addEventListener('click', () => { generateLocalMergedNarrative(true); showToast('تم توليد التقرير الشامل المدمج بنجاح', '⚡'); });
       document.getElementById('btnGenerateGeminiMerged')?.addEventListener('click', generateGeminiMergedNarrative);
       ['mergedDateFrom', 'mergedDateTo'].forEach(id => document.getElementById(id)?.addEventListener('change', () => generateLocalMergedNarrative(false)));
+      document.querySelector('[data-merged-pdf-section="prices"]')?.addEventListener('change',e=>{
+        for(const id of ['mergedPriceDate','mergedPriceDateReset'])document.getElementById(id).disabled=!e.target.checked;
+      });
+      document.getElementById('mergedPriceDate')?.addEventListener('change',()=>refreshMergedPriceDateStatus(computeMergedExecutiveData()));
+      document.getElementById('mergedPriceDateReset')?.addEventListener('click',()=>{document.getElementById('mergedPriceDate').value='';refreshMergedPriceDateStatus(computeMergedExecutiveData());});
       moitVisualBind551(document.getElementById('mergedExportWordBtn'),'word', () => {
         if (!mergedExportReady()) return;
         const d = computeMergedExecutiveData();
@@ -7120,7 +7393,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       moitVisualBind551(document.getElementById('mergedExportPdfBtn'),'pdf', () => {
         if (!mergedExportReady()) return;
         const d = computeMergedExecutiveData();
-        openPdfPreview('التقرير الميداني التجميعي الشامل — العاصمة عدن', `الفترة: ${d.f ? fmtDateDMY(d.f) : 'البداية'} إلى ${fmtDateDMY(d.t || todayIso())}`, buildMergedExecutiveDocBody(), `التقرير_الشامل_للمدير_العام_${todayIso()}.pdf`);
+        const sections=mergedPdfSectionOptions();
+        if(!Object.values(sections).some(Boolean)){showToast('اختر قسماً واحداً على الأقل للتقرير','⚠️');return;}
+        const priceDate=document.getElementById('mergedPriceDate')?.value||'';
+        if(sections.prices&&priceDate>todayIso()){showToast('تاريخ كشف الأسعار لا يمكن أن يكون في المستقبل','⚠️');return;}
+        openPdfPreview('التقرير الميداني التجميعي الشامل — العاصمة عدن', `الفترة: ${d.f ? fmtDateDMY(d.f) : 'البداية'} إلى ${fmtDateDMY(d.t || todayIso())}`, buildMergedExecutiveDocBody({pdf:true}), `التقرير_الشامل_للمدير_العام_${todayIso()}.pdf`);
       });
       moitVisualBind551(document.getElementById('mergedExportExcelBtn'),'excel', () => {
         if (!mergedExportReady()) return;
