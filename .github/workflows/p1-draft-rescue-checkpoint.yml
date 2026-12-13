@@ -1,4 +1,4 @@
-name: P1 draft rescue checkpoint (no deployment)
+name: P1 draft primary qualification (no deployment)
 on:
   push:
     branches: [hotfix/p1-draft-storage-recovery-20261213]
@@ -13,26 +13,39 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/p1-draft-rescue-checkpoint.test.cjs
-      - name: Protected regression gates and official build
+      - name: Existing protected regression and official build
         run: |
+          node tests/smart-entry-v56.7.test.cjs
           node tests/report-integrity-v54.8.test.cjs
           node tests/smart-outbox-recovery.test.cjs
+          node tests/session-sync-v54.8.test.cjs
           bash prepare-hosting.sh
-      - name: Package portable isolated district candidate
-        run: node scripts/package-directorate-preview-v56.7.cjs
+      - run: node scripts/package-directorate-preview-v56.7.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: MOIT-P1-portable-RC-WITH-BLOCKERS
+          name: MOIT-P1-primary-RC-WITH-BLOCKERS
           path: directorate-local-preview/
           if-no-files-found: error
-  archive-browser:
+  browsers:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
-      - run: node tests/p1-draft-archive-browser.cjs
+      - run: bash prepare-hosting.sh
+      - run: npm install --no-save --package-lock=false playwright@1.51.1 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 html2pdf.js@0.10.1 pngjs@7.0.0 xlsx-js-style@1.2.0 chart.js@4.4.4
+      - run: npx playwright install --with-deps chromium firefox
+      - name: Archive and primary native browser tests
+        run: |
+          node tests/p1-draft-archive-browser.cjs
+          node tests/p1-primary-browser.cjs
+      - name: Existing full application browser regressions (unchanged)
+        if: ${{ !cancelled() }}
+        run: |
+          result=0
+          node tests/smart-entry-browser-v56.7.cjs || result=1
+          node tests/last-price-recall-browser-v56.7.cjs || result=1
+          node tests/report-integrity-browser-v54.8.cjs || result=1
+          exit "$result"

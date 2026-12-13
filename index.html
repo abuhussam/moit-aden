@@ -2761,6 +2761,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         <button type="button" id="moitP1ArchiveImport" class="moit567-review-row">استيراد نسخة للمعاينة</button>
         <input type="file" id="moitP1ArchiveFile" accept=".json,application/json" hidden>
       </div>
+      <button type="button" id="moitP1PrimaryBrowse" class="moit567-review-row">المسودات الأساسية</button>
+      <div id="moitP1PrimaryList" class="max-h-64 overflow-auto space-y-2 my-2" hidden></div>
       <div id="moitP1ArchiveStatus" class="text-xs font-bold mt-2" role="status"></div>
       <div id="moitP1ArchiveList" class="max-h-64 overflow-auto space-y-2 my-2" hidden></div>
       <div id="moit567DraftList" class="max-h-80 overflow-auto space-y-2 my-2"></div>
@@ -4439,6 +4441,96 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         return {stage,get,page,all,releaseLegacy,importRecords,stateOf,deviceRecord,legacyKey};
       })();
       // END P1_ARCHIVE_CORE
+      // BEGIN P1_PRIMARY_STORE
+      const MoitP1Primary=(()=>{
+        const dbName='MOIT_P1_PRIMARY_DRAFT_V1',stores=['drafts','conflicts','meta'];
+        let opening=null;
+        const err=code=>Object.assign(Error(code),{code});
+        function canonical(v){
+          if(v===null||typeof v!=='object')return v;
+          if(Array.isArray(v))return v.map(canonical);
+          return Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])]));
+        }
+        function content(state){const {_savedAt,_savedAtIso,...rest}=state;return JSON.stringify(canonical(rest));}
+        function scope(state){
+          if(!state||typeof state.directorate!=='string'||!state.directorate||!/^\d{4}-\d{2}-\d{2}$/.test(state.visitDate||''))throw err('DRAFT_SCOPE');
+          return JSON.stringify([state.directorate,state.visitDate]);
+        }
+        function open(){
+          if(opening)return opening;
+          opening=new Promise((resolve,reject)=>{
+            let req,done=false,t;
+            const finish=(e,db)=>{if(done){db?.close();return;}done=true;clearTimeout(t);e?reject(e):resolve(db);};
+            t=setTimeout(()=>finish(err('IDB_OPEN_TIMEOUT')),5000);
+            try{req=indexedDB.open(dbName,1);}catch(e){finish(e);return;}
+            req.onupgradeneeded=()=>{const db=req.result;
+              if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts',{keyPath:'scope'});
+              if(!db.objectStoreNames.contains('conflicts')){const s=db.createObjectStore('conflicts',{keyPath:'id',autoIncrement:true});s.createIndex('scope','scope');}
+              if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta',{keyPath:'key'});
+            };
+            req.onblocked=()=>finish(err('IDB_BLOCKED'));req.onerror=()=>finish(req.error||err('IDB_OPEN'));
+            req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{db.close();opening=null;};finish(null,db);};
+          }).catch(e=>{opening=null;throw e;});return opening;
+        }
+        async function transaction(names,mode,body){
+          const db=await open();
+          return new Promise((resolve,reject)=>{
+            let tx,result,failure;
+            try{tx=db.transaction(names,mode);}catch(e){reject(e);return;}
+            tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(failure||tx.error||err('TX_ABORT'));
+            const abort=e=>{failure=e;try{tx.abort();}catch(_){reject(e);}};
+            const safe=fn=>()=>{try{fn();}catch(e){abort(e);}};
+            try{body(tx,v=>{result=v;},safe);}catch(e){abort(e);}
+          });
+        }
+        function get(scope){return transaction(['drafts'],'readonly',(tx,done,safe)=>{const q=tx.objectStore('drafts').get(scope);q.onsuccess=safe(()=>done(q.result||null));});}
+        function latest(){return transaction(['drafts','meta'],'readonly',(tx,done,safe)=>{
+          const q=tx.objectStore('meta').get('latest');q.onsuccess=safe(()=>{if(!q.result){done(null);return;}const d=tx.objectStore('drafts').get(q.result.scope);d.onsuccess=safe(()=>done(d.result||null));});
+        });}
+        function conflict(id){return transaction(['conflicts'],'readonly',(tx,done,safe)=>{const q=tx.objectStore('conflicts').get(id);q.onsuccess=safe(()=>done(q.result||null));});}
+        function list(){return transaction(['drafts','conflicts'],'readonly',(tx,done,safe)=>{let drafts=[],conflicts=[];const a=tx.objectStore('drafts').getAll(),b=tx.objectStore('conflicts').getAll();a.onsuccess=safe(()=>{drafts=a.result;done({drafts,conflicts});});b.onsuccess=safe(()=>{conflicts=b.result;done({drafts,conflicts});});});}
+        function write(state,expectedRevision,{replace=false,writer=''}={}){
+          const s=scope(state),raw=JSON.stringify(state),identity=content(state),stamp=new Date().toISOString();
+          return transaction(stores,'readwrite',(tx,done,safe)=>{
+            const drafts=tx.objectStore('drafts'),conflicts=tx.objectStore('conflicts'),meta=tx.objectStore('meta');
+            const q=drafts.get(s);
+            const preserve=(oldRaw,oldContent,revision,cb)=>{
+              const ix=conflicts.index('scope').getAll(s);
+              ix.onsuccess=safe(()=>{
+                const existing=ix.result.find(x=>x.content===oldContent);
+                if(existing){cb(existing.id);return;}
+                const add=conflicts.add({scope:s,raw:oldRaw,content:oldContent,baseRevision:revision,createdAt:stamp});
+                add.onsuccess=safe(()=>cb(add.result));
+              });
+            };
+            const update=(old,archivedId=null)=>{
+              const revision=(old?.revision||0)+1,rec={scope:s,draftId:s,revision,raw,content:identity,updatedAt:stamp,writer};
+              drafts.put(rec);meta.put({key:'latest',scope:s});
+              done({status:'saved',scope:s,revision,raw,archivedId});
+            };
+            q.onsuccess=safe(()=>{
+              const old=q.result;
+              if(old&&old.content===identity){meta.put({key:'latest',scope:s});done({status:'unchanged',scope:s,revision:old.revision,raw:old.raw});return;}
+              if((old?.revision||0)!==expectedRevision){
+                preserve(raw,identity,expectedRevision,id=>done({status:'conflict',scope:s,revision:old?.revision||0,id,raw}));
+                return;
+              }
+              if(replace&&old){preserve(old.raw,old.content,old.revision,id=>update(old,id));return;}
+              update(old);
+            });
+          });
+        }
+        async function commit(state,expectedRevision,opts){
+          const r=await write(state,expectedRevision,opts);
+          if(r.status==='conflict'){const x=await conflict(r.id);if(!x||x.content!==content(state))throw err('CONFLICT_VERIFY');return r;}
+          const x=await get(r.scope);
+          if(!x||x.revision!==r.revision||x.content!==content(state))throw err('PRIMARY_VERIFY');
+          return r;
+        }
+        return {scope,content,get,latest,conflict,list,commit};
+      })();
+      // END P1_PRIMARY_STORE
+
 
       const draftContent=state=>{const {_savedAt,_savedAtIso,...rest}=state||{};return JSON.stringify(rest);};
       function draftStorageUsage(){
@@ -4500,7 +4592,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         }
         return rows.sort((a,b)=>String(b.state._savedAtIso||'').localeCompare(String(a.state._savedAtIso||'')));
       }
-      window.moit567PersistReceiptDraft=state=>persistScopedDraft({...state,_savedAt:new Date().toISOString(),_savedAtIso:new Date().toISOString()});
+      window.moit567PersistReceiptDraft=async state=>{const result=await p1EnqueuePrimary(p1Stamped(state));if(result.status==='conflict')throw Error('RECEIPT_DRAFT_CONFLICT');return true;};
       // A still-open v56.6 tab writes only the legacy pointer. Preserve its
       // distinct same-scope snapshot before a v56.7 save can overwrite it.
       // New-client pointer events are deduplicated against their scoped copy.
@@ -4596,13 +4688,13 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       function p1ScheduleDraftSave(){
         p1DraftDirty=true;const now=Date.now();if(!p1FirstDirty)p1FirstDirty=now;
         const status=document.getElementById('moit567SaveStatus');if(status)status.textContent='تغييرات بانتظار الحفظ';
-        clearTimeout(p1SaveTimer);p1SaveTimer=setTimeout(()=>saveReportInternally(false,false),Math.min(350,Math.max(0,2000-(now-p1FirstDirty))));
+        clearTimeout(p1SaveTimer);p1SaveTimer=setTimeout(()=>void p1SavePrimary(false),Math.min(350,Math.max(0,2000-(now-p1FirstDirty))));
       }
       // An unresolved quota failure is not just an on-screen notification:
       // it is unsaved work owned by this document. Automatic navigation must
       // not destroy it. Warn only while such a recovery snapshot is pending.
       window.addEventListener('beforeunload',e=>{
-        if(pendingLegacyDrafts.size||p1DraftDirty||window.__moitP1ArchiveBusy){e.preventDefault();e.returnValue='';}
+        if(pendingLegacyDrafts.size||p1DraftDirty||p1PrimaryPending||window.__moitP1ArchiveBusy){e.preventDefault();e.returnValue='';}
       });
       window.addEventListener('storage',e=>{
         if(!e.newValue||(!e.key?.startsWith(draftPrefix)&&e.key!==LS_LAST_REPORT_KEY))return;
@@ -4748,6 +4840,30 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         });
       });
 
+      document.getElementById('moitP1PrimaryBrowse').addEventListener('click',()=>p1ArchiveAction(async()=>{
+        const list=document.getElementById('moitP1PrimaryList');list.hidden=false;list.replaceChildren();
+        const {drafts,conflicts}=await MoitP1Primary.list(),rows=[...drafts.map(x=>({...x,kind:'draft'})),...conflicts.map(x=>({...x,kind:'conflict'}))];
+        let offset=0;const more=document.createElement('button');more.type='button';more.textContent='عرض المزيد';
+        const append=()=>{more.remove();for(const r of rows.slice(offset,offset+25)){
+          const state=JSON.parse(r.raw),b=document.createElement('button');b.type='button';b.className='moit567-review-row w-full';b.textContent=state.directorate+' · '+state.visitDate+' · '+(r.kind==='conflict'?'تعارض محفوظ':'المسودة الأساسية');
+          b.addEventListener('click',()=>p1ArchiveAction(async()=>{
+            if(!draftKeyFor(state)||!confirm('استعادة النسخة المحددة بعد تأمين النموذج الحالي؟'))return;
+            const before=collectFullFormState(),identity=MoitP1Primary.content(before);
+            await MoitP1Archive.stage([{source:'device',key:null,raw:JSON.stringify(before)}]);
+            if(MoitP1Primary.content(collectFullFormState())!==identity)throw Error('FORM_CHANGED');
+            const active=await MoitP1Primary.get(r.scope);
+            if(r.kind==='draft'&&(!active||active.revision!==r.revision||active.content!==r.content))throw Error('DRAFT_CHANGED');
+            if(r.kind==='conflict'){const checked=await MoitP1Primary.conflict(r.id);if(!checked||checked.raw!==r.raw)throw Error('DRAFT_CHANGED');}
+            if(MoitP1Primary.content(collectFullFormState())!==identity)throw Error('FORM_CHANGED');
+            const selected=await p1EnqueuePrimary(p1Stamped(state),{replace:true,expected:active?.revision||0});
+            if(selected.status==='conflict'||MoitP1Primary.content(collectFullFormState())!==identity)throw Error('FORM_CHANGED');
+            applyFullFormState(state,{updateHandoff:true});draftConflicts.delete(r.scope);p1PrimaryConflict=false;p1DraftDirty=!window.moitP1IsPrimaryConfirmed(collectFullFormState());setDraftStatus(!p1DraftDirty);if(p1DraftDirty&&!await p1SavePrimary(false))return;
+            p1ArchiveStatus('تم تأمين النسخة واستعادتها؛ لم يُرسل شيء.');
+          }));list.append(b);
+        }offset+=25;if(offset<rows.length)list.append(more);};
+        if(!rows.length)list.textContent='لا توجد مسودات أساسية.';else{more.addEventListener('click',append);append();}
+      }));
+
       document.getElementById('moit567DraftOpen').addEventListener('click',showScopedDrafts);
       document.getElementById('moit567DraftClose').addEventListener('click',()=>document.getElementById('moit567DraftPanel').hidden=true);
 
@@ -4771,6 +4887,106 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         if (hdr && lastTimestampStr) {
           hdr.textContent = '💾 آخر حفظ بالجوال: ' + lastTimestampStr;
         }
+      }
+
+      // P1 primary bridge: async callers wait for durable IDB completion. Existing synchronous
+      // boundaries still use their verified compatibility save until converted and qualified.
+      const p1PrimaryRevisions=new Map();
+      let p1PrimaryTail=Promise.resolve(),p1PrimaryPending=0,p1PrimaryInitial=null,p1PrimaryConflict=false;
+      const p1ConfirmedContent=new Map();
+      window.moitP1IsPrimaryConfirmed=state=>{try{return p1ConfirmedContent.get(MoitP1Primary.scope(state))===MoitP1Primary.content(state);}catch(_){return false;}};
+      const p1PrimarySession='moit_p1_primary_scope_v1';
+      function p1RememberPrimary(r){
+        p1PrimaryRevisions.set(r.scope,r.revision);if(r.raw)p1ConfirmedContent.set(r.scope,MoitP1Primary.content(JSON.parse(r.raw)));
+        try{sessionStorage.setItem(p1PrimarySession,r.scope);}catch(_){}
+      }
+      function p1EnqueuePrimary(state,{replace=false,expected=null}={}){
+        if(!draftKeyFor(state))return Promise.reject(Error('DRAFT_SCOPE'));
+        const snapshot=JSON.parse(JSON.stringify(state)),scope=MoitP1Primary.scope(snapshot);
+        p1PrimaryPending++;
+        const job=p1PrimaryTail.then(async()=>{
+          const revision=expected===null?(p1PrimaryRevisions.get(scope)||0):expected;
+          const result=await MoitP1Primary.commit(snapshot,revision,{replace,writer:draftWriter});
+          if(result.status==='conflict'){
+            p1PrimaryConflict=true;markDraftConflict(scope,'تعارض محفوظ في مخزن المسودات — راجع النسخة');
+          }else p1RememberPrimary(result);
+          return result;
+        });
+        p1PrimaryTail=job.catch(()=>{}).finally(()=>{p1PrimaryPending--;});
+        return job;
+      }
+      function p1Stamped(state){
+        const now=new Date();return {...state,_savedAt:(state.visitDate||'')+' ('+now.toLocaleTimeString('ar-YE',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Aden'})+')',_savedAtIso:now.toISOString()};
+      }
+      async function p1SavePrimary(manual=false){
+        clearTimeout(p1SaveTimer);p1SaveTimer=null;p1FirstDirty=0;p1DraftDirty=true;
+        if(p1PrimaryInitial)await p1PrimaryInitial;
+        const state=p1Stamped(collectFullFormState());
+        if(!draftKeyFor(state))return saveReportInternally(manual,false);
+        const identity=MoitP1Primary.content(state);
+        const status=document.getElementById('moit567SaveStatus');if(status)status.textContent='جارٍ الحفظ المحلي';
+        try{
+          const result=await p1EnqueuePrimary(state);
+          if(result.status==='conflict'){setDraftStatus(false);return false;}
+          if(MoitP1Primary.content(collectFullFormState())!==identity){p1DraftDirty=true;return false;}
+          // Mirror the old pointer only if it is absent or belongs to this exact writer lineage.
+          // A failing compatibility write must not turn an IDB-confirmed draft into a false failure.
+          try{
+            const oldRaw=localStorage.getItem(LS_LAST_REPORT_KEY),old=JSON.parse(oldRaw||'null');
+            if(manual&&oldRaw&&old&&draftKeyFor(old)&&MoitP1Primary.content(old)!==identity&&!findScopedDraftForRaw(oldRaw,old)){
+              await MoitP1Archive.stage([{source:'device',key:LS_LAST_REPORT_KEY,raw:oldRaw}]);p1RememberArchive(oldRaw);
+            }
+            if(MoitP1Primary.content(collectFullFormState())!==identity){p1DraftDirty=true;return false;}
+            // Do not overwrite a pointer changed by an older tab while archive awaited.
+            if(manual&&localStorage.getItem(LS_LAST_REPORT_KEY)===oldRaw&&(!old||MoitP1Primary.content(old)!==identity))localStorage.setItem(LS_LAST_REPORT_KEY,JSON.stringify(state));
+            saveCurrentPricesAsBaseline();
+            if(manual){
+              const history=getSavedHistoryList();
+              history.unshift({id:'rep_'+Date.now(),title:'تقرير '+state.directorate,savedAt:state._savedAt,gasTotal:document.getElementById('kpiGasTotal').textContent||'0',violTotal:document.getElementById('kpiViolationsTotal').textContent||'0',state});
+              if(history.length>25)history.length=25;localStorage.setItem(LS_HISTORY_LIST_KEY,JSON.stringify(history));
+            }
+          }catch(_){if(manual)showToast('حُفظت المسودة في IndexedDB؛ تعذر تحديث سجل الحفظ القديم','⚠️');}
+          p1DraftDirty=false;setDraftStatus(true);updateSavedBadgeAndHeader(state._savedAt);
+          if(manual)showToast('تم حفظ التقرير محلياً في مخزن المسودات','💾');
+          return true;
+        }catch(_){
+          // A transaction may have committed before read-back failed. Do not overwrite
+          // a divergent IDB revision through fallback; preserve the live form and rescue.
+          setDraftStatus(false);showToast('تعذر تأكيد الحفظ في مخزن المسودات؛ لا تغلق الصفحة واستخدم إنقاذ البيانات','⚠️');return false;
+        }
+      }
+      async function p1InitializePrimary(){
+        const initial=collectFullFormState(),initialContent=MoitP1Primary.content(initial);
+        let handoff=false,preferred=null,legacy=null;try{handoff=!!sessionStorage.getItem(updateDraftKey);preferred=sessionStorage.getItem(p1PrimarySession);const k=sessionStorage.getItem('moit_v567_current_draft');legacy=JSON.parse((k&&localStorage.getItem(k))||localStorage.getItem(LS_LAST_REPORT_KEY)||'null');}catch(_){}
+        try{
+          let rec=preferred?await MoitP1Primary.get(preferred):null;
+          if(!rec&&draftKeyFor(initial))rec=await MoitP1Primary.get(MoitP1Primary.scope(initial));
+          if(!rec&&!legacy)rec=await MoitP1Primary.latest();
+          // Archive all existing scoped/legacy snapshots non-destructively. Old clients
+          // may still be open, so automatic migration never removes LocalStorage keys.
+          const backup=p1Snapshot(),records=backup.records.filter(r=>r.source==='local'||r.source==='pending'||r.source==='session').map(r=>({source:'device',key:r.key,raw:r.raw}));
+          if(records.length)await MoitP1Archive.stage(records);
+          if(MoitP1Primary.content(collectFullFormState())!==initialContent||p1DraftDirty)return;
+          if(rec){
+            const state=JSON.parse(rec.raw);
+            if(!draftKeyFor(state))throw Error('PRIMARY_STATE');
+            if(rec.content===initialContent){p1RememberPrimary(rec);return;}
+            // Prefer a known per-tab primary record only when no newer legacy draft exists.
+            // A different live/handoff snapshot is always preserved and requires review.
+            const safe=!handoff&&(!legacy||(draftKeyFor(legacy)&&rec.scope===MoitP1Primary.scope(legacy)&&String(state._savedAtIso||'')>String(legacy._savedAtIso||'')));
+            if(safe&&(preferred===rec.scope||!legacy)){
+              await MoitP1Archive.stage([{source:'device',key:null,raw:JSON.stringify(initial)}]);
+              if(p1DraftDirty||MoitP1Primary.content(collectFullFormState())!==initialContent)return;
+              applyFullFormState(state,{updateHandoff:true});p1RememberPrimary(rec);
+              setDraftStatus(true);return;
+            }
+            markDraftConflict(rec.scope,'توجد مسودة أساسية مختلفة — افتح المسودات للمراجعة');p1PrimaryConflict=true;return;
+          }
+          if(draftKeyFor(initial)){
+            const r=await MoitP1Primary.commit(p1Stamped(initial),0,{writer:draftWriter});if(r.status!=='conflict')p1RememberPrimary(r);
+            if(r.status!=='conflict'&&MoitP1Primary.content(collectFullFormState())===initialContent&&!p1DraftDirty)setDraftStatus(true);
+          }
+        }catch(_){p1ArchiveStatus('تعذر إكمال ترحيل المسودات؛ بقيت المصادر القديمة دون حذف.');}
       }
 
       function saveReportInternally(showSuccessToast, downloadBackupCopy) {
@@ -4812,6 +5028,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
                 persistScopedDraft(previous);
                 saveCurrentPricesAsBaseline();
                 p1DraftDirty=false;setDraftStatus(true);
+                void Promise.resolve(p1PrimaryInitial).then(()=>p1EnqueuePrimary(previous)).catch(()=>{p1DraftDirty=true;setDraftStatus(false);});
                 return true;
               }
             }
@@ -4851,6 +5068,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
 
         updateSavedBadgeAndHeader(stampLabel);
         p1DraftDirty=false;setDraftStatus(true);
+        void Promise.resolve(p1PrimaryInitial).then(()=>p1EnqueuePrimary(currentState)).catch(()=>{p1DraftDirty=true;setDraftStatus(false);});
         if (showSuccessToast) {
           showToast(`تم حفظ التقرير داخل الجوال (${dirName}) وتثبيته للتعبئة التلقائية والتعديل الجديد!`, '💾');
         }
@@ -4862,9 +5080,9 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       const updateDraftKey='MOIT_MANDATORY_DISTRICT_DRAFT_V1';
       window.moitPrepareMandatoryUpdate=()=>{
         try{
-          if(window.__moitP1ArchiveBusy||p1ArchiveJobs.size)return false;
+          if(window.__moitP1ArchiveBusy||p1ArchiveJobs.size||p1PrimaryPending)return false;
           if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||window.__moitPriceRecallBusy||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork)||pdfExportInFlight||previewBuilding)return false;
-          if(p1DraftDirty&&!saveReportInternally(false,false))return false;
+          if(p1DraftDirty){void p1SavePrimary(false);return false;}
           // Pending conflict snapshots are memory-only until archived; the
           // per-tab handoff below carries the current form, not those copies.
           // Fail closed while storage is full rather than losing another draft.
@@ -5012,9 +5230,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         });
       }
 
-      document.getElementById('saveInternalBtn').addEventListener('click', () => {
-        saveReportInternally(true, false);
-      });
+      document.getElementById('saveInternalBtn').addEventListener('click', () => {void p1SavePrimary(true);});
 
       const historyModal = document.getElementById('historyModal');
       document.getElementById('openHistoryModalBtn').addEventListener('click', () => {
@@ -5302,9 +5518,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(['directorateSelect','visitDateInput','moitP1ArchiveFile'].includes(event.target?.id))return;
         p1ScheduleDraftSave();
       });
-      document.querySelector('main').addEventListener('change', event => {if(event.target?.id!=='moitP1ArchiveFile')saveReportInternally(false,false);});
-      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&p1DraftDirty)saveReportInternally(false,false);});
-      window.addEventListener('pagehide',()=>{if(p1DraftDirty)saveReportInternally(false,false);});
+      document.querySelector('main').addEventListener('change', event => {if(event.target?.id!=='moitP1ArchiveFile')p1ScheduleDraftSave();});
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&p1DraftDirty)void p1SavePrimary(false);});
+      window.addEventListener('pagehide',()=>{if(p1DraftDirty)void p1SavePrimary(false);});
 
       // Load the last saved report immediately on startup (falls back to yesterday's baseline prices if first time)
       const hadSavedReport = loadLastSavedReportOnStartup();
@@ -5316,7 +5532,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         document.querySelectorAll('.seiz-date').forEach(inp => { inp.value = todayStr; });
         loadBaselinePrices(false);
       }
-
+      // Start only after initApp and all lexical dependencies finish initialization.
+      p1PrimaryInitial=Promise.resolve().then(p1InitializePrimary);
 
       // Filter tabs
       document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -5796,7 +6013,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         }
 
         if(window.__moitP1ArchiveBusy){showToast('انتظر اكتمال تأمين نسخ الاسترداد','⚠️');return;}
-        if(p1DraftDirty&&!saveReportInternally(false,false))return;
+        if(p1PrimaryInitial)await p1PrimaryInitial;
+        if(p1PrimaryPending)await p1PrimaryTail;
+        if(!await p1SavePrimary(false))return;
         if(typeof window.moit567CheckDraftConflict==='function'&&!window.moit567CheckDraftConflict())return;
         if(window.__loadedCloudBase&&window.__loadedCloudKey===getReportSyncKey(directorate,document.getElementById('visitDateInput')?.value)){let e={};try{e=JSON.parse(window.__loadedCloudBase.extraDataJson||'{}');}catch(_){}if((!e.violations||!e.actions)&&!confirm('هذا تقرير تاريخي ناقص التفاصيل. تحقق يدوياً من العدادات والبيانات قبل استبدالها. هل راجعتها؟'))return;}
         const invalidInput = [...document.querySelectorAll('.price-input,.gas-qty,.viol-input,.act-input,.seiz-qty,[data-poultry-wt],#usdSell,#usdBuy,#sarSell,#sarBuy,#summaryFirmsCovered,#violatingFirmsInput')].find(el => el.validity?.badInput || !parseNumStrict(el.value,{nonNegative:true,integer:el.matches('.gas-qty,.viol-input,.act-input,#summaryFirmsCovered,#violatingFirmsInput')}).ok);
@@ -10724,7 +10943,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       const fresh=window.collectFullFormState();
       // Persist revision with the exact accepted snapshot; do not overwrite a different locally saved report.
       try{const key='moit_aden_last_saved_report_v2',old=JSON.parse(localStorage.getItem(key)||'null');
-        if(typeof window.moit567PersistReceiptDraft==='function')window.moit567PersistReceiptDraft(fresh);
+        if(typeof window.moit567PersistReceiptDraft==='function')await window.moit567PersistReceiptDraft(fresh);
         if(!old||getReportSyncKey(old.directorate,old.visitDate)===window.__loadedCloudKey&&moitFormComparable(old)===moitFormComparable(current)){localStorage.setItem(key,JSON.stringify({...fresh,_savedAt:old?._savedAt||new Date().toISOString(),_savedAtIso:new Date().toISOString()}));}
         const draftKey='MOIT_DIR_AUTODRAFT_V40',draft=JSON.parse(localStorage.getItem(draftKey)||'null');
         if(draft?.fullState&&moitFormComparable(draft.fullState)===moitFormComparable(current)){draft.fullState.cloudRevision=receipt.revision;draft.fullState.cloudKey=window.__loadedCloudKey;draft.fullState.cloudReportId=receipt.reportId;draft.fullState.requiredEvidenceIds=window.__loadedRequiredEvidenceIds;draft.fullState.logRows=fresh.logRows;localStorage.setItem(draftKey,JSON.stringify(draft));}
@@ -13700,6 +13919,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         saveTimer = setTimeout(() => {
           try {
             const fullState=typeof window.collectFullFormState==='function'?window.collectFullFormState():null;
+            if(fullState&&window.moitP1IsPrimaryConfirmed?.(fullState))return;
             const primary=JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')||'null');
             if(primary && fullState){
               const {_savedAt,_savedAtIso,...saved}=primary;
