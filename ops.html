@@ -5186,7 +5186,9 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           firms: MoitAnalytics.aggregate(dReps,'firmsCovered').value,
           gas: MoitAnalytics.aggregate(dReps,'gasTotal').value,
           viols: MoitAnalytics.aggregate(dReps,'violTotal').value,
-          acts: MoitAnalytics.aggregate(dReps,'actTotal').value
+          acts: MoitAnalytics.aggregate(dReps,'actTotal').value,
+          violKnown:MoitAnalytics.aggregate(dReps,'violTotal').known,
+          actKnown:MoitAnalytics.aggregate(dReps,'actTotal').known
         };
       });
       const snap=MoitAnalytics.snapshot({reports:reps,catalog:ALL_ITEMS,dirs:ADEN_8_DIRS,scope:{from:f,to:t},evidence:allEvidence,exclusions:[...getExcludedOutliersSet()],excluded:isOutlierExcluded,fxRows:allFxObservations.length?v564FxScope(f,t):null});
@@ -5403,7 +5405,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     }
     function mergedPdfCatalogHtml(snapshot){
       const prices=mergedPdfPeriodPrices(snapshot);
-      return '<p>رصد '+snapshot.coverage.items+' من '+snapshot.catalog.length+' صنفاً. الأدنى والأعلى هما أدنى وأعلى متوسطات المديريات خلال الفترة، والمتوسط متوازن بين المديريات الراصدة. الفارق = الأعلى − الأدنى؛ النسبة = الفارق ÷ الأدنى × 100. المقارنة وصفية للفترة، وليست مقارنة يومية متزامنة. (أيام مختلفة) تعني اختلاف أيام الرصد؛ الشرطة تعني رصداً غير كافٍ للمقارنة بين مديريتين على الأقل.</p><table class="rep v549-catalog" dir="rtl"><thead><tr><th>م</th><th>السلعة والعبوة</th><th>الرصد</th><th>أدنى</th><th>أعلى</th><th>المتوسط</th><th>الفارق</th><th>التفاوت %</th></tr></thead><tbody>'+prices.map((p,n)=>'<tr class="v549-item-'+escHtml(p.id)+'"><td>'+(n+1)+'</td><td><strong>'+escHtml(p.name)+'</strong> ('+escHtml(p.unit)+')<br><small>'+escHtml(p.groupLabel)+'</small></td><td>'+p.count+'</td><td>'+v549PriceText(p.min)+(p.min===null?'':'<br><small>'+escHtml(p.minDir)+'</small>')+'</td><td>'+v549PriceText(p.max)+(p.max===null?'':'<br><small>'+escHtml(p.maxDir)+'</small>')+'</td><td><strong>'+v549PriceText(p.avg)+'</strong></td><td>'+mergedPdfGapText(p.periodGap)+'</td><td>'+mergedPdfGapText(p.periodGapPct,true)+(p.periodUnaligned?'<br><small>أيام مختلفة</small>':'')+'</td></tr>').join('')+'</tbody></table>';
+      return '<p>رصد '+snapshot.coverage.items+' من '+snapshot.catalog.length+' صنفاً. الأدنى والأعلى هما أدنى وأعلى متوسطات المديريات خلال الفترة، والمتوسط متوازن بين المديريات الراصدة. الفارق = الأعلى − الأدنى؛ النسبة = الفارق ÷ الأدنى × 100. المقارنة وصفية للفترة، وليست مقارنة يومية متزامنة. (أيام مختلفة) تعني اختلاف أيام الرصد؛ الشرطة تعني رصداً غير كافٍ للمقارنة بين مديريتين على الأقل.</p><table class="rep v549-catalog" dir="rtl"><thead><tr><th>م</th><th>السلعة والعبوة</th><th>الرصد</th><th>أدنى متوسط</th><th>أعلى متوسط</th><th>المتوسط</th><th>الفارق</th><th>التفاوت %</th></tr></thead><tbody>'+prices.map((p,n)=>'<tr class="v549-item-'+escHtml(p.id)+'"><td>'+(n+1)+'</td><td><strong>'+escHtml(p.name)+'</strong> ('+escHtml(p.unit)+')<br><small>'+escHtml(p.groupLabel)+'</small></td><td>'+p.count+'</td><td>'+v549PriceText(p.min)+(p.min===null?'':'<br><small>'+escHtml(p.minDir)+'</small>')+'</td><td>'+v549PriceText(p.max)+(p.max===null?'':'<br><small>'+escHtml(p.maxDir)+'</small>')+'</td><td><strong>'+v549PriceText(p.avg)+'</strong></td><td>'+mergedPdfGapText(p.periodGap)+'</td><td>'+mergedPdfGapText(p.periodGapPct,true)+(p.periodUnaligned?'<br><small>أيام مختلفة</small>':'')+'</td></tr>').join('')+'</tbody></table>';
     }
     function mergedPdfActionsHtml(d){
       const a=mergedPdfActionBreakdown(d.snapshot.reports,ADEN_8_DIRS);
@@ -5429,13 +5431,13 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         const y=110+i*55;
         if(i%2===0){c.fillStyle='rgba(16,42,78,0.035)';c.fillRect(40,y-6,1240,52);}
         c.fillStyle='#102a4e';c.direction='rtl';c.textAlign='right';c.font='bold 23px Cairo, Arial, sans-serif';c.fillText(r.dir,1280,y+27);
-        [[r.viols,'#b45338',y],[r.acts,'#087f7b',y+23]].forEach(([v,color,yy])=>{
+        [[r.viols,'#b45338',y,r.violKnown],[r.acts,'#087f7b',y+23,r.actKnown]].forEach(([v,color,yy,coverage])=>{
           const known=Number.isFinite(v)&&v>=0,len=known?v/max*width:0;
           if(len>0){c.fillStyle=color;c.fillRect(right-len,yy,len,17);}
-          c.font='bold 20px Arial';c.direction='ltr';c.textAlign='right';c.fillStyle='#102a4e';c.fillText(known?fmtNum(v):'—',right-len-10,yy+16);
+          c.font='bold 20px Arial';c.direction='ltr';c.textAlign='right';c.fillStyle='#102a4e';c.fillText(known?fmtNum(v)+(coverage<r.count?'*':''):'—',right-len-10,yy+16);
         });
       });
-      return '<div class="merged-enforcement-chart" dir="rtl" style="margin:8px 0 12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px"><img alt="رسم المخالفات والإجراءات حسب المديريات الثماني" src="'+canvas.toDataURL('image/png')+'" style="display:block;width:100%;height:auto"/><p style="font-size:10px;color:#475569">الأعداد المصرح بها في الفترة المختارة. الإجراء قد يكون مستقلاً عن مخالفة واحدة؛ لا يُقرأ الرسم كنسبة معالجة. الشرطة تعني غير مرصود.</p></div>';
+      return '<div class="merged-enforcement-chart" dir="rtl" style="margin:8px 0 12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px"><img alt="رسم المخالفات والإجراءات حسب المديريات الثماني" src="'+canvas.toDataURL('image/png')+'" style="display:block;width:100%;height:auto"/><p style="font-size:10px;color:#475569">الأعداد المصرح بها في الفترة المختارة. الإجراء قد يكون مستقلاً عن مخالفة واحدة؛ لا يُقرأ الرسم كنسبة معالجة. الشرطة تعني غير مرصود، والنجمة تعني مجموعاً جزئياً بسبب نقص بيانات بعض التقارير.</p></div>';
     }
     function mergedPdfNarrative(d,narrative){
       // Only the verified generated FX clause is removed. Leave the original editor, Word and Excel untouched.

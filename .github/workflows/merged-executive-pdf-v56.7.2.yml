@@ -1,0 +1,36 @@
+name: Merged executive PDF accuracy v56.7.2
+on:
+  push:
+    branches: [feature/merged-executive-pdf-accuracy-v56.7.2]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and deterministic report regressions
+        run: |
+          bash prepare-hosting.sh
+          node tests/merged-executive-pdf-v56.7.2.test.cjs
+          node tests/report-rendering-v56.4.1.test.cjs
+          node tests/catalog-output-contract-v54.9.1.cjs
+      - name: Install browser fixtures
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 pngjs@7.0.0 pdf-lib@1.17.1 pdfjs-dist@3.11.174 html2canvas@1.4.1 jspdf@2.5.1 xlsx-js-style@1.2.0 chart.js@4.4.4
+          npx playwright install --with-deps chromium firefox
+          command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Export actual merged PDF and verify source totals and all pages
+        run: node tests/merged-executive-pdf-browser-v56.7.2.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: merged-executive-pdf-acceptance
+          path: merged-executive-pdf-acceptance/
+          if-no-files-found: warn
