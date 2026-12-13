@@ -5439,7 +5439,6 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     }
     function mergedPdfNarrative(d,narrative){
       // Only the verified generated FX clause is removed. Leave the original editor, Word and Excel untouched.
-      const fxClause=', بمتوسط صرف ('; // Arabic comma variant handled below.
       let txt=narrative.replace(/[,،]\s*بمتوسط صرف \([^\n]*?ريال للسعودي\)\./u,'.');
       const title='ثانياً: أبرز المتغيرات والفجوات السعرية المرصودة:';
       const top=mergedPdfPeriodPrices(d.snapshot).filter(p=>p.periodGap>0).sort((a,b)=>b.periodGapPct-a.periodGapPct||String(a.id).localeCompare(String(b.id))).slice(0,5);
@@ -5462,8 +5461,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         ${buildKpiCardsRow([
           { label: 'المنشآت المستهدفة', value: fmtNum(d.totFirms), tone: 'emerald' },
           { label: 'أسطوانات الغاز', value: fmtNum(d.totGas), tone: 'amber' },
-          { label: 'المخالفات / الإجراءات', value: `${fmtNum(d.totViols)} / ${fmtNum(d.totActs)}`, tone: 'rose' },
-          ...(pdf?[]:[{ label: 'متوسط الصرف (بيع)', value: `${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} / ${d.avgSar ? v564FxAverage(d.avgSar) : '-'}`, tone: 'indigo' }])
+          ...(pdf?[{label:'المخالفات',value:fmtNum(d.totViols),tone:'rose'},{label:'الإجراءات القانونية',value:fmtNum(d.totActs),tone:'indigo'}]:[{ label: 'المخالفات / الإجراءات', value: `${fmtNum(d.totViols)} / ${fmtNum(d.totActs)}`, tone: 'rose' },{ label: 'متوسط الصرف (بيع)', value: `${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} / ${d.avgSar ? v564FxAverage(d.avgSar) : '-'}`, tone: 'indigo' }])
         ])}
         ${buildSecTitle('01', 'الخلاصة التنفيذية ونشاط المديريات الثمان')}
         <div dir="rtl" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:11.5px;">${narrativeHtml || '<p>اضغط زر توليد التقرير أولاً.</p>'}</div>
