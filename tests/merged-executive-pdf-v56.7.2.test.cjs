@@ -34,7 +34,7 @@ assert.equal(b.rows[3].cells[2].value,3);assert.equal(b.rows[3].cells[0].value,n
 assert.equal(b.rows[1].cells[0].value,0);assert.equal(b.rows[1].cells[1].value,3);
 const body=api.mergedPdfActionsHtml({snapshot:snap});assert.ok(body.includes('أمر إحضار قهري')&&body.includes('2*')&&!body.includes('مطابق')&&body.includes('قد تختلف الإجماليات'));
 const narrative='مقدمة، بمتوسط صرف (1,488.05 ريال للدولار، و503.5 ريال للسعودي).\n\nوتفضلوا بقبول خالص التحية والتقدير،،،\nتوصيات للمراجعة:\nاختبار';
-const txt=api.mergedPdfNarrative({snapshot:snap,t:'2026-12-10'},narrative.replace('وتفضلوا','ثانياً: أبرز المتغيرات والفجوات السعرية المرصودة:\n• مقارنة قديمة\nوتفضلوا'));assert.ok(!txt.includes('1,488.05')&&!txt.includes('503.5')&&!txt.includes('مقارنة قديمة')&&txt.includes('2026-12-10')&&txt.includes('اختبار'));
+const txt=api.mergedPdfNarrative({snapshot:snap,t:'2026-12-10'},narrative.replace('وتفضلوا','ثانياً: أبرز المتغيرات والفجوات السعرية المرصودة:\n• مقارنة قديمة\nوتفضلوا'));assert.ok(!txt.includes('1,488.05')&&!txt.includes('503.5')&&!txt.includes('مقارنة قديمة')&&txt.includes('2026-12-10')&&txt.includes('اختبار')&&txt.includes('وتفضلوا بقبول خالص الشكر والتقدير')&&!txt.includes('خالص التحية والتقدير'));
 const noActivity=api.mergedOfficialDirectorateLine({dir:'صيرة',count:5,areas:['الخساف'],firms:null,gas:0,viols:0,acts:null},0);
 assert(!/منشأة|أسطوانة|مخالفة|إجراء|—|مصرح/.test(noActivity));assert(noActivity.includes('الخساف'));
 const mixedActivity=api.mergedOfficialDirectorateLine({dir:'دار سعد',count:5,areas:[],firms:46,gas:null,viols:3,acts:0},1);

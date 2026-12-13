@@ -74,6 +74,15 @@ const layout=await p.evaluate(()=>{
 assert.deepEqual(layout,[[0,260],[260,480]]);
 assert(await preview.locator('.merged-districts-matrix th').nth(1).evaluate(e=>e.style.width==='10%'));
 assert.equal(await preview.locator('.merged-exec-signatures').count(),1);
+assert.equal(await preview.locator('.merged-stationery-preview img').count(),3);
+assert.equal(await preview.locator('.merged-official-closing').textContent(),'وتفضلوا بقبول خالص الشكر والتقدير،،،');
+assert.equal(await preview.locator('.merged-official-closing').evaluate(e=>getComputedStyle(e).textAlign),'center');
+const stationery=await p.evaluate(()=>{
+ const parts=mergedPdfParts(currentPdfHtml);
+ const sizes=[mergedStationeryGeometry(210,297),mergedStationeryGeometry(297,210)];
+ return parts.every(part=>!part.html.includes('class="merged-stationery-preview"'))&&sizes.every(g=>g.bodyTop+g.bodyH<g.footerY&&g.headerY+g.headerH<g.bodyTop)&&Object.values(MERGED_STATIONERY).every(v=>v.startsWith('data:image/jpeg;base64,'));
+});
+assert(stationery);
 assert(await preview.locator('.merged-exec-signatures').evaluate(el=>{
  const cells=el.querySelectorAll('td'),r=cells[0].getBoundingClientRect(),l=cells[1].getBoundingClientRect();
  return r.left>l.left&&Math.abs(r.top-l.top)<1&&getComputedStyle(cells[0]).textAlign==='center'&&getComputedStyle(cells[1]).textAlign==='center';
@@ -109,7 +118,7 @@ const [download]=await Promise.all([p.waitForEvent('download',{timeout:180000}),
 const filename=path.join(out,name+'-merged.pdf');await download.saveAs(filename);const doc=await PDFDocument.load(fs.readFileSync(filename));assert(doc.getPageCount()>=3);const orientations=doc.getPages().map(p=>{const w=p.getWidth(),h=p.getHeight();assert(Math.abs(Math.min(w,h)-595.28)<1&&Math.abs(Math.max(w,h)-841.89)<1);return w>h?'L':'P';});assert.match(orientations.join(''),/^P+L+$/);const countText=doc.getPageCount();assert(countText>=3);
 execFileSync('pdftoppm',['-r','90','-png',filename,path.join(out,name+'-page')],{timeout:120000});
 const pages=fs.readdirSync(out).filter(f=>f.startsWith(name+'-page-')&&f.endsWith('.png'));assert.equal(pages.length,doc.getPageCount());
-for(const f of pages){const im=PNG.sync.read(fs.readFileSync(path.join(out,f)));let ink=0;for(let i=0;i<im.data.length;i+=4)if(im.data[i]<215||im.data[i+1]<215||im.data[i+2]<215)ink++;assert(ink>im.width*im.height*.005,'blank page '+f);}
+for(const f of pages){const im=PNG.sync.read(fs.readFileSync(path.join(out,f)));let headerInk=0,footerInk=0;for(let y=0;y<im.height;y++){if(y>im.height*.21&&y<im.height*.9)continue;for(let x=0;x<im.width;x++){const i=(y*im.width+x)*4;if(im.data[i]<145&&im.data[i+1]<145&&im.data[i+2]<145){if(y<im.height*.21)headerInk++;if(y>im.height*.9)footerInk++;}}}assert(headerInk>150&&footerInk>60,'stationery missing on '+f);let ink=0;for(let i=0;i<im.data.length;i+=4)if(im.data[i]<215||im.data[i+1]<215||im.data[i+2]<215)ink++;assert(ink>im.width*im.height*.005,'blank page '+f);}
 assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,name+'-results.json'),JSON.stringify({...result,pages:pages.length,orientations},null,2));console.log('PASS '+name+' actual merged PDF: '+pages.length+' pages, 89 prices, eight directorates and eight action types');await ctx.close();
 }finally{await browser.close();}}
 })().catch(e=>{console.error(e);process.exitCode=1});
