@@ -1,0 +1,21 @@
+name: P1 draft rescue checkpoint (no deployment)
+on:
+  push:
+    branches: [hotfix/p1-draft-storage-recovery-20261213]
+permissions:
+  contents: read
+jobs:
+  deterministic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/p1-draft-rescue-checkpoint.test.cjs
+      - name: Package checkpoint source (not a deployment)
+        run: git archive --format=zip --output=MOIT-P1-checkpoint-source.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MOIT-P1-checkpoint-source
+          path: MOIT-P1-checkpoint-source.zip

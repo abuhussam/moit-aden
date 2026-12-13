@@ -2753,7 +2753,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       <h2 class="font-bold text-[#0f2942]">نسخ المسودات المحلية</h2>
       <p class="text-xs">المسودات لن تُرسل تلقائياً. اختر النسخة المقصودة بحسب المديرية والتاريخ؛ تُحفظ النسخ المستقلة ولا تُدمج تلقائياً.</p>
       <div id="moit567DraftUsage" class="text-xs font-bold text-slate-700 mt-2" role="status"></div>
-      <button type="button" id="moit567DraftExport" class="rounded-lg bg-slate-700 text-white px-3 py-2 text-xs font-bold mt-2">تنزيل نسخة احتياطية للمسودات</button>
+      <button type="button" id="moit567DraftExport" class="rounded-lg bg-slate-700 text-white px-3 py-2 text-xs font-bold mt-2">إنقاذ بيانات التقرير والمسودات</button>
       <div id="moit567DraftList" class="max-h-80 overflow-auto space-y-2 my-2"></div>
       <button type="button" id="moit567DraftKeep" class="rounded-lg bg-amber-500 text-[#0f2942] px-3 py-2 text-xs font-bold" hidden>متابعة نسختي بعد مراجعة المسودات</button>
       <button type="button" id="moit567DraftClose" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold">إغلاق</button>
@@ -2764,6 +2764,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       <button type="button" id="moit567Next">التالي</button>
       <button type="button" id="moit567ReviewJump">مراجعة التقرير</button>
       <button type="button" id="moit567DraftOpen">المسودات</button>
+      <button type="button" id="moitP1RescueShortcut" hidden>إنقاذ البيانات</button>
     </aside>
   </main>
 
@@ -4350,6 +4351,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       function setDraftStatus(saved){
         const status=document.getElementById('moit567SaveStatus');
         if(status)status.textContent=saved?(pendingDraftConflict()?'محفوظ محلياً — راجع النسخ المتعارضة':'محفوظ محلياً'):'لم يؤكد الحفظ — أعد المحاولة';
+        const rescue=document.getElementById('moitP1RescueShortcut');if(rescue)rescue.hidden=saved&&!pendingDraftConflict()&&!pendingLegacyDrafts.size;
       }
       const draftKeyFor=state=>{
         if(!Object.prototype.hasOwnProperty.call(DIRECTORATE_DATA,state?.directorate||'')||!/^\d{4}-\d{2}-\d{2}$/.test(state?.visitDate||''))return null;
@@ -4430,6 +4432,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         draftConflicts.set(scope,true);
         const status=document.getElementById('moit567SaveStatus');
         if(status)status.textContent=message||'تعديل في تبويب آخر — راجع المسودات';
+        const rescue=document.getElementById('moitP1RescueShortcut');if(rescue)rescue.hidden=false;
       }
       // Keep every distinct snapshot which could not be archived. A later
       // successful write must not silently discard an earlier failed snapshot.
@@ -4464,7 +4467,11 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         try{
           const drafts=readScopedDrafts();
           if(!drafts.length)list.textContent='لا توجد مسودات مستقلة محفوظة بعد.';
-          for(const d of drafts){
+          let shown=0;
+          const more=document.createElement('button');more.type='button';more.className='moit567-review-row w-full';more.textContent='عرض المزيد من المسودات';
+          function appendPage(){
+          more.remove();
+          for(const d of drafts.slice(shown,shown+40)){
             const b=document.createElement('button');b.type='button';b.className='moit567-review-row w-full';
             b.textContent=d.state.directorate+' · '+d.state.visitDate+' · '+(d.state._savedAtIso||'وقت الحفظ غير معروف')+(d.key===draftKeyFor(d.state)?' · هذا التبويب':' · نسخة مستقلة');
             b.addEventListener('click',()=>{
@@ -4478,6 +4485,9 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             });
             list.append(b);
           }
+          shown+=40;if(shown<drafts.length)list.append(more);
+          }
+          more.addEventListener('click',appendPage);appendPage();
         }catch(_){list.textContent='تعذر قراءة المسودات من التخزين المحلي.';}
         panel.scrollIntoView({block:'center'});
       }
@@ -4492,21 +4502,33 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         if(!pendingDraftConflict())return true;
         showScopedDrafts();showToast('راجع المسودات المتعارضة قبل الإرسال؛ لم يُرسل التقرير','⚠️');return false;
       };
-      document.getElementById('moit567DraftExport').addEventListener('click',()=>{
+      // BEGIN P1_DRAFT_RESCUE_EXPORT: read-only; never requires a successful storage write.
+      function collectP1DraftRescue({collect,getLocal,getSession,pending}){
+        const records=[],errors=[],exact=['moit_aden_last_saved_report_v2','moit_aden_saved_history_v1','MOIT_DIR_AUTODRAFT_V40'];
+        const error=(source,key,e)=>errors.push({source,key,code:String(e?.name||'READ_FAILED').slice(0,64)});
+        const add=(source,key,raw)=>{if(typeof raw==='string')records.push({source,key,raw});};
+        try{const live=collect();if(!live||typeof live!=='object'||Array.isArray(live))throw Error('FORM_INVALID');add('live',null,JSON.stringify(live));}catch(e){error('live',null,e);}
+        try{for(const raw of pending)add('pending',null,raw);}catch(e){error('pending',null,e);}
         try{
-          // Keep raw values, even damaged snapshots, so recovery remains possible.
-          const records=[];
-          for(let i=0;i<localStorage.length;i++){
-            const key=localStorage.key(i);if(key?.startsWith(draftPrefix))records.push({key,raw:localStorage.getItem(key)});
-          }
-          // Include unpersisted legacy-conflict snapshots in explicit recovery
-          // export; do not falsely describe them as saved to localStorage.
-          for(const raw of pendingLegacyDrafts)records.push({key:null,raw,pending:true});
-          if(!records.length){showToast('لا توجد مسودات لتنزيلها','ℹ️');return;}
-          downloadOutboxBackup(JSON.stringify({format:'moit-v567-scoped-recovery-v1',exportedAt:new Date().toISOString(),records},null,2),'MOIT-scoped-drafts.json');
-          showToast('تم تجهيز النسخة الاحتياطية للتنزيل؛ لا تُحذف المسودات','✅');
-        }catch(_){showToast('تعذر تجهيز النسخة الاحتياطية','⚠️');}
-      });
+          const storage=getLocal(),keys=new Set(exact),seen=new Set();
+          try{for(let i=0,n=storage.length;i<n;i++){const key=storage.key(i);if(key?.startsWith('moit_v567_scoped_draft_v1_')){keys.add(key);seen.add(key);}}}catch(e){error('local-index',null,e);}
+          for(const key of keys){try{const raw=storage.getItem(key);if(raw===null&&seen.has(key))errors.push({source:'local',key,code:'SOURCE_CHANGED'});else add('local',key,raw);}catch(e){error('local',key,e);}}
+        }catch(e){error('local',null,e);}
+        try{const key='MOIT_MANDATORY_DISTRICT_DRAFT_V1';add('session',key,getSession().getItem(key));}catch(e){error('session',null,e);}
+        const manifest={recordCount:records.length,estimatedBytes:records.reduce((n,r)=>n+2*(String(r.key||'').length+r.raw.length),0),completeForListedSources:errors.length===0,outboxIncluded:false};
+        return {format:'moit-p1-draft-recovery-v2',exportedAt:new Date().toISOString(),manifest,records,errors};
+      }
+      // END P1_DRAFT_RESCUE_EXPORT
+      function exportP1DraftRescue(){
+        try{
+          const backup=collectP1DraftRescue({collect:()=>collectFullFormState(),getLocal:()=>localStorage,getSession:()=>sessionStorage,pending:pendingLegacyDrafts});
+          if(!backup.records.length){showToast('تعذر قراءة أي بيانات للإنقاذ؛ لا تغلق الصفحة','⚠️');return;}
+          downloadOutboxBackup(JSON.stringify(backup,null,2),'MOIT-draft-rescue-v2.json');
+          showToast(backup.errors.length?'جُهّز ملف إنقاذ جزئي؛ توجد مصادر تعذر قراءتها. لا تغلق الصفحة':'جُهّز ملف الإنقاذ؛ تحقق من تنزيله وفتحه. التقارير المعلقة لها نسخة مستقلة','⚠️');
+        }catch(_){showToast('تعذر تجهيز ملف الإنقاذ؛ لا تغلق الصفحة واحفظ البيانات الحالية يدوياً','⚠️');}
+      }
+      document.getElementById('moit567DraftExport').addEventListener('click',exportP1DraftRescue);
+      document.getElementById('moitP1RescueShortcut').addEventListener('click',exportP1DraftRescue);
       document.getElementById('moit567DraftOpen').addEventListener('click',showScopedDrafts);
       document.getElementById('moit567DraftClose').addEventListener('click',()=>document.getElementById('moit567DraftPanel').hidden=true);
 
@@ -4552,7 +4574,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           const legacyRaw=localStorage.getItem(LS_LAST_REPORT_KEY);
           if(legacyRaw){
             let legacy=null;try{legacy=JSON.parse(legacyRaw);}catch(_){}
-            if(draftKeyFor(legacy)&&!findScopedDraftForRaw(legacyRaw,legacy)){
+            if(draftKeyFor(legacy)&&!(draftScope(legacy)===draftScope(currentState)&&draftContent(legacy)===draftContent(currentState))&&!findScopedDraftForRaw(legacyRaw,legacy)){
               try{preserveLegacyDraft(legacyRaw);}catch(err){pendingLegacyDrafts.add(legacyRaw);throw err;}
               // First migration has no session pointer. Avoid a false alert.
               if(sessionStorage.getItem('moit_v567_current_draft')&&draftScope(legacy)===draftScope(currentState)&&moitFormComparable(legacy)!==moitFormComparable(currentState))markDraftConflict(draftScope(legacy));
@@ -4602,7 +4624,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             localStorage.setItem(LS_HISTORY_LIST_KEY, JSON.stringify(history));
           }
         } catch (err) {
-          if(status)status.textContent='لم يؤكد الحفظ — أعد المحاولة';
+          setDraftStatus(false);
           showToast('تعذر الحفظ المحلي — البيانات ما زالت في النموذج. لا تغلق الصفحة قبل حفظها بنجاح.','⚠️');
           return false;
         }
