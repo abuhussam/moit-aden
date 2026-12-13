@@ -5455,7 +5455,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const cols='<colgroup>'+[4,20,...d.dirs.map(()=>76/d.dirs.length)].map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>';
       const head='<thead><tr>'+headers.map(h=>'<th scope="col">'+escHtml(h)+'</th>').join('')+'</tr></thead>';
       const rows=d.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><strong>'+escHtml(r.item.name)+'</strong><br><small>'+escHtml(r.item.unit)+'</small></td>'+r.cells.map(c=>'<td class="pr-district">'+(c.latest?'<strong class="pr-value">'+escHtml(priceRegisterNumber(c.latest.value))+'</strong>':'<span class="pr-missing">غير مرصود</span>')+'</td>').join('')+'</tr>').join('');
-      return '<p>الأسعار بالريال اليمني وفق الرصد الميداني بتاريخ '+escHtml(fmtDateDMY(d.to))+'؛ غير مرصود: لم تتوفر قراءة مؤهلة لهذا الصنف والمديرية في البيانات المتاحة.</p><table class="rep pr-print" dir="rtl" style="width:100%;table-layout:fixed">'+cols+head+'<tbody>'+rows+'</tbody></table>';
+      return '<table class="rep pr-print" dir="rtl" style="width:100%;table-layout:fixed">'+cols+head+'<tbody>'+rows+'</tbody></table>';
     }
     function mergedPdfNarrative(d,narrative){
       let txt=narrative.replace(/[,،]\s*بمتوسط صرف \([^\n]*?ريال للسعودي\)\./u,'.');
@@ -5495,7 +5495,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         `;
       if(!pdf)return main+buildSecTitle('03','متوسط أسعار السلع الأساسية بالعاصمة عدن خلال الفترة')+v549CatalogHtml(d.snapshot);
       const register=mergedPdfDayRegister(d);
-      return '<section class="merged-exec-main">'+main+'</section><section class="merged-exec-annex">'+buildOfficialLetterheadHtml('ملحق كشف الرصد الشامل لأسعار السلع — العاصمة عدن','تاريخ الرصد: '+fmtDateDMY(register.to)+' | الأسعار بالريال اليمني')+buildSecTitle('05','كشف أسعار السلع حسب المديريات')+(register.observed?'':'<p style="font-weight:bold;color:#92400e">لا تتوفر أسعار مرصودة في البيانات المتاحة لهذا التاريخ.</p>')+mergedPdfOfficialPriceDoc(register)+'</section>';
+      return '<section class="merged-exec-main">'+main+'</section><section class="merged-exec-annex">'+buildOfficialLetterheadHtml('ملحق كشف الرصد الشامل لأسعار السلع — العاصمة عدن','تاريخ الرصد: '+fmtDateDMY(register.to)+' | الأسعار بالريال اليمني')+buildSecTitle('05','كشف أسعار السلع حسب المديريات')+(register.observed?'':'<p style="font-weight:bold;color:#92400e">لا توجد أسعار مرصودة لهذا التاريخ.</p>')+mergedPdfOfficialPriceDoc(register)+'</section>';
     }
 
     function buildTwoPeriodExportBody(d) {
