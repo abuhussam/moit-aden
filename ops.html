@@ -5463,8 +5463,8 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     function mergedPdfOfficialPriceDoc(d){
       const headers=['#','الصنف / الوحدة',...d.dirs];
       const cols='<colgroup>'+[4,20,...d.dirs.map(()=>76/d.dirs.length)].map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>';
-      const head='<thead><tr>'+headers.map(h=>'<th scope="col">'+escHtml(h)+'</th>').join('')+'</tr></thead>';
-      const rows=d.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><strong>'+escHtml(r.item.name)+'</strong><br><small>'+escHtml(r.item.unit)+'</small></td>'+r.cells.map(c=>'<td class="pr-district">'+(c.latest?'<strong class="pr-value">'+escHtml(priceRegisterNumber(c.latest.value))+'</strong>':'<span class="pr-missing">غير مرصود</span>')+'</td>').join('')+'</tr>').join('');
+      const head='<thead><tr>'+headers.map(h=>'<th scope="col">'+mergedPdfBidiText(h)+'</th>').join('')+'</tr></thead>';
+      const rows=d.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><strong>'+mergedPdfBidiText(r.item.name)+'</strong><br><small>'+mergedPdfBidiText(r.item.unit)+'</small></td>'+r.cells.map(c=>'<td class="pr-district">'+(c.latest?'<strong class="pr-value">'+escHtml(priceRegisterNumber(c.latest.value))+'</strong>':'<span class="pr-missing">غير مرصود</span>')+'</td>').join('')+'</tr>').join('');
       return '<table class="rep pr-print" dir="rtl" style="width:100%;table-layout:fixed">'+cols+head+'<tbody>'+rows+'</tbody></table>';
     }
     function mergedPdfSectionOptions(){
@@ -5506,9 +5506,10 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     function mergedPdfBidiText(value){
       const text=String(value??'');
       const re=/\(([^()\n]*)\)/gu;
+      const plain=t=>escHtml(t.replace(/[()]/g,' '));
       let result='',pos=0;
       for(const m of text.matchAll(re)){
-        result+=escHtml(text.slice(pos,m.index));
+        result+=plain(text.slice(pos,m.index));
         const inner=m[1].trim();
         if(/^[0-9٠-٩۰-۹][0-9٠-٩۰-۹,.٫٬/:%٪\-–\s]*$/u.test(inner)){
           result+='<span class="merged-ltr-token" dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap;text-align:left;letter-spacing:normal;">'+escHtml('('+inner+')')+'</span>';
@@ -5517,7 +5518,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         }
         pos=m.index+m[0].length;
       }
-      return result+escHtml(text.slice(pos));
+      return result+plain(text.slice(pos));
     }
     function mergedPdfNarrative(d,narrative){
       let txt=narrative.replace(/[,،]\s*بمتوسط صرف \([^\n]*?ريال للسعودي\)\./u,'.');
@@ -5573,7 +5574,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           { label: 'أسطوانات الغاز', value: fmtNum(d.totGas), tone: 'amber' },
           ...(pdf?[{label:'المخالفات',value:fmtNum(d.totViols),tone:'rose'},{label:'الإجراءات القانونية',value:fmtNum(d.totActs),tone:'indigo'}]:[{ label: 'المخالفات / الإجراءات', value: `${fmtNum(d.totViols)} / ${fmtNum(d.totActs)}`, tone: 'rose' },{ label: 'متوسط الصرف (بيع)', value: `${d.avgUsd ? v564FxAverage(d.avgUsd) : '-'} / ${d.avgSar ? v564FxAverage(d.avgSar) : '-'}`, tone: 'indigo' }])
         ]):''}
-        ${show('narrative')?sec('الخلاصة التنفيذية ونشاط المديريات الثمان')+`<div class="merged-narrative-section" dir="rtl" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:${pdf?'14':'11.5'}px;">${narrativeHtml || '<p>اضغط زر توليد التقرير أولاً.</p>'}</div>`:''}
+        ${show('narrative')?sec('الخلاصة التنفيذية ونشاط المديريات الثمان')+`<div class="merged-narrative-section" dir="rtl" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:${pdf?'16':'11.5'}px;">${narrativeHtml || '<p>اضغط زر توليد التقرير أولاً.</p>'}</div>`:''}
         ${show('districts')?sec('ملخص نشاط ومناطق المديريات الثمان')+`<table class="rep merged-districts-matrix">
           <tr><th>المديرية</th><th>التقارير</th><th>مناطق النزول</th><th>المنشآت</th><th>الغاز</th><th>المخالفات</th><th>الإجراءات</th></tr>
           ${d.byDir.map(x => `<tr><td><strong>${escHtml(x.dir)}</strong></td><td>${fmtNum(x.count)}</td><td>${escHtml(x.areas.join('، ') || '-')}</td><td>${fmtNum(x.firms)}</td><td>${fmtNum(x.gas)}</td><td>${fmtNum(x.viols)}</td><td>${fmtNum(x.acts)}</td></tr>`).join('')}
@@ -5587,7 +5588,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const mainSection='<section class="merged-exec-main">'+main+(show('prices')?'':mergedExecutiveSignatures())+'</section>';
       if(!show('prices'))return mainSection;
       const register=mergedPdfDayRegister(d);
-      return mainSection+'<section class="merged-exec-annex">'+mergedStationeryHeading('ملحق كشف الرصد الشامل لأسعار السلع — العاصمة عدن','تاريخ الرصد: '+fmtDateDMY(register.to)+' | الأسعار بالريال اليمني',true)+sec('كشف أسعار السلع حسب المديريات')+(register.observed?'':'<p style="font-weight:bold;color:#92400e">لا توجد أسعار مرصودة لهذا التاريخ.</p>')+mergedPdfOfficialPriceDoc(register)+mergedExecutiveSignatures()+'</section>';
+      return mainSection+'<section class="merged-exec-annex">'+mergedStationeryHeading('ملحق كشف الرصد الشامل لأسعار السلع — العاصمة عدن','تاريخ الرصد: '+fmtDateDMY(register.to)+' | الأسعار بالريال اليمني',false)+sec('كشف أسعار السلع حسب المديريات')+(register.observed?'':'<p style="font-weight:bold;color:#92400e">لا توجد أسعار مرصودة لهذا التاريخ.</p>')+mergedPdfOfficialPriceDoc(register)+mergedExecutiveSignatures()+'</section>';
     }
 
     function buildTwoPeriodExportBody(d) {
@@ -6352,7 +6353,21 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 
 
     // Mixed report layout: use the existing matrix and page-slice engine.
+    function mergedPdfNormalizeText(root){
+      // Keep numeric parentheses in a single isolated LTR box; Arabic aliases
+      // use separators, including nested or unmatched punctuation in old records.
+      const walker=document.createTreeWalker(root,4),nodes=[];
+      while(walker.nextNode()){
+        const n=walker.currentNode;
+        if(/[()]/.test(n.nodeValue)&&!n.parentElement?.closest('.merged-ltr-token'))nodes.push(n);
+      }
+      for(const node of nodes){
+        const t=document.createElement('template');t.innerHTML=mergedPdfBidiText(node.nodeValue);
+        node.replaceWith(t.content);
+      }
+    }
     function mergedPdfStyle(root){
+      mergedPdfNormalizeText(root);
       for(const section of root.querySelectorAll('.merged-exec-main,.merged-exec-annex')){
         const annex=section.classList.contains('merged-exec-annex');
         for(const table of section.querySelectorAll('table.rep')){
@@ -6362,16 +6377,21 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           }
           if(table.classList.contains('merged-actions-matrix')){const first=table.rows[0];if(first?.cells.length===10){[17,9,9,9,9,9,9,9,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}}
           for(const cell of table.querySelectorAll('th,td')){
-            cell.style.textAlign='center';cell.style.verticalAlign='middle';cell.style.fontSize=annex?'13px':table.classList.contains('merged-actions-matrix')?'12px':'13px';
-            cell.style.lineHeight=annex?'1.4':'1.55';cell.style.padding=annex?'4px 3px':'7px 4px';cell.style.overflowWrap='anywhere';
+            cell.style.textAlign='center';cell.style.verticalAlign='middle';cell.style.fontSize=annex?'15px':table.classList.contains('merged-actions-matrix')?'13.5px':'15px';
+            cell.style.lineHeight=annex?'1.35':'1.5';cell.style.padding=annex?'5px 2px':'7px 4px';cell.style.overflowWrap='anywhere';
           }
-          for(const small of table.querySelectorAll('small'))small.style.fontSize=annex?'11.5px':'11px';
+          for(const small of table.querySelectorAll('small'))small.style.fontSize=annex?'13px':'12px';
+          if(annex){
+            for(const th of table.querySelectorAll('th'))th.style.fontSize='13px';
+            for(const val of table.querySelectorAll('.pr-value')){val.style.whiteSpace='nowrap';val.style.fontSize='15px';val.style.fontVariantNumeric='tabular-nums';val.style.direction='ltr';val.style.unicodeBidi='isolate';val.style.display='inline-block';}
+            for(const missing of table.querySelectorAll('.pr-missing')){missing.style.fontSize='13px';missing.style.lineHeight='1.3';}
+          }
         }
         for(const p of section.querySelectorAll(':scope > p')){p.style.fontSize=annex?'13px':'12px';p.style.lineHeight='1.7';}
         for(const title of section.querySelectorAll('.pdf-sec-title')){
-          title.style.fontSize='15px';title.style.lineHeight='1.6';title.style.display='block';
+          title.style.fontSize='17px';title.style.lineHeight='1.65';title.style.display='block';
           const badge=title.querySelector('.pdf-sec-num');
-          if(badge){badge.style.display='inline-block';badge.style.lineHeight='1.6';badge.style.verticalAlign='middle';badge.style.marginLeft='8px';badge.style.padding='2px 7px';}
+          if(badge){badge.style.display='inline-block';badge.style.lineHeight='1.6';badge.style.verticalAlign='middle';badge.style.marginLeft='8px';badge.style.padding='2px 7px';badge.style.fontSize='12px';badge.style.textAlign='center';}
         }
       }
     }
@@ -6385,7 +6405,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       main.querySelectorAll(':scope > .moit-report-terminal-footer').forEach(e=>e.remove());
       const wide=root.cloneNode(false);wide.append(annex.cloneNode(true));
       const footer=root.querySelector(':scope > .moit-report-terminal-footer');if(footer)wide.append(footer.cloneNode(true));
-      return [{html:main.outerHTML,wide:false},{html:wide.outerHTML,wide:true}];
+      return [{html:main.outerHTML,wide:false},{html:wide.outerHTML,wide:false}];
     }
     async function downloadMergedMixedPdf(source,filename,token,parts,btn){
       btn.disabled=true;btn.textContent='⏳ جارٍ التوليد...';
@@ -6430,7 +6450,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
             }finally{canvas.width=canvas.height=0;}
           };
           for(const slice of slices){
-            assertCurrent();window.MoitVisual551?.stage('تجهيز صفحة '+(pageCount+1)+' — '+(part.wide?'كشف الأسعار':'التقرير التنفيذي'),pageCount,pageCount+slices.length);
+            assertCurrent();window.MoitVisual551?.stage('تجهيز صفحة '+(pageCount+1)+' — '+(part.html.includes('class="merged-exec-annex"')?'كشف الأسعار':'التقرير التنفيذي'),pageCount,pageCount+slices.length);
             const headerMm=slice.header?slice.header.height*bodyW/width:0,height=(slice.end-slice.start)*bodyW/width;
             if(headerMm+height>bodyH+0.1)throw Error('PDF_PAGE_OVERFLOW');
             if(!pdf)pdf=new jsPDF({orientation,unit:'mm',format:'a4'});else pdf.addPage('a4',orientation);
@@ -6460,7 +6480,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       currentPdfHtml=MoitClosure.safeReportHtml(currentPdfHtml,document);
       if(bodyHtml.includes('class="merged-exec-main"')){const t=document.createElement('template');t.innerHTML=currentPdfHtml;mergedPdfStyle(t.content);currentPdfHtml=t.innerHTML;}
       document.getElementById('pdfPreviewPaper').innerHTML = currentPdfHtml;
-      const m = document.getElementById('pdfPreviewModal'); m.classList.toggle('pr-wide-preview',bodyHtml.includes('class="rep pr-print"'));m.classList.remove('hidden'); m.classList.add('flex');
+      const m = document.getElementById('pdfPreviewModal'); m.classList.toggle('pr-wide-preview',!merged&&bodyHtml.includes('class="rep pr-print"'));m.classList.remove('hidden'); m.classList.add('flex');
     }
 
     // Measure real rows and images. Never split a protected row, header or image across raster pages.

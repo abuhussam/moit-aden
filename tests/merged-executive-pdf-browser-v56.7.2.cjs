@@ -63,7 +63,7 @@ assert.equal(result.firstOld,'غير مرصود');assert.equal(result.firstNew,'
 assert.equal(result.actions[0][1],'2');assert.equal(result.actions[1][2],'5');assert.equal(result.actions[6][1],'0');assert.equal(result.actions[7][1],'—');assert.equal(result.actions[8][9],'38');assert.equal(result.sum,38);assert.equal(result.viol,24);
 assert(!result.fxInPdf);assert(result.wordFx);assert.equal(result.globalSpread,null);assert(result.chart);
 await p.locator('#mergedExportPdfBtn').click();await p.waitForFunction(()=>document.getElementById('pdfPreviewPaper').querySelector('.merged-enforcement-chart img')?.complete);
-const preview=p.locator('#pdfPreviewPaper');assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody tr').count(),89);assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody td').first().evaluate(e=>getComputedStyle(e).fontSize),'13px');assert.equal(await preview.locator('.merged-exec-main .merged-actions-matrix td').first().evaluate(e=>getComputedStyle(e).textAlign),'center');assert.equal(await preview.locator('.merged-actions-matrix tbody tr').count(),9);assert(!/متوسط الصرف|بمتوسط صرف/.test(await preview.innerText()));
+const preview=p.locator('#pdfPreviewPaper');assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody tr').count(),89);assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody td').first().evaluate(e=>getComputedStyle(e).fontSize),'15px');assert.equal(await preview.locator('.merged-exec-main .merged-actions-matrix td').first().evaluate(e=>getComputedStyle(e).textAlign),'center');assert.equal(await preview.locator('.merged-actions-matrix tbody tr').count(),9);assert(!/متوسط الصرف|بمتوسط صرف/.test(await preview.innerText()));
 assert(await preview.locator('.merged-narrative-section .merged-ltr-token').first().evaluate(e=>getComputedStyle(e).direction==='ltr'&&getComputedStyle(e).display==='inline-block'));
 await preview.locator('.merged-narrative-section').screenshot({path:path.join(out,name+'-narrative.png')});
 const layout=await p.evaluate(()=>{
@@ -87,9 +87,18 @@ const headerLayout=await p.evaluate(async()=>{
  const images=[...document.querySelectorAll('#pdfPreviewPaper .merged-stationery-preview img')].slice(0,2);
  await Promise.all(images.map(i=>i.decode()));
  const p=mergedStationeryGeometry(210,297),l=mergedStationeryGeometry(297,210);
- return images[0].naturalWidth===1856&&images[0].naturalHeight===351&&images[1].naturalWidth===2688&&images[1].naturalHeight===351&&p.headerW===p.bodyW&&l.headerW===l.bodyW&&Math.abs(p.headerH-l.headerH)<0.2&&!document.querySelector('#pdfPreviewPaper').textContent.includes('مكتب وزارة الصناعة والتجارة / العاصمة عدن — إدارة الأسواق وحماية المستهلك — غرفة العمليات');
+ return images[0].naturalWidth===1856&&images[0].naturalHeight===351&&images[1].naturalWidth===1856&&images[1].naturalHeight===351&&p.headerW===p.bodyW&&l.headerW===l.bodyW&&Math.abs(p.headerH-l.headerH)<0.2&&!document.querySelector('#pdfPreviewPaper').textContent.includes('مكتب وزارة الصناعة والتجارة / العاصمة عدن — إدارة الأسواق وحماية المستهلك — غرفة العمليات');
 });
 assert(headerLayout);
+const portraitAudit=await p.evaluate(()=>{
+ const paper=document.querySelector('#pdfPreviewPaper'),parts=mergedPdfParts(currentPdfHtml);
+ const walker=document.createTreeWalker(paper,4);let unisolated=0;
+ while(walker.nextNode()){const n=walker.currentNode;if(/[()]/.test(n.nodeValue)&&!n.parentElement?.closest('.merged-ltr-token'))unisolated++;}
+ const prices=[...paper.querySelectorAll('.merged-exec-annex .pr-value')];
+ return {portrait:parts.length===2&&parts.every(part=>!part.wide),unisolated,priceFit:prices.every(v=>v.getBoundingClientRect().width<=v.closest('td').clientWidth+1),font:getComputedStyle(paper.querySelector('.merged-narrative-section')).fontSize,priceFont:getComputedStyle(prices[0]).fontSize,widePreview:document.querySelector('#pdfPreviewModal').classList.contains('pr-wide-preview')};
+});
+assert(portraitAudit.portrait&&portraitAudit.unisolated===0&&portraitAudit.priceFit&&!portraitAudit.widePreview);
+assert.equal(portraitAudit.font,'16px');assert.equal(portraitAudit.priceFont,'15px');
 assert(await preview.locator('.merged-exec-signatures').evaluate(el=>{
  const cells=el.querySelectorAll('td'),r=cells[0].getBoundingClientRect(),l=cells[1].getBoundingClientRect();
  return r.left>l.left&&Math.abs(r.top-l.top)<1&&getComputedStyle(cells[0]).textAlign==='center'&&getComputedStyle(cells[1]).textAlign==='center';
@@ -122,7 +131,7 @@ assert(pagination.whole&&pagination.tailCount>=5&&pagination.contiguous&&paginat
 await preview.locator('.merged-actions-matrix').screenshot({path:path.join(out,name+'-actions.png')});
 await preview.locator('.merged-enforcement-chart img').screenshot({path:path.join(out,name+'-chart.png')});
 const [download]=await Promise.all([p.waitForEvent('download',{timeout:180000}),p.evaluate(()=>downloadCurrentPdf())]);assert.equal(await download.failure(),null);
-const filename=path.join(out,name+'-merged.pdf');await download.saveAs(filename);const doc=await PDFDocument.load(fs.readFileSync(filename));assert(doc.getPageCount()>=3);const orientations=doc.getPages().map(p=>{const w=p.getWidth(),h=p.getHeight();assert(Math.abs(Math.min(w,h)-595.28)<1&&Math.abs(Math.max(w,h)-841.89)<1);return w>h?'L':'P';});assert.match(orientations.join(''),/^P+L+$/);const countText=doc.getPageCount();assert(countText>=3);
+const filename=path.join(out,name+'-merged.pdf');await download.saveAs(filename);const doc=await PDFDocument.load(fs.readFileSync(filename));assert(doc.getPageCount()>=3);const orientations=doc.getPages().map(p=>{const w=p.getWidth(),h=p.getHeight();assert(Math.abs(Math.min(w,h)-595.28)<1&&Math.abs(Math.max(w,h)-841.89)<1);return w>h?'L':'P';});assert.match(orientations.join(''),/^P+$/);const countText=doc.getPageCount();assert(countText>=3);
 execFileSync('pdftoppm',['-r','90','-png',filename,path.join(out,name+'-page')],{timeout:120000});
 const pages=fs.readdirSync(out).filter(f=>f.startsWith(name+'-page-')&&f.endsWith('.png'));assert.equal(pages.length,doc.getPageCount());
 for(const f of pages){const im=PNG.sync.read(fs.readFileSync(path.join(out,f)));let headerInk=0,footerInk=0;for(let y=0;y<im.height;y++){if(y>im.height*.21&&y<im.height*.9)continue;for(let x=0;x<im.width;x++){const i=(y*im.width+x)*4;if(im.data[i]<145&&im.data[i+1]<145&&im.data[i+2]<145){if(y<im.height*.21)headerInk++;if(y>im.height*.9)footerInk++;}}}assert(headerInk>150&&footerInk>60,'stationery missing on '+f);let ink=0;for(let i=0;i<im.data.length;i+=4)if(im.data[i]<215||im.data[i+1]<215||im.data[i+2]<215)ink++;assert(ink>im.width*im.height*.005,'blank page '+f);}

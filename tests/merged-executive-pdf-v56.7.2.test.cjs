@@ -43,4 +43,7 @@ const positiveActivity=api.mergedOfficialDirectorateLine({dir:'المنصورة'
 assert(positiveActivity.includes('(3,600) أسطوانة')&&positiveActivity.includes('(2) إجراء'));assert(!positiveActivity.includes('منشأة'));
 const rtl=api.mergedPdfBidiText('مديرية صيرة (كريتر): نفّذت (5) نزولات من (06/12/2026) إلى (10/12/2026)، بإجمالي (15,300).');
 assert.equal((rtl.match(/class="merged-ltr-token"/g)||[]).length,4);assert(rtl.includes('dir="ltr"')&&rtl.includes('unicode-bidi:isolate')&&rtl.includes('>(15,300)</span>')&&rtl.includes('>(06/12/2026)</span>'));assert(!rtl.includes('(كريتر)')&&rtl.includes('كريتر'));
+const mixedBidi=api.mergedPdfBidiText('صيرة (كريتر) — منطقة (سوق (القديم)) و(12,500)');
+assert(mixedBidi.includes('كريتر')&&mixedBidi.includes('القديم')&&mixedBidi.includes('>(12,500)</span>'));
+assert(!/[()]/.test(mixedBidi.replace(/<span[^>]*>.*?<\/span>/g,'')));
 console.log('PASS merged PDF exact final-day shared price register, 8 action types, missing/mismatch, period exclusion, FX removal and verified narrative preservation');
