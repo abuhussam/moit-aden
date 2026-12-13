@@ -53,13 +53,18 @@ const result=await p.evaluate(()=>{
    const cells=sig[0].querySelectorAll('td');
    return cells.length===2&&cells[0].textContent.includes('مدير غرفة العمليات')&&cells[0].textContent.includes('خالد عبدالناصر عماد')&&cells[1].textContent.includes('عمر محمد عباد')&&cells[1].textContent.includes('مدير إدارة الأسواق')&&cells[1].textContent.includes('وحماية المستهلك')&&sig[0].parentElement.lastElementChild===sig[0];
  };
+ const gasSummary=box.querySelector('.merged-gas-summary-matrix');
+ const gasSeparate=box.querySelector('.merged-districts-matrix thead tr').cells.length===6&&!box.querySelector('.merged-districts-matrix thead').textContent.includes('الغاز')&&gasSummary?.tBodies[0].rows.length===9&&Array.from(gasSummary.tBodies[0].rows).slice(0,8).every((r,i)=>r.cells[1].textContent===fmtNum(d.byDir[i].gas))&&gasSummary.tBodies[0].rows[8].cells[1].textContent===fmtNum(d.totGas)&&!gasBox.querySelector('.merged-gas-summary-matrix');
+ const gasToggle=controls.find(c=>c.dataset.mergedPdfSection==='gasSummary');gasToggle.checked=false;
+ const hiddenGas=document.createElement('div');hiddenGas.innerHTML=buildMergedExecutiveDocBody({pdf:true});
+ const gasToggleOk=!hiddenGas.querySelector('.merged-gas-summary-matrix')&&!!hiddenGas.querySelector('.merged-districts-matrix')&&!!hiddenGas.querySelector('.merged-exec-annex');gasToggle.checked=true;
  const signatureChecks=signatureOk(box)&&signatureOk(gasBox)&&!!annex.querySelector('.merged-exec-signatures')&&!box.querySelector('.merged-exec-main .merged-exec-signatures');
  const same=JSON.stringify(reg)===JSON.stringify(standalone);
  const missing=mergedPdfDayRegister({...d,t:'2026-12-09'}).observed;
  const actions=Array.from(box.querySelectorAll('.merged-actions-matrix tbody tr')).map(r=>Array.from(r.cells).map(c=>c.textContent));
- return {firstOld:firstRow.cells[2].textContent,firstNew:firstRow.cells[3].textContent,secondNew:secondRow.cells[3].textContent,thirdOld:thirdRow.cells[2].textContent,prices:matrix.tBodies[0].rows.length,cols:matrix.tHead.rows[0].cells.length,exact,same,forbidden,alternate,reset,optional,cleanProse,bidi,chartGrouped,signatureChecks,missing,day:reg.to,actions,fxInPdf:/متوسط الصرف|بمتوسط صرف|1,488.05|503.5/.test(box.textContent),wordFx:word.includes('متوسط الصرف (بيع)'),oldComparison:box.textContent.includes('أبرز المتغيرات والفجوات السعرية المرصودة'),oldCatalog:!!box.querySelector('.v549-catalog'),globalSpread:d.snapshot.prices[0].spread,chart:box.querySelector('.merged-enforcement-chart img').getAttribute('src').startsWith('data:image/png;base64,'),sum:d.totActs,viol:d.totViols};
+ return {firstOld:firstRow.cells[2].textContent,firstNew:firstRow.cells[3].textContent,secondNew:secondRow.cells[3].textContent,thirdOld:thirdRow.cells[2].textContent,prices:matrix.tBodies[0].rows.length,cols:matrix.tHead.rows[0].cells.length,exact,same,forbidden,alternate,reset,optional,cleanProse,bidi,chartGrouped,signatureChecks,gasSeparate,gasToggleOk,missing,day:reg.to,actions,fxInPdf:/متوسط الصرف|بمتوسط صرف|1,488.05|503.5/.test(box.textContent),wordFx:word.includes('متوسط الصرف (بيع)'),oldComparison:box.textContent.includes('أبرز المتغيرات والفجوات السعرية المرصودة'),oldCatalog:!!box.querySelector('.v549-catalog'),globalSpread:d.snapshot.prices[0].spread,chart:box.querySelector('.merged-enforcement-chart img').getAttribute('src').startsWith('data:image/png;base64,'),sum:d.totActs,viol:d.totViols};
 });
-assert.equal(result.firstOld,'غير مرصود');assert.equal(result.firstNew,'38,600');assert.equal(result.secondNew,'100');assert.equal(result.thirdOld,'غير مرصود');assert.equal(result.prices,89);assert.equal(result.cols,10);assert(result.exact&&result.same&&result.alternate&&result.reset&&result.optional&&result.cleanProse&&result.bidi&&result.chartGrouped&&result.signatureChecks&&!result.forbidden);assert.equal(result.missing,0);assert.equal(result.day,'2026-12-10');assert(!result.oldComparison&&!result.oldCatalog);assert.equal(result.actions.length,9);
+assert.equal(result.firstOld,'غير مرصود');assert.equal(result.firstNew,'38,600');assert.equal(result.secondNew,'100');assert.equal(result.thirdOld,'غير مرصود');assert.equal(result.prices,89);assert.equal(result.cols,10);assert(result.exact&&result.same&&result.alternate&&result.reset&&result.optional&&result.cleanProse&&result.bidi&&result.chartGrouped&&result.signatureChecks&&result.gasSeparate&&result.gasToggleOk&&!result.forbidden);assert.equal(result.missing,0);assert.equal(result.day,'2026-12-10');assert(!result.oldComparison&&!result.oldCatalog);assert.equal(result.actions.length,9);
 assert.equal(result.actions[0][1],'2');assert.equal(result.actions[1][2],'5');assert.equal(result.actions[6][1],'0');assert.equal(result.actions[7][1],'—');assert.equal(result.actions[8][9],'38');assert.equal(result.sum,38);assert.equal(result.viol,24);
 assert(!result.fxInPdf);assert(result.wordFx);assert.equal(result.globalSpread,null);assert(result.chart);
 await p.locator('#mergedExportPdfBtn').click();await p.waitForFunction(()=>document.getElementById('pdfPreviewPaper').querySelector('.merged-enforcement-chart img')?.complete);
@@ -73,6 +78,14 @@ const layout=await p.evaluate(()=>{
 });
 assert.deepEqual(layout,[[0,260],[260,480]]);
 assert(await preview.locator('.merged-districts-matrix th').nth(1).evaluate(e=>e.style.width==='10%'));
+assert.equal(await preview.locator('.merged-gas-summary-matrix tbody tr').count(),9);
+const headerAudit=await preview.locator('.merged-districts-matrix th').nth(4).evaluate(e=>{
+ const r=document.createRange();r.selectNodeContents(e);const rects=[...r.getClientRects()];
+ return e.textContent==='المخالفات'&&rects.length===1&&r.getBoundingClientRect().width<=e.clientWidth&&getComputedStyle(e).whiteSpace==='nowrap'&&getComputedStyle(e).direction==='rtl';
+});
+assert(headerAudit,'Arabic violations header must fit on one line');
+await preview.locator('.merged-districts-matrix').screenshot({path:path.join(out,name+'-districts.png')});
+await preview.locator('.merged-gas-summary-matrix').screenshot({path:path.join(out,name+'-gas-summary.png')});
 assert.equal(await preview.locator('.merged-exec-signatures').count(),1);
 assert.equal(await preview.locator('.merged-stationery-preview img').count(),3);
 assert.equal(await preview.locator('.merged-official-closing').textContent(),'وتفضلوا بقبول خالص الشكر والتقدير،،،');

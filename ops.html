@@ -2097,10 +2097,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
             <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="districts" checked class="accent-[#102a4e] w-4 h-4" />ملخص نشاط المديريات</label>
             <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="actions" checked class="accent-[#102a4e] w-4 h-4" />تفصيل الإجراءات القانونية</label>
             <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="chart" checked class="accent-[#102a4e] w-4 h-4" />الرسم البياني</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="gasSummary" checked class="accent-[#102a4e] w-4 h-4" />ملخص كميات الغاز حسب المديريات</label>
             <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="gas"  class="accent-[#102a4e] w-4 h-4" />كشف توزيع الغاز التفصيلي</label>
             <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-merged-pdf-section="prices" checked class="accent-[#102a4e] w-4 h-4" />كشف أسعار السلع</label>
           </div>
-          <p class="text-[11px] text-slate-500 mt-2">اختر الأقسام التي تريد إرفاقها. كشف الغاز التفصيلي يشمل فترة التقرير؛ وتظل المجاميع العامة ضمن الأقسام المختارة.</p>
+          <p class="text-[11px] text-slate-500 mt-2">اختر الأقسام التي تريد إرفاقها. ملخص الغاز وكشف الوكلاء التفصيلي خياران مستقلان للفترة المحددة. تظل المؤشرات والخلاصة العامة ضمن أقسامها المختارة.</p>
         </fieldset>
 
         <!-- Hybrid Engine Action Buttons -->
@@ -5471,6 +5472,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       const controls=[...document.querySelectorAll('[data-merged-pdf-section]')];
       return Object.fromEntries(controls.map(el=>[el.dataset.mergedPdfSection,el.checked]));
     }
+    function mergedPdfGasSummary(d){
+      const qty=v=>Number.isFinite(v)?escHtml(fmtNum(v)):'غير مرصود';
+      const rows=d.byDir.map(x=>'<tr><td>'+escHtml(mergedPdfDisplayName(x.dir))+'</td><td>'+qty(x.gas)+'</td></tr>').join('');
+      return '<table class="rep merged-gas-summary-matrix" dir="rtl"><colgroup><col style="width:60%"><col style="width:40%"></colgroup><thead><tr><th scope="col">المديرية</th><th scope="col">كمية الغاز المرصودة (أسطوانة)</th></tr></thead><tbody>'+rows+'<tr class="total-row"><td>الإجمالي العام</td><td>'+qty(d.totGas)+'</td></tr></tbody></table>';
+    }
     function mergedPdfGasDoc(d){
       const ordered=[...d.snapshot.reports].sort((a,b)=>ADEN_8_DIRS.indexOf(a.directorate)-ADEN_8_DIRS.indexOf(b.directorate)||String(a.visitDate).localeCompare(String(b.visitDate)));
       const blocks=ordered.map(r=>{
@@ -5579,12 +5585,13 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         ]):''}
         ${show('narrative')?sec('الخلاصة التنفيذية ونشاط المديريات الثمان')+`<div class="merged-narrative-section" dir="rtl" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:${pdf?'16':'11.5'}px;">${narrativeHtml || '<p>اضغط زر توليد التقرير أولاً.</p>'}</div>`:''}
         ${show('districts')?sec('ملخص نشاط ومناطق المديريات الثمان')+`<table class="rep merged-districts-matrix">
-          <tr><th>المديرية</th><th>التقارير</th><th>مناطق النزول</th><th>المنشآت</th><th>الغاز</th><th>المخالفات</th><th>الإجراءات</th></tr>
-          ${d.byDir.map(x => `<tr><td><strong>${escHtml(x.dir)}</strong></td><td>${fmtNum(x.count)}</td><td>${escHtml(x.areas.join('، ') || '-')}</td><td>${fmtNum(x.firms)}</td><td>${fmtNum(x.gas)}</td><td>${fmtNum(x.viols)}</td><td>${fmtNum(x.acts)}</td></tr>`).join('')}
-          <tr class="total-row"><td colspan="3">الإجمالي العام (${fmtNum(d.reps.length)} تقرير)</td><td>${fmtNum(d.totFirms)}</td><td>${fmtNum(d.totGas)}</td><td>${fmtNum(d.totViols)}</td><td>${fmtNum(d.totActs)}</td></tr>
-        </table>`:''}
+          <thead><tr><th>المديرية</th><th>التقارير</th><th>مناطق النزول</th><th>المنشآت</th>${pdf?'':'<th>الغاز</th>'}<th>المخالفات</th><th>الإجراءات</th></tr></thead><tbody>
+          ${d.byDir.map(x => `<tr><td><strong>${escHtml(x.dir)}</strong></td><td>${fmtNum(x.count)}</td><td>${escHtml(x.areas.join('، ') || '-')}</td><td>${fmtNum(x.firms)}</td>${pdf?'':`<td>${fmtNum(x.gas)}</td>`}<td>${fmtNum(x.viols)}</td><td>${fmtNum(x.acts)}</td></tr>`).join('')}
+          <tr class="total-row"><td colspan="3">الإجمالي العام (${fmtNum(d.reps.length)} تقرير)</td><td>${fmtNum(d.totFirms)}</td>${pdf?'':`<td>${fmtNum(d.totGas)}</td>`}<td>${fmtNum(d.totViols)}</td><td>${fmtNum(d.totActs)}</td></tr>
+        </tbody></table>`:''}
         ${pdf&&show('actions')?sec('تفصيل الإجراءات القانونية حسب المديريات الثمان')+mergedPdfActionsHtml(d):''}
         ${pdf&&show('chart')?'<div class="merged-chart-group">'+sec('المخالفات والإجراءات — مقارنة المديريات')+mergedPdfChart(d)+'</div>':''}
+        ${pdf&&d.pdfSections.gasSummary===true?sec('ملخص كميات الغاز المنزلي حسب المديريات')+mergedPdfGasSummary(d):''}
         ${pdf&&d.pdfSections.gas===true?sec('كشف توزيع الغاز المنزلي حسب المديريات')+mergedPdfGasDoc(d):''}
         `;
       if(!pdf)return main+buildSecTitle('03','متوسط أسعار السلع الأساسية بالعاصمة عدن خلال الفترة')+v549CatalogHtml(d.snapshot);
@@ -6375,13 +6382,28 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         const annex=section.classList.contains('merged-exec-annex');
         for(const table of section.querySelectorAll('table.rep')){
           table.style.tableLayout='fixed';table.style.width='100%';
-          if(!annex&&!table.classList.contains('merged-actions-matrix')){
-            const first=table.rows[0];if(first?.cells.length===7){[15,10,35,10,10,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}
+          if(table.classList.contains('merged-districts-matrix')){
+            const first=table.rows[0];if(first?.cells.length===6){[15,10,37,12,13,13].forEach((w,i)=>first.cells[i].style.width=w+'%');}
           }
           if(table.classList.contains('merged-actions-matrix')){const first=table.rows[0];if(first?.cells.length===10){[17,9,9,9,9,9,9,9,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}}
           for(const cell of table.querySelectorAll('th,td')){
             cell.style.textAlign='center';cell.style.verticalAlign='middle';cell.style.fontSize=annex?'15px':table.classList.contains('merged-actions-matrix')?'13.5px':'15px';
             cell.style.lineHeight=annex?'1.35':'1.5';cell.style.padding=annex?'5px 2px':'7px 4px';cell.style.overflowWrap='anywhere';
+          }
+          // Keep Arabic header words intact. Wrapping within the word breaks
+          // shaping in the PDF raster renderer even when the DOM looks correct.
+          for(const th of table.querySelectorAll('th')){
+            th.style.direction='rtl';th.style.unicodeBidi='isolate';th.style.wordBreak='normal';th.style.overflowWrap='normal';th.style.lineHeight='1.5';
+            if(!/\s/.test(th.textContent.trim()))th.style.whiteSpace='nowrap';
+          }
+          if(table.classList.contains('merged-districts-matrix')){
+            for(const row of table.tBodies[0]?.rows||[]){
+              if(row.classList.contains('total-row'))continue;
+              const areas=row.cells[2];if(areas){areas.style.fontSize='14px';areas.style.lineHeight='1.65';areas.style.wordBreak='normal';areas.style.overflowWrap='break-word';}
+            }
+          }
+          if(table.classList.contains('merged-gas-summary-matrix')){
+            for(const td of table.querySelectorAll('td')){td.style.fontSize='16px';td.style.padding='7px 8px';}
           }
           for(const small of table.querySelectorAll('small'))small.style.fontSize=annex?'13px':'12px';
           if(annex){
@@ -6538,11 +6560,19 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           const title=el.previousElementSibling;
           // Short executive tables should never start with one row on the preceding page.
           // Only keep a table whole if its measured height fits an otherwise empty page.
-          if(el.matches('.merged-districts-matrix,.merged-actions-matrix,.merged-gas-matrix')){
+          if(el.matches('.merged-districts-matrix,.merged-actions-matrix,.merged-gas-matrix,.merged-gas-summary-matrix')){
             const bounds=el.getBoundingClientRect();
             const top=Math.max(0,Math.round((title?.matches('h1,h2,h3,h4,.pdf-sec-title')?title.getBoundingClientRect().top:bounds.top)-origin));
             const bottom=Math.min(total,Math.round(bounds.bottom-origin));
             if(bottom>top&&bottom-top<=maxHeight-8)intervals.push({start:top,end:bottom});
+            else if(rows.length>count+2){
+              // On long tables avoid isolated first or last rows, while
+              // respecting actual page capacity and repeated table headers.
+              const firstEnd=Math.round(rows[count+1].getBoundingClientRect().bottom-origin);
+              if(firstEnd-top<maxHeight/2)intervals.push({start:top,end:firstEnd});
+              const lastStart=Math.round(rows[rows.length-2].getBoundingClientRect().top-origin);
+              if(bottom-lastStart<maxHeight/2)intervals.push({start:lastStart,end:bottom});
+            }
           }
           if(title?.matches('h1,h2,h3,h4,.pdf-sec-title')){
             const start=Math.max(0,Math.round(title.getBoundingClientRect().top-origin));

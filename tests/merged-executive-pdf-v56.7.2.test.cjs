@@ -7,7 +7,7 @@ const v549PriceText=n=>n==null?'غير مرصود':n.toLocaleString('en-US',{max
 const scope={MoitAnalytics,fmtNum,v549PriceText,escHtml:s=>String(s),ADEN_8_DIRS:['A','B','C','D','E','F','G','H']};
 const core=src.split('// PRICE_REGISTER_CORE_START')[1].split('// PRICE_REGISTER_CORE_END')[0];
 Object.assign(scope,{todayIso:()=> '2026-12-13',fmtDateDMY:s=>s,isOutlierExcluded:(dir,date,id)=>dir==='D'&&id==='f2'});
-const api=vm.runInNewContext(core+chunk+'\n({mergedPdfDayRegister,buildDirectoratePriceRegister,mergedPdfActionBreakdown,mergedPdfNarrative,mergedPdfActionsHtml,mergedPdfOfficialPriceDoc,mergedOfficialActivityClauses,mergedOfficialDirectorateLine,mergedPdfBidiText})',scope);
+const api=vm.runInNewContext(core+chunk+'\n({mergedPdfDayRegister,buildDirectoratePriceRegister,mergedPdfActionBreakdown,mergedPdfNarrative,mergedPdfActionsHtml,mergedPdfOfficialPriceDoc,mergedOfficialActivityClauses,mergedOfficialDirectorateLine,mergedPdfBidiText,mergedPdfGasSummary})',scope);
 const mk=(directorate,visitDate,prices,actions,total)=>({directorate,visitDate,prices,actTotal:total,extraDataJson:JSON.stringify(actions===undefined?{}:{actions})});
 const a=(x={})=>Object.assign(Object.fromEntries(Array.from({length:8},(_,i)=>['a'+(i+1),'0'])),x);
 const reports=[mk('A','2026-12-06',{f1:34900,f2:100,f3:50},a({a1:'1',a8:'2'}),3),mk('B','2026-12-07',{f1:38600,f2:100},a({a4:'3'}),3),mk('A','2026-12-08',{f1:34900},undefined,4),mk('C','2026-12-09',{},a({a2:'1'}),5),mk('D','2026-12-10',{f1:45000,f2:500}, {a1:'٣',a8:'bad'},3),mk('E','2026-12-11',{},a({a1:'100'}),100)];
@@ -46,4 +46,7 @@ assert.equal((rtl.match(/class="merged-ltr-token"/g)||[]).length,4);assert(rtl.i
 const mixedBidi=api.mergedPdfBidiText('صيرة (كريتر) — منطقة (سوق (القديم)) و(12,500)');
 assert(!mixedBidi.includes('كريتر')&&mixedBidi.includes('صيرة')&&mixedBidi.includes('القديم')&&mixedBidi.includes('>(12,500)</span>'));
 assert(!/[()]/.test(mixedBidi.replace(/<span[^>]*>.*?<\/span>/g,'')));
+const gasSummary=api.mergedPdfGasSummary({byDir:[{dir:'صيرة (كريتر)',gas:1800},{dir:'خور مكسر',gas:null},{dir:'المعلا',gas:0}],totGas:1800});
+assert(gasSummary.includes('merged-gas-summary-matrix')&&gasSummary.includes('<td>صيرة</td><td>1,800</td>'));
+assert(gasSummary.includes('<td>خور مكسر</td><td>غير مرصود</td>')&&gasSummary.includes('<td>المعلا</td><td>0</td>')&&gasSummary.includes('<td>الإجمالي العام</td><td>1,800</td>'));
 console.log('PASS merged PDF exact final-day shared price register, 8 action types, missing/mismatch, period exclusion, FX removal and verified narrative preservation');
