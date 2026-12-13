@@ -40,6 +40,8 @@ const result=await p.evaluate(()=>{
  const alternate=chosen.cells[2].textContent==='34,900'&&chosen.cells[3].textContent==='غير مرصود'&&chosenBox.textContent.includes(fmtDateDMY('2026-12-06'))&&computeMergedExecutiveData().totActs===d.totActs;
  document.getElementById('mergedPriceDateReset').click();
  const reset=document.getElementById('mergedPriceDate').value==='';
+ const chartGroup=box.querySelector('.merged-chart-group');
+ const chartGrouped=!!chartGroup?.querySelector('.pdf-sec-title')&&!!chartGroup?.querySelector('.merged-enforcement-chart img');
  const controls=[...document.querySelectorAll('[data-merged-pdf-section]')];
  const defaults=controls.map(c=>c.checked);controls.forEach(c=>c.checked=c.dataset.mergedPdfSection==='gas');
  const gasBox=document.createElement('div');gasBox.innerHTML=buildMergedExecutiveDocBody({pdf:true});
@@ -48,15 +50,22 @@ const result=await p.evaluate(()=>{
  const same=JSON.stringify(reg)===JSON.stringify(standalone);
  const missing=mergedPdfDayRegister({...d,t:'2026-12-09'}).observed;
  const actions=Array.from(box.querySelectorAll('.merged-actions-matrix tbody tr')).map(r=>Array.from(r.cells).map(c=>c.textContent));
- return {firstOld:firstRow.cells[2].textContent,firstNew:firstRow.cells[3].textContent,secondNew:secondRow.cells[3].textContent,thirdOld:thirdRow.cells[2].textContent,prices:matrix.tBodies[0].rows.length,cols:matrix.tHead.rows[0].cells.length,exact,same,forbidden,alternate,reset,optional,cleanProse,bidi,missing,day:reg.to,actions,fxInPdf:/متوسط الصرف|بمتوسط صرف|1,488.05|503.5/.test(box.textContent),wordFx:word.includes('متوسط الصرف (بيع)'),oldComparison:box.textContent.includes('أبرز المتغيرات والفجوات السعرية المرصودة'),oldCatalog:!!box.querySelector('.v549-catalog'),globalSpread:d.snapshot.prices[0].spread,chart:box.querySelector('.merged-enforcement-chart img').getAttribute('src').startsWith('data:image/png;base64,'),sum:d.totActs,viol:d.totViols};
+ return {firstOld:firstRow.cells[2].textContent,firstNew:firstRow.cells[3].textContent,secondNew:secondRow.cells[3].textContent,thirdOld:thirdRow.cells[2].textContent,prices:matrix.tBodies[0].rows.length,cols:matrix.tHead.rows[0].cells.length,exact,same,forbidden,alternate,reset,optional,cleanProse,bidi,chartGrouped,missing,day:reg.to,actions,fxInPdf:/متوسط الصرف|بمتوسط صرف|1,488.05|503.5/.test(box.textContent),wordFx:word.includes('متوسط الصرف (بيع)'),oldComparison:box.textContent.includes('أبرز المتغيرات والفجوات السعرية المرصودة'),oldCatalog:!!box.querySelector('.v549-catalog'),globalSpread:d.snapshot.prices[0].spread,chart:box.querySelector('.merged-enforcement-chart img').getAttribute('src').startsWith('data:image/png;base64,'),sum:d.totActs,viol:d.totViols};
 });
-assert.equal(result.firstOld,'غير مرصود');assert.equal(result.firstNew,'38,600');assert.equal(result.secondNew,'100');assert.equal(result.thirdOld,'غير مرصود');assert.equal(result.prices,89);assert.equal(result.cols,10);assert(result.exact&&result.same&&result.alternate&&result.reset&&result.optional&&result.cleanProse&&result.bidi&&!result.forbidden);assert.equal(result.missing,0);assert.equal(result.day,'2026-12-10');assert(!result.oldComparison&&!result.oldCatalog);assert.equal(result.actions.length,9);
+assert.equal(result.firstOld,'غير مرصود');assert.equal(result.firstNew,'38,600');assert.equal(result.secondNew,'100');assert.equal(result.thirdOld,'غير مرصود');assert.equal(result.prices,89);assert.equal(result.cols,10);assert(result.exact&&result.same&&result.alternate&&result.reset&&result.optional&&result.cleanProse&&result.bidi&&result.chartGrouped&&!result.forbidden);assert.equal(result.missing,0);assert.equal(result.day,'2026-12-10');assert(!result.oldComparison&&!result.oldCatalog);assert.equal(result.actions.length,9);
 assert.equal(result.actions[0][1],'2');assert.equal(result.actions[1][2],'5');assert.equal(result.actions[6][1],'0');assert.equal(result.actions[7][1],'—');assert.equal(result.actions[8][9],'38');assert.equal(result.sum,38);assert.equal(result.viol,24);
 assert(!result.fxInPdf);assert(result.wordFx);assert.equal(result.globalSpread,null);assert(result.chart);
 await p.locator('#mergedExportPdfBtn').click();await p.waitForFunction(()=>document.getElementById('pdfPreviewPaper').querySelector('.merged-enforcement-chart img')?.complete);
 const preview=p.locator('#pdfPreviewPaper');assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody tr').count(),89);assert.equal(await preview.locator('.merged-exec-annex .pr-print tbody td').first().evaluate(e=>getComputedStyle(e).fontSize),'13px');assert.equal(await preview.locator('.merged-exec-main .merged-actions-matrix td').first().evaluate(e=>getComputedStyle(e).textAlign),'center');assert.equal(await preview.locator('.merged-actions-matrix tbody tr').count(),9);assert(!/متوسط الصرف|بمتوسط صرف/.test(await preview.innerText()));
 assert(await preview.locator('.merged-narrative-section .merged-ltr-token').first().evaluate(e=>getComputedStyle(e).direction==='ltr'&&getComputedStyle(e).display==='inline-block'));
 await preview.locator('.merged-narrative-section').screenshot({path:path.join(out,name+'-narrative.png')});
+const layout=await p.evaluate(()=>{
+ const host=document.createElement('div');host.style.cssText='position:fixed;top:0;left:-9999px;width:300px';
+ host.innerHTML='<div style="height:260px"></div><div class="merged-chart-group" style="height:220px"><h3 style="margin:0;height:30px">عنوان الرسم</h3><div style="height:190px"></div></div>';
+ document.body.append(host);try{return v549PdfSlices(host,300).map(x=>[x.start,x.end]);}finally{host.remove();}
+});
+assert.deepEqual(layout,[[0,260],[260,480]]);
+assert(await preview.locator('.merged-districts-matrix th').nth(1).evaluate(e=>e.style.width==='10%'));
 await preview.locator('.merged-actions-matrix').screenshot({path:path.join(out,name+'-actions.png')});
 await preview.locator('.merged-enforcement-chart img').screenshot({path:path.join(out,name+'-chart.png')});
 const [download]=await Promise.all([p.waitForEvent('download',{timeout:180000}),p.evaluate(()=>downloadCurrentPdf())]);assert.equal(await download.failure(),null);

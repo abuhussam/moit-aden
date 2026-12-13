@@ -5555,7 +5555,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           <tr class="total-row"><td colspan="3">الإجمالي العام (${fmtNum(d.reps.length)} تقرير)</td><td>${fmtNum(d.totFirms)}</td><td>${fmtNum(d.totGas)}</td><td>${fmtNum(d.totViols)}</td><td>${fmtNum(d.totActs)}</td></tr>
         </table>`:''}
         ${pdf&&show('actions')?sec('تفصيل الإجراءات القانونية حسب المديريات الثمان')+mergedPdfActionsHtml(d):''}
-        ${pdf&&show('chart')?sec('المخالفات والإجراءات — مقارنة المديريات')+mergedPdfChart(d):''}
+        ${pdf&&show('chart')?'<div class="merged-chart-group">'+sec('المخالفات والإجراءات — مقارنة المديريات')+mergedPdfChart(d)+'</div>':''}
         ${pdf&&d.pdfSections.gas===true?sec('كشف توزيع الغاز المنزلي حسب المديريات')+mergedPdfGasDoc(d):''}
         `;
       if(!pdf)return main+buildSecTitle('03','متوسط أسعار السلع الأساسية بالعاصمة عدن خلال الفترة')+v549CatalogHtml(d.snapshot);
@@ -6333,7 +6333,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         for(const table of section.querySelectorAll('table.rep')){
           table.style.tableLayout='fixed';table.style.width='100%';
           if(!annex&&!table.classList.contains('merged-actions-matrix')){
-            const first=table.rows[0];if(first?.cells.length===7){[15,7,38,10,10,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}
+            const first=table.rows[0];if(first?.cells.length===7){[15,10,35,10,10,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}
           }
           if(table.classList.contains('merged-actions-matrix')){const first=table.rows[0];if(first?.cells.length===10){[17,9,9,9,9,9,9,9,10,10].forEach((w,i)=>first.cells[i].style.width=w+'%');}}
           for(const cell of table.querySelectorAll('th,td')){
@@ -6343,7 +6343,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           for(const small of table.querySelectorAll('small'))small.style.fontSize=annex?'11.5px':'11px';
         }
         for(const p of section.querySelectorAll(':scope > p')){p.style.fontSize=annex?'13px':'12px';p.style.lineHeight='1.7';}
-        for(const title of section.querySelectorAll('.pdf-sec-title'))title.style.fontSize='15px';
+        for(const title of section.querySelectorAll('.pdf-sec-title')){
+          title.style.fontSize='15px';title.style.lineHeight='1.6';title.style.display='block';
+          const badge=title.querySelector('.pdf-sec-num');
+          if(badge){badge.style.display='inline-block';badge.style.lineHeight='1.6';badge.style.verticalAlign='middle';badge.style.marginLeft='8px';badge.style.padding='2px 7px';}
+        }
       }
     }
     function mergedPdfParts(source){
@@ -6427,6 +6431,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       }
       if(!Number.isFinite(maxHeight)||maxHeight<100||!total)throw Error('PDF_GEOMETRY');
       const intervals=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,.report-title-band,.report-letterhead,.kpi-tbl,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);
+      // A merged chart and its section heading must appear on the same page.
+      for(const group of host.querySelectorAll('.merged-chart-group')){
+        const r=group.getBoundingClientRect(),start=Math.max(0,Math.floor(r.top-origin)),end=Math.min(total,Math.ceil(r.bottom-origin));
+        if(end>start&&end-start<maxHeight)intervals.push({start,end});
+      }
       // Keep each section title and table heading with its first data row, when possible.
       for(const el of host.querySelectorAll('table.rep')){
         const rows=Array.from(el.rows),count=el.tHead?.rows.length||(rows[0]?.querySelector('th')?1:0);
