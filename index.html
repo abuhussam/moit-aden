@@ -4970,7 +4970,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         showScopedDrafts();showToast('راجع المسودات المتعارضة قبل الإرسال؛ لم يُرسل التقرير','⚠️');return false;
       };
       document.getElementById('moit567DraftExport').addEventListener('click',async()=>{
-        if(window.MoitV3Primary){try{if(!await window.MoitV3Primary.flushCurrent())throw Error('SAVE');downloadOutboxBackup(JSON.stringify(await window.MoitV3Primary.exportRecovery()),'MOIT-V3-primary-recovery.json');}catch(_){showToast('تعذر تجهيز نسخة الاسترداد','⚠️');}return;}
+        if(window.MoitV3Primary){try{await window.MoitV3Primary.flushCurrent();downloadOutboxBackup(JSON.stringify(await window.MoitV3Primary.exportRecovery()),'MOIT-V3-primary-recovery.json');}catch(_){showToast('تعذر تجهيز نسخة الاسترداد','⚠️');}return;}
         try{
           // Keep raw values, even damaged snapshots, so recovery remains possible.
           const records=[];
@@ -5566,9 +5566,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       // Auto-save draft silently whenever any input or select changes so nothing is ever lost
       document.querySelector('main').addEventListener('input', (event) => {
         if(['directorateSelect','visitDateInput'].includes(event.target?.id))return; // wait for the scope change confirmation
+        if(window.MoitV3Primary){window.MoitV3Primary.scheduleCurrent();return;}
         saveReportInternally(false, false);
       });
       document.querySelector('main').addEventListener('change', () => {
+        if(window.MoitV3Primary){window.MoitV3Primary.scheduleCurrent();return;}
         saveReportInternally(false, false);
       });
 
@@ -5591,7 +5593,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           cloudBase:()=>window.__loadedCloudBase,
           restoreBase:base=>{window.__loadedCloudBase=base;},
           onReady:()=>{moitEvidenceScheduleRecovery();if(typeof updatePriceChangeRadar==='function')updatePriceChangeRadar();},
-          onError:async code=>{const b=document.createElement('div');b.className='fixed top-3 inset-x-3 z-[9999] bg-rose-900 text-white p-4 rounded-xl font-bold';b.setAttribute('role','alert');b.textContent='تعذر تفعيل محرك الحفظ التجريبي: '+code+' — لم تُحذف بيانات. استخدم النسخة القديمة أو نسخة استرداد مستقلة.';document.body.append(b);if(code==='MULTIPLE_HEADS_REQUIRE_EXPLICIT_RECOVERY'){for(const h of await window.MoitV3Primary.recoverableHeads()){const btn=document.createElement('button');btn.type='button';btn.className='block bg-white text-rose-900 p-2 m-1 rounded';btn.textContent=[h.scope[0],h.scope[1],h.scope[2],h.updatedAt].join(' · ');btn.onclick=()=>{if(confirm('استعادة هذه المسودة المحلية المستقلة؟'))window.MoitV3Primary.chooseHead(h.headId);};b.append(btn);}}}
+          onError:async code=>{const b=document.createElement('div');b.className='fixed top-3 inset-x-3 z-[9999] bg-rose-900 text-white p-4 rounded-xl font-bold';b.setAttribute('role','alert');b.textContent='تعذر تفعيل محرك الحفظ التجريبي: '+code+' — لم تُحذف بيانات. استخدم النسخة القديمة أو نسخة استرداد مستقلة.';document.body.append(b);const exportBtn=document.createElement('button');exportBtn.type='button';exportBtn.className='block bg-white text-rose-900 p-2 m-1 rounded';exportBtn.textContent='تنزيل نسخة إنقاذ (تتضمن البيانات غير المؤكدة)';exportBtn.onclick=async()=>downloadOutboxBackup(JSON.stringify(await window.MoitV3Primary.exportRecovery()),'MOIT-V3-emergency-recovery.json');b.append(exportBtn);if(code==='MULTIPLE_HEADS_REQUIRE_EXPLICIT_RECOVERY'){for(const h of await window.MoitV3Primary.recoverableHeads()){const btn=document.createElement('button');btn.type='button';btn.className='block bg-white text-rose-900 p-2 m-1 rounded';btn.textContent=[h.scope[0],h.scope[1],h.scope[2],h.updatedAt].join(' · ');btn.onclick=()=>{if(confirm('استعادة هذه المسودة المحلية المستقلة؟'))window.MoitV3Primary.chooseHead(h.headId);};b.append(btn);}}}
         });
       }else moitEvidenceScheduleRecovery();
 

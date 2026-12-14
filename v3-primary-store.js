@@ -112,12 +112,17 @@ function commit(snapshot){
   pending--;dirty=!!queued||pending>0||!!lastError||!adapter||!isDurable(adapter.collect());if(phase!=='BLOCKED'&&!lastError)phase=dirty?'DIRTY':'DURABLE';emit();
  });
 }
+const CURRENT=Symbol('collect-on-flush');
+function scheduleCurrent(){if(!adapter||phase==='OPENING'||phase==='BLOCKED')return false;const dir=document.getElementById('directorateSelect')?.value,date=document.getElementById('visitDateInput')?.value;if(!dir||!date)return false;return queue(CURRENT);}
 function schedule(snapshot){
  if(phase==='OPENING'||phase==='BLOCKED')return false;
  if(!snapshot?.directorate||!snapshot?.visitDate)return false;
  if(isDurable(snapshot)&&!pending&&!queued)return true;
- queued=structuredClone(snapshot);dirty=true;if(!first)first=Date.now();status('DIRTY');
- if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;first=0;const next=queued;queued=null;if(next)void commit(next);},Math.max(0,Math.min(120,240-(Date.now()-first))));
+ return queue(structuredClone(snapshot));
+}
+function queue(value){
+ queued=value;dirty=true;if(!first)first=Date.now();status('DIRTY');
+ if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;first=0;const next=queued;queued=null;if(next){const snapshot=next===CURRENT?adapter.collect():next;void commit(snapshot);}},Math.max(0,Math.min(120,240-(Date.now()-first))));
  return false;
 }
 async function flush(snapshot){
@@ -159,6 +164,7 @@ async function conflictBranches(snapshot){
 }
 async function canSubmit(snapshot){const branches=await conflictBranches(snapshot);return !branches.length||approvedBranches===JSON.stringify({scope:scopeOf(snapshot),content:comparable(snapshot),branches});}
 async function approveConflicts(snapshot){approvedBranches=JSON.stringify({scope:scopeOf(snapshot),content:comparable(snapshot),branches:await conflictBranches(snapshot)});return true;}
+async function exportRecovery(){const current=adapter?.collect?.()||null;let durable=null,error='';try{if(db)durable=await db.recoveryBundle();}catch(e){error=e.code||e.name||'EXPORT_FAILED';}return {format:'moit-v3-recovery-with-current-v1',durable,unsaved:current&&!isDurable(current)?{status:'UNCONFIRMED',state:current}:null,error};}
 async function recoverableHeads(){if(!db)return [];return (await db.listHeads()).map(h=>({headId:h.headId,scope:JSON.parse(h.scope),updatedAt:h.updatedAt}));}
 function chooseHead(id){if(!/^tab:[a-f0-9-]{36}$/.test(id))throw fail('INVALID_HEAD');sessionStorage.setItem(TAB,id);location.reload();}
 function updateGate(snapshot){
@@ -167,5 +173,5 @@ function updateGate(snapshot){
  return !!head;
 }
 global.addEventListener('beforeunload',e=>{if(phase==='BLOCKED'||dirty||pending||queued){e.preventDefault();e.returnValue='';}});
-global.MoitV3Primary=Object.freeze({start,schedule,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),exportRecovery:async()=>db.recoveryBundle(),legacySources});
+global.MoitV3Primary=Object.freeze({start,schedule,scheduleCurrent,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),exportRecovery,legacySources});
 })(globalThis);
