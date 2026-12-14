@@ -45,17 +45,46 @@ async function create(name=DB,{hash=digest}={}){
  // Bounded exact-content cache; never caches DB existence or skips verifying
  // current persisted bytes. No cross-scope attachment identity is cached.
  const decoded=new Map(),MAX_CACHE_BYTES=8*1024*1024,MAX_CACHE_ENTRIES=48;
- let cachedBytes=0;
- const counters={decode:0,decodeHit:0,hash:0,attachmentReads:0,restoreUnique:0,prepareMs:0,txMs:0,readbackMs:0,saves:0,prepareTransactions:0,readbackTransactions:0,exactReadbackBytes:0};
+ let cachedBytes=0,warmHint=null;
+ const counters={decode:0,decodeHit:0,hash:0,attachmentReads:0,restoreUnique:0,prepareMs:0,txMs:0,readbackMs:0,saves:0,prepareTransactions:0,readbackTransactions:0,exactReadbackBytes:0,warmPlans:0,warmVerifiedBytes:0,warmKeepaliveReads:0};
+ // A single bounded hint for the last verified, head-backed draft. It is
+ // not a persistence proof. Reuse requires exact scope, draft, revision,
+ // positions and data URLs, and current persisted bytes are checked in the
+ // write transaction before changing the draft/head.
+ const project=state=>({...state,...(Array.isArray(state.logRows)?{logRows:state.logRows.map(row=>Array.isArray(row?.photos)?{...row,photos:row.photos.slice()}:row)}:{})});
+ function warmPlan(scope,draftId,revision,state,head){
+  const h=warmHint;
+  if(!head||!h||h.scope!==scope||h.draftId!==draftId||h.revision!==revision)return null;
+  const raw=project(state),refs=h.refs,expected=h.expected;
+  let index=0;
+  for(const [rowIndex,row] of (raw.logRows||[]).entries()){
+   if(!Array.isArray(row?.photos))continue;
+   for(const [photoIndex,p] of row.photos.entries()){
+    if(typeof p!=='string'||!p.startsWith('data:image/jpeg;base64,'))continue;
+    const r=refs[index++];
+    if(!r||r.rowIndex!==rowIndex||r.photoIndex!==photoIndex||expected.get(refKey(r))?.url!==p)return null;
+    row.photos[photoIndex]=null;
+   }
+  }
+  if(index!==refs.length)return null;
+  counters.warmPlans++;return {raw,refs,newRecords:[],expected,warm:true};
+ }
+ function rememberWarm(scope,draftId,revision,p,head){
+  if(!head)return;
+  // At most one hint, and only while its exact decoded bytes remain in the
+  // bounded cache. Never retain a second unbounded image collection.
+  if([...p.expected.values()].some(x=>decoded.get(x.url)?.bytes!==x.bytes)){warmHint=null;return;}
+  warmHint={scope,draftId,revision,refs:p.refs,expected:p.expected};
+ }
  const photoWeight=(p,v)=>2*p.length+v.bytes.byteLength;
  async function decodePhoto(p){
   if(decoded.has(p)){const v=decoded.get(p);decoded.delete(p);decoded.set(p,v);counters.decodeHit++;return v;}
   const bytes=jpeg(p);if(!bytes)return null;counters.decode++;counters.hash++;
   const v={bytes,d:await hash(bytes)},weight=photoWeight(p,v);
   if(weight<=MAX_CACHE_BYTES){
-   while(decoded.size&&(decoded.size>=MAX_CACHE_ENTRIES||cachedBytes+weight>MAX_CACHE_BYTES)){const [k,x]=decoded.entries().next().value;cachedBytes-=photoWeight(k,x);decoded.delete(k);}
+   while(decoded.size&&(decoded.size>=MAX_CACHE_ENTRIES||cachedBytes+weight>MAX_CACHE_BYTES)){const [k,x]=decoded.entries().next().value;cachedBytes-=photoWeight(k,x);decoded.delete(k);warmHint=null;}
    // A concurrent save may have populated the exact key while hashing.
-   if(decoded.has(p)){cachedBytes-=photoWeight(p,decoded.get(p));decoded.delete(p);}
+   if(decoded.has(p)){cachedBytes-=photoWeight(p,decoded.get(p));decoded.delete(p);warmHint=null;}
    decoded.set(p,v);cachedBytes+=weight;
   }
   return v;
@@ -63,7 +92,7 @@ async function create(name=DB,{hash=digest}={}){
  const refKey=r=>JSON.stringify([r.digest,r.slot]);
  // Read all unique digest buckets in one transaction, not one round-trip per JPEG.
  async function prepare(scope,state){
-  const raw={...state, ...(Array.isArray(state.logRows)?{logRows:state.logRows.map(row=>Array.isArray(row?.photos)?{...row,photos:row.photos.slice()}:row)}:{})},refs=[],newRecords=[],groups=new Map(),resolved=new Map(),locations=[];
+  const raw=project(state),refs=[],newRecords=[],groups=new Map(),resolved=new Map(),locations=[];
   for(const [rowIndex,row] of (Array.isArray(raw.logRows)?raw.logRows:[]).entries()){
    if(!Array.isArray(row?.photos))continue;
    for(const [photoIndex,p] of row.photos.entries()){
@@ -149,35 +178,73 @@ async function create(name=DB,{hash=digest}={}){
   const key=scopeKey(scope);validateState(scope,state);const input=structuredClone(state);
   if(head&&(!head.headId||!Number.isSafeInteger(head.expectedGeneration)||head.expectedGeneration<0||!Number.isSafeInteger(head.generation)||head.generation!==head.expectedGeneration+1))throw err('INVALID_HEAD');
   for(let attempt=0;attempt<3;attempt++){
-   const preparedAt=performance.now(),p=await prepare(key,input);counters.prepareMs+=performance.now()-preparedAt;
+   const preparedAt=performance.now(),p=warmPlan(key,draftId,expectedRevision,input,head)||await prepare(key,input);counters.prepareMs+=performance.now()-preparedAt;
    const txAt=performance.now();
    try{
     await run(db,head?['drafts','attachments','heads']:['drafts','attachments'],'readwrite',(t,set,fail)=>{
      const drafts=t.objectStore('drafts'),attachments=t.objectStore('attachments'),q=drafts.get([key,draftId]);
-     let priorReady=false,headReady=!head,priorHead=null;
+     let priorReady=false,headReady=!head,priorHead=null,checks=0,wrote=false,failed=false;
+     const abort=e=>{if(failed)return;failed=true;fail(e);};
      const added=new Set(p.newRecords.map(refKey)),unique=new Map(p.refs.map(ref=>[refKey(ref),ref]));
-     // Existing references are checked concurrently with CAS reads. New ones
-     // are protected by atomic add (constraint failure retries preparation).
-     for(const [k,ref] of unique)if(!added.has(k)){counters.attachmentReads++;const a=attachments.get([key,ref.digest,ref.slot]);a.onsuccess=()=>{if(!a.result||a.result.size!==ref.size||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size)fail(err('MISSING_ATTACHMENT'));};}
      const commit=()=>{
-      if(!priorReady||!headReady)return;
-      if(head&&(priorHead?.generation??0)!==head.expectedGeneration){fail(err('HEAD_CONFLICT'));return;}
-      const prior=q.result;if((prior?.revision??0)!==expectedRevision||prior&&generation<=prior.generation){fail(err('DRAFT_CONFLICT'));return;}
-      for(const a of p.newRecords)attachments.add(a);
-      drafts.put({scope:key,draftId,revision:expectedRevision+1,generation,state:p.raw,refs:p.refs});
-      if(head)t.objectStore('heads').put({headId:head.headId,scope:key,draftId,revision:expectedRevision+1,generation:head.generation,updatedAt:input._savedAtIso||new Date().toISOString(),base:head.base||null});
-      set(true);
+      if(failed||wrote||!priorReady||!headReady||checks)return;
+      if(head&&(priorHead?.generation??0)!==head.expectedGeneration){abort(err('HEAD_CONFLICT'));return;}
+      const prior=q.result;if((prior?.revision??0)!==expectedRevision||prior&&generation<=prior.generation){abort(err('DRAFT_CONFLICT'));return;}
+      // A warmed plan is valid only for the same persisted reference layout.
+      // This is checked under the same CAS transaction as the new draft.
+      if(p.warm&&JSON.stringify(prior?.refs)!==JSON.stringify(p.refs)){abort(err('WARM_REFERENCE_CONFLICT'));return;}
+      wrote=true;
+      try{
+       for(const a of p.newRecords)attachments.add(a);
+       drafts.put({scope:key,draftId,revision:expectedRevision+1,generation,state:p.raw,refs:p.refs});
+       if(head)t.objectStore('heads').put({headId:head.headId,scope:key,draftId,revision:expectedRevision+1,generation:head.generation,updatedAt:input._savedAtIso||new Date().toISOString(),base:head.base||null});
+       set(true);
+      }catch(e){abort(e);}
      };
+     // A normal plan has already compared actual bytes in its preparation
+     // transaction. The warmed plan avoids that extra transaction entirely,
+     // but validates actual Blob bytes here, BEFORE any write. Keep the
+     // transaction active only until the independent Blob reads finish.
+     for(const [k,ref] of unique)if(!added.has(k)){
+      counters.attachmentReads++;checks++;
+      const a=attachments.get([key,ref.digest,ref.slot]);
+      a.onsuccess=()=>{
+       if(failed)return;
+       const v=a.result;
+       if(!v||v.size!==ref.size||!(v.blob instanceof Blob)||v.blob.type!=='image/jpeg'||v.blob.size!==ref.size){abort(err('MISSING_ATTACHMENT'));return;}
+       if(!p.warm){checks--;commit();return;}
+       Promise.resolve().then(()=>v.blob.arrayBuffer()).then(buffer=>{
+        const bytes=new Uint8Array(buffer),expected=p.expected.get(k);
+        if(!expected||!same(bytes,expected.bytes))throw err('ATTACHMENT_PRECOMMIT_MISMATCH');
+        counters.warmVerifiedBytes+=bytes.length;checks--;
+       }).catch(abort);
+      };
+     }
      q.onsuccess=()=>{priorReady=true;commit();};
      if(head){const h=t.objectStore('heads').get(head.headId);h.onsuccess=()=>{priorHead=h.result;headReady=true;commit();};}
+     if(p.warm&&checks){
+      const began=performance.now();let ticks=0;
+      const keep=()=>{
+       if(failed||wrote)return;
+       if(!checks){commit();return;}
+       // Never spin forever or claim durability on stalled verification.
+       if(++ticks>256||performance.now()-began>2000){abort(err('ATTACHMENT_VERIFY_TIMEOUT'));return;}
+       counters.warmKeepaliveReads++;
+       try{const r=drafts.getKey([key,draftId]);r.onsuccess=keep;}catch(e){abort(e);}
+      };
+      keep();
+     }
     });
-   }catch(e){if(e?.name==='ConstraintError'&&attempt<2)continue;throw e;}
+   }catch(e){warmHint=null;if(e?.name==='ConstraintError'&&attempt<2)continue;throw e;}
    counters.txMs+=performance.now()-txAt;const readAt=performance.now();
-   const saved=await readVerified(scope,draftId,{headId:head?.headId||null,expected:p.expected});
-   if(!saved||saved.revision!==expectedRevision+1||saved.generation!==generation||JSON.stringify(saved.state)!==JSON.stringify(input))throw err('DURABILITY_READBACK_MISMATCH');
-   if(head){const h=saved.head;if(!h||h.generation!==head.generation||h.draftId!==draftId||h.scope!==key||h.revision!==saved.revision||JSON.stringify(h.base)!==JSON.stringify(head.base||null))throw err('HEAD_READBACK_MISMATCH');}
-   counters.readbackMs+=performance.now()-readAt;counters.saves++;
-   return {...saved,status:'DURABLE'};
+   try{
+    const saved=await readVerified(scope,draftId,{headId:head?.headId||null,expected:p.expected});
+    if(!saved||saved.revision!==expectedRevision+1||saved.generation!==generation||JSON.stringify(saved.state)!==JSON.stringify(input))throw err('DURABILITY_READBACK_MISMATCH');
+    if(head){const h=saved.head;if(!h||h.generation!==head.generation||h.draftId!==draftId||h.scope!==key||h.revision!==saved.revision||JSON.stringify(h.base)!==JSON.stringify(head.base||null))throw err('HEAD_READBACK_MISMATCH');}
+    rememberWarm(key,draftId,saved.revision,p,head);
+    counters.readbackMs+=performance.now()-readAt;counters.saves++;
+    return {...saved,status:'DURABLE'};
+   }catch(e){warmHint=null;throw e;}
   }
   throw err('WRITE_RETRY_EXHAUSTED');
  }
@@ -288,7 +355,7 @@ async function create(name=DB,{hash=digest}={}){
   }
   return {format:'moit-v3-recovery-v1',sources,drafts,heads:await listHeads(),migrationFence:await readMigrationFence(),legacyRetirement:await readRetirement(),receipts:await listReceipts()};
  }
- return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,priceReferences,recordReceipt,listReceipts,archiveLegacy,readMigrationFence,sealMigrationFence,readRetirement,writeRetirement,readArchivedSource:journalGet,recoveryBundle,performanceStats:()=>({...counters,cacheEntries:decoded.size,cacheBytes:cachedBytes}),close:()=>{decoded.clear();cachedBytes=0;db.close();}});
+ return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,priceReferences,recordReceipt,listReceipts,archiveLegacy,readMigrationFence,sealMigrationFence,readRetirement,writeRetirement,readArchivedSource:journalGet,recoveryBundle,performanceStats:()=>({...counters,cacheEntries:decoded.size,cacheBytes:cachedBytes}),close:()=>{warmHint=null;decoded.clear();cachedBytes=0;db.close();}});
 }
 global.MoitV3DraftCore=Object.freeze({create});
 })(globalThis);

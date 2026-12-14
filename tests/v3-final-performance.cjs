@@ -48,5 +48,6 @@ try{for(const cpu of [4,6])for(let cycle=0;cycle<3;cycle++)for(const mode of (cy
  const pairs=[];for(const cpu of [4,6])for(let cycle=0;cycle<3;cycle++){const old=results.find(x=>x.mode==='base'&&x.cpu===cpu&&x.cycle===cycle),next=results.find(x=>x.mode==='primary'&&x.cpu===cpu&&x.cycle===cycle);if(!old||!next)continue;const reduction=1-(next.reportBytes+next.idbBytes)/old.reportBytes,lsReduction=1-next.reportBytes/old.reportBytes;
  const gates={storage:reduction>=.5,legacy:lsReduction>=.8,autosave:cpu!==4||next.p95<=500,visual:cpu!==4||next.visualP95<=100,restore:next.restoreMs<=old.restoreMs*1.1};pairs.push({cpu,cycle,reduction,lsReduction,gates});}
  fs.writeFileSync(path.join(out,'raw.json'),JSON.stringify({browser:b.version(),fixture:'20 JPEG references / two distinct synthetic JPEGs; 25 unique versions; 20 edits; three alternating cycles at CPU 4x and 6x; logical bytes, no production requests',results,pairs,failures},null,2));
+ console.log('FINAL_PERF_GATES '+JSON.stringify(pairs));
  assert.equal(failures.length,0);assert.equal(pairs.length,6);assert(pairs.every(x=>Object.values(x.gates).every(Boolean)),'performance gate failed; raw evidence retained');
  }finally{await b.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1});

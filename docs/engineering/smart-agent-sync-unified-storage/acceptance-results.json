@@ -2,10 +2,10 @@
   "classification": "RC_WITH_BLOCKERS",
   "qualification": "Evidence ledger: each status is scoped to its explicit commit and job. A prior PASS is not a certification of the current head; all required programmatic A cases and mandatory S scenarios must be certified before final cutover. Field A63/A64 remain separately blocked.",
   "counts": {
-    "PASS": 6,
-    "FAIL": 2,
+    "PASS": 9,
+    "FAIL": 1,
     "BLOCKED": 2,
-    "NOT_RUN": 66
+    "NOT_RUN": 64
   },
   "results": [
     {
@@ -300,16 +300,15 @@
       "subcases": [
         "S03"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+      "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
       "environment": null,
       "command": null,
       "expected": "لا نسخة كاملة جديدة لكل حرف أو reload؛ هوية مستقرة",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Actual full-form no-op saves keep generation unchanged, exact reload retains same writer identity, both browsers.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969602"
       ],
-      "status": "NOT_RUN",
+      "status": "PASS",
       "blocker": null,
       "scenario": "حفظ متكرر لنفس المسودة"
     },
@@ -786,15 +785,15 @@
       "subcases": [
         "S06"
       ],
-      "commitSha": "20ca40adf2d1ede1e95971e1534f5e09a9b7de05",
+      "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
       "environment": "Real browser isolated synthetic fixtures; no production requests",
       "command": "node tests/v3-primary-browser.cjs",
       "expected": "idempotent، لا orphan أو مرجع مكسور",
-      "observed": "Chromium interrupted actual removal after first key, recovered on reload and retained all 28 versions; Firefox not reached in failed suite. Both-browser evidence still required.",
+      "observed": "Actual interrupted LocalStorage removal after first key, durable intent, reload/resume, re-run idempotent, all migrated drafts and raw sources unchanged; both browsers. Scoped legacy retirement only; full receipt-driven reclamation S06 not qualified.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49391868632/job/152017946097"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969602"
       ],
-      "status": "NOT_RUN",
+      "status": "PASS",
       "blocker": null,
       "scenario": "التنظيف مرتين والانقطاع في منتصفه"
     },
@@ -986,16 +985,16 @@
     {
       "id": "A60",
       "subcases": [],
-      "commitSha": "20ca40adf2d1ede1e95971e1534f5e09a9b7de05",
+      "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
       "environment": "Chromium/Firefox isolated actual browser, no production write",
       "command": "node tests/v3-final-performance.cjs",
       "expected": "بوابات الأداء أدناه مع بيانات خام وتكرار قابل للإعادة",
-      "observed": "Latest P95 CPU 4x 496, 539, 556.7 ms; previous code candidate 388.9, 440.1, 421.3 ms all passed but repeatability not achieved. No gate relaxation.",
+      "observed": "Latest P95 472.1 / 501.1 / 356.0ms (CPU4x); 20 edits per cycle show 20 prep transactions despite unchanged images, 120 attachment reads, preparation 45–76 ms/save, commit 25–37 ms, readback 22–57 ms. New warmed plan avoids separate digest lookup on identical verified current draft only and validates actual persisted bytes inside write transaction before commit and again after commit.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49391868632/job/152017946535"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969608"
       ],
       "status": "FAIL",
-      "blocker": "Latest P95 CPU 4x 496, 539, 556.7 ms; previous code candidate 388.9, 440.1, 421.3 ms all passed but repeatability not achieved. No gate relaxation.",
+      "blocker": "Latest P95 472.1 / 501.1 / 356.0ms (CPU4x); 20 edits per cycle show 20 prep transactions despite unchanged images, 120 attachment reads, preparation 45–76 ms/save, commit 25–37 ms, readback 22–57 ms. New warmed plan avoids separate digest lookup on identical verified current draft only and validates actual persisted bytes inside write transaction before commit and again after commit.",
       "scenario": "أداء البحث والكتابة والحفظ وفتح الصفحة"
     },
     {
@@ -1155,16 +1154,16 @@
       "subcases": [
         "S03"
       ],
-      "commitSha": "20ca40adf2d1ede1e95971e1534f5e09a9b7de05",
+      "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
       "environment": null,
       "command": null,
       "expected": "لا مؤشر أخضر زائف؛ آخر جيل محفوظ قابل للاستعادة؛ استجابة صحيحة باللون والنص",
-      "observed": "Actual Chromium race found false durable state at entry to manual commit; first returned false and latest data saved, but a DURABLE event with dirty/pending true. Fix now transitions to SAVING before event and guards actual UI, pending current confirmation; full retest required.",
+      "observed": "Actual Chromium and Firefox burst of 20 newer inputs during older head transaction, zero false green in workbar/header, first returned false, two generations, latest exact reload. Earlier head abort/retry also passed.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49391868632/job/152017946097"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969602"
       ],
-      "status": "FAIL",
-      "blocker": "Actual Chromium race found false durable state at entry to manual commit; first returned false and latest data saved, but a DURABLE event with dirty/pending true. Fix now transitions to SAVING before event and guards actual UI, pending current confirmation; full retest required.",
+      "status": "PASS",
+      "blocker": null,
       "scenario": "سباق حفظ جيل قديم مع إدخال أحدث، commit متأخر، فشل الحفظ، retry"
     },
     {
@@ -1259,9 +1258,9 @@
     }
   ],
   "currentCandidate": {
-    "sha": "cf5eb28e2080d8cceed087c3dc155c59b69496b5",
-    "run": 49394114102,
-    "status": "IN_PROGRESS",
+    "sha": "83fbc35739496e0071f0b625c63983a605afd6fb",
+    "run": 49394404385,
+    "status": "FAIL",
     "productionCutover": false,
     "hideLegacyButtons": false
   },
