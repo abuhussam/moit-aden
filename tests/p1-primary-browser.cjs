@@ -84,6 +84,17 @@ const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://local
  assert(await page.evaluate(records=>records.every(([k,v])=>localStorage.getItem(k)===v),seed.records),'legacy raw source retained');
  await migration.close();
  console.log('PASS P1-C08 automatic historical scope migration; latest raw candidate; original versions retained');
+ // Drive the real autosave listener, not a direct store helper.
+ const stress=await app.newPage();stress.on('pageerror',e=>errors.push(String(e)));await stress.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
+ await stress.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+ const sd=dirs[0],dt='2026-11-26';
+ await stress.evaluate(({sd,dt})=>{document.getElementById('directorateSelect').value=sd;document.getElementById('visitDateInput').value=dt;const f=document.querySelector('.price-input');f.value='5100';f.dispatchEvent(new Event('input',{bubbles:true}));},{sd,dt});
+ const initial=await waitRecord(sd,dt,5100);
+ await stress.evaluate(()=>{const f=document.querySelector('.price-input');for(let i=0;i<1000;i++){f.value=String(6000+i);f.dispatchEvent(new Event('input',{bubbles:true}));}});
+ const final=await waitRecord(sd,dt,6999);
+ assert(final.revision-initial.revision<=3,'1000 rapid events must coalesce rather than create 1000 commits');
+ console.log('PASS P1-C09 actual 1000 rapid input events, exact final state and bounded revision growth',final.revision-initial.revision);
+ await stress.close();
  assert.equal(posts,0);assert.deepEqual(errors,[]);
  await app.close();await ctx.close();
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
