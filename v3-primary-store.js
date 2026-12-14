@@ -7,7 +7,9 @@ const DB='MOIT_V3_PrimaryCandidate', TAB='moit_v3_primary_tab', fail=code=>Objec
 const scopeOf=s=>({directorate:s.directorate,date:s.visitDate,shift:s.shift||'',cloudReportId:s.cloudReportId||'',cloudRevision:s.cloudRevision??0});
 const comparable=s=>{const {_savedAt,_savedAtIso,...rest}=s||{};return JSON.stringify(rest);};
 const reportKey=k=>['moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1','moit_aden_saved_history_v1','moit_aden_saved_reports_v1','MOIT_DIR_AUTODRAFT_V40'].includes(k)||k.startsWith('moit_v567_scoped_draft_v1_')||k.startsWith('moit_v548_recovery_');
-const legacySources=()=>Object.keys(localStorage).filter(reportKey);
+const legacySources=()=>Object.keys(localStorage).filter(reportKey).sort();
+const snapshotSources=()=>new Map(legacySources().map(key=>[key,localStorage.getItem(key)]));
+let frozenSources=null;
 const now=()=>new Date().toISOString();
 let db=null,tabId='',head=null,committed=null,adapter=null,phase='OPENING',lastError='',dirty=false,queued=null,timer=0,first=0,chain=Promise.resolve(),pending=0,checkpoint=null,checkpointFlight=null,activation=null,foreign=false;
 const revisions=new Map(),priceRefs=new Map();
@@ -16,7 +18,9 @@ const info=()=>({phase,error:lastError,pending,dirty,authoritative:phase==='BLOC
 function emit(){global.dispatchEvent(new CustomEvent('moit-v3-primary-state',{detail:info()}));}
 function status(p,e=''){phase=p;lastError=e;emit();}
 function checkFence(){
- if(foreign||legacySources().length){foreign=true;throw fail('LEGACY_SOURCE_PRESENT');}
+ if(foreign)throw fail('LEGACY_WRITER_DETECTED');
+ if(!frozenSources)return;
+ const keys=legacySources();if(keys.length!==frozenSources.size||keys.some(key=>!frozenSources.has(key)||localStorage.getItem(key)!==frozenSources.get(key))){foreign=true;throw fail('LEGACY_SOURCE_CHANGED');}
 }
 global.addEventListener('storage',e=>{if(e.key===null||reportKey(e.key||'')){foreign=true;status('BLOCKED','LEGACY_WRITER_DETECTED');}});
 async function acquire(id){
@@ -24,10 +28,43 @@ async function acquire(id){
   navigator.locks.request('moit-v3-primary:'+id,{ifAvailable:true},async lock=>{if(!lock){resolve(false);return;}resolve(true);await new Promise(()=>{});}).catch(reject);
  });
 }
+async function prepareLegacy(){
+ return navigator.locks.request('moit-v3-primary-migration',async()=>{
+  const originals=snapshotSources(),heads=await db.listHeads();let fence=await db.readMigrationFence();
+  if(fence){
+   if(fence.records.length!==originals.size)throw fail('LEGACY_SOURCE_CHANGED');
+   for(const r of fence.records){const archived=await db.readArchivedSource(r.sourceId);if(!archived||archived.key!==r.key||archived.raw!==originals.get(r.key)||archived.status!==r.status)throw fail('LEGACY_SOURCE_CHANGED');}
+   frozenSources=originals;checkFence();
+  }else{
+   if(heads.length&&originals.size)throw fail('LEGACY_WRITER_AFTER_CUTOVER');
+   const records=[],copied=new Map();
+   for(const [key,raw] of originals){
+    if(typeof raw!=='string')throw fail('LEGACY_SOURCE_CHANGED');
+    const r=await db.archiveLegacy(key,raw);
+    records.push({key,sourceId:r.sourceId,status:r.status});
+    copied.set(key,r);
+    if(r.status!=='VERIFIED')throw fail('LEGACY_QUARANTINE_REQUIRES_REVIEW');
+   }
+   const priorKey=sessionStorage.getItem('moit_v567_current_draft');
+   let initial=null;
+   for(const key of [priorKey,'moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1']){
+    if(key&&copied.get(key)?.drafts.length===1){initial=copied.get(key).drafts[0];break;}
+   }
+   if(!initial&&originals.size)throw fail('LEGACY_ACTIVE_DRAFT_AMBIGUOUS');
+   frozenSources=originals;checkFence();
+   fence=await db.sealMigrationFence(records,initial);checkFence();
+  }
+  if(!fence.initial)return null;
+  const initial=await db.restore(fence.initial.scope,fence.initial.draftId);
+  if(!initial||initial.revision!==fence.initial.revision)throw fail('LEGACY_INITIAL_DRAFT_MISSING');
+  return initial.state;
+ });
+}
 async function init(){
  try{
-  checkFence();if(!navigator.locks||!crypto.randomUUID)throw fail('TAB_FENCE_UNAVAILABLE');
+  if(!navigator.locks||!crypto.randomUUID)throw fail('TAB_FENCE_UNAVAILABLE');
   db=await MoitV3DraftCore.create(DB);
+  const migrated=await prepareLegacy();
   for(const r of await db.priceReferences())priceRefs.set(JSON.stringify([r.draftId,r.scope]),r);
   const previous=sessionStorage.getItem(TAB);let source=null;
   if(previous&&/^tab:[a-f0-9-]{36}$/.test(previous)){source=await db.restoreHead(previous);tabId=previous;}
@@ -41,14 +78,14 @@ async function init(){
   else head=source?.head||null;
   sessionStorage.setItem(TAB,tabId);if(sessionStorage.getItem(TAB)!==tabId)throw fail('TAB_ID_NOT_DURABLE');
   if(head&&source){committed=source.saved.state;revisions.set(head.scope,source.saved.revision);}
-  checkFence();status('READY');return source?.saved.state||null;
+  checkFence();status('READY');return source?.saved.state||migrated||null;
  }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');throw e;}
 }
 function start(form){if(activation)return activation;adapter=form;
  activation=(async()=>{
   const main=document.querySelector('main');if(main)main.inert=true;
   try{const saved=await init();if(saved){form.apply(saved);if(comparable(form.collect())!==comparable(saved))throw fail('STARTUP_ROUNDTRIP_MISMATCH');
-   if(!head)await commit(form.collect());}
+   if(!head&&!await commit(form.collect()))throw fail('STARTUP_SAVE_FAILED');}
    if(main)main.inert=false;form.onReady?.();return true;
   }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');form.onError?.(lastError);return false;}
  })();return activation;
@@ -71,7 +108,7 @@ function commit(snapshot){
   checkFence();return true;
  });
  chain=job.catch(()=>{});
- return job.then(ok=>{lastError='';return ok;},e=>{lastError=e.code||e.name||'SAVE_FAILED';if(['HEAD_CONFLICT','DRAFT_CONFLICT','LEGACY_SOURCE_PRESENT'].includes(lastError)){foreign=true;phase='BLOCKED';}else phase='ERROR';return false;}).finally(()=>{
+ return job.then(ok=>{lastError='';return ok;},e=>{lastError=e.code||e.name||'SAVE_FAILED';if(['HEAD_CONFLICT','DRAFT_CONFLICT','LEGACY_SOURCE_CHANGED','LEGACY_WRITER_DETECTED'].includes(lastError)){foreign=true;phase='BLOCKED';}else phase='ERROR';return false;}).finally(()=>{
   pending--;dirty=!!queued||pending>0||!!lastError||!adapter||!isDurable(adapter.collect());if(phase!=='BLOCKED'&&!lastError)phase=dirty?'DIRTY':'DURABLE';emit();
  });
 }
@@ -112,7 +149,7 @@ function evidenceDurable(key,photos){
  return !!row&&JSON.stringify(row.photos||[])===JSON.stringify(photos);
 }
 function updateGate(snapshot){
- if(phase==='OPENING'||phase==='BLOCKED'||foreign||pending||queued||!isDurable(snapshot)){if(!foreign&&phase!=='OPENING'&&phase!=='BLOCKED')void flush(snapshot);return false;}
+ if(phase==='OPENING'||phase==='BLOCKED'||foreign||pending||queued||checkpointFlight||!isDurable(snapshot)){if(!foreign&&phase!=='OPENING'&&phase!=='BLOCKED')void flush(snapshot);return false;}
  // The durable head itself is the handoff. No image data goes into sessionStorage.
  return !!head;
 }
