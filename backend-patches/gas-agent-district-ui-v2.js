@@ -10,7 +10,7 @@ function db(){return new Promise((ok,no)=>{const r=indexedDB.open('moit-gas-agen
 async function tx(store,mode,fn){const d=await db();try{return await new Promise((ok,no)=>{const t=d.transaction(store,mode),s=t.objectStore(store);let result;try{result=fn(s);}catch(e){t.abort();no(e);return;}t.oncomplete=()=>ok(typeof result==='function'?result():result?.result);t.onabort=t.onerror=()=>no(t.error||Error('تعذر حفظ الطلب المحلي'));});}finally{d.close();}}
 const getJobs=()=>tx('jobs','readonly',s=>s.getAll()),getJob=id=>tx('jobs','readonly',s=>s.get(id));
 const saveJob=j=>tx('jobs','readwrite',s=>s.put(j));
-async function enqueue(p){const old=await getJob(p.operationId);if(old){if(JSON.stringify(old.payload)!==JSON.stringify(p))throw Error('معرف العملية مستخدم لطلب مختلف');return old;}const j={operationId:p.operationId,directorate:p.directorate,payload:p,state:'pending',createdAt:Date.now()};await tx('jobs','readwrite',s=>s.add(j));return j;}
+async function enqueue(p){const old=await getJob(p.operationId);if(old){if(JSON.stringify(old.payload)!==JSON.stringify(p))throw Error('معرف العملية مستخدم لطلب مختلف');return old;}const j={operationId:p.operationId,directorate:p.directorate,payload:p,fingerprint:await hash(p),state:'pending',createdAt:Date.now()};await tx('jobs','readwrite',s=>s.add(j));return j;}
 async function req(dir,token,action,extra={}){
  if(dir!==dirNow()||token!==moitDirSession(dir)||!navigator.onLine)throw Error('لا توجد جلسة متصلة للمديرية');
  const c=new AbortController(),timer=setTimeout(()=>c.abort(),30000);
@@ -26,7 +26,7 @@ async function offerLegacy(dir,token){
  const map=getCustomGasAgentsMap(),items=Array.isArray(map[dir])?map[dir]:[];let sent=0;
  for(const x of items){if(sent>=4||dir!==dirNow()||token!==moitDirSession(dir))break;if(!x||!x.name)continue;
  const a={directorate:dir};for(const f of E.FIELDS)a[f]=f==='status'?'':E.str(x[f]);const key=dir+'|'+await hash(a);
- const prior=await tx('legacy','readonly',s=>s.get(key));if(prior?.offerId)continue;
+ const prior=await tx('legacy','readonly',s=>s.get(key));if(prior?.offerId||prior?.error)continue;
  try{const j=await req(dir,token,'gas_agent_v2_legacy_offer',{agent:a});if(!j.offerId||!['UNCHANGED','REVIEW','RESOLVED'].includes(j.state))throw Error('إيصال ترحيل غير مطابق');await tx('legacy','readwrite',s=>s.put({offerId:j.offerId,state:j.state},key));sent++;}catch(e){if(e.code==='VALIDATION_ERROR'||e.code==='LIMIT'){await tx('legacy','readwrite',s=>s.put({error:e.message},key));continue;}throw e;}
  }
 }
@@ -50,7 +50,7 @@ async function run(dir,force=false){
  }catch(e){if(['VALIDATION_ERROR','REVISION_CONFLICT','DUPLICATE_AGENT','OPERATION_CONFLICT','PENDING_AGENT_OPERATION','FORBIDDEN'].includes(e.code)){job.state='conflict';job.error=e.message;await saveJob(job);}else throw e;}}
  await offerLegacy(dir,token);
  if(changed)await refreshCentralGasAgents(false);
- const left=(await getJobs()).filter(j=>j.directorate===dir);badge('مركزي '+r.rows.length+' | معلق '+left.filter(j=>j.state==='pending').length+' | مراجعة '+left.filter(j=>j.state==='conflict').length);
+ const left=(await getJobs()).filter(j=>j.directorate===dir);badge('مركزي '+(v54DirRegistry?.rows?.length??r.rows.length)+' | معلق '+left.filter(j=>j.state==='pending').length+' | مراجعة '+left.filter(j=>j.state==='conflict').length);
  waitUntil=0;
  }catch(e){waitUntil=Date.now()+60000;badge('تعذر تأكيد المزامنة؛ الطلبات المحلية محفوظة — '+(e.message||'أعد الاتصال'));}
  });
@@ -58,8 +58,8 @@ async function run(dir,force=false){
 }
 window.queueGasAgentV2=async function(p){
  if(!p||p.directorate!==dirNow()||p.agent?.directorate!==p.directorate||!p.operationId)throw Error('نطاق طلب غير صالح');
- if(!E.personName(p.agent.name))throw Error('اسم الوكيل غير صالح');
- const prior=await getJob(p.operationId);if(prior?.state==='done')return prior;
+ if(!E.personName(p.agent.name))throw Error('اسم الوكيل غير صالح');for(const k of ['phone','phone2']){const old=v54DirRegistry?.rows?.find(a=>a.agentId===p.agentId);if(!old||E.str(old[k])!==E.str(p.agent[k])){const n=E.phoneParts(p.agent[k]);if(!n.valid||n.values.length>1)throw Error('رقم الجوال يحتاج مراجعة');p.agent[k]=n.values[0]||'';}}
+ const prior=await getJob(p.operationId);if(prior?.state==='done'){if(prior.fingerprint!==await hash(p))throw Error('معرف عملية مستخدم لبيانات أخرى');return prior;}
  const saved=await enqueue(p);badge('بانتظار تأكيد الحفظ المركزي');if(saved.state==='pending')await run(p.directorate,true);return await getJob(p.operationId)||saved;
 };
 window.gasAgentV2SyncNow=()=>run(dirNow(),true);
