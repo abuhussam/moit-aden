@@ -23,7 +23,7 @@ function schedule(){
 }
 function capture(legacyKey,report){
  if(!legacyKey||!report?.directorate||!report?.visitDate)return;
- const scope=scopeOf(report),id=JSON.stringify([legacyKey,scope]),value=structuredClone(report);
+ let scope,id,value;try{scope=scopeOf(report);id=JSON.stringify([legacyKey,scope]);value=structuredClone(report);}catch(e){status='STORAGE_ERROR';lastError=errorCode(e);notify();return;}
  if(same(pending.get(id)?.value,value)||(!pending.has(id)&&same(durable.get(id)?.value,value)))return;
  pending.set(id,{id,legacyKey,scope,value,seq:++seq});
  if(!firstPendingAt)firstPendingAt=Date.now();
@@ -101,5 +101,20 @@ async function dryRun(){
  const estimate=navigator.storage?.estimate?await navigator.storage.estimate().catch(()=>null):null;
  return {status:'VERIFY_PENDING',eligibleBytes:0,deletedBytes:0,protectedSources:records.length+unknown.length,estimate,reason:'NO_VERIFIED_CLOUD_RECEIPT_AND_REFERENCE_FENCE',cutover:false};
 }
+function installDiagnostics(){
+ const panel=document.getElementById('moit567DraftPanel');if(!panel)return;
+ const details=document.createElement('details');details.className='rounded-xl border border-slate-200 p-2 mt-2';
+ const summary=document.createElement('summary');summary.textContent='تجربة V3 المحلية — الحفظ القديم ما زال الأساسي';
+ const output=document.createElement('div');output.id='moitV3PreviewStatus';output.setAttribute('role','status');output.className='text-xs font-bold mt-2';
+ const buttons=document.createElement('div');buttons.className='flex flex-wrap gap-2 mt-2';
+ const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='rounded-lg bg-slate-100 px-2 py-2 text-xs';b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){output.textContent='تعذر إكمال التجربة: '+errorCode(e);}finally{b.disabled=false;}};buttons.append(b);};
+ const render=()=>{const x=state();output.textContent='نسخة IndexedDB التجريبية: '+x.status+' · معلق '+x.pending+' · الحفظ الأساسي القديم مستمر';};
+ add('تحقق من حفظ النسخة',async()=>{await flush();render();});
+ add('نسخ الإرث دون حذف',async()=>{const x=await migrate();output.textContent='الترحيل التجريبي: '+x.status+' · مصادر '+x.results.length+' · المحذوف 0';});
+ add('معاينة مساحة التخزين',async()=>{const x=await dryRun();output.textContent='المصادر المحمية '+x.protectedSources+' · المساحة المؤهلة للحذف 0';});
+ add('تنزيل نسخة استرداد',async()=>{const x=await recoveryBundle(),url=URL.createObjectURL(new Blob([JSON.stringify(x)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='MOIT-V3-recovery.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+ details.append(summary,output,buttons);panel.append(details);global.addEventListener('moit-v3-preview-state',render);render();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installDiagnostics,{once:true});else installDiagnostics();
 global.MoitV3StoragePreview=Object.freeze({capture,flush,migrate,recoveryBundle,dryRun,state,listDrafts:async()=>{const db=await dbPromise;return db.listDrafts();}});
 })(globalThis);

@@ -1553,6 +1553,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
   .moit-price-table [data-poultry-st] {min-width:0!important;width:auto}
 }
 </style>
+<!-- MOIT_V3_STORAGE_PREVIEW_BUNDLE -->
 </head>
 <body class="min-h-screen pb-12">
 
@@ -4784,13 +4785,14 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           const previousKey=sessionStorage.getItem('moit_v567_current_draft');
           if(previousKey?.startsWith(draftPrefix+encodeURIComponent(state.directorate)+'|'+state.visitDate+'|')){
             const previousRaw=localStorage.getItem(previousKey),previous=previousRaw?JSON.parse(previousRaw):null;
-            if(previous&&draftContent(previous)===draftContent(state))return true;
+            if(previous&&draftContent(previous)===draftContent(state)){window.MoitV3StoragePreview?.capture(previousKey,previous);return true;}
           }
         }catch(_){/* new independent copy remains possible */}
         if(localStorage.getItem(key)!==raw)localStorage.setItem(key,raw);
         if(localStorage.getItem(key)!==raw)throw Error('SCOPED_DRAFT_VERIFY');
         // Session pointer is a convenience, not the only recovery index.
         try{sessionStorage.setItem('moit_v567_current_draft',key);}catch(_){}
+        window.MoitV3StoragePreview?.capture(key,state);
         return true;
       }
       function readScopedDrafts(){
