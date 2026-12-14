@@ -52,6 +52,21 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
   await p.reload({waitUntil:'load'});await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='migrated primary edit');
   assert.deepEqual(await p.evaluate(()=>Object.fromEntries(MoitV3Primary.legacySources().map(k=>[k,localStorage.getItem(k)]))),legacy.raw,'migration never deletes or updates legacy source bytes');
   console.log('PRIMARY_MIGRATION_PASS '+name+' sources='+migrated.sources.length+' drafts='+migrated.drafts);
+  // Owner-authorized retirement: no active queue, exact copies already migrated.
+  await p.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease&&!_outboxSyncRunning&&!moitEvidenceOutstanding()&&!moitEvidenceVolatile());
+  await p.evaluate(()=>localStorage.setItem('moit_aden_prices_v2_cleanup_fixture','protected-price-reference'));
+  const beforeRetire=await p.evaluate(()=>MoitV3Primary.exportRecovery());
+  const freed=await p.evaluate(()=>MoitV3Primary.retireLegacy());
+  assert.equal(freed.removed,migrated.sources.length);assert(freed.utf16Bytes>0);
+  assert.deepEqual(await p.evaluate(()=>MoitV3Primary.legacySources()),[]);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('moit_aden_prices_v2_cleanup_fixture')),'protected-price-reference');
+  const afterRetire=await p.evaluate(()=>MoitV3Primary.exportRecovery());
+  assert.deepEqual(afterRetire.durable.drafts,beforeRetire.durable.drafts,'retirement preserves every migrated version and attachment');
+  assert.deepEqual(afterRetire.durable.sources,beforeRetire.durable.sources,'raw recovery retained');
+  await p.reload({waitUntil:'load'});await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='migrated primary edit');
+  await p.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease&&!_outboxSyncRunning&&!moitEvidenceOutstanding()&&!moitEvidenceVolatile());
+  assert.deepEqual(await p.evaluate(()=>MoitV3Primary.retireLegacy()),{removed:0,utf16Bytes:0},'idempotent retirement after reload');
+  console.log('PRIMARY_RETIREMENT_PASS '+name+' reclaimedUtf16Bytes='+freed.utf16Bytes);
  }
  if(mode==='primary'){
  assert.deepEqual(await p.evaluate(()=>MoitV3Primary.legacySources()),[],'no duplicate legacy report writer');

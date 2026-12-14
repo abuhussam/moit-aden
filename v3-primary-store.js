@@ -7,6 +7,8 @@ const DB='MOIT_V3_PrimaryCandidate', TAB='moit_v3_primary_tab', fail=code=>Objec
 const scopeOf=s=>({directorate:s.directorate,date:s.visitDate,shift:s.shift||'',cloudReportId:s.cloudReportId||'',cloudRevision:s.cloudRevision??0});
 const comparable=s=>{const {_savedAt,_savedAtIso,...rest}=s||{};return JSON.stringify(rest);};
 const reportKey=k=>['moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1','moit_aden_saved_history_v1','moit_aden_saved_reports_v1','MOIT_DIR_AUTODRAFT_V40'].includes(k)||k.startsWith('moit_v567_scoped_draft_v1_')||k.startsWith('moit_v548_recovery_');
+// Retire ONLY ordinary report snapshots; recovery/outbox evidence is not disposable.
+const retireKey=k=>['moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1','moit_aden_saved_history_v1','moit_aden_saved_reports_v1','MOIT_DIR_AUTODRAFT_V40'].includes(k)||k.startsWith('moit_v567_scoped_draft_v1_');
 const legacySources=()=>Object.keys(localStorage).filter(reportKey).sort();
 const snapshotSources=()=>new Map(legacySources().map(key=>[key,localStorage.getItem(key)]));
 let frozenSources=null;
@@ -32,8 +34,16 @@ async function prepareLegacy(){
  return navigator.locks.request('moit-v3-primary-migration',async()=>{
   const originals=snapshotSources(),heads=await db.listHeads();let fence=await db.readMigrationFence();
   if(fence){
-   if(fence.records.length!==originals.size)throw fail('LEGACY_SOURCE_CHANGED');
-   for(const r of fence.records){const archived=await db.readArchivedSource(r.sourceId);if(!archived||archived.key!==r.key||archived.raw!==originals.get(r.key)||archived.status!==r.status)throw fail('LEGACY_SOURCE_CHANGED');}
+   const retirement=await db.readRetirement(),entries=retirement?.entries||[];
+   const records=new Map(fence.records.map(r=>[r.key,r]));
+   if([...originals.keys()].some(k=>!records.has(k)))throw fail('LEGACY_SOURCE_CHANGED');
+   if(entries.some(e=>!retireKey(e.key)||records.get(e.key)?.sourceId!==e.sourceId||!['PLANNED','REMOVED'].includes(e.state)))throw fail('RETIREMENT_JOURNAL_INVALID');
+   for(const r of fence.records){
+    const archived=await db.readArchivedSource(r.sourceId),entry=entries.find(e=>e.key===r.key);
+    if(!archived||archived.key!==r.key||archived.status!==r.status||typeof archived.raw!=='string')throw fail('LEGACY_ARCHIVE_MISSING');
+    if(!originals.has(r.key)){if(!entry)throw fail('LEGACY_SOURCE_CHANGED');}
+    else if(entry?.state==='REMOVED'||archived.raw!==originals.get(r.key))throw fail('LEGACY_SOURCE_CHANGED');
+   }
    frozenSources=originals;checkFence();
   }else{
    if(heads.length&&originals.size)throw fail('LEGACY_WRITER_AFTER_CUTOVER');
@@ -207,6 +217,62 @@ async function exportRecovery(){
  try{if(!adapter?.exportOutbox)throw fail('OUTBOX_EXPORT_UNAVAILABLE');const before=await adapter.exportOutbox();const after=await adapter.exportOutbox();if(JSON.stringify(before)!==JSON.stringify(after))throw fail('OUTBOX_CHANGED_DURING_EXPORT');outbox=after;}catch(e){outboxError=e.code||e.name||'OUTBOX_EXPORT_FAILED';}
  return {format:'moit-v3-recovery-with-current-v1',durable,unsaved:current&&!isDurable(current)?{status:'UNCONFIRMED',state:current}:null,error,outbox,outboxError,atomicAcrossDatabases:false};
 }
+// Owner-authorized local retirement. Old builds do not honor Web Locks;
+ // require a deliberate closed-tab confirmation, and retain immutable archives.
+ // No deletion of recovery keys, pending queue, evidence, prices or shared caches.
+async function retireLegacy(){
+ if(!adapter?.cleanupSafe||!adapter.cleanupSafe())throw fail('CLEANUP_BUSY');
+ if(!await flushCurrent()||!head||!isDurable(adapter.collect()))throw fail('CLEANUP_NOT_DURABLE');
+ return navigator.locks.request('moit-v3-primary-migration',async()=>{
+  checkFence();
+  if(!adapter.cleanupSafe()||pending||queued||checkpointFlight||!isDurable(adapter.collect()))throw fail('CLEANUP_BUSY');
+  const locks=await navigator.locks.query();
+  if(locks.held.some(l=>l.name.startsWith('moit-v3-primary:')&&l.name!=='moit-v3-primary:'+tabId))throw fail('CLEANUP_OTHER_TAB');
+  const queueBefore=await adapter.exportOutbox();
+  if(queueBefore.rows.length)throw fail('CLEANUP_PENDING_OUTBOX');
+  const fence=await db.readMigrationFence();if(!fence)throw fail('CLEANUP_FENCE_MISSING');
+  let journal=await db.readRetirement();
+  const entries=structuredClone(journal?.entries||[]),targets=[];
+  for(const r of fence.records){
+   if(!retireKey(r.key)||r.status!=='VERIFIED')continue;
+   const a=await db.readArchivedSource(r.sourceId);
+   if(!a||a.status!=='VERIFIED'||typeof a.raw!=='string')throw fail('CLEANUP_ARCHIVE_MISSING');
+   const current=localStorage.getItem(r.key),prior=entries.find(e=>e.key===r.key);
+   if(current===null){if(prior?.state==='PLANNED')targets.push({key:r.key,raw:null,entry:prior});continue;}
+   if(prior?.state==='REMOVED'||current!==a.raw)throw fail('LEGACY_SOURCE_CHANGED');
+   // Recheck exact round-trip of all original report versions and their images.
+   const verified=await db.archiveLegacy(r.key,a.raw);
+   if(verified.status!=='VERIFIED'||verified.sourceId!==r.sourceId)throw fail('CLEANUP_ARCHIVE_UNVERIFIED');
+   const e=prior||{key:r.key,sourceId:r.sourceId,state:'PLANNED'};
+   if(!prior)entries.push(e);
+   targets.push({key:r.key,raw:current,entry:e});
+  }
+  if(!targets.length)return {removed:0,utf16Bytes:0};
+  checkFence();
+  if(!adapter.cleanupSafe()||pending||queued||!isDurable(adapter.collect()))throw fail('CLEANUP_BUSY');
+  const queueAfter=await adapter.exportOutbox();
+  if(JSON.stringify(queueBefore)!==JSON.stringify(queueAfter)||queueAfter.rows.length)throw fail('CLEANUP_PENDING_OUTBOX');
+  const intent={id:'legacy-retirement-v1',entries,updatedAt:now()};
+  journal=await db.writeRetirement(journal,intent);
+  // No await between comparison and removal. This is not a cross-tab atomic CAS;
+  // retained raw archives and detection of any reappearing key protect recovery.
+  let removed=0,utf16Bytes=0;
+  for(const target of targets){
+   if(!adapter.cleanupSafe()||pending||queued||!isDurable(adapter.collect()))throw fail('CLEANUP_BUSY');
+   checkFence();
+   if(localStorage.getItem(target.key)!==target.raw)throw fail('LEGACY_SOURCE_CHANGED');
+   if(target.raw!==null){
+    localStorage.removeItem(target.key);
+    if(localStorage.getItem(target.key)!==null)throw fail('CLEANUP_REMOVE_FAILED');
+    frozenSources.delete(target.key);removed++;utf16Bytes+=2*(target.key.length+target.raw.length);
+   }
+   target.entry.state='REMOVED';
+  }
+  checkFence();
+  await db.writeRetirement(journal,{id:'legacy-retirement-v1',entries,updatedAt:now()});
+  checkFence();return {removed,utf16Bytes};
+ });
+}
 async function recoverableHeads(){if(!db)return [];return (await db.listHeads()).map(h=>({headId:h.headId,scope:JSON.parse(h.scope),updatedAt:h.updatedAt}));}
 function chooseHead(id){if(!/^tab:[a-f0-9-]{36}$/.test(id))throw fail('INVALID_HEAD');sessionStorage.setItem(TAB,id);location.reload();}
 function updateGate(snapshot){
@@ -215,5 +281,5 @@ function updateGate(snapshot){
  return !!head;
 }
 global.addEventListener('beforeunload',e=>{if(phase==='BLOCKED'||dirty||pending||queued){e.preventDefault();e.returnValue='';}});
-global.MoitV3Primary=Object.freeze({start,schedule,scheduleCurrent,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,pinSubmission,recordReceipt,listReceipts:async()=>db.listReceipts(),canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),exportRecovery,legacySources});
+global.MoitV3Primary=Object.freeze({start,schedule,scheduleCurrent,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,pinSubmission,recordReceipt,listReceipts:async()=>db.listReceipts(),canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),exportRecovery,legacySources,retireLegacy});
 })(globalThis);

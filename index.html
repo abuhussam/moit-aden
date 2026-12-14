@@ -2757,6 +2757,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       <p class="text-xs">المسودات لن تُرسل تلقائياً. اختر النسخة المقصودة بحسب المديرية والتاريخ؛ تُحفظ النسخ المستقلة ولا تُدمج تلقائياً.</p>
       <div id="moit567DraftUsage" class="text-xs font-bold text-slate-700 mt-2" role="status"></div>
       <button type="button" id="moit567DraftExport" class="rounded-lg bg-slate-700 text-white px-3 py-2 text-xs font-bold mt-2">تنزيل نسخة احتياطية للمسودات</button>
+      <button type="button" id="moitV3RetireLegacy" hidden class="rounded-lg bg-slate-200 text-slate-800 px-3 py-2 text-xs font-bold mt-2">تحرير التخزين القديم</button>
       <div id="moit567DraftList" class="max-h-80 overflow-auto space-y-2 my-2"></div>
       <button type="button" id="moit567DraftKeep" class="rounded-lg bg-amber-500 text-[#0f2942] px-3 py-2 text-xs font-bold" hidden>متابعة نسختي بعد مراجعة المسودات</button>
       <button type="button" id="moit567DraftClose" class="rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold">إغلاق</button>
@@ -4933,6 +4934,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       async function showPrimaryDrafts(){
         const core=window.MoitV3Primary,panel=document.getElementById('moit567DraftPanel'),list=document.getElementById('moit567DraftList'),dir=document.getElementById('directorateSelect').value;
         panel.hidden=false;list.replaceChildren();const keep=document.getElementById('moit567DraftKeep');keep.hidden=false;
+        document.getElementById('moitV3RetireLegacy').hidden=!core.legacySources().some(k=>!k.startsWith('moit_v548_recovery_'));
         try{
           const rows=(await core.listDrafts()).filter(x=>x.scope[0]===dir);
           if(dir!==document.getElementById('directorateSelect').value)return;
@@ -4957,6 +4959,14 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         }catch(e){list.textContent='تعذر قراءة مركز المسودات — '+(e.code||e.message);}
         panel.scrollIntoView({block:'center'});
       }
+      document.getElementById('moitV3RetireLegacy').addEventListener('click',async()=>{
+        const core=window.MoitV3Primary;if(!core)return;
+        if(!confirm('هل أغلقت جميع تبويبات النظام الأخرى؟ سيزال التخزين القديم المتحقق فقط، وتبقى المسودات في IndexedDB وبيانات الاسترداد محمية.'))return;
+        const button=document.getElementById('moitV3RetireLegacy');button.disabled=true;
+        try{const result=await core.retireLegacy();showToast('تم تحرير '+Math.round(result.utf16Bytes/1024)+' KiB من التخزين القديم ('+result.removed+' مفاتيح)','✅');await showPrimaryDrafts();}
+        catch(e){showToast('لم يكتمل التنظيف الآمن — '+(e.code||e.message),'⚠️');}
+        finally{button.disabled=false;}
+      });
       document.getElementById('moit567DraftKeep').addEventListener('click',async()=>{
         if(window.MoitV3Primary){if(!confirm('هل راجعت النسخ المستقلة وتريد متابعة النسخة الحالية دون حذف النسخ الأخرى؟'))return;try{const snapshot=collectFullFormState();if(!await window.MoitV3Primary.flush(snapshot)||!window.MoitV3Primary.isDurable(collectFullFormState()))throw Error('SAVE');await window.MoitV3Primary.approveConflicts(snapshot);document.getElementById('moit567DraftPanel').hidden=true;showToast('تم تأكيد النسخة الحالية دون حذف أي نسخة','✅');}catch(_){showToast('تعذر تثبيت النسخة الحالية','⚠️');}return;}
         if(!pendingDraftConflict()||!confirm('راجعت النسخ المستقلة وأريد متابعة النسخة الحالية. تبقى النسخ الأخرى محفوظة دون دمج أو حذف. هل تؤكد؟'))return;
@@ -5592,6 +5602,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           apply:state=>applyFullFormState(state,{updateHandoff:true,primaryLocal:true}),
           cloudBase:()=>window.__loadedCloudBase,
           digest:state=>moitFormDigest(state),
+          cleanupSafe:()=>!!(moitQueueLoaded&&!window.__moitOutboxCorrupt&&!moitQueueLease&&!moitQueueLockPending&&!_outboxSyncRunning&&!window.__moitDirectSubmitBusy&&!window.__moitOutboxCancelling&&!window.__moitV3TransitionBusy&&!window.__moitPriceRecallBusy&&!moitEvidenceOutstanding()&&!moitEvidenceVolatile()),
           exportOutbox:async()=>{
             if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLease||moitQueueLockPending||_outboxSyncRunning||window.__moitDirectSubmitBusy)throw Error('OUTBOX_EXPORT_BUSY_OR_UNVERIFIED');
             if(moitQueueLocal)return {mode:'legacy',rows:validateMoitQueue(moitReadLegacyQueue())};

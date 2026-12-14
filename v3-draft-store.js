@@ -200,6 +200,15 @@ async function create(name=DB,{hash=digest}={}){
  // Read-only rollback bundle; no key deletion or automatic overwrite.
  async function readMigrationFence(){return run(db,['migrationFence'],'readonly',(t,set)=>{const q=t.objectStore('migrationFence').get('legacy-v1');q.onsuccess=()=>set(q.result||null);});}
  async function sealMigrationFence(records,initial){const fence={id:'legacy-v1',records:structuredClone(records),initial:structuredClone(initial),sealedAt:new Date().toISOString()};await run(db,['migrationFence'],'readwrite',(t,set)=>{t.objectStore('migrationFence').add(fence);set(true);});const read=await readMigrationFence();if(JSON.stringify(read)!==JSON.stringify(fence))throw err('MIGRATION_FENCE_VERIFY');return read;}
+ // Durable per-source retirement intent, independent of the original migration fence.
+ async function readRetirement(){return run(db,['migrationFence'],'readonly',(t,set)=>{const q=t.objectStore('migrationFence').get('legacy-retirement-v1');q.onsuccess=()=>set(q.result||null);});}
+ async function writeRetirement(expected,next){
+  await run(db,['migrationFence'],'readwrite',(t,set,fail)=>{
+   const store=t.objectStore('migrationFence'),q=store.get('legacy-retirement-v1');
+   q.onsuccess=()=>{if(JSON.stringify(q.result||null)!==JSON.stringify(expected||null)){fail(err('RETIREMENT_CHANGED'));return;}store.put(next);set(true);};
+  });
+  const read=await readRetirement();if(JSON.stringify(read)!==JSON.stringify(next))throw err('RETIREMENT_VERIFY_FAILED');return read;
+ }
  async function recoveryBundle(){
   const sources=await journalList(),drafts=[];
   for(const x of await listDrafts()){
@@ -208,9 +217,9 @@ async function create(name=DB,{hash=digest}={}){
    if(!restored)throw err('RECOVERY_SOURCE_CHANGED');
    drafts.push({...x,state:restored.state});
   }
-  return {format:'moit-v3-recovery-v1',sources,drafts,heads:await listHeads(),migrationFence:await readMigrationFence(),receipts:await listReceipts()};
+  return {format:'moit-v3-recovery-v1',sources,drafts,heads:await listHeads(),migrationFence:await readMigrationFence(),legacyRetirement:await readRetirement(),receipts:await listReceipts()};
  }
- return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,priceReferences,recordReceipt,listReceipts,archiveLegacy,readMigrationFence,sealMigrationFence,readArchivedSource:journalGet,recoveryBundle,close:()=>db.close()});
+ return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,priceReferences,recordReceipt,listReceipts,archiveLegacy,readMigrationFence,sealMigrationFence,readRetirement,writeRetirement,readArchivedSource:journalGet,recoveryBundle,close:()=>db.close()});
 }
 global.MoitV3DraftCore=Object.freeze({create});
 })(globalThis);
