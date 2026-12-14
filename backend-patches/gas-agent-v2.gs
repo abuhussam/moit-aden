@@ -15,6 +15,7 @@ function setupGasAgentV2(){
  check_(r.getValues().concat(r.getFormulas()).every(function(a){return a.every(function(v){return v==='';});}),'AGENT_SCHEMA_ERROR','أعمدة التاريخ الإضافية ليست فارغة');
  h.getRange(1,8,1,4).setValues([GAS_AGENT_V2_META_]);SpreadsheetApp.flush();}
  if(!props_().getProperty('GAS_AGENT_V2_SIGNING_SECRET'))props_().setProperty('GAS_AGENT_V2_SIGNING_SECRET',Utilities.getUuid()+Utilities.getUuid());
+ if(!gasAgentV2LegacySheet_(ss))create_(ss,GAS_AGENT_V2_LEGACY_SHEET_,GAS_AGENT_V2_LEGACY_HEADERS_);
  props_().deleteProperty('GAS_AGENT_V2_SETUP_CONFIRM');
  return {status:'success',configured:true,enabled:gasAgentV2Enabled_(ss),providerCalls:0};
  }finally{lock.releaseLock();}
@@ -107,4 +108,49 @@ function gasAgentV2LegacyAdmin_(ss,d,s){
  var id=entry?(previous?previous.agentId:null):(prior?prior.agentId:null);
  var agent=Object.assign({},previous||{},a,{directorate:di});
  return districtAgentUpsertCoreV1_(ss,{directorate:di,agent:agent,agentId:id,baseRevision:d.baseRevision,operationId:d.operationId},s,{source:'manual',reason:'LEGACY_ADMIN_CLIENT',sourceRefs:[]});
+}
+
+var GAS_AGENT_V2_LEGACY_SHEET_='مراجعة_وكلاء_الأجهزة_v2';
+var GAS_AGENT_V2_LEGACY_HEADERS_=['offerId','directorate','actor','receivedAt','candidateJson','kind','issuesJson','state','resolutionJson'];
+function gasAgentV2LegacySheet_(ss){
+ var sh=ss.getSheetByName(GAS_AGENT_V2_LEGACY_SHEET_);
+ if(sh)check_(stable_(headers_(sh,9))===stable_(GAS_AGENT_V2_LEGACY_HEADERS_),'AGENT_SCHEMA_ERROR','ترويسة مراجعة الأجهزة غير مطابقة');
+ return sh;
+}
+function gasAgentV2LegacyOffer_(ss,d,s){
+ gasAgentV2Require_(ss,s,false);var sh=gasAgentV2LegacySheet_(ss);
+ check_(!!sh,'AGENT_SETUP_REQUIRED','سجل مراجعة الأجهزة غير مهيأ');
+ var di=dir_(d.directorate);check_(s.role==='admin'||s.dir===di,'FORBIDDEN','مديرية غير مصرح بها');
+ check_(dict_(d.agent)&&dir_(d.agent.directorate)===di,'FORBIDDEN','نطاق المصدر غير صالح');
+ var candidate={directorate:di};GasAgentRecoveryV2.FIELDS.forEach(function(k){
+ var v=d.agent[k];check_(v==null||typeof v==='string'||typeof v==='number','VALIDATION_ERROR','قيمة مصدر غير صالحة');
+ candidate[k]=text_(v).trim();check_(candidate[k].length<=1000,'LIMIT','قيمة مصدر طويلة');});
+ candidate.status=''; // local status is never a central approval
+ check_(candidate.name&&candidate.name.length<=160,'VALIDATION_ERROR','اسم المصدر غير صالح');
+ var offerId='LEG-'+computePayloadHash_({directorate:di,candidate:candidate}),prior=rows_(sh,9).find(function(r){return r[0]===offerId;});
+ if(prior)return {status:'success',offerId:offerId,kind:prior[5],state:prior[7],idempotentReplay:true};
+ var p=GasAgentRecoveryV2.plan([candidate],districtAgentRowsV1_(ss,{role:'admin'}).rows,'legacy').rows[0];
+ var state=p.kind==='UNCHANGED'?'UNCHANGED':'REVIEW';
+ var row=sh.getLastRow()+1,v=[offerId,di,actor_(s),now_(),JSON.stringify(candidate),p.kind,JSON.stringify(p.issues||[]),state,''];
+ ensureRow_(sh,row);write_(sh,row,v);SpreadsheetApp.flush();verifyWrittenRow_(sh,row,v,[],[]);
+ return {status:'success',offerId:offerId,kind:p.kind,state:state};
+}
+function gasAgentV2LegacyReview_(ss,d,s){
+ gasAgentV2Require_(ss,s,true);var sh=gasAgentV2LegacySheet_(ss);check_(!!sh,'AGENT_SETUP_REQUIRED','سجل المراجعة غير مهيأ');
+ var offset=Number(d.offset||0);check_(Number.isSafeInteger(offset)&&offset>=0,'INVALID_RANGE','صفحة غير صالحة');
+ var rows=rows_(sh,9).filter(function(r){return r[7]==='REVIEW';});
+ return {status:'success',total:rows.length,rows:rows.slice(offset,offset+100).map(function(r){return {offerId:r[0],directorate:r[1],actor:r[2],receivedAt:r[3],candidate:JSON.parse(r[4]),kind:r[5],issues:JSON.parse(r[6])};})};
+}
+function gasAgentV2LegacyResolve_(ss,d,s){
+ gasAgentV2Require_(ss,s,true);
+ var sh=gasAgentV2LegacySheet_(ss);check_(!!sh,'AGENT_SETUP_REQUIRED','سجل المراجعة غير مهيأ');
+ var rows=rows_(sh,9),i=rows.findIndex(function(r){return r[0]===d.offerId;});check_(i>=0,'NOT_FOUND','مرشح غير موجود');
+ var prev=rows[i];if(prev[7]==='RESOLVED')return {status:'success',offerId:prev[0],state:'RESOLVED'};
+ var reason=text_(d.reason).trim();check_(reason&&reason.length<=500,'VALIDATION_ERROR','سبب المراجعة مطلوب');
+ var ref=d.agentId? id_(d.agentId):null;
+ if(ref)check_(districtAgentRowsV1_(ss,s).rows.some(function(a){return a.agentId===ref&&a.directorate===prev[1];}),'VALIDATION_ERROR','معرف الوكيل غير صالح');
+ var resolution=JSON.stringify({actor:actor_(s),at:now_(),reason:reason,agentId:ref});
+ sh.getRange(i+2,8,1,2).setValues([['RESOLVED',resolution]]);SpreadsheetApp.flush();
+ check_(sh.getRange(i+2,8,1,2).getValues()[0][0]==='RESOLVED','READBACK_MISMATCH','لم تتأكد المراجعة');
+ return {status:'success',offerId:prev[0],state:'RESOLVED'};
 }
