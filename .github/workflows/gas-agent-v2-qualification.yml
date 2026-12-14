@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/central-gas-agent-registry-turbocore
+      - fix/gas-agent-v21-root-cause
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +19,8 @@ jobs:
         run: |
           node tests/gas-agent-v2.test.cjs > gas-agent-v2-tests.json
           cat gas-agent-v2-tests.json
+          node tests/gas-agent-v21-root.test.cjs > gas-agent-v21-root-tests.json
+          cat gas-agent-v21-root-tests.json
           bash prepare-hosting.sh
       - name: Native XLSX binary roundtrip
         run: |
@@ -35,3 +38,4 @@ jobs:
             tests/gas-agent-v2*
             docs/audit/GAS_AGENT_V2*
             gas-agent-v2-tests.json
+            gas-agent-v21-root-tests.json
