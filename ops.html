@@ -3632,8 +3632,9 @@ const dir=v=>{const n=strict(v);return n==='صيرة'||n==='كريتر'||n==='ص
 const key=(d,n)=>dir(d)+'|'+strict(n);
 const absent=v=>!str(v)||/^(?:[-—–]+|لا يوجد|غير متوفر|غير مرصود|لايوجد|لا ينطبق)$/u.test(strict(v));
 const safe=v=>!/[^\S\r\n]*[\u0000-\u001f\u007f]/.test(str(v))&&!/^[=+@-]/.test(str(v));
-const personName=v=>!absent(v)&&safe(v)&&strict(v).length<=160&&/[\u0621-\u064A\p{L}]/u.test(strict(v))&&!/^(?:ال)?(?:اجمالي|إجمالي|مجموع|المجموع|الاجمالي|الإجمالي|اسم الوكيل|الوكيل|الملاحظات|الإسم|الاسم)(?:\s|$)/u.test(strict(v));
+const personName=v=>typeof v==='string'&&!absent(v)&&safe(v)&&safe(strict(v))&&strict(v).length<=160&&/[\u0621-\u064A\p{L}]/u.test(strict(v))&&!/^(?:ال)?(?:اجمالي|إجمالي|مجموع|المجموع|الاجمالي|الإجمالي|اسم الوكيل|الوكيل|الملاحظات|الإسم|الاسم)(?:\s|$)/u.test(strict(v));
 function phoneParts(v){
+ if(v!=null&&typeof v!=='string'&&!(typeof v==='number'&&Number.isSafeInteger(v)))return {valid:false,values:[],raw:''};
  if(absent(v))return {valid:true,values:[]};
  const src=digits(v);
  const pieces=src.split(/\s*(?:[,،;؛\/\n]|\s+-\s+|-(?=7\d{8}(?:$|[\s,،;؛\/])))\s*/).map(x=>x.replace(/[ ()-]/g,'')).filter(Boolean);
@@ -3649,16 +3650,25 @@ function nearName(a,b){const x=loose(a).split(' '),y=loose(b).split(' ');if(x.le
  if(x.length===y.length){let exact=0,near=0;for(let i=0;i<x.length;i++){if(x[i]===y[i])exact++;else if(tokenClose(x[i],y[i]))near++;}return exact>=2&&exact+near===x.length&&near===1;}
  const shorter=x.length<y.length?x:y,longer=x.length<y.length?y:x;return shorter.length>=3&&shorter[0]===longer[0]&&shorter[shorter.length-1]===longer[longer.length-1]&&shorter.every(t=>longer.includes(t));}
 
+// Accept real spreadsheet date serials or valid date text, not arbitrary Date.parse guesses.
+function reportDate(v){
+ let s;if(typeof v==='number'&&Number.isSafeInteger(v)&&v>=43831&&v<=73050){s=new Date(Date.UTC(1899,11,30)+v*86400000).toISOString().slice(0,10);}else if(typeof v==='string')s=digits(v);else return '';
+ const a=s.match(/^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/),b=s.match(/^(\d{1,2})([-/])(\d{1,2})\2(\d{4})$/);if(!a&&!b)return '';
+ const y=+(a?a[1]:b[4]),m=+(a?a[3]:b[3]),d=+(a?a[4]:b[1]),dt=new Date(Date.UTC(y,m-1,d));if(y<2020||y>2099||dt.getUTCFullYear()!==y||dt.getUTCMonth()+1!==m||dt.getUTCDate()!==d)return '';
+ return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+}
 function extract(grid){
  if(!Array.isArray(grid)||!grid.length)throw Error('REPORT_HEADERS_MISSING');
  const h=grid[0],col=n=>{const i=h.indexOf(n);if(i<0||h.lastIndexOf(n)!==i)throw Error('REPORT_HEADER:'+n);return i;};
  const di=col('المديرية'),dt=col('تاريخ النزول'),gi=col('تفاصيل كشف الغاز (JSON)'),id=col('reportId'),rv=col('revision');
- const groups=new Map(), rejected=[],reportKeys=new Map(),stats={reports:0,gasReports:0,gasRows:0,invalidReports:0,duplicateReportScopes:0};
+ const groups=new Map(), rejected=[],reportKeys=new Map(),reportIds=new Map(),stats={reports:0,gasReports:0,gasRows:0,invalidReports:0,duplicateReportScopes:0,duplicateReportIds:0,invalidReportSources:0};
  // A duplicate report scope is not guessed or resolved here. Quarantine all copies.
- for(let i=1;i<grid.length;i++){const r=grid[i]||[];if(!r[di]&&!r[dt])continue;const scope=dir(r[di])+'|'+str(r[dt]);reportKeys.set(scope,(reportKeys.get(scope)||0)+1);}
+ for(let i=1;i<grid.length;i++){const r=grid[i]||[];if(!r[di]&&!r[dt]&&!r[id]&&!r[gi])continue;const scope=dir(r[di])+'|'+reportDate(r[dt]),rid=str(r[id]);reportKeys.set(scope,(reportKeys.get(scope)||0)+1);if(rid)reportIds.set(rid,(reportIds.get(rid)||0)+1);}
  for(let i=1;i<grid.length;i++){
-  const r=grid[i]||[];if(!r[di]&&!r[dt])continue;stats.reports++;
-  const d=dir(r[di]),date=str(r[dt]),reportId=str(r[id]),revision=Number(r[rv]),scope=d+'|'+date;
+  const r=grid[i]||[];if(!r[di]&&!r[dt]&&!r[id]&&!r[gi])continue;stats.reports++;
+  const d=dir(r[di]),date=reportDate(r[dt]),reportId=str(r[id]),revision=Number(r[rv]),scope=d+'|'+date;
+  if(reportId&&reportIds.get(reportId)>1){if(reportKeys.get(scope)>1)stats.duplicateReportScopes++;stats.duplicateReportIds++;rejected.push({reason:'DUPLICATE_REPORT_ID',reportId,date,directorate:d,sheetRow:i+1});continue;}
+  if(!d||!date||!reportId||!Number.isSafeInteger(revision)||revision<1){stats.invalidReportSources++;rejected.push({reason:'INVALID_REPORT_SOURCE',reportId,date,directorate:d,sheetRow:i+1});continue;}
   if(reportKeys.get(scope)>1){stats.duplicateReportScopes++;rejected.push({reason:'DUPLICATE_REPORT_SCOPE',reportId,date,directorate:d});continue;}
   if(absent(r[gi]))continue;
   let rows;try{rows=typeof r[gi]==='string'?JSON.parse(r[gi]):r[gi];if(!Array.isArray(rows))throw Error();}catch(_){stats.invalidReports++;rejected.push({reason:'INVALID_JSON',reportId,date,directorate:d});continue;}
@@ -3672,7 +3682,8 @@ function extract(grid){
  }
  const candidates=Array.from(groups.values()).map(g=>{
   const issues=[],raw=g.evidence.map(e=>e.raw);
-  const addresses=uniq(raw.map(x=>str(x.loc))),parsed=raw.map(x=>phoneParts(x.phone)),phones=uniq(parsed.flatMap(x=>x.values));
+  const addresses=uniq(raw.filter(x=>typeof x.loc==='string').map(x=>str(x.loc))),parsed=raw.map(x=>phoneParts(x.phone)),phones=uniq(parsed.flatMap(x=>x.values));
+  if(raw.some(x=>x.loc!=null&&typeof x.loc!=='string'))issues.push('INVALID_ADDRESS_TYPE');
   const states=uniq(raw.map(x=>str(x.status)));
   if(addresses.length>1)issues.push('MULTIPLE_ADDRESSES');
   if(addresses.some(x=>!safe(x)||x.length>300))issues.push('INVALID_ADDRESS');
@@ -3692,9 +3703,11 @@ function plan(candidates,registry,source){
  const push=(m,k,v)=>m.set(k,[...(m.get(k)||[]),v]);
  registry.forEach(a=>{if(!a.agentId||!dir(a.directorate)||!personName(a.name)||byId.has(a.agentId)||!Number.isSafeInteger(a.revision)||a.revision<1)throw Error('INVALID_REGISTRY');byId.set(a.agentId,a);push(byKey,key(a.directorate,a.name),a);push(looseMap,dir(a.directorate)+'|'+compact(a.name),a);[...phoneParts(a.phone).values,...phoneParts(a.phone2).values].forEach(p=>push(phoneMap,dir(a.directorate)+'|'+p,a));});
  if([...byKey.values()].some(x=>x.length!==1))throw Error('DUPLICATE_REGISTRY');
- const groups=new Map(), candidateVariants=new Map(), candidatePhones=new Map();candidates.forEach((c,i)=>{push(groups,c.agentId?'id|'+c.agentId:key(c.directorate,c.name),i);push(candidateVariants,dir(c.directorate)+'|'+compact(c.name),i);for(const p of uniq([...phoneParts(c.phone).values,...phoneParts(c.phone2).values]))push(candidatePhones,dir(c.directorate)+'|'+p,i);});
+ const groups=new Map(), candidateVariants=new Map(), candidatePhones=new Map(), candidateScopes=new Map();
+ candidates=candidates.map(c=>c&&typeof c==='object'&&!Array.isArray(c)?c:{name:null,issues:['INVALID_ROW_TYPE']});
+ candidates.forEach((c,i)=>{push(groups,c.agentId?'id|'+c.agentId:key(c.directorate,c.name),i);if(!dir(c.directorate)||!personName(c.name))return;push(candidateScopes,dir(c.directorate),i);push(candidateVariants,dir(c.directorate)+'|'+compact(c.name),i);for(const p of uniq([...phoneParts(c.phone).values,...phoneParts(c.phone2).values]))push(candidatePhones,dir(c.directorate)+'|'+p,i);});
  const rows=candidates.map((c,i)=>{
-  const d=dir(c.directorate),k=key(d,c.name),issues=[...(c.issues||[])],mode=source||c.source||'excel';
+  const d=dir(c.directorate),k=key(d,c.name),issues=Array.isArray(c.issues)?c.issues.slice():c.issues?['INVALID_ISSUES_TYPE']:[],mode=source||c.source||'excel';
   const result=(kind,extra={})=>({index:i,kind,directorate:d,name:str(c.name),source:mode,issues:[...new Set(issues)],candidate:c,...extra});
   if(!d||!personName(c.name))return result('INVALID');
   if(c.excluded)return result('EXCLUDED');
@@ -3703,16 +3716,17 @@ function plan(candidates,registry,source){
   if(old&&matches.some(a=>a.agentId!==old.agentId))issues.push('NAME_COLLISION');
   const variants=(looseMap.get(d+'|'+compact(c.name))||[]).filter(a=>a.agentId!==old?.agentId);
   if(!old&&(variants.length||(candidateVariants.get(d+'|'+compact(c.name))||[]).some(j=>key(candidates[j].directorate,candidates[j].name)!==k)))issues.push('POSSIBLE_NAME_VARIANT');
-  if(!old&&registry.some(a=>dir(a.directorate)===d&&nearName(a.name,c.name)))issues.push('POSSIBLE_NAME_TYPO');
+  if(!old&&(registry.some(a=>dir(a.directorate)===d&&nearName(a.name,c.name))||(candidateScopes.get(d)||[]).some(j=>j!==i&&strict(candidates[j].name)!==strict(c.name)&&nearName(candidates[j].name,c.name))))issues.push('POSSIBLE_NAME_TYPO');
   const p1=phoneParts(c.phone),p2=phoneParts(c.phone2),ps=uniq([...p1.values,...p2.values]);
   if(!p1.valid||!p2.valid||ps.length>2)issues.push('INVALID_PHONE');
-  if(!old&&ps.some(p=>(phoneMap.get(d+'|'+p)||[]).length||(candidatePhones.get(d+'|'+p)||[]).some(j=>key(candidates[j].directorate,candidates[j].name)!==k)))issues.push('SHARED_PHONE_REVIEW');
-  for(const f of ['addr','notes','coverage'])if(!absent(c[f])&&(!safe(c[f])||str(c[f]).length>({addr:300,notes:1000,coverage:500}[f])))issues.push('INVALID_'+f.toUpperCase());
+  const oldPhones=old?uniq([...phoneParts(old.phone).values,...phoneParts(old.phone2).values]):[];
+  if(ps.some(p=>!oldPhones.includes(p)&&((phoneMap.get(d+'|'+p)||[]).some(a=>a.agentId!==old?.agentId)||(candidatePhones.get(d+'|'+p)||[]).some(j=>j!==i&&key(candidates[j].directorate,candidates[j].name)!==k&&(!c.agentId||candidates[j].agentId!==c.agentId)))))issues.push('SHARED_PHONE_REVIEW');
+  for(const f of ['addr','notes','coverage'])if(!absent(c[f])&&(typeof c[f]!=='string'||!safe(c[f])||!safe(strict(c[f]))||str(c[f]).length>({addr:300,notes:1000,coverage:500}[f])))issues.push('INVALID_'+f.toUpperCase());
   if(c.type&&!['agent','showroom'].includes(c.type))issues.push('INVALID_TYPE');
   if(c.status&&!['ACTIVE','INACTIVE'].includes(c.status))issues.push('INVALID_STATUS');
-  const signature=v=>JSON.stringify([v.directorate,v.agentId||'',...FIELDS.map(f=>str(v[f]))]);
+  const signature=v=>JSON.stringify([v.directorate,v.agentId||'',...FIELDS.map(f=>v[f]??''),Array.isArray(v.issues)?v.issues.slice().sort():v.issues||[]]);
   const dup=groups.get(c.agentId?'id|'+c.agentId:k)||[];
-  if(dup.length>1){if(dup.some(j=>signature(candidates[j])!==signature(c)))issues.push('DUPLICATE_INPUT_CONFLICT');else if(i!==dup[0])return result('EXCLUDED',{reason:'DUPLICATE_INPUT_IDENTICAL'});}
+  if(dup.length>1){if(dup.some(j=>signature(candidates[j])!==signature(c)||(candidates[j].issues||[]).length))issues.push('DUPLICATE_INPUT_CONFLICT');else if(i!==dup[0])return result('EXCLUDED',{reason:'DUPLICATE_INPUT_IDENTICAL'});}
   const desired=old?Object.fromEntries(FIELDS.map(f=>[f,str(old[f])])):{name:str(c.name),addr:'',phone:'',phone2:'',notes:'',coverage:'',type:'agent',status:''};
   const before=old?{...desired}:null;
   const incoming={...c,phone:p1.values[0]||'',phone2:p2.values[0]||p1.values[1]||''};if(p2.values.length>1||p1.values.length===2&&p2.values.length&&p1.values[1]!==p2.values[0])issues.push('AMBIGUOUS_PHONE_COLUMNS');
@@ -3729,9 +3743,11 @@ function plan(candidates,registry,source){
  // Two input rows addressing the same current identity via name and ID must never be written twice.
  const targets=new Map();rows.forEach(r=>{if(r.agentId&&r.kind!=='EXCLUDED'&&r.kind!=='INVALID')push(targets,r.agentId,r);});
  for(const rs of targets.values())if(rs.length>1)for(const r of rs){r.kind='REVIEW_CONFLICT';r.issues.push('DUPLICATE_TARGET');}
+ const finalNames=new Map();for(const r of rows)if(r.desired&&!['INVALID','EXCLUDED'].includes(r.kind))push(finalNames,key(r.directorate,r.desired.name),r);
+ for(const rs of finalNames.values())if(rs.length>1)for(const r of rs){r.kind='REVIEW_CONFLICT';r.issues.push('FINAL_NAME_COLLISION');}
  return {rows,counts:counts(rows.map(r=>r.kind))};
 }
-return {DIRS,FIELDS,str,strict,loose,compact,dir,key,phoneParts,personName,nearName,extract,plan};
+return {DIRS,FIELDS,str,strict,loose,compact,dir,key,phoneParts,personName,nearName,reportDate,extract,plan};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=GasAgentRecoveryV2;
 
