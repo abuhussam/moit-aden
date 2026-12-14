@@ -1,0 +1,24 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+const source='hosting-dist',out='v3-primary-preview';
+fs.mkdirSync(out,{recursive:true});
+for(const name of fs.readdirSync(source))fs.copyFileSync(path.join(source,name),path.join(out,name));
+for(const file of ['index.html','ops.html']){
+ const p=path.join(out,file),html=fs.readFileSync(p,'utf8');
+ // Browser-enforced network boundary. No external fetch, XHR, beacon or
+ // form submission; only same-origin static reads, blob workers for images.
+ // Preview is not a deployable build. Do not reuse production SW generation.
+ const guard='<meta http-equiv="Content-Security-Policy" content="connect-src \'self\'; form-action \'none\'; worker-src blob:;">';
+ const banner='<div dir="rtl" style="padding:10px;text-align:center;background:#fef3c7;color:#78350f;font-weight:bold">نسخة تجريبية معزولة — اختبار محلي فقط، لا إرسال إلى Google Drive أو الإنتاج</div>';
+ assert(html.includes('<head>'));
+ let copy=html.replace('<head>','<head>'+guard).replace(/(<body\b[^>]*>)/i,'$1'+banner);
+ // Avoid auto-update of the isolated build. Production assets remain untouched.
+ copy=copy.replace(/<script\b[^>]*src="[^"]*auto-update-v54\.js[^"]*"[^>]*>\s*<\/script>/gi,'');
+ fs.writeFileSync(p,copy);
+}
+fs.writeFileSync(path.join(out,'START_PREVIEW.bat'),'@echo off\r\ncd /d "%~dp0"\r\nwhere py >nul 2>&1\r\nif not errorlevel 1 (start "MOIT Preview Server" cmd /k "py -3 -m http.server 8765 --bind 127.0.0.1" & goto launch)\r\nwhere python >nul 2>&1\r\nif not errorlevel 1 (start "MOIT Preview Server" cmd /k "python -m http.server 8765 --bind 127.0.0.1" & goto launch)\r\necho Python 3 is required.\r\npause\r\nexit /b 1\r\n:launch\r\ntimeout /t 2 /nobreak >nul\r\nstart "" http://127.0.0.1:8765/index.html?v3Primary=1\r\n');
+fs.writeFileSync(path.join(out,'README_AR.txt'),'نسخة V3 RC_WITH_BLOCKERS غير معتمدة للإنتاج. استخدم بيانات اصطناعية فقط. IndexedDB تجريبي؛ لم تعتمد عملية حذف البيانات القديمة. فك الضغط ثم شغّل START_PREVIEW.bat (يتطلب Python 3). افتح http://127.0.0.1:8765/index.html?v3Primary=1. اختر المديرية، تبويب المخالفات، ثم اختر صوراً اصطناعية. التخزين محلي ومنفصل عن موقع الإنتاج. لا تختبر إرسال تقارير حقيقية؛ سياسة CSP تمنع اتصالات Google Apps Script وDrive. لا تنشر هذه الحزمة. لقياس الرفع الحقيقي يلزم بيئة اختبار آمنة منفصلة.');
+// Block registration of the production service worker in this isolated package.
+const sw=path.join(out,'sw.js');fs.writeFileSync(sw,"self.addEventListener('install',()=>self.skipWaiting()); self.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()));");
+fs.writeFileSync(path.join(out,'SOURCE_SHA.txt'),(process.env.GITHUB_SHA||'UNVERIFIED_LOCAL_SOURCE')+'\n');
+console.log('Created isolated RC preview: '+fs.readdirSync(out).length+' files');

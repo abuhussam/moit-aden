@@ -198,3 +198,62 @@ jobs:
         with:
           name: v3-primary-evidence
           path: v3-primary-evidence/
+  v3-primary-transport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash prepare-hosting.sh
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium firefox
+      - run: node tests/v3-primary-transport.cjs
+  v3-final-performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          git worktree add --detach ../v3-final-base c0432ca9cf03e66c24a0e3446e87c84309e9dce9
+          (cd ../v3-final-base && bash prepare-hosting.sh)
+          bash prepare-hosting.sh
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/v3-final-performance.cjs ../v3-final-base/hosting-dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-final-performance
+          path: v3-final-performance/
+  v3-primary-preview-zip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash prepare-hosting.sh
+      - run: |
+          node tests/package-v3-primary-preview.cjs
+          zip -qr MOIT_Aden_V3_RC_PREVIEW.zip v3-primary-preview
+          unzip -t MOIT_Aden_V3_RC_PREVIEW.zip
+          sha256sum MOIT_Aden_V3_RC_PREVIEW.zip | tee MOIT_Aden_V3_RC_PREVIEW.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MOIT-Aden-V3-RC-preview-ZIP
+          path: |
+            MOIT_Aden_V3_RC_PREVIEW.zip
+            MOIT_Aden_V3_RC_PREVIEW.sha256

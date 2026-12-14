@@ -6305,7 +6305,12 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if (!moitReceiptOK(jr,payload)) throw new Error('لم يكتمل اعتماد العملية؛ ستبقى المسودة والأدلة في صندوق الانتظار');
           if(jr.payloadHash!==await moitCanonicalReportHash(payload))throw new Error('بصمة الاعتماد غير مطابقة؛ ستبقى البيانات في صندوق الانتظار');
           verifiedReceipt = jr;
-          if(window.MoitV3Primary&&!await window.MoitV3Primary.recordReceipt(jr,payload,formDigest))throw Error('RECEIPT_LOCAL_PROOF_PENDING');
+          if(window.MoitV3Primary&&!await window.MoitV3Primary.recordReceipt(jr,payload,formDigest)){
+            // Cloud commit is known, but the local proof is not yet durable.
+            // Keep the original operation and retry via operation_status, not a new upload.
+            try{await recordOutboxFailure(payload.operationId,'RECEIPT_LOCAL_PROOF_PENDING','تعذر تثبيت إيصال الاعتماد محلياً');}catch(_){}
+            showToast('اعتمد التقرير سحابياً؛ بانتظار تثبيت الإيصال محلياً. لم يحذف الطلب من صندوق الانتظار','⚠️');return;
+          }
           try{await moitPromoteMatchingReceipt(jr,payload,formDigest);}catch(_){showToast('تم اعتماد التقرير سحابياً؛ تعذر تحديث النسخة المحلية، راجع السجل السحابي قبل التعديل','⚠️');}
           if (_upFx) {
             _upSpin?.classList.add('hidden');
