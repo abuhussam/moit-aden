@@ -6311,12 +6311,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if (!moitReceiptOK(jr,payload)) throw new Error('لم يكتمل اعتماد العملية؛ ستبقى المسودة والأدلة في صندوق الانتظار');
           if(jr.payloadHash!==await moitCanonicalReportHash(payload))throw new Error('بصمة الاعتماد غير مطابقة؛ ستبقى البيانات في صندوق الانتظار');
           verifiedReceipt = jr;
-          if(window.MoitV3Primary&&!await window.MoitV3Primary.recordReceipt(jr,payload,formDigest)){
-            // Cloud commit is known, but the local proof is not yet durable.
-            // Keep the original operation and retry via operation_status, not a new upload.
-            try{await recordOutboxFailure(payload.operationId,'RECEIPT_LOCAL_PROOF_PENDING','تعذر تثبيت إيصال الاعتماد محلياً');}catch(_){}
-            showToast('اعتمد التقرير سحابياً؛ بانتظار تثبيت الإيصال محلياً. لم يحذف الطلب من صندوق الانتظار','⚠️');return;
-          }
+          if(window.MoitV3Primary&&!await window.MoitV3Primary.recordReceipt(jr,payload,formDigest))throw Object.assign(Error('RECEIPT_LOCAL_PROOF_PENDING'),{_code:'RECEIPT_LOCAL_PROOF_PENDING'});
           try{await moitPromoteMatchingReceipt(jr,payload,formDigest);}catch(_){showToast('تم اعتماد التقرير سحابياً؛ تعذر تحديث النسخة المحلية، راجع السجل السحابي قبل التعديل','⚠️');}
           if (_upFx) {
             _upSpin?.classList.add('hidden');
@@ -6354,6 +6349,12 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           showCommittedPdfOutcome(await downloadCommittedPdf(jr,pdfPayload));
         } catch (err) {
           if(verifiedReceipt){
+            // Cloud commit is known. Local proof failure is NOT an upload failure.
+            // Keep the original operation and reconcile by operation_status; do not show a completed local receipt.
+            if(err?._code==='RECEIPT_LOCAL_PROOF_PENDING'){
+              try{await recordOutboxFailure(payload.operationId,'RECEIPT_LOCAL_PROOF_PENDING','تعذر تثبيت إيصال الاعتماد محلياً');}catch(_){}
+              showToast('اعتمد التقرير سحابياً؛ بانتظار تثبيت الإيصال محلياً. لم يحذف الطلب من صندوق الانتظار','⚠️');return;
+            }
             // Never reclassify a committed cloud operation as failed because of local UI/PDF work.
             showToast('التقرير معتمد بالفعل؛ تعذر استكمال بعض أعمال الواجهة المحلية','⚠️');
             const {sessionToken:unusedSession,dirPin:unusedPin,...safePdfPayload}=payload;
