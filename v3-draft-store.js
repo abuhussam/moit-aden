@@ -1,7 +1,7 @@
 /* V3 draft storage foundation. Not enabled in production UI until cutover qualification. */
 (function(global){
 'use strict';
-const DB='MOIT_V3_DraftCore', VERSION=4;
+const DB='MOIT_V3_DraftCore', VERSION=5;
 const err=(code)=>Object.assign(new Error(code),{code});
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
@@ -13,7 +13,7 @@ function scopeKey(scope){
 function open(name){
  return new Promise((resolve,reject)=>{
   const r=indexedDB.open(name,VERSION);
-  r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts',{keyPath:['scope','draftId']});if(!db.objectStoreNames.contains('attachments')){const a=db.createObjectStore('attachments',{keyPath:['scope','digest','slot']});a.createIndex('byDigest',['scope','digest']);}if(!db.objectStoreNames.contains('migrationJournal'))db.createObjectStore('migrationJournal',{keyPath:'sourceId'});if(!db.objectStoreNames.contains('heads'))db.createObjectStore('heads',{keyPath:'headId'});if(!db.objectStoreNames.contains('migrationFence'))db.createObjectStore('migrationFence',{keyPath:'id'});};
+  r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts',{keyPath:['scope','draftId']});if(!db.objectStoreNames.contains('attachments')){const a=db.createObjectStore('attachments',{keyPath:['scope','digest','slot']});a.createIndex('byDigest',['scope','digest']);}if(!db.objectStoreNames.contains('migrationJournal'))db.createObjectStore('migrationJournal',{keyPath:'sourceId'});if(!db.objectStoreNames.contains('heads'))db.createObjectStore('heads',{keyPath:'headId'});if(!db.objectStoreNames.contains('migrationFence'))db.createObjectStore('migrationFence',{keyPath:'id'});if(!db.objectStoreNames.contains('receipts'))db.createObjectStore('receipts',{keyPath:'operationId'});};
   r.onerror=()=>reject(r.error||err('OPEN_FAILED'));
   r.onblocked=()=>reject(err('OPEN_BLOCKED'));
   r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>db.close();resolve(db);};
@@ -128,12 +128,26 @@ async function create(name=DB,{hash=digest}={}){
   return {head:h,saved};
  }
  async function accounting(){
-  return run(db,['drafts','attachments','migrationJournal','heads','migrationFence'],'readonly',(t,set)=>{
-   const result={},names=['drafts','attachments','migrationJournal','heads','migrationFence'];let remaining=names.length;
+  return run(db,['drafts','attachments','migrationJournal','heads','migrationFence','receipts'],'readonly',(t,set)=>{
+   const result={},names=['drafts','attachments','migrationJournal','heads','migrationFence','receipts'];let remaining=names.length;
    const bytes=x=>new TextEncoder().encode(JSON.stringify(x)).length;
    for(const name of names){const q=t.objectStore(name).getAll();q.onsuccess=()=>{const records=q.result;result[name]={count:records.length,jsonUtf8Bytes:records.reduce((n,r)=>n+bytes(r),0),blobBytes:name==='attachments'?records.reduce((n,r)=>n+r.size,0):0};if(--remaining===0)set(result);};}
   });
  }
+ async function recordReceipt(record,scope,draftId,revision){
+  if(!record||!record.operationId||!record.reportId||!record.payloadHash||record.directorate!==scope.directorate||record.visitDate!==scope.date)throw err('INVALID_RECEIPT_RECORD');
+  const key=scopeKey(scope),value={...structuredClone(record),source:{scope:key,draftId,revision}};
+  await run(db,['receipts','drafts','attachments'],'readwrite',(t,set,fail)=>{
+   const drafts=t.objectStore('drafts'),receipts=t.objectStore('receipts'),q=drafts.get([key,draftId]);
+   q.onsuccess=()=>{const d=q.result;if(!d||d.revision!==revision){fail(err('RECEIPT_SOURCE_MISSING'));return;}
+    for(const ref of d.refs){const a=t.objectStore('attachments').get([key,ref.digest,ref.slot]);a.onsuccess=()=>{if(!a.result||a.result.size!==ref.size)fail(err('RECEIPT_ATTACHMENT_MISSING'));};}
+    const old=receipts.get(value.operationId);old.onsuccess=()=>{if(old.result&&JSON.stringify(old.result)!==JSON.stringify(value)){fail(err('RECEIPT_CONFLICT'));return;}if(!old.result)receipts.add(value);set(true);};
+   };
+  });
+  const saved=await run(db,['receipts'],'readonly',(t,set)=>{const q=t.objectStore('receipts').get(value.operationId);q.onsuccess=()=>set(q.result);});
+  if(JSON.stringify(saved)!==JSON.stringify(value))throw err('RECEIPT_READBACK_FAILED');return true;
+ }
+ async function listReceipts(){return run(db,['receipts'],'readonly',(t,set)=>{const q=t.objectStore('receipts').getAll();q.onsuccess=()=>set(q.result);});}
  async function priceReferences(){
   return run(db,['drafts'],'readonly',(t,set)=>{const q=t.objectStore('drafts').getAll();q.onsuccess=()=>set(q.result.map(r=>({draftId:r.draftId,scope:r.scope,directorate:r.state.directorate,visitDate:r.state.visitDate,prices:r.state.prices,reportExtra:{priceCatalogRevision:r.state.reportExtra?.priceCatalogRevision},source:'local'})));});
  }
@@ -194,9 +208,9 @@ async function create(name=DB,{hash=digest}={}){
    if(!restored)throw err('RECOVERY_SOURCE_CHANGED');
    drafts.push({...x,state:restored.state});
   }
-  return {format:'moit-v3-recovery-v1',sources,drafts,heads:await listHeads(),migrationFence:await readMigrationFence()};
+  return {format:'moit-v3-recovery-v1',sources,drafts,heads:await listHeads(),migrationFence:await readMigrationFence(),receipts:await listReceipts()};
  }
- return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,priceReferences,archiveLegacy,readMigrationFence,sealMigrationFence,readArchivedSource:journalGet,recoveryBundle,close:()=>db.close()});
+ return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,priceReferences,recordReceipt,listReceipts,archiveLegacy,readMigrationFence,sealMigrationFence,readArchivedSource:journalGet,recoveryBundle,close:()=>db.close()});
 }
 global.MoitV3DraftCore=Object.freeze({create});
 })(globalThis);

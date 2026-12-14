@@ -153,6 +153,25 @@ function evidenceDurable(key,photos){
  const row=s.logRows?.find(x=>x.violationId===k[3]&&(x.evidenceOwner||'')===k[4]&&(x.ownerReportId||'')===k[5]);
  return !!row&&JSON.stringify(row.photos||[])===JSON.stringify(photos);
 }
+async function pinSubmission(snapshot,formDigest){
+ if(!/^[a-f0-9]{64}$/i.test(formDigest||'')||!isDurable(snapshot))return false;
+ const scope=scopeOf(snapshot),id='submission:'+formDigest;
+ try{checkFence();let saved=await db.restore(scope,id);
+  if(!saved)saved=await db.save({scope,draftId:id,expectedRevision:0,generation:1,state:snapshotWithStamp(snapshot)});
+  if(comparable(saved.state)!==comparable(snapshot))throw fail('SUBMISSION_DIGEST_CONFLICT');
+  return true;
+ }catch(e){lastError=e.code||e.name;emit();return false;}
+}
+async function recordReceipt(receipt,payload,formDigest){
+ if(!/^[a-f0-9]{64}$/i.test(formDigest||'')||!adapter?.digest)return false;
+ try{checkFence();
+  const scope={directorate:payload.directorate,date:payload.visitDate,shift:payload.extraData?.shift||'',cloudReportId:payload.reportId||'',cloudRevision:payload.baseRevision},id='submission:'+formDigest;
+  const source=await db.restore(scope,id);
+  if(!source||await adapter.digest(source.state)!==formDigest)throw fail('RECEIPT_SOURCE_MISSING');
+  const record={operationId:receipt.operationId,reportId:receipt.reportId,directorate:receipt.directorate,visitDate:receipt.visitDate,revision:receipt.revision,payloadHash:receipt.payloadHash,formDigest,auditLogged:receipt.auditLogged,evidenceFailedCount:receipt.evidenceFailedCount};
+  return await db.recordReceipt(record,scope,id,source.revision);
+ }catch(e){lastError=e.code||e.name;emit();return false;}
+}
 async function conflictBranches(snapshot){
  if(!db||phase==='BLOCKED')throw fail('PRIMARY_NOT_READY');checkFence();const result=[];
  for(const h of await db.listHeads()){
@@ -173,5 +192,5 @@ function updateGate(snapshot){
  return !!head;
 }
 global.addEventListener('beforeunload',e=>{if(phase==='BLOCKED'||dirty||pending||queued){e.preventDefault();e.returnValue='';}});
-global.MoitV3Primary=Object.freeze({start,schedule,scheduleCurrent,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),exportRecovery,legacySources});
+global.MoitV3Primary=Object.freeze({start,schedule,scheduleCurrent,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,pinSubmission,recordReceipt,listReceipts:async()=>db.listReceipts(),canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),exportRecovery,legacySources});
 })(globalThis);

@@ -5591,6 +5591,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           collect:()=>collectFullFormState(),
           apply:state=>applyFullFormState(state,{updateHandoff:true,primaryLocal:true}),
           cloudBase:()=>window.__loadedCloudBase,
+          digest:state=>moitFormDigest(state),
           restoreBase:base=>{window.__loadedCloudBase=base;},
           onReady:()=>{moitEvidenceScheduleRecovery();if(typeof updatePriceChangeRadar==='function')updatePriceChangeRadar();},
           onError:async code=>{const b=document.createElement('div');b.className='fixed top-3 inset-x-3 z-[9999] bg-rose-900 text-white p-4 rounded-xl font-bold';b.setAttribute('role','alert');b.textContent='تعذر تفعيل محرك الحفظ التجريبي: '+code+' — لم تُحذف بيانات. استخدم النسخة القديمة أو نسخة استرداد مستقلة.';document.body.append(b);const exportBtn=document.createElement('button');exportBtn.type='button';exportBtn.className='block bg-white text-rose-900 p-2 m-1 rounded';exportBtn.textContent='تنزيل نسخة إنقاذ (تتضمن البيانات غير المؤكدة)';exportBtn.onclick=async()=>downloadOutboxBackup(JSON.stringify(await window.MoitV3Primary.exportRecovery()),'MOIT-V3-emergency-recovery.json');b.append(exportBtn);if(code==='MULTIPLE_HEADS_REQUIRE_EXPLICIT_RECOVERY'){for(const h of await window.MoitV3Primary.recoverableHeads()){const btn=document.createElement('button');btn.type='button';btn.className='block bg-white text-rose-900 p-2 m-1 rounded';btn.textContent=[h.scope[0],h.scope[1],h.scope[2],h.updatedAt].join(' · ');btn.onclick=()=>{if(confirm('استعادة هذه المسودة المحلية المستقلة؟'))window.MoitV3Primary.chooseHead(h.headId);};b.append(btn);}}}
@@ -6144,6 +6145,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(!moitSameSubmissionState(fullState,collectFullFormState())){showToast('تغير النموذج أثناء التحقق؛ راجعه وأعد الإرسال','⚠️');return;}
         const formDigest=await moitFormDigest(fullState);
         if(!moitSameSubmissionState(fullState,collectFullFormState()))return;
+        if(window.MoitV3Primary&&!await window.MoitV3Primary.pinSubmission(fullState,formDigest)){showToast('تعذر تثبيت نسخة الإرسال؛ لم يُنشأ طلب جديد','⚠️');return;}
+        if(!moitSameSubmissionState(fullState,collectFullFormState()))return;
         const opIdNew = 'OP-' + moitUUID();
         const enrichedLogRows = (fullState.logRows || []).filter(r => (r.firm || r.type) && !r.autoSuggestion).map((r, i) => ({
           violationId:r.violationId,firm:r.firm,type:r.type,proc:r.proc,status:r.status,photos:r.photos||[]
@@ -6300,6 +6303,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           if (!moitReceiptOK(jr,payload)) throw new Error('لم يكتمل اعتماد العملية؛ ستبقى المسودة والأدلة في صندوق الانتظار');
           if(jr.payloadHash!==await moitCanonicalReportHash(payload))throw new Error('بصمة الاعتماد غير مطابقة؛ ستبقى البيانات في صندوق الانتظار');
           verifiedReceipt = jr;
+          if(window.MoitV3Primary&&!await window.MoitV3Primary.recordReceipt(jr,payload,formDigest))throw Error('RECEIPT_LOCAL_PROOF_PENDING');
           try{await moitPromoteMatchingReceipt(jr,payload,formDigest);}catch(_){showToast('تم اعتماد التقرير سحابياً؛ تعذر تحديث النسخة المحلية، راجع السجل السحابي قبل التعديل','⚠️');}
           if (_upFx) {
             _upSpin?.classList.add('hidden');
@@ -11318,6 +11322,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             }
             if (postRes.ok && session===moitDirSession(item.directorate) && moitReceiptOK(resJson,outboxPayload)&&resJson.payloadHash===await moitCanonicalReportHash(outboxPayload)) {
               // Persist confirmed removal before PDF; crash recovery uses the journal if storage fails.
+              if(window.MoitV3Primary&&!await window.MoitV3Primary.recordReceipt(resJson,outboxPayload,item.formDigest))throw Object.assign(Error('RECEIPT_LOCAL_PROOF_PENDING'),{_code:'RECEIPT_LOCAL_PROOF_PENDING'});
               await removeFromOfflineOutbox(item.directorate,item.visitDate,item.operationId);
               markReportSyncedLocal(item.directorate, item.visitDate);
               uploadedCount++;
