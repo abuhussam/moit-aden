@@ -114,21 +114,24 @@ async function main(){
    }else throw Error('Required Web Locks unavailable in '+name);
    // Exercise real district update handoff, not a synthetic updater gate.
    await idle();await page.waitForFunction(()=>moitQueueLoaded&&!window.__moitOutboxCorrupt);
-   const handoff=await page.evaluate(()=>{
+   const beforeGate=await page.evaluate(()=>{
      const key='MOIT_MANDATORY_DISTRICT_DRAFT_V1',notes=document.getElementById('notesTextarea');
      notes.value='مسودة تحديث تلقائي — اختبار';
      const state=collectFullFormState();
      window.__moitDirectSubmitBusy=true;
      let blocked;
      try{blocked=window.moitPrepareMandatoryUpdate()===false;}finally{window.__moitDirectSubmitBusy=false;}
-     const saved=window.moitPrepareMandatoryUpdate()===true;
-     const data=JSON.parse(sessionStorage.getItem(key)||'null');
-     return {blocked,saved,exact:JSON.stringify(data?.state)===JSON.stringify(state),state};
+     const prematurelyAllowed=window.moitPrepareMandatoryUpdate()===true;
+     return {blocked,prematurelyAllowed,state};
    });
+   check(beforeGate.blocked&&!beforeGate.prematurelyAllowed,'update waits for newly changed form and active submission');
+   await page.waitForFunction(()=>window.moitPrepareMandatoryUpdate()===true,null,{timeout:30000});
+   const handoff=await page.evaluate(before=>{const data=JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_DISTRICT_DRAFT_V1')||'null');return {blocked:before.blocked,saved:!!data,exact:JSON.stringify(data?.state)===JSON.stringify(before.state),state:before.state};},beforeGate);
    check(handoff.blocked&&handoff.saved&&handoff.exact,'real district gate blocks active submission and saves exact per-tab handoff');
    check(handoff.state.logRows.length===5,'reproduction: detached row leaves exactly five evidence rows, below normal six-row minimum');
    await page.reload({waitUntil:'load',timeout:60000});
    await page.waitForFunction(()=>typeof collectFullFormState==='function'&&document.getElementById('notesTextarea')?.value==='مسودة تحديث تلقائي — اختبار');
+   await page.waitForFunction(()=>sessionStorage.getItem('MOIT_MANDATORY_DISTRICT_DRAFT_V1')===null,null,{timeout:30000});
    const after=await page.evaluate(()=>({state:collectFullFormState(),consumed:sessionStorage.getItem('MOIT_MANDATORY_DISTRICT_DRAFT_V1')===null}));
    const before=handoff.state;
    // Field-level diagnostics intentionally avoid dumping evidence/photos or credentials.

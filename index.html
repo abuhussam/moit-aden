@@ -4941,6 +4941,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       let p1PrimaryTail=Promise.resolve(),p1PrimaryPending=0,p1PrimaryInitial=null,p1PrimaryConflict=false;
       const p1ConfirmedContent=new Map();
       window.moitP1IsPrimaryConfirmed=state=>{try{return p1ConfirmedContent.get(MoitP1Primary.scope(state))===MoitP1Primary.content(state);}catch(_){return false;}};
+      // Read-only diagnostic: no report payload, authentication data or external telemetry.
+      window.moitP1RecoveryStatus=()=>({dirty:p1DraftDirty,primaryPending:p1PrimaryPending,legacyPending:pendingLegacyDrafts.size,archivePending:p1ArchiveJobs.size,mutationBusy:!!window.__moitP1MutationBusy,archiveBusy:!!window.__moitP1ArchiveBusy,confirmed:window.moitP1IsPrimaryConfirmed(collectFullFormState())});
       const p1PrimarySession='moit_p1_primary_scope_v1';
       const p1WriterSession='moit_p1_primary_writer_v1';let p1PrimaryWriter=draftWriter,p1WriterClaimed=false;
       async function p1ClaimWriter(preferred){

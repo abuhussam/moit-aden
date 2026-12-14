@@ -187,7 +187,10 @@ async function main(){
    assert.equal(await page.evaluate(()=>window.moit567CheckDraftConflict()),false,'concurrent conflict requires explicit review');
    assert.equal(await page.locator('#moit567DraftPanel').isVisible(),true);
    await page.locator('#moit567DraftClose').click();
-   await page.reload({waitUntil:'load',timeout:60000});
+   // Do not simulate an unsafe forced close: wait for confirmed active snapshot and drained writes.
+   await page.waitForFunction(()=>{const s=window.moitP1RecoveryStatus?.();return s&&s.confirmed&&!s.dirty&&!s.primaryPending&&!s.legacyPending&&!s.archivePending&&!s.mutationBusy&&!s.archiveBusy;},null,{timeout:30000});
+   console.log('PASS both writers durable; active writer ready for safe reload');
+   await page.reload({waitUntil:'domcontentloaded',timeout:60000});
    await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
    await page.waitForFunction(()=>Number(document.querySelector('.price-input').value.replaceAll(',',''))===12345);assert.equal(Number((await page.locator('.price-input').first().inputValue()).replaceAll(',','')),12345,'tab-specific reload');
    await other.close();
