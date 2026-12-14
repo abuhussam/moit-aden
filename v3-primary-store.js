@@ -11,10 +11,10 @@ const legacySources=()=>Object.keys(localStorage).filter(reportKey).sort();
 const snapshotSources=()=>new Map(legacySources().map(key=>[key,localStorage.getItem(key)]));
 let frozenSources=null;
 const now=()=>new Date().toISOString();
-let db=null,tabId='',head=null,committed=null,adapter=null,initialBase=null,approvedBranches=null,phase='OPENING',lastError='',dirty=false,queued=null,timer=0,first=0,chain=Promise.resolve(),pending=0,checkpoint=null,checkpointFlight=null,activation=null,foreign=false;
+let db=null,tabId='',head=null,committed=null,adapter=null,initialBase=null,approvedBranches=null,mismatchFields=[],phase='OPENING',lastError='',dirty=false,queued=null,timer=0,first=0,chain=Promise.resolve(),pending=0,checkpoint=null,checkpointFlight=null,activation=null,foreign=false;
 const revisions=new Map(),priceRefs=new Map();
 const rememberPrice=(id,scope,state)=>priceRefs.set(JSON.stringify([id,scope]),{draftId:id,scope,directorate:state.directorate,visitDate:state.visitDate,prices:structuredClone(state.prices||{}),reportExtra:{priceCatalogRevision:state.reportExtra?.priceCatalogRevision},source:'local'});
-const info=()=>({phase,error:lastError,pending,dirty,authoritative:phase==='BLOCKED'?'NONE':'INDEXEDDB_CANDIDATE',tabId,headGeneration:head?.generation||0,cutoverQualified:false});
+const info=()=>({phase,error:lastError,pending,dirty,authoritative:phase==='BLOCKED'?'NONE':'INDEXEDDB_CANDIDATE',tabId,headGeneration:head?.generation||0,cutoverQualified:false,mismatchFields:[...mismatchFields]});
 function emit(){global.dispatchEvent(new CustomEvent('moit-v3-primary-state',{detail:info()}));}
 function status(p,e=''){phase=p;lastError=e;emit();}
 function checkFence(){
@@ -84,7 +84,7 @@ async function init(){
 function start(form){if(activation)return activation;adapter=form;
  activation=(async()=>{
   const main=document.querySelector('main');if(main)main.inert=true;
-  try{const saved=await init();if(saved){form.apply(saved);if(initialBase)form.restoreBase?.(initialBase);if(comparable(form.collect())!==comparable(saved))throw fail('STARTUP_ROUNDTRIP_MISMATCH');
+  try{const saved=await init();if(saved){form.apply(saved);if(initialBase)form.restoreBase?.(initialBase);if(comparable(form.collect())!==comparable(saved)){const actual=form.collect(),expected=JSON.parse(comparable(saved));mismatchFields=[...new Set([...Object.keys(actual),...Object.keys(expected)])].filter(k=>JSON.stringify(actual[k])!==JSON.stringify(expected[k]));throw fail('STARTUP_ROUNDTRIP_MISMATCH');}
    if(!head&&!await commit(form.collect()))throw fail('STARTUP_SAVE_FAILED');}
    if(main)main.inert=false;form.onReady?.();return true;
   }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');form.onError?.(lastError);return false;}
@@ -97,7 +97,7 @@ function commit(snapshot){
  const job=chain.then(async()=>{
   if(phase==='BLOCKED'||!db||!tabId)throw fail('PRIMARY_NOT_READY');
   checkFence();
-  if(isDurable(data))return true;
+  if(isDurable(data)&&JSON.stringify(head?.base||null)===JSON.stringify(base))return true;
   const scope=scopeOf(data),key=JSON.stringify([scope.directorate,scope.date,scope.shift,scope.cloudReportId,scope.cloudRevision]);
   const id=tabId;
   let rev=revisions.get(key);
@@ -157,8 +157,8 @@ async function conflictBranches(snapshot){
  }
  return result.sort((a,b)=>a.id.localeCompare(b.id));
 }
-async function canSubmit(snapshot){const branches=await conflictBranches(snapshot);return !branches.length||approvedBranches===JSON.stringify(branches);}
-async function approveConflicts(snapshot){approvedBranches=JSON.stringify(await conflictBranches(snapshot));return true;}
+async function canSubmit(snapshot){const branches=await conflictBranches(snapshot);return !branches.length||approvedBranches===JSON.stringify({scope:scopeOf(snapshot),content:comparable(snapshot),branches});}
+async function approveConflicts(snapshot){approvedBranches=JSON.stringify({scope:scopeOf(snapshot),content:comparable(snapshot),branches:await conflictBranches(snapshot)});return true;}
 async function recoverableHeads(){if(!db)return [];return (await db.listHeads()).map(h=>({headId:h.headId,scope:JSON.parse(h.scope),updatedAt:h.updatedAt}));}
 function chooseHead(id){if(!/^tab:[a-f0-9-]{36}$/.test(id))throw fail('INVALID_HEAD');sessionStorage.setItem(TAB,id);location.reload();}
 function updateGate(snapshot){

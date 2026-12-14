@@ -8,7 +8,7 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
  for(const mode of ['legacy','primary']){
  const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),posts=[],errors=[];
  await ctx.route('**/*',r=>{const req=r.request();if(req.method()==='GET'&&new URL(req.url()).origin===origin)return r.continue();if(req.method()==='POST')posts.push(req.postDataJSON()?.action);return r.abort();});
- const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.accept());
+ const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.type()==='prompt'?d.accept('fixture reconciliation'):d.accept());
  try{
  await p.goto(origin+'/index.html'+(mode==='primary'?'?v3Primary=1':''),{waitUntil:'load',timeout:60000});
  await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===89&&typeof districtReportReviewSave==='function');
@@ -20,7 +20,7 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
   if(!await districtReportReviewSave())throw Error('INITIAL_SAVE_FAILED');return collectFullFormState();
  });
  await p.locator('[data-filter="violations"]').click();
- const image=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=200;c.height=140;const g=c.getContext('2d');g.fillStyle='#0c8261';g.fillRect(0,0,200,140);return c.toDataURL('image/png').split(',')[1]});
+ const image=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=256;c.height=192;const g=c.getContext('2d'),im=g.createImageData(c.width,c.height);let seed=123456789;for(let i=0;i<im.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;im.data[i]=seed>>>24;im.data[i+1]=seed>>>16&255;im.data[i+2]=seed>>>8&255;im.data[i+3]=255;}g.putImageData(im,0,0);return c.toDataURL('image/png').split(',')[1]});
  const file={name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')};
  const input=p.locator('#logTbody tr').first().locator('.log-photo-input');
  await input.setInputFiles([file,file]);
@@ -57,6 +57,8 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
  assert.notEqual(await other.evaluate(()=>MoitV3Primary.info().tabId),tab,'concurrent tab receives independent writer');
  await other.evaluate(async()=>{document.getElementById('notesTextarea').value='other tab branch';if(!await districtReportReviewSave())throw Error('PEER_SAVE');});
  assert.equal(await p.evaluate(()=>document.getElementById('notesTextarea').value),'update exact handoff');
+ assert.equal(await p.evaluate(async()=>MoitV3Primary.canSubmit(collectFullFormState())),false,'other distinct branch blocks send');
+ assert.equal(await p.evaluate(async()=>{const s=collectFullFormState();await MoitV3Primary.approveConflicts(s);return MoitV3Primary.canSubmit(s);}),true,'explicit conflict review only');
  await other.close();
  // Old writer mutation must stop candidate writes, never overwrite its bytes.
  const old=await ctx.newPage();await old.goto(origin+'/index.html');
