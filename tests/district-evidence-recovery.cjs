@@ -32,9 +32,11 @@ const fixtures=await p.evaluate(async()=>{
 });
 const files=fixtures.map((data,i)=>({name:'fixture-'+i+'.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')}));
 const key=await p.evaluate(()=>moitEvidenceRowKey(document.querySelector('#logTbody tr')));
-const pause=async()=>p.evaluate(()=>{const real=compressImageFileToDataUrl;window.__evidenceTestReal=real;compressImageFileToDataUrl=(...args)=>setTimeout(()=>real(...args),5000);});
+const waitJournal=async(page,key,predicate)=>{const deadline=Date.now()+30000;while(Date.now()<deadline){const state=await page.evaluate(async key=>{const r=await moitEvidenceJournal('get',key);return r?{sources:r.entries.filter(e=>e.source instanceof Blob).length,outputs:r.entries.filter(e=>e.output).length}:null;},key);if(predicate(state))return state;await page.waitForTimeout(50);}throw Error('journal poll timed out');};
+const pause=async()=>p.evaluate(()=>{const real=compressImageFileToDataUrl;window.__evidenceTestReal=real;compressImageFileToDataUrl=(...args)=>{window.__evidenceTestRelease=()=>real(...args);};});
 await pause();await input.setInputFiles(files);
-await p.waitForFunction(async key=>{const r=await moitEvidenceJournal('get',key);return r?.entries.length===2&&r.entries.every(e=>e.source instanceof Blob);},key);
+await waitJournal(p,key,r=>r?.sources===2);
+await p.waitForFunction(()=>typeof window.__evidenceTestRelease==='function');
 await p.screenshot({path:out+'/'+name+'-journal-pending.png'});
 assert.equal(await p.evaluate(()=>moitEvidenceOutstanding()),true);
 assert.equal(await p.evaluate(()=>window.moitPrepareMandatoryUpdate()),false);
@@ -42,27 +44,31 @@ await p.evaluate(()=>document.getElementById('sendToGsBtn').click());
 assert.equal(await p.evaluate(()=>document.querySelector('#logTbody tr')._photos.length),0);
 // Reload while the two original Blobs have committed, before either encoder completes.
 await p.reload({waitUntil:'load'});
-await p.waitForFunction(async key=>{const tr=document.querySelector('#logTbody tr');return tr?._photos.length===2&&!moitEvidenceOutstanding()&&!(await moitEvidenceJournal('get',key));},key,{timeout:60000});
+await p.waitForFunction(()=>{const tr=document.querySelector('#logTbody tr');return tr?._photos.length===2&&!moitEvidenceOutstanding();},null,{timeout:60000});
+await waitJournal(p,key,r=>r===null);
 const recovered=await p.evaluate(async()=>{
  const tr=document.querySelector('#logTbody tr'),out=[];
  for(const src of tr._photos){const i=new Image();i.src=src;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);out.push(Array.from(x.getImageData(20,20,1,1).data.slice(0,3)));}
  return {colors:out,verified:moitEvidenceDurableRow(tr,tr._photos)};
 });
-assert(recovered.colors[0][0]>150&&recovered.colors[0][1]<70);assert(recovered.colors[1][1]>150&&recovered.colors[1][0]<70);assert(recovered.verified);
+assert.equal(recovered.colors.length,2,JSON.stringify(recovered));assert(recovered.colors[0][0]>150&&recovered.colors[0][1]<70);assert(recovered.colors[1][1]>150&&recovered.colors[1][0]<70);assert(recovered.verified);
 await p.locator('[data-filter="violations"]').click();
 await p.screenshot({path:out+'/'+name+'-recovered.png'});
 console.log('PASS committed original Blobs restored in exact order after reload '+name);
 // Reopen another tab with the exact same violation snapshot while the first owns a pending job.
 await row.locator('.remove-one-photo').first().click();await row.locator('.remove-one-photo').first().click();
 await pause();await input.setInputFiles(files[0]);
-await p.waitForFunction(async key=>!!(await moitEvidenceJournal('get',key)),key);
+await waitJournal(p,key,r=>r?.sources===1);
+await p.waitForFunction(()=>typeof window.__evidenceTestRelease==='function');
 const other=await open();await other.waitForFunction(()=>{const tr=document.querySelector('#logTbody tr');return tr?._photoPending&&!tr._photoWork;},null,{timeout:30000});
 assert.equal(await other.evaluate(()=>document.querySelector('#logTbody tr')._photos.length),0);
 assert.equal(await other.evaluate(()=>moitEvidenceOutstanding()),true);
 await other.close();
 // Cancellation is explicit; the original journal must disappear and late result cannot reattach.
 await row.locator('.moit-photo-cancel').click();
-await p.waitForFunction(async key=>!moitEvidenceOutstanding()&&!(await moitEvidenceJournal('get',key)),key,{timeout:30000});
+await p.evaluate(()=>window.__evidenceTestRelease());
+await p.waitForFunction(()=>!moitEvidenceOutstanding(),null,{timeout:30000});
+await waitJournal(p,key,r=>r===null);
 assert.equal(await row.locator('.log-thumbs-wrap img').count(),0);
 console.log('PASS cross-tab lock, cancel and no late attachment '+name);
 // Replacing the cancelled image uses a new attachment ID, preserving correct row.

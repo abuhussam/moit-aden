@@ -4030,6 +4030,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         } else {
           thumbsWrap.classList.add('hidden');
         }
+        if(tr._photoWork||tr._photoPending){photoBtn.disabled=true;thumbsWrap.querySelectorAll('button').forEach(b=>b.disabled=true);}
       }
       tr._refreshEvidenceUI = refreshEvidenceUI;
 
@@ -4060,12 +4061,12 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             if(record){journaled=true;if(files)throw Error('EVIDENCE_PENDING');}
           }
           if(discard){
-            if(!journaled)throw Error('EVIDENCE_MISSING');
+            if(!journaled){journaled=tr._photoPending===true;throw Error('EVIDENCE_MISSING');}
             if(tr._photoSaveUnconfirmed&&!moitEvidenceSaveRow(tr))throw Error('EVIDENCE_SAVE');
             await moitEvidenceJournal('delete',key);journaled=false;cancelled=true;return;
           }
           if(!record){
-            if(!files)throw Error('EVIDENCE_MISSING');
+            if(!files){journaled=tr._photoPending===true;throw Error('EVIDENCE_MISSING');}
             record={version:1,key,base:(tr._photos||[]).slice(),entries:files.map(source=>({id:moitUUID(),source}))};
             if(moitEvidenceCanJournal()&&moitEvidenceValidRecord(record,key)){
               // Persist the identity-bearing report before accepting the originals.
@@ -4073,7 +4074,13 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
                 showToast('تعذر تثبيت المسودة قبل التجهيز؛ لا تغلق الصفحة حتى يكتمل الحفظ','⚠️');
               }else if(current()){
                 try{await moitEvidenceJournal('add',key,record);journaled=true;}
-                catch(_){showToast('تعذر حفظ الصور قيد التجهيز؛ لا تغلق الصفحة حتى يكتمل الحفظ','⚠️');}
+                catch(_){
+                  // A timeout is not proof of rollback. Check the committed
+                  // journal before falling back to session-only processing.
+                  let actual;try{actual=await moitEvidenceJournal('get',key);}catch(_){journaled=true;throw Error('EVIDENCE_JOURNAL_UNCERTAIN');}
+                  if(actual){journaled=true;if(!moitEvidenceValidRecord(actual,key)||actual.entries.some((e,i)=>e.id!==record.entries[i]?.id))throw Error('EVIDENCE_CONFLICT');record=actual;}
+                  else showToast('تعذر حفظ الصور قيد التجهيز؛ لا تغلق الصفحة حتى يكتمل الحفظ','⚠️');
+                }
               }
             }else showToast('استرداد الصور قيد التجهيز غير متاح على هذا المتصفح؛ لا تغلق الصفحة حتى يكتمل الحفظ','⚠️');
           }
@@ -4152,7 +4159,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             if(!live)return;
             tr._photoPending=journaled;photoRetry.hidden=true;photoCancel.hidden=true;refreshEvidenceUI();
             if(journaled){
-              const msg=problem==='EVIDENCE_SAVE'?'لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ. الصور محفوظة للاسترداد.':problem==='EVIDENCE_LOCKED'?'الصور قيد التجهيز في تبويب آخر؛ استأنف بعد إغلاقه.':problem==='EVIDENCE_CONFLICT'?'تعارض في نسخة التقرير؛ استعد المسودة الصحيحة قبل الاستئناف.':'تعذر استكمال الصور؛ النسخة المحلية محفوظة للاستئناف.';
+              const msg=problem==='EVIDENCE_SAVE'?'لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ. الصور محفوظة للاسترداد.':problem==='EVIDENCE_LOCKED'?'الصور قيد التجهيز في تبويب آخر؛ استأنف بعد إغلاقه.':problem==='EVIDENCE_CONFLICT'?'تعارض في نسخة التقرير؛ استعد المسودة الصحيحة قبل الاستئناف.':problem==='EVIDENCE_MISSING'?'قد تكون الصور اكتملت في تبويب آخر؛ أعد فتح المسودة المحفوظة للتحقق.':problem==='EVIDENCE_JOURNAL_UNCERTAIN'?'لم يتأكد حفظ سجل الاسترداد؛ استأنف للتحقق قبل الإرسال.':'تعذر استكمال الصور؛ النسخة المحلية محفوظة للاستئناف.';
               showEvidencePending(msg);
             }else if(problem==='EVIDENCE_SAVE')photoPhase('error','لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ.');
             else if(problem)photoPhase('error','تعذر تجهيز الصورة؛ اختر ملف صورة صالحاً أو أعد المحاولة.');
@@ -4489,6 +4496,15 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             recalculateKPIs();
           }
           el._moitPreviousScope=el.value;
+        },true);
+      }
+      const evidenceShift=document.getElementById('shiftSelect');
+      if(evidenceShift){
+        evidenceShift._moitEvidencePrevious=evidenceShift.value;
+        evidenceShift.addEventListener('focus',()=>{evidenceShift._moitEvidencePrevious=evidenceShift.value;});
+        evidenceShift.addEventListener('change',e=>{
+          if(e.isTrusted&&moitEvidenceOutstanding()&&evidenceShift.value!==evidenceShift._moitEvidencePrevious){evidenceShift.value=evidenceShift._moitEvidencePrevious;e.stopImmediatePropagation();showToast('انتظر تجهيز الصور قبل تغيير الفترة','⚠️');return;}
+          evidenceShift._moitEvidencePrevious=evidenceShift.value;
         },true);
       }
       document.getElementById('directorateSelect').addEventListener('change', (event) => {
@@ -6191,7 +6207,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         }
         if (state.visitDate !== undefined) document.getElementById('visitDateInput').value = state.visitDate;
         for(const id of ['directorateSelect','visitDateInput']){const el=document.getElementById(id);el._moitPreviousScope=el.value;}
-        if (state.shift !== undefined) document.getElementById('shiftSelect').value = state.shift;
+        if (state.shift !== undefined){const shift=document.getElementById('shiftSelect');shift.value=state.shift;shift._moitEvidencePrevious=shift.value;}
         if (state.usdSell !== undefined) document.getElementById('usdSell').value = fmtNum(state.usdSell);
         if (state.usdBuy !== undefined) document.getElementById('usdBuy').value = fmtNum(state.usdBuy);
         if (state.sarSell !== undefined) document.getElementById('sarSell').value = fmtNum(state.sarSell);
