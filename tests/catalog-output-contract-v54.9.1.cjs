@@ -22,4 +22,14 @@ for(const h of [36,36.5,27.25])for(const total of [400,5000,18000]){
  ok(slices.every(x=>rows.every(r=>{const z=r.getBoundingClientRect();return !(Math.round(z.top)<x.end&&Math.round(z.bottom)>x.end);})), 'shared row boundaries');
 }
 assert.throws(()=>plan({getBoundingClientRect:()=>({top:0}),scrollHeight:2000,querySelectorAll:q=>q==='table.rep'?[]:[{getBoundingClientRect:()=>({top:0,bottom:1500})}]},1000),/PDF_ROW_EXCEEDS_PAGE/);checks++;
+// Exact production pagination function: the final short page is rebalanced
+// only for gas reports, keeping all measured rows and repeated headings.
+for(const gas of [false,true]){
+ const total=2150,rows=Array.from({length:43},(_,n)=>({getBoundingClientRect:()=>({top:n*50,bottom:(n+1)*50})}));
+ const host={getBoundingClientRect:()=>({top:0}),scrollHeight:total,querySelectorAll:q=>q==='table.rep'?[]:rows,querySelector:q=>q==='.v24-gas-report'&&gas?{}:null};
+ const slices=plan(host,1000);
+ ok(slices.length===3&&slices[0].start===0&&slices.at(-1).end===total,'gas tail full coverage '+gas);
+ ok(slices.every((x,n)=>x.end-x.start<=1000&&(n===0||x.start===slices[n-1].end)&&x.start%50===0&&x.end%50===0),'gas tail row-safe geometry '+gas);
+ ok(gas?slices.at(-1).end-slices.at(-1).start>=300:slices.at(-1).end-slices.at(-1).start===150,'gas-only tail balancing '+gas);
+}
 ok(H.v549PriceText(null)==='غير مرصود'&&H.v549PriceText(45000)==='45,000'&&H.v549PriceText(1.25)==='1.25','semantic price display');console.log('PHASE2_CONTRACT_ASSERTIONS='+checks);

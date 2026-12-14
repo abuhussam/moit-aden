@@ -2535,7 +2535,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
           <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             <button id="gasRepWordBtn" type="button" class="flex-1 sm:flex-none bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow">📝 تقرير الغاز Word</button>
             <button id="gasRepPdfBtn" type="button" class="flex-1 sm:flex-none bg-[#0b1c36] hover:bg-[#1b3b6f] text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow">🖨️ تقرير الغاز PDF</button>
-            <button id="gasRepExcelBtn" type="button" class="flex-1 sm:flex-none bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow">📊 إكسل الغاز (3 أوراق)</button>
+            <button id="gasRepExcelBtn" type="button" class="flex-1 sm:flex-none bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow">📊 إكسل الغاز (6 أوراق)</button>
             <button id="opsOpenGasOcrBtn" type="button" class="flex-1 sm:flex-none bg-gradient-to-l from-indigo-700 to-purple-700 hover:from-indigo-800 hover:to-purple-800 text-white text-xs font-black px-3 py-2 rounded-xl shadow">📷 استيراد كشف من صورة (AI)</button>
             <button id="ga2Open" type="button" class="flex-1 sm:flex-none bg-teal-700 hover:bg-teal-800 text-white text-xs font-black px-3 py-2 rounded-xl shadow">📥 إدارة واستيراد وتحديث الوكلاء Excel</button>
             <button id="opsOpenAddGasAgentBtn" type="button" class="flex-1 sm:flex-none bg-amber-500 hover:bg-amber-400 text-[#0b1c36] text-xs font-black px-3 py-2 rounded-xl shadow">➕ إضافة وكيل للقاعدة</button>
@@ -2545,8 +2545,8 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         <div class="rounded-2xl border border-rose-200 bg-rose-50/50 p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 class="font-black text-rose-900 text-xs sm:text-sm">🚫 كشف الوكلاء الموقفين والتغطيات على مستوى العاصمة عدن</h4>
-              <span id="opsGasStoppedCountV47" class="text-[11px] font-extrabold text-rose-700">🚫 موقفين: 0 • 🔁 تغطيات: 0</span>
+              <h4 class="font-black text-rose-900 text-xs sm:text-sm">🚫 وقائع التوقيف والتغطيات والمعارض ضمن مرشحات كشف الغاز</h4>
+              <span id="opsGasStoppedCountV47" class="text-[11px] font-extrabold text-rose-700">غير مرصود</span>
             </div>
             <button type="button" onclick="copyGasStoppedForCompanyV47()" class="px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-black shadow-sm transition">📲 نسخ الكشف للشركة اليمنية للغاز</button>
           </div>
@@ -2617,12 +2617,14 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
             <div id="gasKpiStoppedAgents" class="text-xl font-black text-rose-800 mt-1">0</div>
           </div>
           <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3">
-            <div class="text-[11px] font-extrabold text-indigo-800">🗂️ إجمالي قاعدة بيانات الوكلاء</div>
-            <div id="gasKpiDbCount" class="text-xl font-black text-indigo-900 mt-1">91</div>
+            <div class="text-[11px] font-extrabold text-indigo-800">🗂️ إجمالي السجل المركزي للوكلاء والمعارض</div>
+            <div id="gasKpiDbCount" class="text-xl font-black text-indigo-900 mt-1">غير متاح</div>
           </div>
         </div>
 
         <div id="gasDetailsCoverageNote" class="text-[11px] font-bold text-amber-800" role="status"></div>
+        <details class="rounded-xl border border-amber-200 p-3"><summary class="cursor-pointer font-bold text-xs">جودة البيانات والوقائع غير المحسومة (ليست وكلاء معتمدين)</summary><div id="gasV24Diagnostics" class="overflow-x-auto max-h-80"></div></details>
+        <details class="rounded-xl border border-slate-200 p-3"><summary class="cursor-pointer font-bold text-xs">مصالحة كميات التقارير (التاريخ والمديرية)</summary><div id="gasV24Reconciliation" class="overflow-x-auto max-h-80"></div></details>
         <!-- Repeat Stopped Gas Agents Alert Card -->
         <div id="gasRepeatStoppedCard" class="hidden rounded-xl border-2 border-rose-300 bg-rose-50/80 p-3 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2680,7 +2682,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         <div class="space-y-1.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 class="text-xs font-black text-[#102a4e]">3️⃣ قاعدة بيانات وكلاء ومعارض الغاز المعتمدة (مرتبطة بالمديرية):</h4>
-            <span id="gasDbFilteredCount" class="text-[11px] font-extrabold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">0 وكيل</span>
+            <span id="gasDbFilteredCount" class="text-[11px] font-extrabold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">غير متاح</span>
           </div>
           <div class="overflow-x-auto rounded-xl border border-slate-200 max-h-80 overflow-y-auto">
             <table class="w-full text-xs text-right">
@@ -3913,7 +3915,7 @@ function registryView(){show('registry');const q=E.strict(by('ga2Search').value)
  for(const a of registry){if(di&&a.directorate!==di||q&&!E.strict([a.name,a.phone,a.phone2,a.addr].join(' ')).includes(q))continue;const tr=node('tr');cell(tr,a.directorate);cell(tr,a.name);cell(tr,[a.phone,a.phone2].filter(Boolean).join(' / '));cell(tr,a.addr);cell(tr,a.status==='ACTIVE'?'نشط':'غير نشط');const td=node('td'),b=node('button','تعديل','px-2 py-1 rounded bg-slate-100');b.type='button';b.addEventListener('click',()=>editAgent(a));td.append(b);tr.append(td);body.append(tr);}
  by('ga2Summary').textContent='السجل المركزي: '+registry.length+' | المعروض: '+body.children.length;
 }
-async function load(){const r=await req('agent_registry_read');if(r.centralWriteContract!=='gas-agent-v2'||!r.enabled||!Array.isArray(r.rows))throw Error('الإصدار الخلفي الجديد غير مفعل؛ لم يتم إجراء أي تغيير');registry=r.rows;registryView();}
+async function load(){const registrySeq=++v54RegistryReadSeq;const r=await req('agent_registry_read');if(r.centralWriteContract!=='gas-agent-v2'||!r.enabled||!Array.isArray(r.rows))throw Error('الإصدار الخلفي الجديد غير مفعل؛ لم يتم إجراء أي تغيير');v54SetAgentRegistry(r,registrySeq);registry=r.rows;registryView();if(document.getElementById('subrep-gas_analytics')&&!document.getElementById('subrep-gas_analytics').classList.contains('hidden'))renderGasAnalyticsPanel();}
 function planView(p,keep=false){
  if(!keep){plan=p;approved.clear();}
  show('plan');const di=by('ga2Filter').value,q=E.strict(by('ga2Search').value);
@@ -4005,7 +4007,7 @@ by('ga2ResolveBatch').addEventListener('click',()=>run(async()=>{if(!navigator.l
 by('ga2EditForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const agent={directorate:by('ga2EditDir').value};for(const f of fields)agent[f]=by('ga2Edit_'+f).value.trim();for(const f of ['phone','phone2']){if(!activeEdit||E.str(activeEdit[f])!==agent[f]){const p=E.phoneParts(agent[f]);if(!p.valid||p.values.length>1)throw Error('راجع '+labels[f]);agent[f]=p.values[0]||'';}}if(!E.personName(agent.name)||!E.dir(agent.directorate))throw Error('اسم أو مديرية غير صالحة');if(activeEdit&&fields.every(f=>E.str(activeEdit[f])===agent[f])){msg('لا توجد تغييرات');return;}if(!confirm('تأكيد حفظ بيانات الوكيل المركزي؟'))return;await startBatch([{payload:{directorate:agent.directorate,agent,agentId:activeEdit?.agentId||null,baseRevision:activeEdit?.revision||0,operationId:'AGV2-'+crypto.randomUUID()},state:'pending'}]);});});
 // Refresh registry only; never overwrite report drafts or trigger providers.
 let opsRegistryFlight=false,opsRegistryAt=0,opsRegistryToken='';
-async function opsRegistryPoll(force=false){const t=window.__moitOpsToken;if(!t||!navigator.onLine||document.visibilityState!=='visible'||opsRegistryFlight||busy)return;if(!force&&t===opsRegistryToken&&Date.now()-opsRegistryAt<45000)return;opsRegistryFlight=true;opsRegistryAt=Date.now();opsRegistryToken=t;try{const post=async(action,data={})=>{if(t!==window.__moitOpsToken)throw Error('SESSION');const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),25000);try{const r=await fetch(getBakedUrl(),{method:'POST',signal:ctrl.signal,body:JSON.stringify({action,...data})});const j=await r.json();if(t!==window.__moitOpsToken||!r.ok||j.status!=='success')throw Error('SYNC');return j;}finally{clearTimeout(tm);}};const j=await post('agent_registry_read');if(j.centralWriteContract!=='gas-agent-v2'||!j.enabled)return;v54SetAgentRegistry(j);if(modal.open&&current()&&view==='registry'){registry=j.rows;registryView();}if(typeof renderGasAnalyticsPanel==='function'&&document.getElementById('subrep-gas_analytics')&&!document.getElementById('subrep-gas_analytics').classList.contains('hidden'))renderGasAnalyticsPanel();if(navigator.locks)await navigator.locks.request('moit-gas-ops-legacy',{ifAvailable:true},async lock=>{if(!lock)return;let sent=0;const map=getOpsCustomGasMap();for(const di of E.DIRS)for(const x of (Array.isArray(map[di])?map[di]:[])){if(sent>=4||t!==window.__moitOpsToken)return;if(!x?.name)continue;const a={directorate:di};for(const f of fields)a[f]=f==='status'?'':E.str(x[f]);const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(a)));const k='moit-gas-v2-ops-receipt:'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');if(localStorage.getItem(k))continue;const r=await post('gas_agent_v2_legacy_offer',{directorate:di,agent:a});if(r.offerId){localStorage.setItem(k,r.offerId);sent++;}}});}catch(_){}finally{opsRegistryFlight=false;}}
+async function opsRegistryPoll(force=false){const t=window.__moitOpsToken;if(!t||!navigator.onLine||document.visibilityState!=='visible'||opsRegistryFlight||busy)return;if(!force&&t===opsRegistryToken&&Date.now()-opsRegistryAt<45000)return;opsRegistryFlight=true;opsRegistryAt=Date.now();opsRegistryToken=t;const registrySeq=++v54RegistryReadSeq;try{const post=async(action,data={})=>{if(t!==window.__moitOpsToken)throw Error('SESSION');const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),25000);try{const r=await fetch(getBakedUrl(),{method:'POST',signal:ctrl.signal,body:JSON.stringify({action,...data})});const j=await r.json();if(t!==window.__moitOpsToken||!r.ok||j.status!=='success')throw Error('SYNC');return j;}finally{clearTimeout(tm);}};const j=await post('agent_registry_read');if(j.centralWriteContract!=='gas-agent-v2'||!j.enabled){v54SetAgentRegistry(undefined,registrySeq);return;}if(!v54SetAgentRegistry(j,registrySeq))return;if(modal.open&&current()&&view==='registry'){registry=j.rows;registryView();}if(typeof renderGasAnalyticsPanel==='function'&&document.getElementById('subrep-gas_analytics')&&!document.getElementById('subrep-gas_analytics').classList.contains('hidden'))renderGasAnalyticsPanel();if(navigator.locks)await navigator.locks.request('moit-gas-ops-legacy',{ifAvailable:true},async lock=>{if(!lock)return;let sent=0;const map=getOpsCustomGasMap();for(const di of E.DIRS)for(const x of (Array.isArray(map[di])?map[di]:[])){if(sent>=4||t!==window.__moitOpsToken)return;if(!x?.name)continue;const a={directorate:di};for(const f of fields)a[f]=f==='status'?'':E.str(x[f]);const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(a)));const k='moit-gas-v2-ops-receipt:'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');if(localStorage.getItem(k))continue;const r=await post('gas_agent_v2_legacy_offer',{directorate:di,agent:a});if(r.offerId){localStorage.setItem(k,r.offerId);sent++;}}});}catch(_){if(t===window.__moitOpsToken){v54SetAgentRegistry(undefined,registrySeq);if(document.getElementById('subrep-gas_analytics')&&!document.getElementById('subrep-gas_analytics').classList.contains('hidden'))renderGasAnalyticsPanel();}}finally{opsRegistryFlight=false;}}
 setInterval(()=>{if(modal.open&&token!==window.__moitOpsToken&&!busy)by('ga2Close').click();opsRegistryPoll();},15000);window.addEventListener('online',()=>{opsRegistryPoll(true);if(current()&&!busy)run(async()=>{batch=await store('get');if(batch?.items?.some(x=>x.ticket&&x.state==='pending'))await processBatch();});});document.addEventListener('visibilitychange',()=>opsRegistryPoll(true));window.addEventListener('moit-gas-ops-session',()=>opsRegistryPoll(true));
 selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(d=>[d,d])]);selectOptions(by('ga2DefaultDir'),[['','اختر عند غياب العمود'],...E.DIRS.map(d=>[d,d])]);selectOptions(by('ga2EditDir'),E.DIRS.map(d=>[d,d]));
 })();
@@ -4477,10 +4479,12 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
       const syncDays = document.getElementById('opsSyncDaysSelect')?.value || 'all';
       const reqUrl = url + (url.includes('?') ? '&' : '?') + 'days=' + encodeURIComponent(syncDays) + '&t=' + Date.now();
       let data = null;
+      const registrySeq=++v54RegistryReadSeq;
       try {
         data = await opsCloudRead(reqUrl, 'foreground', 20000);
       } catch (_) {
         if(mySeq!==_cloudSyncSeq||token!==window.__moitOpsToken)return;
+        v54SetAgentRegistry(undefined,registrySeq);
         { const err=new Error('تعذر الاتصال أو توثيق جلسة السحابة');
           const restored = typeof restoreOpsEmergencySnapshot === 'function' ? restoreOpsEmergencySnapshot() : null;
           if (restored) {
@@ -4497,7 +4501,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
 
       if (mySeq !== _cloudSyncSeq || token!==window.__moitOpsToken || syncDays!==(document.getElementById('opsSyncDaysSelect')?.value||'all')) {if(mySeq===_cloudSyncSeq&&token===window.__moitOpsToken){btn.disabled=false;btn.innerHTML='<span>🔄</span><span>مزامنة فورية</span>';setSyncStatus('error','تغير نطاق المزامنة؛ أعد السحب.');}return;} // [P1 - T24] تجاهل الرد الأقدم عند وصول مزامنة أحدث
       if (data && data.status === 'success' && data.schemaVersion==='v53-integrity' && Array.isArray(data.reports)&&Array.isArray(data.evidenceRows)&&Array.isArray(data.campaignRows)&&Array.isArray(data.campaigns)&&Array.isArray(data.exclusions)&&data.syncMeta?.days===syncDays&&v564FxCloudOK(data)) {
-        window.__OPS_CHANGE_FP = String(data.changeFingerprint || '');if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(data.agentRegistry);
+        window.__OPS_CHANGE_FP = String(data.changeFingerprint || '');if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(data.agentRegistry,registrySeq);
         if (Array.isArray(data.exclusions) && typeof saveExcludedOutliersSet === 'function') {
           saveExcludedOutliersSet(new Set(data.exclusions.map(x => String(x.key || '').trim()).filter(Boolean)));
         }
@@ -5407,8 +5411,25 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
 
     const OPS_OFFICIAL_GAS_DB = {"صيرة (كريتر)": [], "خور مكسر": [], "المعلا": [], "التواهي": [], "الشيخ عثمان": [], "المنصورة": [], "دار سعد": [], "البريقة": []};
     const OPS_CUSTOM_GAS_KEY = 'moit_aden_ops_custom_gas_agents_v1';
-    let v54AgentRegistry={enabled:false,rows:[]};
-    function v54SetAgentRegistry(x){v54AgentRegistry=x?.enabled===true&&Array.isArray(x.rows)?{enabled:true,rows:x.rows.slice()}:{enabled:false,rows:[]};}
+    let v54AgentRegistry={enabled:false,rows:[],token:null,receivedAt:null,stale:false},v54RegistryReadSeq=0,v54RegistryModel=null;
+    function v54GasSnapshot(){
+      if(v54AgentRegistry.token!==window.__moitOpsToken)return MoitAnalytics.gasRegistryV24Snapshot(null);
+      return v54RegistryModel|| (v54RegistryModel=MoitAnalytics.gasRegistryV24Snapshot(v54AgentRegistry));
+    }
+    function v54SetAgentRegistry(x,seq){
+      const token=window.__moitOpsToken;
+      if(x===null&&seq===undefined){v54RegistryReadSeq++;v54RegistryModel=null;v54AgentRegistry={enabled:false,rows:[],token:null,receivedAt:null,stale:false};return false;}
+      if(!token||seq!==v54RegistryReadSeq)return false;
+      if(v54AgentRegistry.token!==token){v54RegistryModel=null;v54AgentRegistry={enabled:false,rows:[],token,receivedAt:null,stale:false};}
+      const next=MoitAnalytics.gasRegistryV24Snapshot(x);
+      if(!next.ready){v54AgentRegistry.stale=true;v54AgentRegistry.lastIssue=next.issues.length?'INVALID_REGISTRY':'READ_UNAVAILABLE';return false;}
+      const previous=v54GasSnapshot(),byId=new Map(next.rows.map(a=>[a.agentId,a]));
+      // Additive registry, no destructive operations in V2.3. Reject late/partial reads in same session.
+      if(previous.ready&&previous.rows.some(a=>{const b=byId.get(a.agentId);return !b||Number.isSafeInteger(a.revision)&&(!Number.isSafeInteger(b.revision)||b.revision<a.revision||b.revision===a.revision&&['name','addr','phone','phone2','type','status','directorate'].some(k=>String(a[k]??'')!==String(b[k]??'')));})) {v54AgentRegistry.stale=true;v54AgentRegistry.lastIssue='STALE_OR_PARTIAL_REGISTRY';return false;}
+      v54RegistryModel=next;
+      v54AgentRegistry={enabled:true,rows:next.rows,token,receivedAt:Date.now(),stale:false};
+      return true;
+    }
     function v54AgentNameKey(n){return String(n||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim();}
 
     function getOpsCustomGasMap() {
@@ -5423,33 +5444,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
       try { localStorage.setItem(OPS_CUSTOM_GAS_KEY, JSON.stringify(map)); } catch (e) {}
     }
     function getAllOpsGasAgentsFlat() {
-      const custom = getOpsCustomGasMap();
-      const out = [];
-      const seen = new Set();
-      ADEN_8_DIRS.forEach(dir => {
-        const central=v54AgentRegistry.rows.filter(a=>a.directorate===dir).map(a=>({...a,source:'central'}));
-        const list = [...central,...(OPS_OFFICIAL_GAS_DB[dir] || []), ...(custom[dir] || [])];
-        list.forEach(a => {
-          const key = dir + '|' + v54AgentNameKey(a.name);
-          if (a.name && !seen.has(key)) {
-            seen.add(key);
-            out.push({ dir, name: a.name.trim(), addr: a.addr || '', phone: a.phone || '', type: a.type || 'agent', source:a.source||'local', status:a.status||'UNVERIFIED', revision:a.revision||null });
-          }
-        });
-      });
-      // Auto-learn any new agents coming from directorate reports
-      allReports.forEach(r => {
-        (r.gasRows || []).forEach((g,rowIndex) => {
-          const nm = (g.agent || '').trim();
-          if (!nm) return;
-          const key = r.directorate + '|' + v54AgentNameKey(nm);
-          if (!seen.has(key)) {
-            seen.add(key);
-            out.push({ dir: r.directorate, name: nm, addr: g.loc || '', phone: g.phone || '', type: g.status === 'معرض الشركة' ? 'showroom' : 'agent',source:'report',status:'UNVERIFIED' });
-          }
-        });
-      });
-      return out;
+      return v54GasSnapshot().rows;
     }
 
     function computeGasAnalyticsData() {
@@ -5458,67 +5453,48 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
       const dirF = document.getElementById('gasRepDirFilter')?.value || '';
       const stF = document.getElementById('gasRepStatusFilter')?.value || '';
       const q = (document.getElementById('gasRepSearchInput')?.value || '').trim().toLowerCase();
+      const s=v54GasSnapshot();
+      const data=MoitAnalytics.gasRegistryV24Analytics(allReports,s,{from:f,to:t,directorate:dirF,status:stF,q});
+      const registrySource=!s.ready?'السجل المركزي غير متاح':v54AgentRegistry.stale||!navigator.onLine?'آخر نسخة مركزية موثقة في الجلسة — '+new Date(v54AgentRegistry.receivedAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'}):'سجل مركزي متصل — '+new Date(v54AgentRegistry.receivedAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'});
+      const localCandidates=Object.entries(getOpsCustomGasMap()).reduce((n,[dir,rows])=>n+(Array.isArray(rows)&&(!dirF||dir===dirF)?rows.filter(a=>a?.name&&(!q||[a.name,a.addr,a.phone,dir].map(String).join(' ').toLowerCase().includes(q))).length:0),0);
+      return {...data,f,t,dirF,stF,q,registrySource,localCandidates,registryIssue:v54AgentRegistry.lastIssue||null};
+    }
 
-      const reps = allReports.filter(r =>
-        (!f || (r.visitDate && r.visitDate >= f)) &&
-        (!t || (r.visitDate && r.visitDate <= t)) &&
-        (!dirF || r.directorate === dirF)
-      );
+    function v24GasCoverage(d){
+      const g=d.gasDetails;
+      return [
+        'الكميات المعلنة: التاريخ والمديرية فقط؛ تفاصيل الوقائع حسب جميع مرشحات الكشف.',
+        g.unidentified?g.unidentified+' واقعة دون هوية مركزية مؤكدة.':'',
+        g.candidates?g.candidates+' واقعة مرشح تاريخي غير معتمد.':'',
+        g.conflicts?g.conflicts+' واقعة تحتاج مراجعة الهوية.':'',
+        d.stoppedEvents.some(x=>!x.agentId)?d.stoppedEvents.filter(x=>!x.agentId).length+' واقعة توقيف غير مسندة مركزياً.':'',
+        g.nonAgent?g.nonAgent+' واقعة نشاط غير منسوب إلى وكيل.':'',
+        g.ambiguousZero?g.ambiguousZero+' صف صفر بلا دليل كافٍ (لم ينشئ وكيلاً).':'',
+        g.placeholders?g.placeholders+' صف افتراضي مستبعد.':'',
+        g.missingQty?g.missingQty+' كمية ناقصة أو غير صالحة.':'',
+        d.localCandidates?d.localCandidates+' مدخل محلي (غير معتمد ضمن السجل).':'',
+        d.registryCount===null?'السجل المركزي غير متاح.':'السجل: '+d.allDb.filter(a=>a.type==='agent').length+' وكيل، '+d.allDb.filter(a=>a.type==='showroom').length+' معرض، '+d.allDb.filter(a=>a.status==='ACTIVE').length+' نشط، '+d.allDb.filter(a=>a.status==='INACTIVE').length+' غير نشط.',
+        d.registryIssues.length?'خلل في عقد السجل؛ العدد الرسمي غير متاح.':'',
+        d.registryIssue?'لم يُقبل آخر تحديث للسجل؛ لا تُعد النسخة السابقة تحديثاً جديداً.':'',
+        'حالات مراجعة الاستعادة V2.3: راجع آخر معاينة من إدارة الوكلاء؛ لا تُستنتج من الوقائع التاريخية.'
+      ].filter(Boolean).join(' ');
+    }
 
-      const agentMap = new Map();
-      const stoppedEvents = [];
-      const dirMap = new Map();
-      ADEN_8_DIRS.forEach(d => dirMap.set(d, { dir: d, reports: 0, totalCyl: null, activeSet: new Set(), stoppedSet: new Set(), coverCnt: 0, showroomCyl: null }));
-
-      reps.forEach(r => {
-        const dStat = dirMap.get(r.directorate);
-        if (dStat) dStat.reports++;
-        (r.gasRows || []).forEach((g,rowIndex) => {
-          const nm = (g.agent || '').trim();
-          const loc = (g.loc || '').trim();
-          const phone = (g.phone || '').trim();
-          const {qty,status,used}=MoitAnalytics.gasRowInfo(g);
-          const notes = (g.notes || '').trim();
-          if (!used) return;
-          if (stF && status !== stF) return;
-          if (q && !(nm + ' ' + loc + ' ' + phone + ' ' + r.directorate + ' ' + notes).toLowerCase().includes(q)) return;
-
-          const key = MoitAnalytics.gasAgentKey(r.directorate,g)||JSON.stringify([r.directorate,r.reportId||r.visitDate,rowIndex,'unidentified']);
-          if (!agentMap.has(key)) {
-            agentMap.set(key, { dir: r.directorate, name: nm || '(غير مسمى)', addr: loc, phone, dispatches: 0, totalCyl: null, missingQty:0, stopCount: 0, coverCount: 0, lastDate: r.visitDate || '', lastStatus: status, lastNotes: notes });
-          }
-          const rec = agentMap.get(key);
-          if (loc && !rec.addr) rec.addr = loc;
-          if (phone && !rec.phone) rec.phone = phone;
-          if(qty===null)rec.missingQty++;else{rec.totalCyl=(rec.totalCyl??0)+qty;if(qty>0)rec.dispatches++;}
-          if (status === 'موقف') {
-            rec.stopCount++;
-            stoppedEvents.push({ date: r.visitDate || '-', dir: r.directorate, name: nm || loc, addr: loc, phone, notes: notes || 'موقف' });
-            if (dStat&&status!=='معرض الشركة'&&MoitAnalytics.gasAgentKey(r.directorate,g)) dStat.stoppedSet.add(key);
-          } else if (qty > 0 && dStat&&status!=='معرض الشركة'&&MoitAnalytics.gasAgentKey(r.directorate,g)) {
-            dStat.activeSet.add(key);
-          }
-          if (status === 'تغطية مربع وكيل') { rec.coverCount++; if (dStat) dStat.coverCnt++; }
-          if (status === 'معرض الشركة' && dStat && qty!==null) dStat.showroomCyl=(dStat.showroomCyl??0)+qty;
-          if ((r.visitDate || '') >= rec.lastDate) {
-            rec.lastDate = r.visitDate || rec.lastDate;
-            rec.lastStatus = status;
-            if (notes) rec.lastNotes = notes;
-          }
-        });
-      });
-
-      const agentLedger = Array.from(agentMap.values()).sort((a, b) => b.totalCyl - a.totalCyl || b.stopCount - a.stopCount);
-      const detailFilter=(r,g,z)=>(!stF||z.status===stF)&&(!q||[g.agent,g.loc,g.phone,r.directorate,g.notes].map(v=>String(v||'').trim()).join(' ').toLowerCase().includes(q));
-      const gasDetails=MoitAnalytics.gasDetails(reps,detailFilter);
-      const dirSummary = Array.from(dirMap.values()).map(x => {const scoped=reps.filter(r=>r.directorate===x.dir),detail=MoitAnalytics.gasDetails(scoped,detailFilter);return {
-        dir: x.dir, reports: x.reports, totalCyl:MoitAnalytics.aggregate(scoped,'gasTotal').value, activeAgents: detail.active, stoppedAgents: detail.stopped, coverCnt: x.coverCnt, showroomCyl: x.showroomCyl
-      };});
-      const allDb = getAllOpsGasAgentsFlat();
-      const filteredDb = allDb.filter(a => (!dirF || a.dir === dirF) && (!q || (a.name + ' ' + a.addr + ' ' + a.phone + ' ' + a.dir).toLowerCase().includes(q)));
-      const totCyl=MoitAnalytics.aggregate(reps,'gasTotal').value;
-      const totDispatches = gasDetails.dispatches;
-      return { f, t, dirF, stF, q, reps, agentLedger, stoppedEvents, dirSummary, allDb, filteredDb, totCyl, totDispatches, gasDetails, registrySource:v54AgentRegistry.enabled?'سجل مركزي اختباري + مرشحون من التقارير والجهاز (غير معتمدين).':'سجل الوكلاء يجمع التقارير وإضافات هذا الجهاز؛ السجل المركزي غير مهيأ.' };
+    function v24GasReconciliationRows(d){
+      const row=(x,date,dir,id)=>[date,dir,id,x.declared,x.rawTotal,x.amounts.matched,x.amounts.unresolved,x.amounts.nonAgent,x.missing,x.declaredDifference,x.balanced===null?'غير مرصود':x.balanced?'متطابق':'فرق يحتاج مراجعة',x.unprovenZeros+' / '+x.placeholderRows];
+      const sums=d.reconciliation.directorates.filter(x=>!d.dirF||x.dir===d.dirF).map(x=>row(x,'إجمالي المديرية',x.dir,''));
+      return [row(d.reconciliation.period,'إجمالي الفترة',d.dirF||'جميع المديريات',''),...sums,...d.reportReconciliation.map(x=>row(x,x.date,x.dir,x.reportId??''))];
+    }
+    function v24GasDiagnosticRows(d){
+      const labels={UNAPPROVED_CANDIDATE:'مرشح غير معتمد',IDENTITY_CONFLICT:'تعارض هوية',UNIDENTIFIED:'هوية غير محسومة',NON_AGENT_ACTIVITY:'نشاط مستقل'};
+      return d.diagnostics.map(x=>[x.date,x.dir,x.reportId??'',x.row,x.name,x.addr,x.phone,x.qty,x.status,(labels[x.kind]||x.kind)+' / '+x.reason,x.notes??'']);
+    }
+    const V24_GAS_RECON_HEADERS=['التاريخ','المديرية','مرجع التقرير','المعلن','التفاصيل','مرتبط بسجل','غير محسوم','نشاط مستقل','ناقص','فرق المعلن','المصالحة','صفر غير مؤكد / افتراضي'];
+    const V24_GAS_DIAG_HEADERS=['التاريخ','المديرية','مرجع التقرير','الصف','الاسم الأصلي','العنوان الأصلي','الجوال الأصلي','الكمية','الحالة الأصلية','سبب التصنيف','الملاحظات الأصلية'];
+    const V24_GAS_REG_HEADERS=['المديرية','الاسم المعتمد','العنوان','الجوال','النوع','الحالة الإدارية'];
+    function v24GasRegistryRows(d){return d.filteredDb.map(a=>[a.dir,a.name,a.addr,[a.phone,a.phone2].filter(Boolean).join(' / '),a.type==='showroom'?'معرض':'وكيل',a.status==='ACTIVE'?'نشط':'غير نشط']);}
+    function v24GasTable(headers,rows,cls='rep'){
+      return '<table class="'+cls+'"><thead><tr>'+headers.map(h=>'<th>'+escHtml(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+escHtml(v===null?'غير مرصود':v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
     }
 
     function renderGasAnalyticsPanel() {
@@ -5527,20 +5503,23 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
       setTxt('gasKpiTotalCyl', fmtNum(d.totCyl));
       setTxt('gasKpiActiveAgents', `${fmtNum(d.gasDetails.active)} / ${fmtNum(d.totDispatches)}`);
       setTxt('gasKpiStoppedAgents', fmtNum(d.gasDetails.stopped));
-      setTxt('gasKpiDbCount', fmtNum(d.allDb.length));
-      setTxt('gasDetailsCoverageNote', [d.gasDetails.unidentified?`${d.gasDetails.unidentified} صفاً دون هوية وكيل كافية؛ لم تدخل عد الوكلاء المتميزين.`:'',d.gasDetails.missingQty?`${d.gasDetails.missingQty} كمية غير مرصودة.`:''].filter(Boolean).join(' '));
-      setTxt('gasDbFilteredCount', `${fmtNum(d.filteredDb.length)} وكيل/معرض — ${d.registrySource}`);
+      setTxt('gasKpiDbCount', d.registryCount===null?'غير متاح':fmtNum(d.registryCount));
+      setTxt('gasDetailsCoverageNote', v24GasCoverage(d));
+      setTxt('gasDbFilteredCount', (d.filteredRegistryCount===null?'غير متاح':fmtNum(d.filteredRegistryCount)+' وكيل/معرض')+' — '+d.registrySource);
+      const recon=document.getElementById('gasV24Reconciliation'),diag=document.getElementById('gasV24Diagnostics');
+      for(const [el,headers,rows] of [[recon,V24_GAS_RECON_HEADERS,v24GasReconciliationRows],[diag,V24_GAS_DIAG_HEADERS,v24GasDiagnosticRows]])if(el){const detail=el.closest('details');const draw=()=>{el.innerHTML=!detail||detail.open?v24GasTable(headers,rows(d),'w-full text-xs text-right'):'';};if(detail)detail.ontoggle=draw;draw();}
       if (typeof renderGasRepeatStoppedCard === 'function') renderGasRepeatStoppedCard(d);
+      if (typeof renderGasStoppedSummaryCardV47 === 'function') renderGasStoppedSummaryCardV47(d);
 
       const ledgerEl = document.getElementById('gasAgentLedgerBody');
       if (ledgerEl) {
         ledgerEl.innerHTML = d.agentLedger.length ? d.agentLedger.map((a, i) => `
           <tr class="${a.stopCount > 0 ? 'bg-rose-50/70' : a.coverCount > 0 ? 'bg-emerald-50/60' : ''}">
             <td class="p-2 text-center font-bold">${i + 1}</td>
-            <td class="p-2 font-black text-[#102a4e]">${escHtml(a.name)}</td>
+            <td class="p-2 font-black text-[#102a4e]">${escHtml(a.name)}${a.type==='showroom'?' <small>معرض</small>':''}</td>
             <td class="p-2 font-bold text-slate-700">${escHtml(a.dir)}</td>
             <td class="p-2 text-slate-600">${escHtml(a.addr || '-')}</td>
-            <td class="p-2 text-center font-mono">${escHtml(a.phone || '-')}</td>
+            <td class="p-2 text-center font-mono" dir="ltr">${escHtml(a.phone || '-')}</td>
             <td class="p-2 text-center font-extrabold text-indigo-700">${fmtNum(a.dispatches)}</td>
             <td class="p-2 text-center font-black text-amber-800">${fmtNum(a.totalCyl)}</td>
             <td class="p-2 text-center font-black ${a.stopCount > 0 ? 'text-rose-700' : 'text-slate-400'}">${a.stopCount > 0 ? '⛔ ' + fmtNum(a.stopCount) : '0'}</td>
@@ -5570,22 +5549,22 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
             <td class="p-2 font-extrabold text-[#102a4e]">${escHtml(a.dir)}</td>
             <td class="p-2 font-bold">${escHtml(a.name)}</td>
             <td class="p-2 text-slate-600">${escHtml(a.addr || '-')}</td>
-            <td class="p-2 text-center font-mono">${escHtml(a.phone || '-')}</td>
-            <td class="p-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${a.type === 'showroom' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-900'}">${a.type === 'showroom' ? '🏢 معرض الشركة' : '👤 وكيل'}</span> <small>${a.source==='central'?(a.status==='ACTIVE'?'مركزي — نشط':'مركزي — موقوف'):'مرشح غير معتمد'}</small></td>
+            <td class="p-2 text-center font-mono" dir="ltr">${escHtml([a.phone,a.phone2].filter(Boolean).join(' / ') || '-')}</td>
+            <td class="p-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${a.type === 'showroom' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-900'}">${a.type === 'showroom' ? '🏢 معرض الشركة' : '👤 وكيل'}</span> <small>${a.source==='central'?(a.status==='ACTIVE'?'مركزي — نشط':'مركزي — غير نشط'):'مرشح غير معتمد'}</small></td>
           </tr>`).join('');
       }
     }
 
     function buildGasReportDocBody() {
       const d = computeGasAnalyticsData();
-      return `
+      return `<div class="v24-gas-report">
         ${buildKpiCardsRow([
           { label: 'إجمالي الأسطوانات', value: fmtNum(d.totCyl), tone: 'amber' },
           { label: 'الوكلاء المصروف لهم', value: fmtNum(d.gasDetails.active), tone: 'emerald' },
           { label: 'الوكلاء الموقفين ⛔', value: fmtNum(d.gasDetails.stopped), tone: 'rose' },
-          { label: 'سجل الوكلاء (مركزي/مرشحون)', value: fmtNum(d.allDb.length), tone: 'indigo' }
+          { label: 'السجل المركزي للوكلاء والمعارض', value: d.registryCount===null?'غير متاح':fmtNum(d.registryCount), tone: 'indigo' }
         ])}
-        <p>${escHtml(d.registrySource)}</p><p>إجمالي الغاز حسب التقارير في نطاق التاريخ والمديرية؛ تفاصيل الوكلاء حسب مرشحات الحالة والبحث. الكمية غير المرصودة لا تُحتسب صفرًا؛ المجاميع التفصيلية للمتوفر فقط. ${d.gasDetails.unidentified?escHtml(String(d.gasDetails.unidentified))+" صفاً دون هوية كافية لا تدخل في عد الوكلاء المتميزين.":""} ${d.gasDetails.missingQty?escHtml(String(d.gasDetails.missingQty))+" كمية غير مرصودة.":""}</p>
+        <p>${escHtml(d.registrySource)}</p><p>${escHtml(v24GasCoverage(d))}</p>
         ${buildSecTitle('01', 'ملخص الإشراف على توزيع الغاز حسب المديريات الثمان')}
         <table class="rep">
           <tr><th>المديرية</th><th>التقارير</th><th>إجمالي الأسطوانات</th><th>وكلاء نشطين</th><th>موقفين</th><th>تغطية مربع</th><th>معارض الشركة</th></tr>
@@ -5596,7 +5575,13 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
         <table class="rep">
           <tr><th>#</th><th>اسم الوكيل</th><th>المديرية</th><th>العنوان</th><th>الجوال</th><th>مرات الصرف</th><th>الإجمالي</th><th>التوقيف</th><th>الحالة والملاحظات</th></tr>
           ${d.agentLedger.map((a, i) => `<tr><td>${i + 1}</td><td><strong>${escHtml(a.name)}</strong></td><td>${escHtml(a.dir)}</td><td>${escHtml(a.addr || '-')}</td><td>${escHtml(a.phone || '-')}</td><td>${fmtNum(a.dispatches)}</td><td><strong>${fmtNum(a.totalCyl)}</strong></td><td>${fmtNum(a.stopCount)}</td><td>${escHtml(a.lastStatus)}${a.lastNotes ? ' - ' + escHtml(a.lastNotes) : ''}</td></tr>`).join('') || '<tr><td colspan="9">لا توجد بيانات وكلاء مسجلة في هذه الفترة</td></tr>'}
-        </table>`;
+        </table>
+        ${buildSecTitle('03','مصالحة الكميات حسب التقرير')}
+        ${v24GasTable(V24_GAS_RECON_HEADERS,v24GasReconciliationRows(d))}
+        ${d.diagnostics.length?buildSecTitle('04','الوقائع غير المحسومة وجودة البيانات')+v24GasTable(V24_GAS_DIAG_HEADERS,v24GasDiagnosticRows(d)):''}
+        ${buildSecTitle('05','السجل المركزي المعتمد (حسب مرشح المديرية والبحث فقط)')}
+        ${d.filteredRegistryCount===null?'<p>السجل المركزي غير متاح</p>':v24GasTable(V24_GAS_REG_HEADERS,v24GasRegistryRows(d))}
+        </div>`;
     }
 
     function computeTwoPeriodData() {
@@ -5939,7 +5924,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
         if(enabled('actionMix')){let body='';for(let k=0;k<8;k+=4){const rr=a.rows.map(r=>({label:name(r.dir),values:r.cells.slice(k,k+4).map(c=>c.value)})),ss=labels.slice(k,k+4);body+='<div class="merged-chart-group">'+v568Chart(rr,ss)+v568Table(['المديرية',...ss],rr.map(r=>[r.label,...r.values]),note)+'</div>';}put('actionMix','توزيع أنواع الإجراءات لكل مديرية',body,a.total.cells.some(c=>v568Finite(c.value)));}
       }
       chart('gasChart','كميات الغاز المرصودة حسب المديريات',dirRows('gas'),['أسطوانة']);
-      if(enabled('gasAgents')){const rows=dirs.map(dir=>{const a=MoitAnalytics.gasDetails(scoped.filter(r=>r.directorate===dir));return [name(dir),a.active,a.stopped,a.dispatches,a.average,a.unidentified];});put('gasAgents','مؤشرات الوكلاء وعمليات الصرف المرصودة',v568Table(['المديرية','وكلاء مصروف لهم','وكلاء موقفون','عمليات صرف','متوسط لكل وكيل','صفوف غير معرفة'],rows,'العد الفريد وفق الهوية المعتمدة في المحرك؛ الوكيل قد يظهر في الحالتين خلال الفترة. المتوسط يحجب عند نقص الهوية أو الكمية.'),rows.some(r=>r.slice(1,5).some(v568Finite)));}
+      if(enabled('gasAgents')){const model=MoitAnalytics.gasRegistryV24Analytics(scoped,v54GasSnapshot()),byDir=new Map(model.dirSummary.map(x=>[x.dir,x.details]));const rows=dirs.map(dir=>{const a=byDir.get(dir)||{active:null,stopped:null,dispatches:null,average:null,unidentified:null};return [name(dir),a.active,a.stopped,a.dispatches,a.average,a.unidentified];});put('gasAgents','مؤشرات الوكلاء وعمليات الصرف المرصودة',v568Table(['المديرية','وكلاء مصروف لهم','وكلاء موقفون','عمليات صرف','متوسط لكل وكيل','صفوف غير معرفة'],rows,'العد الفريد وفق الهوية المعتمدة في المحرك؛ الوكيل قد يظهر في الحالتين خلال الفترة. المتوسط يحجب عند نقص الهوية أو الكمية.'),rows.some(r=>r.slice(1,5).some(v568Finite)));}
       if(enabled('gasStations')){const map=new Map();for(const r of scoped){const key=String(r.gasStation||'').trim()||'محطة غير محددة';if(!map.has(key))map.set(key,[]);map.get(key).push(r);}const rows=[...map].map(([k,rr])=>{const a=MoitAnalytics.aggregate(rr,'gasTotal');return [k,a.value,a.known+' / '+rr.length];});put('gasStations','كميات الغاز حسب المحطة المسجلة في التقرير',v568Table(['المحطة المسجلة','أسطوانة','تقارير بقيمة / الإجمالي'],rows,'التجميع على مستوى المحطة المسجلة في التقرير، لا ينسب الكمية إلى محطات أخرى.'),rows.some(r=>v568Finite(r[1])));}
       if(enabled('gasTrend'))chart('gasTrend','اتجاه كميات الغاز المرصودة',buckets.map(b=>({label:b.label,values:[MoitAnalytics.aggregate(b.reports,'gasTotal').value]})),['أسطوانة'],'line');
       const priceKeys=V568_GROUPS[3][1];if(priceKeys.some(enabled)){
@@ -7193,6 +7178,29 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
           }
         }
       }
+      // Gas reports: a browser's font metrics can leave one final data row
+      // and the QR footer on an almost empty extra page. Redistribute the
+      // last two pages at measured safe boundaries, never discard content.
+      if(host.querySelector?.('.v24-gas-report')&&out.length>1){
+        const last=out.at(-1),previous=out.at(-2);
+        const used=part=>part.end-part.start+(part.header?.height||0);
+        if(used(last)<maxHeight*0.35){
+          const relevant=intervals.filter(r=>r.end>previous.start&&r.start<last.end);
+          const headerAt=start=>headings.find(h=>start>=h.top+h.height-1&&start<h.end-1)||null;
+          const candidates=[...new Set(relevant.map(r=>r.start))].filter(start=>start>previous.start&&start<last.start);
+          let best=null;
+          for(const start of candidates){
+            if(relevant.some(r=>r.start<start&&r.end>start))continue;
+            const header=headerAt(start),next={start,end:last.end,...(header?{header}:{})};
+            const before={...previous,end:start};
+            const a=used(before),b=used(next);
+            if(a>maxHeight||b>maxHeight||a<maxHeight*.30||b<maxHeight*.30)continue;
+            const score=Math.abs(a-b);
+            if(!best||score<best.score)best={before,next,score};
+          }
+          if(best){out[out.length-2]=best.before;out[out.length-1]=best.next;}
+        }
+      }
       if(out.length>150)throw Error('PDF_PAGE_LIMIT');
       return out;
     }
@@ -7226,7 +7234,8 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
         }
         for(const table of host.querySelectorAll('table.rep')){
           if(table.scrollWidth>table.parentElement.clientWidth+1)throw Error('PDF_TABLE_OVERFLOW');
-          const head=table.tHead;if(!head||!head.rows.length||table.rows.length<=head.rows.length)continue;
+          const head=table.tHead|| (host.querySelector('.v24-gas-report')&&table.rows[0]?.querySelector('th')?table.rows[0]:null);
+          if(!head||table.rows.length<=(head.rows?.length||1))continue;
           const hr=head.getBoundingClientRect(),tr=table.getBoundingClientRect();
           const top=Math.round(hr.top-box.top),bottom=Math.round(hr.bottom-box.top),end=Math.round(tr.bottom-box.top);
           if(bottom>top&&end>bottom)headings.push({id:headings.length,top,height:bottom-top,end});
@@ -8213,7 +8222,10 @@ ${txt}`;
         saveStyledWorkbook([
           { name: 'كشف_صرف_الوكلاء', aoa: [['#', 'اسم الوكيل', 'المديرية', 'العنوان', 'الجوال', 'مرات الصرف', 'إجمالي الأسطوانات', 'مرات التوقيف', 'آخر حالة', 'الملاحظات'], ...d.agentLedger.map((a, i) => [i + 1, a.name, a.dir, a.addr || '-', a.phone || '-', a.dispatches, a.totalCyl, a.stopCount, a.lastStatus, a.lastNotes || '-'])], widths: [6, 26, 16, 28, 14, 12, 16, 12, 16, 28] },
           { name: 'الموقفين_وملخص_المديريات', aoa: [['المديرية', 'التقارير', 'إجمالي الأسطوانات', 'وكلاء نشطين', 'موقفين', 'تغطية مربع', 'معارض الشركة'], ...d.dirSummary.map(x => [x.dir, x.reports, x.totalCyl, x.activeAgents, x.stoppedAgents, x.coverCnt, x.showroomCyl])], widths: [18, 10, 16, 14, 12, 14, 14] },
-          { name: 'قاعدة_بيانات_الوكلاء', aoa: [['#', 'المديرية', 'اسم الوكيل', 'العنوان', 'الجوال', 'التصنيف','المصدر'], ...d.filteredDb.map((a, i) => [i + 1, a.dir, a.name, a.addr || '-', a.phone || '-', a.type === 'showroom' ? 'معرض الشركة' : 'وكيل مسجل',d.registrySource])], widths: [6, 16, 28, 32, 14, 16] }
+          { name: 'قاعدة_بيانات_الوكلاء', aoa: [['#', 'المديرية', 'اسم الوكيل', 'العنوان', 'الجوال', 'التصنيف','المصدر','الحالة'], ...d.filteredDb.map((a, i) => [i + 1, a.dir, a.name, a.addr || '-', [a.phone,a.phone2].filter(Boolean).join(' / '), a.type === 'showroom' ? 'معرض الشركة' : 'وكيل مسجل',d.registrySource,a.status])], widths: [6,16,28,32,18,16,35,14] },
+          { name: 'مصالحة_كميات_الغاز', aoa: [V24_GAS_RECON_HEADERS,...v24GasReconciliationRows(d)], widths:[14,16,25,12,12,12,12,12,12,12,20,22] },
+          { name: 'جودة_بيانات_الغاز', aoa: [V24_GAS_DIAG_HEADERS,...v24GasDiagnosticRows(d)], widths:[14,16,25,8,25,25,18,12,16,36,28] },
+          { name: 'مؤشرات_الغاز', aoa: [['المؤشر','القيمة'],['إجمالي السجل المركزي',d.registryCount],['السجل بعد المرشحات',d.filteredRegistryCount],['حالة السجل',d.registrySource],['الكمية المعلنة',d.totCyl],['وكلاء مصروف لهم',d.gasDetails.active],['وكلاء موقفون خلال الفترة',d.gasDetails.stopped],['وقائع الصرف',d.totDispatches],['وقائع التوقيف',d.gasDetails.stopEvents],['النطاق',v24GasCoverage(d)]], widths:[35,80] }
         ], `تقرير_وقاعدة_الغاز_عدن_${todayIso()}.xlsx`);
       });
       const opsGasModal = document.getElementById('opsAddGasAgentModal');
@@ -9392,7 +9404,7 @@ ${txt}`;
       const cntEl = document.getElementById('gasRepeatStoppedCount');
       const listEl = document.getElementById('gasRepeatStoppedList');
       if (!card || !listEl) return;
-      const stopped = (d.agentLedger || []).filter(a => a.stopCount > 0).sort((a, b) => b.stopCount - a.stopCount);
+      const stopped = (d.agentLedger || []).filter(a => a.type==='agent'&&a.stopCount > 0).sort((a, b) => b.stopCount - a.stopCount);
       if (!stopped.length) { card.classList.add('hidden'); return; }
       card.classList.remove('hidden');
       if (cntEl) cntEl.textContent = `${fmtNum(stopped.length)} وكيل موقف`;
@@ -9999,7 +10011,7 @@ ${txt}`;
       // 3) Stopped Gas Agents check
       if (typeof computeGasAnalyticsData === 'function') {
         const gd = computeGasAnalyticsData();
-        const stopped = (gd.agentLedger || []).filter(a => a.stopCount > 0);
+        const stopped = (gd.agentLedger || []).filter(a => a.type==='agent'&&a.stopCount > 0);
         if (stopped.length > 0) {
           urgentItems.push(`⛔ متابعة تغطية مربعات الغاز: (${fmtNum(stopped.length)}) وكيل موقف، أبرزهم ${escHtml(stopped[0].name)} (${escHtml(stopped[0].dir)}).`);
           const byDirStop = {};
@@ -12080,6 +12092,7 @@ ${txt}`;
         try {
           const syncDays = document.getElementById('opsSyncDaysSelect')?.value || 'all';
           const reqUrl = url + (url.includes('?') ? '&' : '?') + 'days=' + encodeURIComponent(syncDays) + '&t=' + Date.now();
+          const registrySeq=++v54RegistryReadSeq;
           const data = await opsCloudRead(reqUrl, 'background', 15000);
           if (token!==window.__moitOpsToken||seq!==_cloudSyncSeq||syncDays!==(document.getElementById('opsSyncDaysSelect')?.value||'all')||!data||data.status!=='success'||data.schemaVersion!=='v53-integrity'||data.syncMeta?.days!==syncDays||!['reports','evidenceRows','campaigns','campaignRows','exclusions'].every(k=>Array.isArray(data[k]))||!v564FxCloudOK(data))return;
 
@@ -12097,7 +12110,7 @@ ${txt}`;
 
           const fpChanged = Boolean(data.changeFingerprint && data.changeFingerprint !== window.__OPS_CHANGE_FP);
           if (newlyArrivedDirs.length > 0 || fpChanged) {
-            if (data.changeFingerprint) window.__OPS_CHANGE_FP = String(data.changeFingerprint);window.__OPS_SYNC_META=data.syncMeta||null;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(data.agentRegistry);
+            if (data.changeFingerprint) window.__OPS_CHANGE_FP = String(data.changeFingerprint);window.__OPS_SYNC_META=data.syncMeta||null;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(data.agentRegistry,registrySeq);
             if (Array.isArray(data.exclusions) && typeof saveExcludedOutliersSet === 'function') {
               saveExcludedOutliersSet(new Set(data.exclusions.map(x => String(x.key || '').trim()).filter(Boolean)));
             }
@@ -12339,34 +12352,20 @@ ${txt}`;
 
     // 3) Gas Stopped & Coverage Agents Consolidated Card (Ready for Yemen Gas Company)
     window.__V47_GAS_STOPPED_CACHE = [];
-    function renderGasStoppedSummaryCardV47() {
+    function renderGasStoppedSummaryCardV47(model) {
       const box = document.getElementById('opsGasStoppedListV47');
       const cntBadge = document.getElementById('opsGasStoppedCountV47');
       if (!box) return;
-      const reps = Array.isArray(filteredOvReports) && filteredOvReports.length ? filteredOvReports : allReports;
+      const d=model||computeGasAnalyticsData();
       const list = [];
-      (reps || []).forEach(r => {
-        const gRows = Array.isArray(r.gasRows) ? r.gasRows : [];
-        gRows.forEach(g => {
-          const st = String(g.status || '');
-          if (st.includes('موقف') || st.includes('تغطية') || st.includes('تغطيه') || st.includes('معرض')) {
-            list.push({
-              dir: r.directorate,
-              date: r.visitDate,
-              agent: g.agent || g.name || '-',
-              loc: g.loc || '-',
-              phone: g.phone || '-',
-              qty: toNum(g.qty),
-              status: st,
-              notes: g.notes || ''
-            });
-          }
-        });
-      });
-      window.__V47_GAS_STOPPED_CACHE = list;
-      const stoppedCnt = list.filter(x => x.status.includes('موقف')).length;
-      const coverCnt = list.filter(x => x.status.includes('تغطي')).length;
-      if (cntBadge) cntBadge.textContent = `🚫 موقفين: ${stoppedCnt} • 🔁 تغطيات: ${coverCnt} • الإجمالي: ${list.length}`;
+      const registered=new Map(d.allDb.map(a=>[a.agentId,a]));
+      for(const e of d.events){
+        if(!['موقف','تغطية مربع وكيل','معرض الشركة'].includes(e.status))continue;
+        const a=registered.get(e.agentId);
+        list.push({dir:e.dir,date:e.date,agent:a?.name||e.name||'هوية غير محسومة',loc:a?a.addr:e.addr,phone:a?[a.phone,a.phone2].filter(Boolean).join(' / '):e.phone,qty:e.qty,status:e.status,notes:e.notes,agentId:e.agentId,kind:e.kind});
+      }
+      window.__V47_GAS_STOPPED_CACHE=list;
+      if(cntBadge)cntBadge.textContent='وكلاء موقفون مؤكدون: '+fmtNum(d.gasDetails.stopped)+' • وقائع توقيف: '+fmtNum(d.gasDetails.stopEvents)+' • تغطيات: '+fmtNum(d.gasDetails.coverCnt);
       if (!list.length) {
         box.innerHTML = '<div class="text-xs text-slate-500 font-bold py-2">✅ لا توجد حالات وكلاء موقفين أو تغطيات مسجلة في النطاق الحالي.</div>';
         return;
@@ -12375,7 +12374,7 @@ ${txt}`;
         <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl px-3 py-2 border ${x.status.includes('موقف') ? 'border-rose-200' : 'border-amber-200'} text-xs">
           <div>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${x.status.includes('موقف') ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900'}">${escHtml(x.status)}</span>
-            <span class="font-black text-[#102a4e] mr-1">${escHtml(x.agent)}</span>
+            <span class="font-black text-[#102a4e] mr-1">${escHtml(x.agent)}${x.agentId?'':' <small>غير محسوم مركزياً</small>'}</span>
             <span class="text-slate-500 font-bold">— 📍 ${escHtml(x.dir)} (${escHtml(x.loc)})</span>
           </div>
           <div class="flex items-center gap-2 text-[11px] font-bold">
@@ -12386,18 +12385,19 @@ ${txt}`;
     }
 
     window.copyGasStoppedForCompanyV47 = async function copyGasStoppedForCompanyV47() {
+      renderGasStoppedSummaryCardV47();
       const list = window.__V47_GAS_STOPPED_CACHE || [];
       if (!list.length) { showToast('لا توجد حالات موقفين أو تغطيات لنسخها حالياً', 'ℹ️'); return; }
       const msg = [
         '🏛️ *مكتب وزارة الصناعة والتجارة — العاصمة عدن*',
         '🔥 *كشف الوكلاء الموقفين والتغطيات المرفوع للشركة اليمنية للغاز*',
-        `📅 التاريخ: ${fmtDateDMY(todayIso())} | إجمالي الحالات: ${list.length}`,
+        `📅 تاريخ الإصدار: ${fmtDateDMY(todayIso())} | إجمالي الوقائع: ${list.length}`,
         '',
-        ...list.map((x, i) => `${i + 1}. [${x.status}] *${x.agent}* — مديرية ${x.dir} (${x.loc}) | الكمية: ${fmtNum(x.qty)}${x.phone && x.phone !== '-' ? ' | جوال: ' + x.phone : ''}${x.notes ? ' | ملاحظة: ' + x.notes : ''}`)
+        ...list.map((x, i) => `${i + 1}. [${x.status}] ${x.agentId?'':'[غير محسوم مركزياً] '}*${x.agent}* — ${x.date} | مديرية ${x.dir} (${x.loc}) | الكمية: ${fmtNum(x.qty)}${x.phone && x.phone !== '-' ? ' | جوال: ' + x.phone : ''}${x.notes ? ' | ملاحظة: ' + x.notes : ''}`)
       ].join('\n');
       try {
         await navigator.clipboard.writeText(msg);
-        showToast(`📲 تم نسخ كشف (${list.length}) وكيل للشركة اليمنية للغاز بنجاح!`, '✅');
+        showToast(`📲 تم نسخ كشف (${list.length}) واقعة للشركة اليمنية للغاز بنجاح!`, '✅');
       } catch (_e) {
         prompt('انسخ كشف الموقفين للشركة اليمنية للغاز:', msg);
       }

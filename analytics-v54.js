@@ -92,6 +92,113 @@ function aggregate(reports,field,average=false){const entries=[];const states={}
 function gasAgentKey(dir,g){const clean=v=>String(v??'').trim().replace(/\s+/g,' ');const name=clean(g.agent),addr=clean(g.loc),phone=clean(g.phone),id=clean(g.agentId);const kind=String(g.status||'').trim()==='معرض الشركة'?'showroom':'agent';if(id)return canonical([dir,kind,'id',id]);if(!name||(!addr&&!phone))return null;return canonical([dir,kind,'legacy',name,addr?'address':'phone',addr||phone]);}
 function gasRowInfo(g){const qty=number(g.qty,{integer:true}).value;const status=String(g.status||(qty===0&&String(g.notes||'').includes('موقف')?'موقف':'صرف طبيعي')).trim();return {qty,status,used:!!(String(g.agent||'').trim()||String(g.loc||'').trim()||String(g.phone||'').trim()||String(g.notes||'').trim()||String(g.qty??'').trim()!==''||status!=='صرف طبيعي')};}
 function gasDetails(reports,accept=()=>true){const active=new Set(),stopped=new Set();let dispatches=0,activeQty=0,rows=0,identified=0,unidentified=0,missingQty=0;for(const r of reports)for(const g of r.gasRows||[]){const z=gasRowInfo(g);if(!z.used||!accept(r,g,z))continue;rows++;if(z.qty===null)missingQty++;if(z.qty>0)dispatches++;if(z.status==='معرض الشركة')continue;const key=gasAgentKey(r.directorate,g);if(!key){unidentified++;continue;}identified++;if(z.status==='موقف')stopped.add(key);else if(z.qty>0){active.add(key);activeQty+=z.qty;}}return {rows,identified,unidentified,missingQty,active:identified&&(active.size||!missingQty)?active.size:null,stopped:identified?stopped.size:null,dispatches:rows?dispatches:null,average:active.size&&!unidentified&&!missingQty?activeQty/active.size:null};}
+
+// V2.4: isolated read model for centrally confirmed identities. No IO or source mutation.
+function gasRegistryV24Snapshot(input){
+ const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
+ const str=v=>String(v??'').trim(),strictCache=new Map(),looseCache=new Map(),validCache=new Map();
+ const memo=(cache,k,fn)=>{if(cache.has(k))return cache.get(k);const v=fn(k);if(cache.size<20000)cache.set(k,v);return v;};
+ const strict=v=>memo(strictCache,str(v),s=>s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim());
+ const loose=v=>memo(looseCache,strict(v),s=>s.replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه'));
+ const dir=v=>{if(dirs.includes(v))return v;const n=strict(v);return ['صيرة','كريتر','صيرة(كريتر)'].includes(n)?dirs[0]:dirs.includes(n)?n:'';};
+ const generic=v=>{const n=loose(v).replace(/[()（）]/g,'').trim();return !!dir(v)||dirs.some(d=>loose(d)===n)||/^(?:غير\s*مسم[ىي]|بدون\s*(?:اسم|وكيل)|مجهول|غير\s*معلوم|غير\s*محدد|لا\s*يوجد|معرض(?:\s+الشركه)?|محطه(?:\s+الغاز)?|شركه(?:\s+الغاز)?|وكيل|مسوق|صرف\s*طبيعي|موقوف|تغطيه\s*مربع(?:\s*وكيل)?)$/u.test(n)||/^(?:مخصص|مخصصات|حصة|حصه|اجمالي|مجموع|تم\s+توزيع|توزيع\s+الكميه|تغطيه\s+مربع|بدون\s+اسم|اسم الوكيل|الاسم|الوكيل)(?:\s|$)/u.test(n);};
+ const validName=v=>typeof v==='string'&&memo(validCache,v,n=>{const k=strict(n);return k.length<=160&&/\p{L}/u.test(k)&&!/^[=+@-]|[\u0000-\u001f\u007f]/.test(str(n))&&!generic(n);});
+ const phones=v=>str(v).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).split(/[,،;؛\/\n]/).map(x=>x.replace(/[ ()-]/g,'').replace(/^(?:\+967|00967)(?=7\d{8}$)/,'')).filter(x=>/^7\d{8}$/.test(x));
+ const byId=new Map(),byName=new Map(),byLoose=new Map(),byPhone=new Map(),issues=[],rows=[],nameKeys=new Map(),identityCache=new Map();
+ const nameKey=v=>{if(nameKeys.has(v))return nameKeys.get(v);const n=strict(v);if(nameKeys.size<20000)nameKeys.set(v,n);return n;};
+ const push=(map,k,v)=>{if(!map.has(k))map.set(k,[]);map.get(k).push(v);};
+ const available=input?.enabled===true&&Array.isArray(input.rows);
+ if(available)for(const a of input.rows){
+  const id=str(a?.agentId),d=dir(a?.directorate),type=a?.type;
+  if(!id||!d||!validName(a?.name)||!['agent','showroom'].includes(type)||!['ACTIVE','INACTIVE'].includes(a.status)||byId.has(id)){issues.push('INVALID_OR_DUPLICATE_REGISTRY_ID');continue;}
+  const row={...a,agentId:id,dir:d,directorate:d,name:str(a.name),addr:str(a.addr),phone:str(a.phone),phone2:str(a.phone2),source:'central'};
+  rows.push(row);byId.set(id,row);push(byName,JSON.stringify([d,nameKey(row.name)]),row);push(byLoose,JSON.stringify([d,loose(row.name).replace(/\s/g,'')]),row);for(const p of new Set([...phones(row.phone),...phones(row.phone2)]))push(byPhone,p,row);
+ }
+ const ready=available&&!issues.length;
+ function resolveUncached(d,g){
+  const scope=dir(d),id=str(g.agentId),name=str(g.agent),showroom=str(g.status)==='معرض الشركة',type=g.type|| (showroom?'showroom':null);
+  const result=(kind,reason,agent=null)=>({kind,reason,agent});
+  if(!scope)return result('IDENTITY_CONFLICT','UNKNOWN_SCOPE');if(type&&!['agent','showroom'].includes(type)||showroom&&type!=='showroom')return result('IDENTITY_CONFLICT','CONTRADICTORY_TYPE');
+  if(!ready)return result('UNIDENTIFIED','REGISTRY_UNAVAILABLE');
+  const named=validName(name),matches=named?(byName.get(JSON.stringify([scope,nameKey(name)]))||[]):[];
+  const evidence=[...phones(g.phone),...phones(g.phone2)];
+  const phoneConflict=a=>evidence.some(p=>{const owners=byPhone.get(p)||[];return owners.length&&!owners.some(x=>x.agentId===a.agentId);});
+  if(id){const a=byId.get(id);if(!a||a.dir!==scope||(type&&a.type!==type)||matches.some(x=>x.agentId!==a.agentId)||phoneConflict(a))return result('IDENTITY_CONFLICT','ID_SCOPE_TYPE_OR_EVIDENCE');return result('MATCH_ID','EXPLICIT_ID',a);}
+  if(!named)return result('UNIDENTIFIED','MISSING_OR_GENERIC_NAME');
+  if(matches.length!==1){if(matches.length)return result('IDENTITY_CONFLICT','AMBIGUOUS_NAME');return (byLoose.get(JSON.stringify([scope,loose(name).replace(/\s/g,'')]))||[]).length?result('IDENTITY_CONFLICT','POSSIBLE_NAME_VARIANT'):result('UNAPPROVED_CANDIDATE','NAME_NOT_CENTRAL');}
+  const a=matches[0];if((type&&a.type!==type)||phoneConflict(a))return result('IDENTITY_CONFLICT','TYPE_OR_PHONE_EVIDENCE');
+  return result('MATCH_UNIQUE_NAME','EXACT_NAME_SCOPE',a);
+ }
+ function resolve(d,g){
+  const k=JSON.stringify([d,g.agentId??null,g.agent??null,g.type??null,g.status??null,g.phone??null,g.phone2??null]);
+  if(identityCache.has(k))return identityCache.get(k);
+  const r=resolveUncached(d,g);if(identityCache.size<30000)identityCache.set(k,r);return r;
+ }
+ return {ready,issues,rows:ready?rows:[],count:ready?rows.length:null,dirs,dir,str,strict,validName,generic,resolve};
+}
+function gasRegistryV24Analytics(reports,snapshot,filters={}){
+ const {str,strict,dir,resolve}=snapshot, q=str(filters.q).toLowerCase(),stF=str(filters.status),dirF=dir(filters.directorate);
+ const reps=reports.filter(r=>(!filters.from||r.visitDate>=filters.from)&&(!filters.to||r.visitDate<=filters.to)&&(!filters.directorate||dir(r.directorate)===dirF));
+ const ledger=new Map(), events=[], stoppedEvents=[], diagnostics=[], dirMap=new Map(), reportReconciliation=[];
+ const empty=()=>({rows:0,identified:0,unidentified:0,missingQty:0,invalidQty:0,placeholders:0,ambiguousZero:0,candidates:0,conflicts:0,nonAgent:0,dispatches:0,stopEvents:0,coverCnt:0,showroomCyl:null,activeQty:0,active:new Set(),stopped:new Set(),amounts:{matched:null,unresolved:null,nonAgent:null}});
+ const overall=empty(),add=(x,k,v)=>{if(v!==null)x[k]=(x[k]??0)+v;};
+ const summarize=s=>({rows:s.rows,identified:s.identified,unidentified:s.unidentified,missingQty:s.missingQty,invalidQty:s.invalidQty,placeholders:s.placeholders,ambiguousZero:s.ambiguousZero,candidates:s.candidates,conflicts:s.conflicts,nonAgent:s.nonAgent,active:snapshot.ready&&s.identified?s.active.size:null,stopped:snapshot.ready&&s.identified?s.stopped.size:null,dispatches:s.rows?s.dispatches:null,stopEvents:s.rows?s.stopEvents:null,average:s.active.size&&!s.unidentified&&!s.missingQty?s.activeQty/s.active.size:null,coverCnt:s.coverCnt,showroomCyl:s.showroomCyl,amounts:{...s.amounts}});
+ const matchesQuery=(...values)=>!q||values.map(v=>str(v).toLowerCase()).join(' ').includes(q);
+ for(const d of snapshot.dirs)dirMap.set(d,{dir:d,reports:0,summary:empty(),reps:[]});
+ for(const r of reps){
+  const d=dir(r.directorate),dr=dirMap.get(d);if(dr){dr.reports++;dr.reps.push(r);}
+  let rawTotal=null,missing=0,unprovenZeros=0,placeholderRows=0;const amounts={matched:null,unresolved:null,nonAgent:null};
+  const rr=Array.isArray(r.gasRows)?r.gasRows:[];
+  rr.forEach((raw,index)=>{
+   const g=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{},z=number(g.qty,{integer:true}),qty=z.value,status=str(g.status)|| (str(g.notes).includes('موقف')?'موقف':'غير مرصود');
+   const name=str(g.agent),loc=str(g.loc),phone=str(g.phone),notes=str(g.notes),hasEvidence=!!(str(g.agentId)||name||loc||phone||str(g.phone2)||notes||g.type==='showroom'||!['صرف طبيعي','غير مرصود'].includes(status));
+   const explicitZero=g.qtyObserved===true||g.quantityState==='observedZero';
+   const placeholder=!hasEvidence&&(qty===null&&z.state==='missing'||qty===0&&!explicitZero&&g.qtyDefault===true);
+   const ambiguousZero=!hasEvidence&&qty===0&&!explicitZero&&!placeholder;
+   let result=placeholder?{kind:'PLACEHOLDER',reason:'EMPTY_DEFAULT_ROW',agent:null}:ambiguousZero?{kind:'UNIDENTIFIED',reason:'UNPROVEN_ZERO',agent:null}:resolve(d,g);
+   const a=result.agent;
+   const nonAgent=!a&&!str(g.agentId)&&!snapshot.validName(name)&&(status==='تغطية مربع وكيل'||(snapshot.generic(name)&&/^(?:مخصص|مخصصات|حصة|حصه|تغطيه|تغطية)/u.test(strict(name))));
+   if(nonAgent)result={kind:'NON_AGENT_ACTIVITY',reason:'COVERAGE_OR_ALLOCATION',agent:null};
+   const bucket=a?'matched':nonAgent?'nonAgent':'unresolved';
+   if(placeholder)placeholderRows++;else if(qty!==null){add(amounts,bucket,qty);if(ambiguousZero)unprovenZeros++;else rawTotal=(rawTotal??0)+qty;}else missing++;
+   const accepted=(!stF||status===stF)&&matchesQuery(name,loc,phone,g.phone2,notes,d,a?.name,a?.addr,a?.phone,a?.phone2);
+   if(!accepted)return;
+   const stats=[overall,...(dr?[dr.summary]:[])];
+   if(placeholder){for(const s of stats)s.placeholders++;return;}
+   const event={kind:result.kind,reason:result.reason,agentId:a?.agentId??null,date:r.visitDate||'',dir:d||str(r.directorate),reportId:r.reportId??null,revision:r.revision??null,row:index+1,raw,qty,quantityState:z.state,status,name,addr:loc,phone,notes};
+   events.push(event);
+   if(!a)diagnostics.push(event);
+   for(const s of stats){
+    s.rows++;if(qty===null)s.missingQty++;if(z.state==='invalid')s.invalidQty++;if(ambiguousZero)s.ambiguousZero++;
+    add(s.amounts,bucket,qty);
+    if(qty>0&&status!=='موقف')s.dispatches++;
+    if(status==='موقف')s.stopEvents++;
+    if(status==='تغطية مربع وكيل')s.coverCnt++;
+    if(status==='معرض الشركة')add(s,'showroomCyl',qty);
+    if(result.kind==='UNAPPROVED_CANDIDATE')s.candidates++;
+    if(result.kind==='IDENTITY_CONFLICT')s.conflicts++;
+    if(nonAgent)s.nonAgent++;
+    if(!a&&!nonAgent)s.unidentified++;
+    if(a&&a.type==='agent'){s.identified++;if(status==='موقف')s.stopped.add(a.agentId);else if(qty>0){s.active.add(a.agentId);s.activeQty+=qty;}}
+   }
+   if(status==='موقف')stoppedEvents.push({...event,name:a?.name||name,addr:a?.addr||'',phone:a?.phone||''});
+   if(!a)return;
+   if(!ledger.has(a.agentId))ledger.set(a.agentId,{agentId:a.agentId,dir:a.dir,name:a.name,addr:a.addr,phone:[a.phone,a.phone2].filter(Boolean).join(' / '),type:a.type,dispatches:0,totalCyl:null,missingQty:0,stopCount:0,coverCount:0,lastDate:'',lastStatus:'غير مرصود',lastNotes:''});
+   const rec=ledger.get(a.agentId);if(qty===null)rec.missingQty++;else{add(rec,'totalCyl',qty);if(qty>0&&status!=='موقف')rec.dispatches++;}
+   if(status==='موقف')rec.stopCount++;if(status==='تغطية مربع وكيل')rec.coverCount++;
+   if(event.date>=rec.lastDate){rec.lastDate=event.date;rec.lastStatus=status;rec.lastNotes=notes;}
+  });
+  const declared=metric(r,'gasTotal').value,classified=Object.values(amounts).reduce((s,v)=>s+(v??0),0);
+  reportReconciliation.push({reportId:r.reportId??null,revision:r.revision??null,date:r.visitDate,dir:d,declared,rawTotal,amounts,missing,unprovenZeros,placeholderRows,balanced:rawTotal===null?(classified===0?null:false):classified===rawTotal,declaredDifference:declared===null||rawTotal===null?null:declared-rawTotal});
+ }
+ const allDb=snapshot.rows,filteredDb=allDb.filter(a=>(!filters.directorate||a.dir===dirF)&&matchesQuery(a.name,a.addr,a.phone,a.phone2,a.dir));
+ const gasDetails=summarize(overall);
+ const reconcile=rs=>{const out={declared:null,rawTotal:null,amounts:{matched:null,unresolved:null,nonAgent:null},missing:0,unprovenZeros:0,placeholderRows:0,balanced:null,declaredDifference:null};for(const x of rs){add(out,'declared',x.declared);add(out,'rawTotal',x.rawTotal);for(const k of Object.keys(out.amounts))add(out.amounts,k,x.amounts[k]);out.missing+=x.missing;out.unprovenZeros+=x.unprovenZeros;out.placeholderRows+=x.placeholderRows;}out.balanced=out.rawTotal===null?null:out.rawTotal===Object.values(out.amounts).reduce((n,v)=>n+(v??0),0);out.declaredDifference=out.declared===null||out.rawTotal===null?null:out.declared-out.rawTotal;return out;};
+ const byDirReconciliation=new Map(snapshot.dirs.map(d=>[d,[]]));for(const x of reportReconciliation){if(!byDirReconciliation.has(x.dir))byDirReconciliation.set(x.dir,[]);byDirReconciliation.get(x.dir).push(x);}
+ const reconciliation={period:reconcile(reportReconciliation),directorates:[...byDirReconciliation].map(([dir,rs])=>({dir,...reconcile(rs)}))};
+ const dirSummary=[...dirMap.values()].map(x=>{const z=summarize(x.summary);return {dir:x.dir,reports:x.reports,totalCyl:aggregate(x.reps,'gasTotal').value,activeAgents:z.active,stoppedAgents:z.stopped,coverCnt:z.coverCnt,showroomCyl:z.showroomCyl,details:z};});
+ return {reps,allDb,filteredDb,registryCount:snapshot.count,filteredRegistryCount:snapshot.ready?filteredDb.length:null,registryIssues:snapshot.issues,agentLedger:[...ledger.values()].sort((a,b)=>(b.totalCyl??-1)-(a.totalCyl??-1)||b.stopCount-a.stopCount),stoppedEvents,diagnostics,events,reportReconciliation,reconciliation,dirSummary,totCyl:aggregate(reps,'gasTotal').value,totDispatches:gasDetails.dispatches,gasDetails};
+}
 function basket(prices){const map=new Map(prices.map(x=>[x.id,x]));const components=BASKET.items.map(x=>({id:x.id,quantity:x.quantity,avg:map.get(x.id)?.avg??null}));const covered=components.filter(c=>c.avg!==null);const partial=covered.length?covered.reduce((s,c)=>s+c.avg*c.quantity,0):null;return {definition:BASKET,components,coveredCount:covered.length,complete:covered.length===components.length,cost:covered.length===components.length?partial:null,partial};}
 function validDate(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s;}
 function validatePeriods(f1,t1,f2,t2){if(![f1,t1,f2,t2].every(validDate))return 'حدد التواريخ الأربعة الصحيحة أولاً';if(f1>t1||f2>t2)return 'تاريخ بداية الفترة يجب ألا يتجاوز نهايتها';if(f1<=t2&&f2<=t1)return 'الفترتان متداخلتان؛ اختر فترتين منفصلتين';return null;}
@@ -165,5 +272,5 @@ function auditSnapshot(s){const flags=[];const add=(code,text,refs=[])=>flags.pu
  for(const p of s.prices){const byDay=new Map();for(const e of p.entries){if(!byDay.has(e.date))byDay.set(e.date,[]);byDay.get(e.date).push(e);}for(const entries of byDay.values()){if(entries.length<5||new Set(entries.map(e=>e.dir)).size<5)continue;const vals=entries.map(e=>e.val).sort((a,b)=>a-b),median=a=>(a[Math.floor((a.length-1)/2)]+a[Math.ceil((a.length-1)/2)])/2;const med=median(vals),mad=median(vals.map(v=>Math.abs(v-med)).sort((a,b)=>a-b));if(mad>0)for(const e of entries)if(Math.abs(e.val-med)*0.67449/mad>3.5)add('outlier_candidate',p.name+' '+p.unit+' — '+e.dir+' '+e.date+': قيمة مرشحة للمراجعة وليست خطأ مثبتًا.',[e.reportId].filter(Boolean));}}
  return flags;
 }
-return Object.freeze({VERSION,PRICE_CATALOG_REVISION,catalogPriceReset,catalogPriceMap,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,canonical,fxObservationPayload,fxPopulation,fxMean});
+return Object.freeze({VERSION,PRICE_CATALOG_REVISION,catalogPriceReset,catalogPriceMap,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,gasRegistryV24Snapshot,gasRegistryV24Analytics,canonical,fxObservationPayload,fxPopulation,fxMean});
 });

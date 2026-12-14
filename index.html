@@ -3565,20 +3565,26 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       }
       const badge = document.getElementById('gasDirAgentsCountBadge');
       if (badge) badge.textContent = `${agents.filter(a=>a.source==='central').length} مركزي | ${agents.filter(a=>a.source==='local').length} محلي غير معتمد`;
+      updateGasStatusSummaries();
     }
+    // Read-only summary: identities use only this directorate's authenticated registry.
+    let v24DirRegistryModel=null,v24DirRegistryRef=null;
     function updateGasStatusSummaries() {
       const directorate=document.getElementById('directorateSelect')?.value || '';
+      const raw=v54DirRegistry?.dir===directorate&&v54DirRegistry.token===moitDirSession(directorate)&&v54DirRegistry.contract==='gas-agent-v2'&&v54DirRegistry.rows.every(a=>a.directorate===directorate)?v54DirRegistry:null;
+      if(!v24DirRegistryModel||v24DirRegistryRef!==raw){v24DirRegistryRef=raw;v24DirRegistryModel=MoitAnalytics.gasRegistryV24Snapshot(raw);}
       const gasRows=Array.from(document.querySelectorAll('#gasTbody tr'),tr=>{
         const value=cls=>tr.querySelector('.gas-'+cls)?.value || '';
-        return {agent:value('agent'),loc:value('loc'),phone:value('phone'),qty:value('qty'),status:value('status')||'صرف طبيعي',notes:value('notes')};
+        const agent=value('agent'),old=tr._gasSnapshot;
+        const agentId=old?.agentId&&v24DirRegistryModel.strict(old.agent)===v24DirRegistryModel.strict(agent)?old.agentId:undefined;
+        return {agentId,agent,loc:value('loc'),phone:value('phone'),qty:value('qty'),status:value('status')||'صرف طبيعي',notes:value('notes')};
       });
-      const d=MoitAnalytics.gasDetails([{directorate,gasRows}]);
-      const coverCnt=gasRows.filter(g=>g.status==='تغطية مربع وكيل' && MoitAnalytics.gasRowInfo(g).used).length;
-      const label=v=>v==null?'غير مرصود':v;
+      const d=MoitAnalytics.gasRegistryV24Analytics([{directorate,gasRows}],v24DirRegistryModel,{directorate}).gasDetails;
+      const coverCnt=d.coverCnt,label=v=>v==null?'غير مرصود':v;
       const stopBadge=document.getElementById('gasStoppedSummaryBadge');
-      if(stopBadge)stopBadge.textContent=`⛔ الموقفين: ${label(d.stopped)}${coverCnt?' | 🔄 تغطية: '+coverCnt:''}`;
+      if(stopBadge)stopBadge.textContent='⛔ وكلاء موقفون مؤكدون: '+label(d.stopped)+(coverCnt?' | 🔄 تغطية: '+coverCnt:'');
       const fSum=document.getElementById('gasFooterStatusSummary');
-      if(fSum)fSum.textContent=`${label(d.active)} وكيل فعّال | ${label(d.stopped)} موقف${coverCnt?' | '+coverCnt+' تغطية':''}${d.unidentified||d.missingQty?' | بيانات كشف غير مكتملة':''}`;
+      if(fSum)fSum.textContent=label(d.active)+' وكيل مصروف له | '+label(d.stopped)+' موقف'+(d.stopEvents?' | '+d.stopEvents+' واقعة توقيف':'')+(coverCnt?' | '+coverCnt+' تغطية':'')+(!v24DirRegistryModel.ready?' | السجل المركزي غير متاح':d.unidentified||d.missingQty?' | بيانات كشف تحتاج مراجعة':'');
     }
 
     function renderGasRows(count) {
