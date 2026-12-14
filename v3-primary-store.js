@@ -1,0 +1,118 @@
+/* V3 authoritative candidate. Explicit loopback only; existing devices remain protected. */
+(function(global){
+'use strict';
+const requested=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URL(location.href).searchParams.get('v3Primary')==='1';
+if(!requested)return;
+const DB='MOIT_V3_PrimaryCandidate', TAB='moit_v3_primary_tab', fail=code=>Object.assign(Error(code),{code});
+const scopeOf=s=>({directorate:s.directorate,date:s.visitDate,shift:s.shift||'',cloudReportId:s.cloudReportId||'',cloudRevision:s.cloudRevision??0});
+const comparable=s=>{const {_savedAt,_savedAtIso,...rest}=s||{};return JSON.stringify(rest);};
+const reportKey=k=>['moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1','moit_aden_saved_history_v1','moit_aden_saved_reports_v1','MOIT_DIR_AUTODRAFT_V40'].includes(k)||k.startsWith('moit_v567_scoped_draft_v1_')||k.startsWith('moit_v548_recovery_');
+const legacySources=()=>Object.keys(localStorage).filter(reportKey);
+const now=()=>new Date().toISOString();
+let db=null,tabId='',head=null,committed=null,adapter=null,phase='OPENING',lastError='',dirty=false,queued=null,timer=0,first=0,chain=Promise.resolve(),pending=0,checkpoint=null,checkpointFlight=null,activation=null,foreign=false;
+const revisions=new Map();
+const info=()=>({phase,error:lastError,pending,dirty,authoritative:phase==='BLOCKED'?'NONE':'INDEXEDDB_CANDIDATE',tabId,headGeneration:head?.generation||0,cutoverQualified:false});
+function emit(){global.dispatchEvent(new CustomEvent('moit-v3-primary-state',{detail:info()}));}
+function status(p,e=''){phase=p;lastError=e;emit();}
+function checkFence(){
+ if(foreign||legacySources().length){foreign=true;throw fail('LEGACY_SOURCE_PRESENT');}
+}
+global.addEventListener('storage',e=>{if(e.key===null||reportKey(e.key||'')){foreign=true;status('BLOCKED','LEGACY_WRITER_DETECTED');}});
+async function acquire(id){
+ return new Promise((resolve,reject)=>{
+  navigator.locks.request('moit-v3-primary:'+id,{ifAvailable:true},async lock=>{if(!lock){resolve(false);return;}resolve(true);await new Promise(()=>{});}).catch(reject);
+ });
+}
+async function init(){
+ try{
+  checkFence();if(!navigator.locks||!crypto.randomUUID)throw fail('TAB_FENCE_UNAVAILABLE');
+  db=await MoitV3DraftCore.create(DB);
+  const previous=sessionStorage.getItem(TAB);let source=null;
+  if(previous&&/^tab:[a-f0-9-]{36}$/.test(previous)){source=await db.restoreHead(previous);tabId=previous;}
+  else{
+   const heads=await db.listHeads();
+   if(heads.length===1){tabId=heads[0].headId;source=await db.restoreHead(tabId);}
+   else if(heads.length>1)throw fail('MULTIPLE_HEADS_REQUIRE_EXPLICIT_RECOVERY');
+  }
+  if(!tabId)tabId='tab:'+crypto.randomUUID();
+  if(!await acquire(tabId)){tabId='tab:'+crypto.randomUUID();if(!await acquire(tabId))throw fail('TAB_FENCE_UNAVAILABLE');head=null;}
+  else head=source?.head||null;
+  sessionStorage.setItem(TAB,tabId);if(sessionStorage.getItem(TAB)!==tabId)throw fail('TAB_ID_NOT_DURABLE');
+  if(head&&source){committed=source.saved.state;revisions.set(head.scope,source.saved.revision);}
+  checkFence();status('READY');return source?.saved.state||null;
+ }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');throw e;}
+}
+function start(form){if(activation)return activation;adapter=form;
+ activation=(async()=>{
+  const main=document.querySelector('main');if(main)main.inert=true;
+  try{const saved=await init();if(saved){form.apply(saved);if(comparable(form.collect())!==comparable(saved))throw fail('STARTUP_ROUNDTRIP_MISMATCH');
+   if(!head)await commit(form.collect());}
+   if(main)main.inert=false;form.onReady?.();return true;
+  }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');form.onError?.(lastError);return false;}
+ })();return activation;
+}
+function isDurable(snapshot){return !!committed&&!foreign&&phase!=='BLOCKED'&&comparable(committed)===comparable(snapshot);}
+function snapshotWithStamp(s){const copy=structuredClone(s);copy._savedAt=copy.visitDate+' ('+new Date().toLocaleTimeString('ar-YE',{hour:'2-digit',minute:'2-digit'})+')';copy._savedAtIso=now();return copy;}
+function commit(snapshot){
+ const data=structuredClone(snapshot);pending++;dirty=true;emit();
+ const job=chain.then(async()=>{
+  if(phase==='BLOCKED'||!db||!tabId)throw fail('PRIMARY_NOT_READY');
+  checkFence();
+  if(isDurable(data))return true;
+  const scope=scopeOf(data),key=JSON.stringify([scope.directorate,scope.date,scope.shift,scope.cloudReportId,scope.cloudRevision]);
+  const id=tabId;
+  let rev=revisions.get(key);
+  if(rev===undefined){const old=await db.restore(scope,id);rev=old?.revision||0;revisions.set(key,rev);}
+  const gen=(head?.generation||0)+1;
+  const saved=await db.save({scope,draftId:id,expectedRevision:rev,generation:gen,state:snapshotWithStamp(data),head:{headId:id,expectedGeneration:gen-1,generation:gen}});
+  head=await db.readHead(id);revisions.set(key,saved.revision);committed=saved.state;
+  checkFence();return true;
+ });
+ chain=job.catch(()=>{});
+ return job.then(ok=>{lastError='';return ok;},e=>{lastError=e.code||e.name||'SAVE_FAILED';if(['HEAD_CONFLICT','DRAFT_CONFLICT','LEGACY_SOURCE_PRESENT'].includes(lastError)){foreign=true;phase='BLOCKED';}else phase='ERROR';return false;}).finally(()=>{
+  pending--;dirty=!!queued||pending>0||!!lastError||!adapter||!isDurable(adapter.collect());if(phase!=='BLOCKED'&&!lastError)phase=dirty?'DIRTY':'DURABLE';emit();
+ });
+}
+function schedule(snapshot){
+ if(phase==='OPENING'||phase==='BLOCKED')return false;
+ if(!snapshot?.directorate||!snapshot?.visitDate)return false;
+ if(isDurable(snapshot)&&!pending&&!queued)return true;
+ queued=structuredClone(snapshot);dirty=true;if(!first)first=Date.now();status('DIRTY');
+ if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;first=0;const next=queued;queued=null;if(next)void commit(next);},Math.max(0,Math.min(120,240-(Date.now()-first))));
+ return false;
+}
+async function flush(snapshot){
+ if(phase==='OPENING'||phase==='BLOCKED')return false;
+ if(timer)clearTimeout(timer);timer=0;first=0;queued=null;
+ const ok=await commit(snapshot);
+ return ok&&isDurable(snapshot);
+}
+async function flushCurrent(){if(!adapter)return false;const s=adapter.collect();return await flush(s)&&isDurable(adapter.collect());}
+function checkpointReady(snapshot){return !!checkpoint&&checkpoint.content===comparable(snapshot)&&!foreign;}
+async function saveCheckpoint(snapshot,reason){
+ if(checkpointReady(snapshot))return true;
+ if(checkpointFlight){await checkpointFlight;if(checkpointReady(snapshot))return true;}
+ checkpointFlight=(async()=>{
+  if(!await flush(snapshot))return false;
+  const scope=scopeOf(snapshot),draftId='checkpoint:'+crypto.randomUUID();
+  try{checkFence();await db.save({scope,draftId,expectedRevision:0,generation:1,state:snapshotWithStamp(snapshot)});checkpoint={content:comparable(snapshot),draftId,reason};return true;}
+  catch(e){lastError=e.code||e.name;emit();return false;}
+ })();
+ try{return await checkpointFlight;}finally{checkpointFlight=null;}
+}
+function requireCheckpoint(snapshot,reason){if(checkpointReady(snapshot))return true;void saveCheckpoint(snapshot,reason);return false;}
+function evidenceDurable(key,photos){
+ if(!committed||foreign||phase==='BLOCKED')return false;
+ const k=typeof key==='string'?JSON.parse(key):key,s=committed;
+ if(s.directorate!==k[0]||s.visitDate!==k[1]||(s.shift||'')!==k[2]||(s.cloudReportId||'')!==k[6]||(s.cloudRevision||0)!==k[7])return false;
+ const row=s.logRows?.find(x=>x.violationId===k[3]&&(x.evidenceOwner||'')===k[4]&&(x.ownerReportId||'')===k[5]);
+ return !!row&&JSON.stringify(row.photos||[])===JSON.stringify(photos);
+}
+function updateGate(snapshot){
+ if(phase==='OPENING'||phase==='BLOCKED'||foreign||pending||queued||!isDurable(snapshot)){if(!foreign&&phase!=='OPENING'&&phase!=='BLOCKED')void flush(snapshot);return false;}
+ // The durable head itself is the handoff. No image data goes into sessionStorage.
+ return !!head;
+}
+global.addEventListener('beforeunload',e=>{if(phase==='BLOCKED'||dirty||pending||queued){e.preventDefault();e.returnValue='';}});
+global.MoitV3Primary=Object.freeze({start,schedule,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},accounting:async()=>db.accounting(),exportRecovery:async()=>db.recoveryBundle(),legacySources});
+})(globalThis);
