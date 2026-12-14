@@ -10,7 +10,8 @@ const reportKey=k=>['moit_aden_last_saved_report_v2','moit_aden_last_saved_repor
 const legacySources=()=>Object.keys(localStorage).filter(reportKey);
 const now=()=>new Date().toISOString();
 let db=null,tabId='',head=null,committed=null,adapter=null,phase='OPENING',lastError='',dirty=false,queued=null,timer=0,first=0,chain=Promise.resolve(),pending=0,checkpoint=null,checkpointFlight=null,activation=null,foreign=false;
-const revisions=new Map();
+const revisions=new Map(),priceRefs=new Map();
+const rememberPrice=(id,scope,state)=>priceRefs.set(JSON.stringify([id,scope]),{draftId:id,scope,directorate:state.directorate,visitDate:state.visitDate,prices:structuredClone(state.prices||{}),reportExtra:{priceCatalogRevision:state.reportExtra?.priceCatalogRevision},source:'local'});
 const info=()=>({phase,error:lastError,pending,dirty,authoritative:phase==='BLOCKED'?'NONE':'INDEXEDDB_CANDIDATE',tabId,headGeneration:head?.generation||0,cutoverQualified:false});
 function emit(){global.dispatchEvent(new CustomEvent('moit-v3-primary-state',{detail:info()}));}
 function status(p,e=''){phase=p;lastError=e;emit();}
@@ -27,6 +28,7 @@ async function init(){
  try{
   checkFence();if(!navigator.locks||!crypto.randomUUID)throw fail('TAB_FENCE_UNAVAILABLE');
   db=await MoitV3DraftCore.create(DB);
+  for(const r of await db.priceReferences())priceRefs.set(JSON.stringify([r.draftId,r.scope]),r);
   const previous=sessionStorage.getItem(TAB);let source=null;
   if(previous&&/^tab:[a-f0-9-]{36}$/.test(previous)){source=await db.restoreHead(previous);tabId=previous;}
   else{
@@ -65,7 +67,7 @@ function commit(snapshot){
   if(rev===undefined){const old=await db.restore(scope,id);rev=old?.revision||0;revisions.set(key,rev);}
   const gen=(head?.generation||0)+1;
   const saved=await db.save({scope,draftId:id,expectedRevision:rev,generation:gen,state:snapshotWithStamp(data),head:{headId:id,expectedGeneration:gen-1,generation:gen}});
-  head=await db.readHead(id);revisions.set(key,saved.revision);committed=saved.state;
+  head=await db.readHead(id);revisions.set(key,saved.revision);committed=saved.state;rememberPrice(id,key,committed);
   checkFence();return true;
  });
  chain=job.catch(()=>{});
@@ -95,11 +97,12 @@ async function saveCheckpoint(snapshot,reason){
  checkpointFlight=(async()=>{
   if(!await flush(snapshot))return false;
   const scope=scopeOf(snapshot),draftId='checkpoint:'+crypto.randomUUID();
-  try{checkFence();await db.save({scope,draftId,expectedRevision:0,generation:1,state:snapshotWithStamp(snapshot)});checkpoint={content:comparable(snapshot),draftId,reason};return true;}
+  try{checkFence();await db.save({scope,draftId,expectedRevision:0,generation:1,state:snapshotWithStamp(snapshot)});checkpoint={content:comparable(snapshot),draftId,reason};rememberPrice(draftId,JSON.stringify([scope.directorate,scope.date,scope.shift,scope.cloudReportId,scope.cloudRevision]),snapshot);return true;}
   catch(e){lastError=e.code||e.name;emit();return false;}
  })();
  try{return await checkpointFlight;}finally{checkpointFlight=null;}
 }
+async function archiveRecovery(key,raw){if(!db||phase==='BLOCKED')throw fail('PRIMARY_NOT_READY');checkFence();const r=await db.archiveLegacy(key,raw);return !!r.sourceId;}
 function requireCheckpoint(snapshot,reason){if(checkpointReady(snapshot))return true;void saveCheckpoint(snapshot,reason);return false;}
 function evidenceDurable(key,photos){
  if(!committed||foreign||phase==='BLOCKED')return false;
@@ -114,5 +117,5 @@ function updateGate(snapshot){
  return !!head;
 }
 global.addEventListener('beforeunload',e=>{if(phase==='BLOCKED'||dirty||pending||queued){e.preventDefault();e.returnValue='';}});
-global.MoitV3Primary=Object.freeze({start,schedule,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},accounting:async()=>db.accounting(),exportRecovery:async()=>db.recoveryBundle(),legacySources});
+global.MoitV3Primary=Object.freeze({start,schedule,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,accounting:async()=>db.accounting(),exportRecovery:async()=>db.recoveryBundle(),legacySources});
 })(globalThis);

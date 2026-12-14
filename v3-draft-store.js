@@ -134,6 +134,9 @@ async function create(name=DB,{hash=digest}={}){
    for(const name of names){const q=t.objectStore(name).getAll();q.onsuccess=()=>{const records=q.result;result[name]={count:records.length,jsonUtf8Bytes:records.reduce((n,r)=>n+bytes(r),0),blobBytes:name==='attachments'?records.reduce((n,r)=>n+r.size,0):0};if(--remaining===0)set(result);};}
   });
  }
+ async function priceReferences(){
+  return run(db,['drafts'],'readonly',(t,set)=>{const q=t.objectStore('drafts').getAll();q.onsuccess=()=>set(q.result.map(r=>({draftId:r.draftId,scope:r.scope,directorate:r.state.directorate,visitDate:r.state.visitDate,prices:r.state.prices,reportExtra:{priceCatalogRevision:r.state.reportExtra?.priceCatalogRevision},source:'local'})));});
+ }
  async function listDrafts(){
   return run(db,['drafts'],'readonly',(t,set)=>{const q=t.objectStore('drafts').getAll();q.onsuccess=()=>set(q.result.map(r=>({scope:JSON.parse(r.scope),draftId:r.draftId,revision:r.revision,generation:r.generation,lastSavedAt:r.state?._savedAtIso||'',imageCount:r.refs.length})));});
  }
@@ -191,7 +194,7 @@ async function create(name=DB,{hash=digest}={}){
   }
   return {format:'moit-v3-recovery-v1',sources,drafts};
  }
- return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,archiveLegacy,recoveryBundle,close:()=>db.close()});
+ return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,priceReferences,archiveLegacy,recoveryBundle,close:()=>db.close()});
 }
 global.MoitV3DraftCore=Object.freeze({create});
 })(globalThis);
