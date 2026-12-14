@@ -1,0 +1,71 @@
+{
+  "baseline": {
+    "reportRows": 72,
+    "registry": 147,
+    "uniqueIds": 147,
+    "history": 147,
+    "committed": 147
+  },
+  "extraction": {
+    "reports": 72,
+    "gasReports": 39,
+    "gasRows": 491,
+    "invalidReports": 0,
+    "duplicateReportScopes": 0,
+    "candidates": 354,
+    "rejected": 94
+  },
+  "plan": {
+    "REVIEW_CONFLICT": 118,
+    "ADD": 236
+  },
+  "byDirectorate": {
+    "المعلا": {
+      "REVIEW_CONFLICT": 21,
+      "ADD": 20
+    },
+    "خور مكسر": {
+      "ADD": 27,
+      "REVIEW_CONFLICT": 3
+    },
+    "التواهي": {
+      "ADD": 22,
+      "REVIEW_CONFLICT": 8
+    },
+    "البريقة": {
+      "ADD": 54,
+      "REVIEW_CONFLICT": 5
+    },
+    "صيرة (كريتر)": {
+      "REVIEW_CONFLICT": 27,
+      "ADD": 1
+    },
+    "دار سعد": {
+      "ADD": 53,
+      "REVIEW_CONFLICT": 2
+    },
+    "المنصورة": {
+      "REVIEW_CONFLICT": 51,
+      "ADD": 4
+    },
+    "الشيخ عثمان": {
+      "ADD": 55,
+      "REVIEW_CONFLICT": 1
+    }
+  },
+  "issues": {
+    "MULTIPLE_ADDRESSES": 29,
+    "AMBIGUOUS_ENTITY": 4,
+    "MULTIPLE_PHONES": 14,
+    "COVERAGE_REVIEW": 17,
+    "INVALID_PHONE": 7,
+    "HISTORICAL_CONFLICT_ADDR": 37,
+    "POSSIBLE_NAME_VARIANT": 17,
+    "SHARED_PHONE_REVIEW": 35,
+    "HISTORICAL_CONFLICT_PHONE": 5
+  },
+  "rejectionReasons": {
+    "INVALID_AGENT_OR_SOURCE": 94
+  },
+  "showrooms": 3
+}
