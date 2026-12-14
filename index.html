@@ -6145,8 +6145,6 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if(!moitSameSubmissionState(fullState,collectFullFormState())){showToast('تغير النموذج أثناء التحقق؛ راجعه وأعد الإرسال','⚠️');return;}
         const formDigest=await moitFormDigest(fullState);
         if(!moitSameSubmissionState(fullState,collectFullFormState()))return;
-        if(window.MoitV3Primary&&!await window.MoitV3Primary.pinSubmission(fullState,formDigest)){showToast('تعذر تثبيت نسخة الإرسال؛ لم يُنشأ طلب جديد','⚠️');return;}
-        if(!moitSameSubmissionState(fullState,collectFullFormState()))return;
         const opIdNew = 'OP-' + moitUUID();
         const enrichedLogRows = (fullState.logRows || []).filter(r => (r.firm || r.type) && !r.autoSuggestion).map((r, i) => ({
           violationId:r.violationId,firm:r.firm,type:r.type,proc:r.proc,status:r.status,photos:r.photos||[]
@@ -6229,6 +6227,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
               return;
             }
           }
+        }
+        // Pin the actual immutable payload only after validation and user confirmation.
+        if(window.MoitV3Primary&&(!moitSameSubmissionState(fullState,collectFullFormState())||!await window.MoitV3Primary.pinSubmission(fullState,formDigest,payload)||!moitSameSubmissionState(fullState,collectFullFormState()))){
+          btn.innerHTML=origHtml;btn.disabled=false;showToast('تعذر تثبيت نسخة الإرسال المطابقة؛ لم يُنشأ طلب جديد','⚠️');return;
         }
         if (!navigator.onLine) {
           try { await enqueueOfflineReport(payload,webhookUrl,formDigest,replacePending?.operationId); } catch(e) { showToast('تعذر حفظ صندوق الانتظار؛ احتفظ بالنموذج مفتوحاً وصدّر نسخة احتياطية','⚠️'); btn.innerHTML=origHtml; btn.disabled=false; return; }

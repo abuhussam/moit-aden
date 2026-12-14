@@ -153,19 +153,35 @@ function evidenceDurable(key,photos){
  const row=s.logRows?.find(x=>x.violationId===k[3]&&(x.evidenceOwner||'')===k[4]&&(x.ownerReportId||'')===k[5]);
  return !!row&&JSON.stringify(row.photos||[])===JSON.stringify(photos);
 }
-async function pinSubmission(snapshot,formDigest){
- if(!/^[a-f0-9]{64}$/i.test(formDigest||'')||!isDurable(snapshot))return false;
- const scope=scopeOf(snapshot),id='submission:'+formDigest;
- try{checkFence();let saved=await db.restore(scope,id);
+// Bind the immutable source to BOTH the exact wire operation and its canonical payload.
+function submissionScope(payload){
+ if(!payload||typeof payload.operationId!=='string'||!payload.operationId.trim()||payload.operationId.length>200||!Number.isSafeInteger(payload.baseRevision)||payload.baseRevision<0)throw fail('INVALID_SUBMISSION_IDENTITY');
+ return {directorate:payload.directorate,date:payload.visitDate,shift:payload.extraData?.shift||'',cloudReportId:payload.reportId||'',cloudRevision:payload.baseRevision};
+}
+async function submissionId(payload,formDigest){
+ if(typeof global.moitCanonicalReportHash!=='function')throw fail('CANONICAL_HASH_UNAVAILABLE');
+ const hash=await global.moitCanonicalReportHash(payload);
+ if(!/^[a-f0-9]{64}$/i.test(hash))throw fail('INVALID_SUBMISSION_HASH');
+ return 'submission:'+formDigest+':'+encodeURIComponent(payload.operationId)+':'+hash;
+}
+async function pinSubmission(snapshot,formDigest,payload){
+ if(!/^[a-f0-9]{64}$/i.test(formDigest||'')||!isDurable(snapshot)||!adapter?.digest)return false;
+ try{checkFence();
+  const scope=submissionScope(payload);
+  if(JSON.stringify(scope)!==JSON.stringify(scopeOf(snapshot))||await adapter.digest(snapshot)!==formDigest)throw fail('SUBMISSION_SCOPE_OR_DIGEST_MISMATCH');
+  const id=await submissionId(payload,formDigest);
+  if(!isDurable(snapshot))throw fail('SUBMISSION_STATE_CHANGED');
+  let saved=await db.restore(scope,id);
   if(!saved)saved=await db.save({scope,draftId:id,expectedRevision:0,generation:1,state:snapshotWithStamp(snapshot)});
   if(comparable(saved.state)!==comparable(snapshot))throw fail('SUBMISSION_DIGEST_CONFLICT');
-  return true;
+  checkFence();return true;
  }catch(e){lastError=e.code||e.name;emit();return false;}
 }
 async function recordReceipt(receipt,payload,formDigest){
  if(!/^[a-f0-9]{64}$/i.test(formDigest||'')||!adapter?.digest)return false;
  try{checkFence();
-  const scope={directorate:payload.directorate,date:payload.visitDate,shift:payload.extraData?.shift||'',cloudReportId:payload.reportId||'',cloudRevision:payload.baseRevision},id='submission:'+formDigest;
+  const scope=submissionScope(payload),id=await submissionId(payload,formDigest);
+  if(typeof global.moitReceiptOK!=='function'||!global.moitReceiptOK(receipt,payload)||receipt.payloadHash!==id.slice(-64))throw fail('RECEIPT_IDENTITY_MISMATCH');
   const source=await db.restore(scope,id);
   if(!source||await adapter.digest(source.state)!==formDigest)throw fail('RECEIPT_SOURCE_MISSING');
   const record={operationId:receipt.operationId,reportId:receipt.reportId,directorate:receipt.directorate,visitDate:receipt.visitDate,revision:receipt.revision,payloadHash:receipt.payloadHash,formDigest,auditLogged:receipt.auditLogged,evidenceFailedCount:receipt.evidenceFailedCount};

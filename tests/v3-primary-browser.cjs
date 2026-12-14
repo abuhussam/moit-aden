@@ -81,15 +81,26 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
  // Verified receipt references a pinned immutable snapshot, not a later edit.
  const receipt=await p.evaluate(async()=>{
   const state=collectFullFormState(),digest=await moitFormDigest(state);
-  const payload={directorate:state.directorate,visitDate:state.visitDate,baseRevision:state.cloudRevision||0,reportId:state.cloudReportId||'',extraData:{shift:state.shift||''}};
-  const pinned=await MoitV3Primary.pinSubmission(state,digest);
-  const r={operationId:'OP-FIXTURE-RECEIPT',reportId:'FIXTURE-REPORT',directorate:payload.directorate,visitDate:payload.visitDate,revision:payload.baseRevision+1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0};
+  const payload={action:'report_upsert',operationId:'OP-FIXTURE-RECEIPT',directorate:state.directorate,visitDate:state.visitDate,baseRevision:state.cloudRevision||0,reportId:state.cloudReportId||'',extraData:{shift:state.shift||''},notes:state.notes,usdSell:0,usdBuy:0,sarSell:0,sarBuy:0,gasTotal:0,violationsTotal:0,violatingFirms:0,actionsTotal:0,firmsCovered:0};
+  const pinned=await MoitV3Primary.pinSubmission(state,digest,payload);
+  const r={status:'success',state:'COMMITTED',operationId:payload.operationId,reportId:'FIXTURE-REPORT',directorate:payload.directorate,visitDate:payload.visitDate,revision:payload.baseRevision+1,payloadHash:await moitCanonicalReportHash(payload),auditLogged:true,evidenceFailedCount:0};
+  const wrongOperation={...payload,operationId:'OP-OTHER'};
+  const wrongBody={...payload,notes:'different payload'};
+  const wrongOp=await MoitV3Primary.recordReceipt({...r,operationId:wrongOperation.operationId},wrongOperation,digest);
+  const wrongHash=await MoitV3Primary.recordReceipt({...r,payloadHash:'a'.repeat(64)},payload,digest);
+  const wrongRev=await MoitV3Primary.recordReceipt({...r,revision:r.revision+1},payload,digest);
+  const wrongState=await MoitV3Primary.recordReceipt({...r,state:'PARTIAL_COMMIT'},payload,digest);
+  const wrongPayload=await MoitV3Primary.recordReceipt({...r,payloadHash:await moitCanonicalReportHash(wrongBody)},wrongBody,digest);
+  const missing=await MoitV3Primary.recordReceipt(r,payload,'b'.repeat(64));
+  const add=IDBObjectStore.prototype.add;let injected=false,aborted;
+  IDBObjectStore.prototype.add=function(...args){if(this.name==='receipts'&&!injected){injected=true;this.transaction.abort();return undefined;}return add.apply(this,args);};
+  try{aborted=await MoitV3Primary.recordReceipt(r,payload,digest);}finally{IDBObjectStore.prototype.add=add;}
+  const beforeRetry=(await MoitV3Primary.listReceipts()).length;
   const accepted=await MoitV3Primary.recordReceipt(r,payload,digest);
   const repeated=await MoitV3Primary.recordReceipt(r,payload,digest);
-  const missing=await MoitV3Primary.recordReceipt({...r,operationId:'OP-MISSING'},payload,'b'.repeat(64));
-  return {pinned,accepted,repeated,missing,count:(await MoitV3Primary.listReceipts()).length};
+  return {pinned,wrongOp,wrongHash,wrongRev,wrongState,wrongPayload,missing,injected,aborted,beforeRetry,accepted,repeated,count:(await MoitV3Primary.listReceipts()).length};
  });
- assert.deepEqual(receipt,{pinned:true,accepted:true,repeated:true,missing:false,count:1},'local receipt ledger rejects missing source and records verified source idempotently');
+ assert.deepEqual(receipt,{pinned:true,wrongOp:false,wrongHash:false,wrongRev:false,wrongState:false,wrongPayload:false,missing:false,injected:true,aborted:false,beforeRetry:0,accepted:true,repeated:true,count:1},'receipt must match immutable operation and exact payload; aborted ledger stays empty and retry is idempotent');
  console.log('PRIMARY_FAULT_RECEIPT_PASS '+name);
  const other=await ctx.newPage();
  await other.goto(origin+'/index.html?v3Primary=1');await other.waitForFunction(()=>typeof MoitV3Primary==='object'&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='update exact handoff');
