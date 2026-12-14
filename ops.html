@@ -5557,7 +5557,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
 
     function buildGasReportDocBody() {
       const d = computeGasAnalyticsData();
-      return `
+      return `<div class="v24-gas-report">
         ${buildKpiCardsRow([
           { label: 'إجمالي الأسطوانات', value: fmtNum(d.totCyl), tone: 'amber' },
           { label: 'الوكلاء المصروف لهم', value: fmtNum(d.gasDetails.active), tone: 'emerald' },
@@ -5581,7 +5581,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
         ${d.diagnostics.length?buildSecTitle('04','الوقائع غير المحسومة وجودة البيانات')+v24GasTable(V24_GAS_DIAG_HEADERS,v24GasDiagnosticRows(d)):''}
         ${buildSecTitle('05','السجل المركزي المعتمد (حسب مرشح المديرية والبحث فقط)')}
         ${d.filteredRegistryCount===null?'<p>السجل المركزي غير متاح</p>':v24GasTable(V24_GAS_REG_HEADERS,v24GasRegistryRows(d))}
-        `;
+        </div>`;
     }
 
     function computeTwoPeriodData() {
@@ -7178,6 +7178,29 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
           }
         }
       }
+      // Gas reports: a browser's font metrics can leave one final data row
+      // and the QR footer on an almost empty extra page. Redistribute the
+      // last two pages at measured safe boundaries, never discard content.
+      if(host.querySelector('.v24-gas-report')&&out.length>1){
+        const last=out.at(-1),previous=out.at(-2);
+        const used=part=>part.end-part.start+(part.header?.height||0);
+        if(used(last)<maxHeight*0.35){
+          const relevant=intervals.filter(r=>r.end>previous.start&&r.start<last.end);
+          const headerAt=start=>headings.find(h=>start>=h.top+h.height-1&&start<h.end-1)||null;
+          const candidates=[...new Set(relevant.map(r=>r.start))].filter(start=>start>previous.start&&start<last.start);
+          let best=null;
+          for(const start of candidates){
+            if(relevant.some(r=>r.start<start&&r.end>start))continue;
+            const header=headerAt(start),next={start,end:last.end,...(header?{header}:{})};
+            const before={...previous,end:start};
+            const a=used(before),b=used(next);
+            if(a>maxHeight||b>maxHeight||a<maxHeight*.30||b<maxHeight*.30)continue;
+            const score=Math.abs(a-b);
+            if(!best||score<best.score)best={before,next,score};
+          }
+          if(best){out[out.length-2]=best.before;out[out.length-1]=best.next;}
+        }
+      }
       if(out.length>150)throw Error('PDF_PAGE_LIMIT');
       return out;
     }
@@ -7211,7 +7234,8 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
         }
         for(const table of host.querySelectorAll('table.rep')){
           if(table.scrollWidth>table.parentElement.clientWidth+1)throw Error('PDF_TABLE_OVERFLOW');
-          const head=table.tHead;if(!head||!head.rows.length||table.rows.length<=head.rows.length)continue;
+          const head=table.tHead|| (host.querySelector('.v24-gas-report')&&table.rows[0]?.querySelector('th')?table.rows[0]:null);
+          if(!head||table.rows.length<=(head.rows?.length||1))continue;
           const hr=head.getBoundingClientRect(),tr=table.getBoundingClientRect();
           const top=Math.round(hr.top-box.top),bottom=Math.round(hr.bottom-box.top),end=Math.round(tr.bottom-box.top);
           if(bottom>top&&end>bottom)headings.push({id:headings.length,top,height:bottom-top,end});
