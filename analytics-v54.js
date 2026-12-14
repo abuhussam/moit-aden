@@ -96,11 +96,13 @@ function gasDetails(reports,accept=()=>true){const active=new Set(),stopped=new 
 // V2.4: isolated read model for centrally confirmed identities. No IO or source mutation.
 function gasRegistryV24Snapshot(input){
  const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
- const str=v=>String(v??'').trim(), strict=v=>str(v).normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim();
- const loose=v=>strict(v).replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+ const str=v=>String(v??'').trim(),strictCache=new Map(),looseCache=new Map(),validCache=new Map();
+ const memo=(cache,k,fn)=>{if(cache.has(k))return cache.get(k);const v=fn(k);if(cache.size<20000)cache.set(k,v);return v;};
+ const strict=v=>memo(strictCache,str(v),s=>s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim());
+ const loose=v=>memo(looseCache,strict(v),s=>s.replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه'));
  const dir=v=>{if(dirs.includes(v))return v;const n=strict(v);return ['صيرة','كريتر','صيرة(كريتر)'].includes(n)?dirs[0]:dirs.includes(n)?n:'';};
  const generic=v=>{const n=loose(v).replace(/[()（）]/g,'').trim();return !!dir(v)||dirs.some(d=>loose(d)===n)||/^(?:غير\s*مسم[ىي]|بدون\s*(?:اسم|وكيل)|مجهول|غير\s*معلوم|غير\s*محدد|لا\s*يوجد|معرض(?:\s+الشركه)?|محطه(?:\s+الغاز)?|شركه(?:\s+الغاز)?|وكيل|مسوق|صرف\s*طبيعي|موقوف|تغطيه\s*مربع(?:\s*وكيل)?)$/u.test(n)||/^(?:مخصص|مخصصات|حصة|حصه|اجمالي|مجموع|تم\s+توزيع|توزيع\s+الكميه|تغطيه\s+مربع|بدون\s+اسم|اسم الوكيل|الاسم|الوكيل)(?:\s|$)/u.test(n);};
- const validName=v=>typeof v==='string'&&strict(v).length<=160&&/\p{L}/u.test(strict(v))&&!/^[=+@-]|[\u0000-\u001f\u007f]/.test(str(v))&&!generic(v);
+ const validName=v=>typeof v==='string'&&memo(validCache,v,n=>{const k=strict(n);return k.length<=160&&/\p{L}/u.test(k)&&!/^[=+@-]|[\u0000-\u001f\u007f]/.test(str(n))&&!generic(n);});
  const phones=v=>str(v).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).split(/[,،;؛\/\n]/).map(x=>x.replace(/[ ()-]/g,'').replace(/^(?:\+967|00967)(?=7\d{8}$)/,'')).filter(x=>/^7\d{8}$/.test(x));
  const byId=new Map(),byName=new Map(),byLoose=new Map(),byPhone=new Map(),issues=[],rows=[],nameKeys=new Map(),identityCache=new Map();
  const nameKey=v=>{if(nameKeys.has(v))return nameKeys.get(v);const n=strict(v);if(nameKeys.size<20000)nameKeys.set(v,n);return n;};
