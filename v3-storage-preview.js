@@ -137,20 +137,23 @@ async function restoreWork(target){
  // Keep the pre-restore state as an independent immutable checkpoint.
  await db.save({scope:scopeOf(before),draftId:'checkpoint:'+crypto.randomUUID(),expectedRevision:0,generation:1,state:before});
  assertIdle();if(comparable(form.collect())!==fingerprint)throw Object.assign(Error('FORM_CHANGED'),{code:'FORM_CHANGED'});
+ let appliedFingerprint=null;
  try{
   form.apply(saved.state);
-  if(comparable(form.collect())!==comparable(saved.state))throw Object.assign(Error('FORM_ROUNDTRIP_MISMATCH'),{code:'FORM_ROUNDTRIP_MISMATCH'});
+  appliedFingerprint=comparable(form.collect());
+  if(appliedFingerprint!==comparable(saved.state))throw Object.assign(Error('FORM_ROUNDTRIP_MISMATCH'),{code:'FORM_ROUNDTRIP_MISMATCH'});
   if(!form.save())throw Object.assign(Error('RESTORE_SAVE_FAILED'),{code:'RESTORE_SAVE_FAILED'});
   await flush();
   return {status:'RESTORED_COPY',cutover:false};
  }catch(e){
   // Only roll back while the current form is still the scope we restored into.
   // The immutable checkpoint and old raw backup survive any failure.
-  if(currentDir()===dir&&!form.blocked()){
+  if(currentDir()===dir&&!form.blocked()&&(appliedFingerprint===null||comparable(form.collect())===appliedFingerprint)){
    form.apply(before);
    if(!form.save())throw Object.assign(Error('RECOVERY_REQUIRED'),{code:'RECOVERY_REQUIRED'});
    await flush();
   }
+  // If a newer edit arrived during the awaited flush, never overwrite it.
   throw e;
  }
 }

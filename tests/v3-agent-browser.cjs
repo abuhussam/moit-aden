@@ -21,9 +21,12 @@ const input=p.locator('#gasTbody .gas-agent').first();await input.scrollIntoView
 // Focus/scroll may legitimately close the floating menu. Wait for scrolling to settle, then open the real control.
 await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await input.click();
 await p.waitForFunction(()=>{const m=document.getElementById('gasAgentFloatingMenu');return m?.style.display==='block'&&m.textContent.includes('جارٍ قراءة');});
+const caret=await input.evaluate(e=>({start:e.selectionStart,end:e.selectionEnd}));
 await p.evaluate(()=>{const tr=document.querySelector('#gasTbody tr');tr.querySelector('.gas-phone').value='770009999';tr.querySelector('.gas-loc').value='عنوان محفوظ';});
 release();try{await p.waitForFunction(()=>document.getElementById('gasAgentFloatingMenu')?.style.display==='block'&&document.querySelectorAll('#gasAgentFloatingMenu [data-ga-idx]').length===2);}catch(e){const diagnostic=await p.evaluate(()=>({state:v3RegistryState,dir:document.getElementById('directorateSelect')?.value,authorized:!!moitDirSession(document.getElementById('directorateSelect')?.value),registryRows:v54DirRegistry?.rows?.length??null,choices:getGasAgentsForDirectorate(document.getElementById('directorateSelect')?.value).length,flight:!!v3RegistryFlight,menuOpen:!!v3GasMenuScope,display:document.getElementById('gasAgentFloatingMenu')?.style.display,menuText:document.getElementById('gasAgentFloatingMenu')?.textContent,focus:document.activeElement?.className}));console.log('V3_AGENT_DIAGNOSTIC '+JSON.stringify({diagnostic,posts,errors}));fs.writeFileSync(path.join(out,name+'-failure.json'),JSON.stringify({diagnostic,posts,errors},null,2));await p.screenshot({path:out+'/'+name+'-failure.png'});throw e;}
 assert.equal(await input.inputValue(),'احمد سالم');
+assert.equal(await input.evaluate(e=>document.activeElement===e),true,'focus preserved across late response');
+assert.deepEqual(await input.evaluate(e=>({start:e.selectionStart,end:e.selectionEnd})),caret,'caret preserved across late response');
 assert.equal(await p.locator('#gasAgentFloatingMenu [data-ga-idx]').count(),2);
 await p.evaluate(async()=>{window.dispatchEvent(new Event('scroll'));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
 assert.equal(await p.locator('#gasAgentFloatingMenu').evaluate(e=>e.style.display),'block','scroll with visible anchor must reposition rather than dismiss');
