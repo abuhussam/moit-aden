@@ -1,7 +1,7 @@
 /* V3 draft storage foundation. Not enabled in production UI until cutover qualification. */
 (function(global){
 'use strict';
-const DB='MOIT_V3_DraftCore', VERSION=1;
+const DB='MOIT_V3_DraftCore', VERSION=2;
 const err=(code)=>Object.assign(new Error(code),{code});
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
@@ -13,7 +13,7 @@ function scopeKey(scope){
 function open(name){
  return new Promise((resolve,reject)=>{
   const r=indexedDB.open(name,VERSION);
-  r.onupgradeneeded=()=>{const db=r.result;db.createObjectStore('drafts',{keyPath:['scope','draftId']});const a=db.createObjectStore('attachments',{keyPath:['scope','digest','slot']});a.createIndex('byDigest',['scope','digest']);};
+  r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts',{keyPath:['scope','draftId']});if(!db.objectStoreNames.contains('attachments')){const a=db.createObjectStore('attachments',{keyPath:['scope','digest','slot']});a.createIndex('byDigest',['scope','digest']);}if(!db.objectStoreNames.contains('migrationJournal'))db.createObjectStore('migrationJournal',{keyPath:'sourceId'});};
   r.onerror=()=>reject(r.error||err('OPEN_FAILED'));
   r.onblocked=()=>reject(err('OPEN_BLOCKED'));
   r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>db.close();resolve(db);};
@@ -108,7 +108,64 @@ async function create(name=DB,{hash=digest}={}){
   throw err('WRITE_RETRY_EXHAUSTED');
  }
  const stats=()=>run(db,['drafts','attachments'],'readonly',(t,set)=>{let d,a;const done=()=>{if(d!==undefined&&a!==undefined)set({drafts:d,attachments:a.length,blobBytes:a.reduce((n,x)=>n+x.size,0)});};const q=t.objectStore('drafts').count(),r=t.objectStore('attachments').getAll();q.onsuccess=()=>{d=q.result;done();};r.onsuccess=()=>{a=r.result;done();};});
- return Object.freeze({save,restore,stats,close:()=>db.close()});
+ async function listDrafts(){
+  return run(db,['drafts'],'readonly',(t,set)=>{const q=t.objectStore('drafts').getAll();q.onsuccess=()=>set(q.result.map(r=>({scope:JSON.parse(r.scope),draftId:r.draftId,revision:r.revision,generation:r.generation,lastSavedAt:r.state?._savedAtIso||'',imageCount:r.refs.length})));});
+ }
+ function scopeOf(state){return {directorate:state.directorate,date:state.visitDate,shift:state.shift||'',cloudReportId:state.cloudReportId||'',cloudRevision:state.cloudRevision??0};}
+ function journalGet(id){return run(db,['migrationJournal'],'readonly',(t,set)=>{const q=t.objectStore('migrationJournal').get(id);q.onsuccess=()=>set(q.result);});}
+ function journalPut(record){return run(db,['migrationJournal'],'readwrite',(t,set)=>{t.objectStore('migrationJournal').put(record);set(true);});}
+ async function journalList(){return run(db,['migrationJournal'],'readonly',(t,set)=>{const q=t.objectStore('migrationJournal').getAll();q.onsuccess=()=>set(q.result);});}
+ // Every source version is immutable; leave original LocalStorage untouched.
+ async function archiveLegacy(key,raw){
+  if(typeof key!=='string'||typeof raw!=='string')throw err('INVALID_SOURCE');
+  const hashRaw=await digest(new TextEncoder().encode(JSON.stringify([key,raw]))),sourceId='source:'+hashRaw;
+  let entry=await journalGet(sourceId);
+  if(entry&&entry.raw!==raw)throw err('SOURCE_DIGEST_COLLISION');
+  if(!entry){entry={sourceId,key,raw,bytes:2*(key.length+raw.length),status:'DISCOVERED',drafts:[],reason:''};await journalPut(entry);}
+  let parsed;try{parsed=JSON.parse(raw);}catch(_){entry.status='QUARANTINED';entry.reason='INVALID_JSON';await journalPut(entry);return {sourceId,status:entry.status,reason:entry.reason,drafts:[]};}
+  let states=[];
+  if(key==='moit_aden_saved_history_v1'||key==='moit_aden_saved_reports_v1'){
+   if(Array.isArray(parsed))states=parsed.map((x,i)=>({state:x?.state,index:i}));else entry.reason='UNKNOWN_HISTORY_SCHEMA';
+  }else if(key==='MOIT_DIR_AUTODRAFT_V40'){if(parsed?.fullState)states=[{state:parsed.fullState,index:0}];else entry.reason='PARTIAL_V40_PROTECTED';}
+  else if(key.startsWith('moit_v548_recovery_')){if(parsed?.state)states=[{state:parsed.state,index:0}];else entry.reason='RECOVERY_OR_OUTBOX_PROTECTED';}
+  else if(key.startsWith('moit_v567_scoped_draft_v1_')||['moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1'].includes(key)){states=[{state:parsed,index:0}];}
+  else entry.reason='NON_DRAFT_SOURCE_PROTECTED';
+  let incomplete=false;const copied=[];
+  for(const item of states){
+   const state=item.state;
+   if(!state||typeof state!=='object'||Array.isArray(state)||typeof state.directorate!=='string'||typeof state.visitDate!=='string'||!state.prices||!Array.isArray(state.gasRows)||!Array.isArray(state.logRows)){incomplete=true;continue;}
+   const scope=scopeOf(state);
+   try{scopeKey(scope);validateState(scope,state);}catch(_){incomplete=true;continue;}
+   const draftId='legacy:'+hashRaw+':'+item.index;
+   let saved=await restore(scope,draftId);
+   if(!saved){
+    try{saved=await save({scope,draftId,expectedRevision:0,generation:1,state});}
+    catch(e){if(e.code!=='DRAFT_CONFLICT')throw e;saved=await restore(scope,draftId);}
+   }
+   if(!saved||JSON.stringify(saved.state)!==JSON.stringify(state))throw err('LEGACY_ROUNDTRIP_MISMATCH');
+   copied.push({scope,draftId,revision:saved.revision});
+  }
+  entry.drafts=copied;
+  entry.status=states.length&&!incomplete&&copied.length===states.length?'VERIFIED':'QUARANTINED';
+  if(incomplete)entry.reason='INCOMPLETE_OR_UNKNOWN_STATE';
+  if(!states.length&&!entry.reason)entry.reason='NO_RECOGNIZED_DRAFT';
+  await journalPut(entry);
+  const verified=await journalGet(sourceId);
+  if(!verified||verified.raw!==raw||verified.status!==entry.status||JSON.stringify(verified.drafts)!==JSON.stringify(copied))throw err('JOURNAL_VERIFY_FAILED');
+  return {sourceId,status:entry.status,reason:entry.reason,drafts:copied};
+ }
+ // Read-only rollback bundle; no key deletion or automatic overwrite.
+ async function recoveryBundle(){
+  const sources=await journalList(),drafts=[];
+  for(const x of await listDrafts()){
+   const [directorate,date,shift,cloudReportId,cloudRevision]=x.scope;
+   const restored=await restore({directorate,date,shift,cloudReportId,cloudRevision},x.draftId);
+   if(!restored)throw err('RECOVERY_SOURCE_CHANGED');
+   drafts.push({...x,state:restored.state});
+  }
+  return {format:'moit-v3-recovery-v1',sources,drafts};
+ }
+ return Object.freeze({save,restore,stats,listDrafts,archiveLegacy,recoveryBundle,close:()=>db.close()});
 }
 global.MoitV3DraftCore=Object.freeze({create});
 })(globalThis);
