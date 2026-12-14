@@ -27,6 +27,9 @@ function apply(source,engine,patch){
  "    if(a==='gas_agent_v2_write')return out_(gasAgentV2Manual_(ss,d,s));",
  "    if(a==='gas_agent_v2_status')return out_(gasAgentV2HistoryReceipt_(ss,d,s));",
  "    if(a==='gas_agent_v2_history')return out_(gasAgentV2HistoryPage_(ss,d,s));",
+ "    if(a==='gas_agent_v2_legacy_offer')return out_(gasAgentV2LegacyOffer_(ss,d,s));",
+ "    if(a==='gas_agent_v2_legacy_review')return out_(gasAgentV2LegacyReview_(ss,d,s));",
+ "    if(a==='gas_agent_v2_legacy_resolve')return out_(gasAgentV2LegacyResolve_(ss,d,s));",
  dispatch].join('\n'));
  once("        return out_(Object.assign({ status: 'success' }, registry));","        if(gasAgentV2Enabled_(ss))registry.centralWriteContract='gas-agent-v2';\n        return out_(Object.assign({ status: 'success' }, registry));");
  once("return out_(v54AgentUpsert_(ss, d, s));","return out_(gasAgentV2Enabled_(ss)?gasAgentV2LegacyAdmin_(ss,d,s):v54AgentUpsert_(ss,d,s));");
