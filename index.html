@@ -4614,6 +4614,26 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         el.addEventListener('focus',()=>{el._moitPreviousScope=el.value;});
         el.addEventListener('change',e=>{
           const before=el._moitPreviousScope;
+          if(window.MoitV3Primary&&e.isTrusted&&before&&before!==el.value&&hasDistrictObservations()){
+            e.stopImmediatePropagation();const next=el.value;el.value=before;
+            if(moitEvidenceOutstanding()||window.__moitV3TransitionBusy||window.__moitDirectSubmitBusy){showToast('انتظر اكتمال العملية الحالية قبل تغيير التقرير','⚠️');return;}
+            const previous=collectFullFormState(),currentDir=previous.directorate,carry=id==='visitDateInput'?getRecallMeta(currentDir,before):null;
+            if(!confirm(carry?'سيُحفظ التقرير الحالي ثم تُنقل الأسعار فقط إلى التاريخ الجديد. هل تتابع؟':'سيُحفظ التقرير الحالي ثم يفتح نموذج مستقل. هل تتابع؟'))return;
+            window.__moitV3TransitionBusy=true;const main=document.querySelector('main');main.inert=true;
+            void(async()=>{let applied=false;try{
+              const core=window.MoitV3Primary;
+              if(carry){const entries=await core.listDrafts();if(!/^\d{4}-\d{2}-\d{2}$/.test(next)||Object.values(carry.sources).some(x=>x.date>=next)||entries.some(x=>x.scope[0]===currentDir&&x.scope[1]===next)||(recallCache?.dir===currentDir&&recallCache.token===moitDirSession(currentDir)&&recallCache.dates.includes(next)))throw Error('TARGET_DATE_EXISTS');}
+              if(!await core.saveCheckpoint(previous,'scope-change')||!core.isDurable(collectFullFormState()))throw Error('SAVE_FAILED');
+              const directorate=id==='directorateSelect'?next:previous.directorate,visitDate=id==='visitDateInput'?next:previous.visitDate;
+              const empty={directorate,visitDate,cloudKey:'',cloudRevision:0,cloudReportId:'',reportExtra:{priceCatalogRevision:MoitAnalytics.PRICE_CATALOG_REVISION},restoreWarnings:[],requiredEvidenceIds:[],usdSell:'',usdBuy:'',sarSell:'',sarBuy:'',violatingFirms:'0',firmsCovered:'0',supplyStatus:'',supplyDetails:'',notes:'',visitIntro:'',visitAreas:'',visitActivities:'',inspectorName:'',inspectorTitle:'',directorName:'',directorStamp:'',prices:{},poultryWeights:{},poultryStatus:{},gasStation:'',gasRows:[],gasZeroConfirmed:false,violations:{},actions:{},logRows:[],seizRows:[]};
+              if(carry){empty.prices=previous.prices;empty.reportExtra.priceRecallV1={...carry,targetDate:visitDate};}
+              applyFullFormState(empty);applied=true;
+              if(!await core.flushCurrent())throw Error('NEW_SCOPE_SAVE_FAILED');
+              el._moitPreviousScope=el.value;el.dispatchEvent(new Event('change',{bubbles:true}));
+              showToast(carry?'تم نقل الأسعار فقط وحفظ المسودتين':'تم فتح تقرير مستقل؛ المسودة السابقة محفوظة','✅');
+            }catch(err){if(applied){applyFullFormState(previous,{updateHandoff:true});await window.MoitV3Primary.flushCurrent();}showToast(err.message==='TARGET_DATE_EXISTS'?'التاريخ موجود أو مصدر الرصد غير صالح؛ لم يتغير التقرير':'تعذر تأكيد الانتقال؛ النسخة السابقة محفوظة','⚠️');}
+            finally{window.__moitV3TransitionBusy=false;main.inert=false;}})();return;
+          }
           if(e.isTrusted&&before!==undefined&&before!==el.value&&moitEvidenceOutstanding()){el.value=before;e.stopImmediatePropagation();showToast('انتظر تجهيز الصور أو استئنافها قبل تغيير التقرير','⚠️');return;}
           if(e.isTrusted&&before&&before!==el.value&&hasDistrictObservations()){
             const next=el.value;
@@ -4884,6 +4904,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         }catch(_){}
       });
       function showScopedDrafts(){
+        if(window.MoitV3Primary){void showPrimaryDrafts();return;}
         const panel=document.getElementById('moit567DraftPanel'),list=document.getElementById('moit567DraftList');
         list.replaceChildren();panel.hidden=false;renderDraftUsage();
         const keep=document.getElementById('moit567DraftKeep');
@@ -4908,6 +4929,33 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         }catch(_){list.textContent='تعذر قراءة المسودات من التخزين المحلي.';}
         panel.scrollIntoView({block:'center'});
       }
+      async function showPrimaryDrafts(){
+        const core=window.MoitV3Primary,panel=document.getElementById('moit567DraftPanel'),list=document.getElementById('moit567DraftList'),dir=document.getElementById('directorateSelect').value;
+        panel.hidden=false;list.replaceChildren();document.getElementById('moit567DraftKeep').hidden=true;
+        try{
+          const rows=(await core.listDrafts()).filter(x=>x.scope[0]===dir);
+          if(dir!==document.getElementById('directorateSelect').value)return;
+          const usage=await core.accounting(),bytes=Object.values(usage).reduce((n,x)=>n+x.jsonUtf8Bytes+x.blobBytes,0);
+          document.getElementById('moit567DraftUsage').textContent=rows.length+' نسخة · '+Math.round(bytes/1024)+' KiB محتوى IndexedDB مقاس (دون مصاريف قاعدة البيانات)';
+          if(!rows.length)list.textContent='لا توجد مسودات محفوظة لهذه المديرية.';
+          for(const d of rows.sort((a,b)=>String(b.lastSavedAt).localeCompare(String(a.lastSavedAt)))){
+            const b=document.createElement('button');b.type='button';b.className='moit567-review-row w-full';b.textContent=[d.scope[0],d.scope[1],d.scope[2],d.lastSavedAt,'صور '+d.imageCount,d.draftId.startsWith('checkpoint:')?'نسخة استرداد':'مسودة'].filter(Boolean).join(' · ');
+            b.onclick=async()=>{if(window.__moitDirectSubmitBusy||window.__moitV3TransitionBusy||moitEvidenceOutstanding()||dir!==document.getElementById('directorateSelect').value||!confirm('استعادة النسخة بعد حفظ العمل الحالي؟'))return;
+              const before=collectFullFormState(),main=document.querySelector('main');window.__moitV3TransitionBusy=true;main.inert=true;
+              try{
+                if(!await core.saveCheckpoint(before,'restore-before')||!core.isDurable(collectFullFormState()))throw Error('SAVE_FAILED');
+                const [directorate,date,shift,cloudReportId,cloudRevision]=d.scope,found=await core.restoreDraft({directorate,date,shift,cloudReportId,cloudRevision},d.draftId);
+                if(!found||found.revision!==d.revision)throw Error('DRAFT_CHANGED');
+                applyFullFormState(found.state,{updateHandoff:true});
+                const actual=collectFullFormState(),{_savedAt,_savedAtIso,...expected}=found.state;
+                if(JSON.stringify(actual)!==JSON.stringify(expected)||!await core.flushCurrent())throw Error('RESTORE_FAILED');
+                panel.hidden=true;showToast('تم استعادة المسودة وتثبيتها في IndexedDB','✅');
+              }catch(e){applyFullFormState(before,{updateHandoff:true});await core.flushCurrent();showToast('تعذر الاستعادة الآمنة؛ النسخة السابقة محفوظة','⚠️');}finally{window.__moitV3TransitionBusy=false;main.inert=false;}
+            };list.append(b);
+          }
+        }catch(e){list.textContent='تعذر قراءة مركز المسودات — '+(e.code||e.message);}
+        panel.scrollIntoView({block:'center'});
+      }
       document.getElementById('moit567DraftKeep').addEventListener('click',()=>{
         if(!pendingDraftConflict()||!confirm('راجعت النسخ المستقلة وأريد متابعة النسخة الحالية. تبقى النسخ الأخرى محفوظة دون دمج أو حذف. هل تؤكد؟'))return;
         if(!saveReportInternally(false,false))return;
@@ -4919,7 +4967,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         if(!pendingDraftConflict())return true;
         showScopedDrafts();showToast('راجع المسودات المتعارضة قبل الإرسال؛ لم يُرسل التقرير','⚠️');return false;
       };
-      document.getElementById('moit567DraftExport').addEventListener('click',()=>{
+      document.getElementById('moit567DraftExport').addEventListener('click',async()=>{
+        if(window.MoitV3Primary){try{if(!await window.MoitV3Primary.flushCurrent())throw Error('SAVE');downloadOutboxBackup(JSON.stringify(await window.MoitV3Primary.exportRecovery()),'MOIT-V3-primary-recovery.json');}catch(_){showToast('تعذر تجهيز نسخة الاسترداد','⚠️');}return;}
         try{
           // Keep raw values, even damaged snapshots, so recovery remains possible.
           const records=[];
@@ -5231,6 +5280,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
 
       const historyModal = document.getElementById('historyModal');
       document.getElementById('openHistoryModalBtn').addEventListener('click', () => {
+        if(window.MoitV3Primary){void showPrimaryDrafts();return;}
         renderHistoryModalList();
         historyModal.classList.remove('hidden');
         historyModal.classList.add('flex');
@@ -6521,14 +6571,14 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             if (typeof tr._refreshEvidenceUI === 'function') tr._refreshEvidenceUI();
             if(r.evidenceOwner===''&&(r.firm||r.type||r.proc||r.photos?.length)){
               const note=document.createElement('button');note.type='button';note.className='text-xs text-rose-700 font-bold underline';note.textContent='دليل يحتاج مراجعة — فصل الصف من النموذج';
-              note.onclick=()=>{if(!confirm('سيبقى الصف وصوره في نسخة الاسترداد الأصلية. افصل هذا الصف من النموذج، ثم أضف مخالفة جديدة فقط إذا كانت واقعة مستقلة تخص هذا التقرير. هل تتابع؟'))return;if(!window.moitBackupDistrictSnapshot('evidence-review'))return;const i=[...tr.parentElement.children].indexOf(tr);tr.remove();if(!document.querySelector('#logTbody tr'))appendLogRow(i+1);recalculateKPIs();document.querySelector('main').dispatchEvent(new Event('change'));};
+              note.onclick=async()=>{if(!confirm('سيبقى الصف وصوره في نسخة الاسترداد الأصلية. افصل هذا الصف من النموذج، ثم أضف مخالفة جديدة فقط إذا كانت واقعة مستقلة تخص هذا التقرير. هل تتابع؟'))return;if(!await window.moitBackupDistrictSnapshotDurable('evidence-review'))return;const i=[...tr.parentElement.children].indexOf(tr);tr.remove();if(!document.querySelector('#logTbody tr'))appendLogRow(i+1);recalculateKPIs();document.querySelector('main').dispatchEvent(new Event('change'));};
               const repair=document.createElement('button');repair.type='button';repair.className='block text-xs text-emerald-800 font-bold underline';repair.textContent='تأكيد مخالفة مستقلة لهذا التقرير';
-              repair.onclick=()=>{
+              repair.onclick=async()=>{
                 try{
                   const current=collectFullFormState(false),row=current.logRows.find(x=>x.violationId===tr._violationId);
                   const corrected=MoitReportIntegrity.independentEvidence(current,row,'VIO-'+moitUUID());
                   if(!confirm('استخدم هذا الخيار فقط إذا كانت المخالفة وكل الصور المحلية تخص هذه المديرية وهذا التاريخ فعلاً، وليست أدلة من تقرير آخر. ستنشأ هوية جديدة للمخالفة، وتبقى النسخة الأصلية محفوظة. هل تؤكد؟'))return;
-                  if(!window.moitBackupDistrictSnapshot('evidence-independent-review'))return;
+                  if(!await window.moitBackupDistrictSnapshotDurable('evidence-independent-review'))return;
                   tr._violationId=corrected.violationId;tr._evidenceOwner=corrected.evidenceOwner;tr._ownerReportId='';tr._freshEvidence=false;
                   note.remove();repair.remove();recalculateKPIs();document.querySelector('main').dispatchEvent(new Event('change'));
                   showToast('تم تصحيح هوية المخالفة بعد تأكيدك؛ راجع التقرير ثم أرسله بالزر المعتاد','✅');
@@ -11022,7 +11072,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       const idx = list.findIndex(x => x.operationId === safePayload.operationId);
       if (idx >= 0){if(JSON.stringify(list[idx].payload)!==JSON.stringify(safePayload))throw Error('OPERATION_CONFLICT');return;} else list.push(entry);
       // Single durable storage write: never discard the old snapshot unless its reviewed replacement is stored.
-      if(supersedeId){const original=list.find(x=>x.operationId===supersedeId);if(!original)throw Error('OUTBOX_CHANGED');const k='moit_v548_recovery_'+moitUUID(),raw=JSON.stringify({reason:'outbox-replace',entry:original,savedAt:new Date().toISOString()});localStorage.setItem(k,raw);if(localStorage.getItem(k)!==raw)throw Error('STORAGE_VERIFY');}
+      if(supersedeId){const original=list.find(x=>x.operationId===supersedeId);if(!original)throw Error('OUTBOX_CHANGED');const k='moit_v548_recovery_'+moitUUID(),raw=JSON.stringify({reason:'outbox-replace',entry:original,savedAt:new Date().toISOString()});if(window.MoitV3Primary){if(!await window.MoitV3Primary.archiveRecovery(k,raw))throw Error('STORAGE_VERIFY');}else{localStorage.setItem(k,raw);if(localStorage.getItem(k)!==raw)throw Error('STORAGE_VERIFY');}}
       await saveOfflineOutbox(supersedeId?list.filter(x=>x.operationId!==supersedeId):list);
     }
     async function removeFromOfflineOutbox(dir, dt, operationId) {
