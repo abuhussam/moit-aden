@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/v3-shared-registry-unit.cjs
+      - run: node tests/v3-agent-search-unit.cjs
   image-benchmark:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -99,3 +100,63 @@ jobs:
         with:
           name: district-transport-acceptance
           path: district-transport-acceptance/
+  v3-browser-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium firefox
+      - run: node tests/v3-draft-core-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-draft-core-evidence
+          path: v3-draft-core-evidence/
+  v3-agent-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash prepare-hosting.sh
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium firefox
+      - run: node tests/v3-agent-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-agent-browser-evidence
+          path: v3-agent-browser-evidence/
+  v3-storage-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          git worktree add --detach ../v3-base c0432ca9cf03e66c24a0e3446e87c84309e9dce9
+          (cd ../v3-base && bash prepare-hosting.sh)
+          bash prepare-hosting.sh
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/v3-storage-baseline-browser.cjs ../v3-base/hosting-dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-storage-baseline
+          path: v3-storage-baseline/
