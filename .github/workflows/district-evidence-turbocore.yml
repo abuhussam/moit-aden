@@ -35,6 +35,12 @@ jobs:
         with:
           node-version: '22'
       - run: bash prepare-hosting.sh
+      - name: Create explicitly isolated local preview
+        run: node tests/package-district-evidence-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: district-evidence-preview-RC
+          path: district-evidence-preview/
       - run: |
           node tests/smart-entry-v56.7.test.cjs
           node tests/report-integrity-v54.8.test.cjs

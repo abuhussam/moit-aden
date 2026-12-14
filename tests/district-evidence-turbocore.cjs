@@ -39,7 +39,7 @@ for(const [version,code] of Object.entries(codes)){
       }return all;
     },{n,count,version});
     results.push({version,w,h,count,sourceBytes:bytes,cpu:4,samples,summary:stats(samples.map(x=>x.elapsed)),longTasks:samples.flatMap(x=>x.longTasks).length});
-    console.log(version,w,h,count,JSON.stringify(results.at(-1).summary));
+    console.log(version,w,h,count,JSON.stringify({...results.at(-1).summary,sourceBytes:bytes,outputKB:[...new Set(samples.flatMap(x=>x.outputKB))],longTasks:results.at(-1).longTasks}));
   }
   if(version==='after'){
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});

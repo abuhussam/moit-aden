@@ -16,6 +16,12 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
   if(req.method()==='GET'&&(u.origin===origin||['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname)))return route.continue();
   if(req.method()==='POST'&&u.hostname==='script.google.com'){
    let body;try{body=JSON.parse(req.postData()||'{}');}catch(_){return route.abort();}
+   // Independent central-registry reads are mocked and logged separately.
+   // Price recall assertions still count every price/auth request and reject any write.
+   if(body.action==='agent_registry_read'&&['المعلا','صيرة (كريتر)'].includes(body.directorate)){
+     console.log('mock agent_registry_read (read only) '+body.directorate);
+     return route.fulfill({json:{status:'success',enabled:true,rows:[],centralWriteContract:'gas-agent-v2'}});
+   }
    posts.push({action:body.action,dir:body.directorate||null,days:body.days,authenticated:body.sessionToken==='fixture-recall',stage});
    if(body.action==='verify_dir_pin'&&body.directorate==='المعلا'&&body.pin==='2468')return route.fulfill({json:{status:'success',valid:true,directorate:'المعلا',sessionToken:'fixture-recall',expiresAt:Date.now()+3600000}});
    if(body.action!=='read_data'||body.directorate!=='المعلا'||body.sessionToken!=='fixture-recall')return route.fulfill({json:{status:'error',code:'AUTH_REQUIRED'}});

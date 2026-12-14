@@ -3962,12 +3962,16 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         photoInput.click();
       });
 
+      // File picker events carry no report data until a compressed image exists.
+      photoInput.addEventListener('input',e=>e.stopPropagation());
       photoInput.addEventListener('change', async (e) => {
+        e.stopPropagation();tr._autoViolationName='';
         const selected=Array.from(e.target.files||[]);e.target.value='';
         if(!selected.length||tr._photoWork||window.__moitDirectSubmitBusy||(tr._cloudPhotoRefs||[]).some(Boolean))return;
         if(!Array.isArray(tr._photos))tr._photos=[];
         const remaining=2-tr._photos.length;
         if(remaining<=0){showToast('الحد الأقصى هو صورتان فقط لكل مخالفة','⚠️');return;}
+        if(tr._freshEvidence&&!/^[^|]+\|\d{4}-\d{2}-\d{2}$/.test(tr._evidenceOwner||''))tr._evidenceOwner=MoitReportIntegrity.scope(document.getElementById('directorateSelect')?.value,document.getElementById('visitDateInput')?.value);
         const files=selected.slice(0,remaining),scope=()=>JSON.stringify([document.getElementById('directorateSelect')?.value,document.getElementById('visitDateInput')?.value,document.getElementById('shiftSelect')?.value,tr._violationId,tr._evidenceOwner,tr._ownerReportId,window.__moit567RestoreRevision]);
         const work={scope:scope()};tr._photoWork=work;
         const current=()=>tr.isConnected&&tr._photoWork===work&&scope()===work.scope&&!window.__moitDirectSubmitBusy&&!(tr._cloudPhotoRefs||[]).some(Boolean);
@@ -3989,7 +3993,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               refreshEvidenceUI();photoBtn.disabled=true;thumbsWrap.querySelectorAll('button').forEach(btn=>btn.disabled=true);
               photoPhase('processing','جارٍ ضغط وتجهيز '+(i+1)+' من '+files.length+'…');photoBtn.textContent='⏳ جارٍ تجهيز الصور';
               tr._photoSaveUnconfirmed=true;
-              persistFailed=typeof districtReportReviewSave!=='function'||districtReportReviewSave()!==true;
+              try{persistFailed=typeof districtReportReviewSave!=='function'||districtReportReviewSave()!==true;}catch(_){persistFailed=true;}
               if(!persistFailed)tr._photoSaveUnconfirmed=false;
             }catch(_){failed++;}
           }

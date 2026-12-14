@@ -10,3 +10,8 @@ Blob-based worker decode/resize/encode with per-job termination and URL cleanup;
 
 ## Open
 G0 runtime numbers pending benchmark. G1 original fast thumbnail not implemented; only immediate placeholder then compressed preview. G3 parallelism not enabled, conservative single decode slot; physical memory measurement pending. G4 source Blob recovery and IndexedDB migration not implemented; existing main uses scoped localStorage, not a primary report IDB store. In-flight image cannot be restored after hard close. G5 actual server ACK/Drive and network recovery not verified; existing transport untouched. G6 complete acceptance and visual review pending. G7 field devices and safe test environment pending. Do not label ready or merge. Compare latest CI results before resuming. No release or deployment initiated.
+
+## First qualification run 49319047699
+Image benchmark PASS (20 repeats for 12MP and pair, 3 repeats other resolutions). CPU 4x p95 milliseconds:
+12MP 225.3 -> 132.3; 2x12MP 496.8 -> 246.4; 48MP 3746.9 -> 397.6 (3 samples, not a reliable tail statistic).
+Regression failed old premium test's no-writes allowlist: current main already contains an independent agent_registry_read call, absent from the old mock. Corrected fixture to explicitly mock this read (no writes/AI allowed), and separate central registry reads from price-specific count assertions. Added progressive save, quota/retry, submit gating and reload tests. Added isolated local preview artifact with external connect/form blocking, not a deployment build. Requalification pending. 
