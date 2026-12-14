@@ -5,6 +5,19 @@ const dist=path.resolve('hosting-dist'),allowed=new Set(fs.readdirSync(dist));
 const legacyDist=process.env.MOIT_V566_DIST?path.resolve(process.env.MOIT_V566_DIST):null;
 const legacyAllowed=legacyDist?new Set(fs.readdirSync(legacyDist)):new Set();
 const server=http.createServer((req,res)=>{let n=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';const old=n.startsWith('legacy/');if(old)n=n.slice(7);const d=old?legacyDist:dist,a=old?legacyAllowed:allowed;if(req.method!=='GET'||!d||!a.has(n)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':n.endsWith('.html')?'text/html; charset=utf-8':n.endsWith('.js')?'application/javascript':n.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(d,n)));});
+
+// Read authoritative records directly from IndexedDB, not an app status flag or mirror.
+async function primaryRecords(page){
+ return page.evaluate(async()=>{const db=await new Promise((ok,no)=>{const q=indexedDB.open('MOIT_P1_PRIMARY_DRAFT_V1',1);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});try{return await new Promise((ok,no)=>{const tx=db.transaction(['drafts','conflicts'],'readonly'),a=tx.objectStore('drafts').getAll(),b=tx.objectStore('conflicts').getAll();tx.oncomplete=()=>ok({drafts:a.result,conflicts:b.result});tx.onabort=()=>no(tx.error);});}finally{db.close();}});
+}
+async function waitPrimary(page,fn){let last;for(let i=0;i<100;i++){last=await primaryRecords(page);if(fn(last))return last;await page.waitForTimeout(100);}throw Error('primary persistence assertion: '+JSON.stringify(last?.drafts?.map(x=>({scope:x.scope,revision:x.revision}))));}
+const activeState=(r,dir,date)=>{const d=r.drafts.find(x=>x.scope===JSON.stringify([dir,date]));return d?JSON.parse(d.raw):null;};
+const rawPrice=(r)=>String(JSON.parse(r.raw).prices.f1||'').replaceAll(',','');
+async function archiveHas(page,values){await page.waitForFunction(async values=>{let db;try{db=await new Promise((ok,no)=>{const q=indexedDB.open('MOIT_P1_DRAFT_ARCHIVE_V1',1);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});const rows=await new Promise((ok,no)=>{const q=db.transaction('copies','readonly').objectStore('copies').getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});return values.every(v=>rows.some(r=>{try{return JSON.parse(r.raw).prices?.f1===v;}catch(_){return false;}}));}catch(_){return false;}finally{db?.close();}},values,{timeout:15000});}
+async function settled(page){await page.waitForFunction(()=>!window.__moitP1MutationBusy&&!window.__moitP1ArchiveBusy);}
+async function injectPrimaryFailure(page,alsoArchive=false){await page.evaluate(alsoArchive=>{window.__p1FixtureTx=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(...args){if(this.name==='MOIT_P1_PRIMARY_DRAFT_V1'||(alsoArchive&&this.name==='MOIT_P1_DRAFT_ARCHIVE_V1'))throw new DOMException('fixture quota','QuotaExceededError');return window.__p1FixtureTx.apply(this,args);};},alsoArchive);}
+async function restorePrimaryFailure(page){await page.evaluate(()=>{if(window.__p1FixtureTx){IDBDatabase.prototype.transaction=window.__p1FixtureTx;delete window.__p1FixtureTx;}});}
+
 async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin='http://127.0.0.1:'+server.address().port;
@@ -116,10 +129,11 @@ async function main(){
    await first.focus();await page.locator('#moit567OpenPaste').click();await page.locator('#moit567PasteInput').fill('4000\n5000');
    await page.locator('#moit567PastePrepare').click();await page.locator('#moit567PasteReview').waitFor({state:'visible'});
    await page.evaluate(()=>{window.__fixtureStorageSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('moit_v567_scoped_draft_v1_'))throw new DOMException('fixture quota','QuotaExceededError');return window.__fixtureStorageSet.call(this,k,v);};});
-   try{await page.locator('#moit567PasteApply').click();assert.equal(await first.inputValue(),before);assert.equal(await second.inputValue(),'2400');assert.match(await page.locator('#moit567SaveStatus').innerText(),/فشل حفظ التعديل|لم يؤكد الحفظ/);
-     const durable=await page.evaluate(()=>{const k=sessionStorage.getItem('moit_v567_current_draft');return {primary:JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')),scoped:JSON.parse(localStorage.getItem(k))};});
-     for(const snapshot of [durable.primary,durable.scoped]){assert.equal(Number(String(snapshot.prices.f1).replaceAll(',','')),Number(before.replaceAll(',','')));assert.equal(Number(String(snapshot.prices[secondId]).replaceAll(',','')),2400);}}
-   finally{await page.evaluate(()=>{Storage.prototype.setItem=window.__fixtureStorageSet;delete window.__fixtureStorageSet;});}
+   await injectPrimaryFailure(page);try{await page.locator('#moit567PasteApply').click();await settled(page);assert.equal(await first.inputValue(),before);assert.equal(await second.inputValue(),'2400');assert.match(await page.locator('#moit567SaveStatus').innerText(),/فشل حفظ التعديل|لم يؤكد الحفظ/);
+     await restorePrimaryFailure(page);
+     const durable=activeState(await primaryRecords(page),'المعلا','2026-12-10');
+     assert(durable,'primary record retained');assert.equal(Number(String(durable.prices.f1).replaceAll(',','')),Number(before.replaceAll(',','')));assert.equal(Number(String(durable.prices[secondId]).replaceAll(',','')),2400);}
+   finally{await restorePrimaryFailure(page);await page.evaluate(()=>{Storage.prototype.setItem=window.__fixtureStorageSet;delete window.__fixtureStorageSet;});}
    if(await page.locator('#moit567PasteBox').isVisible())await page.locator('#moit567PasteClose').click();
    await page.screenshot({path:'smart-entry-acceptance/'+name+'-'+width+'-prices.png'});
    await page.locator('[data-filter="gas"]').click();
@@ -161,20 +175,21 @@ async function main(){
    await page.locator('#moit567Tools summary').click();
    // Two pages in one browser context save divergent drafts. Reload must
    // recover the writer-specific snapshot rather than the last global pointer.
-   await page.locator('[data-filter="prices"]').click();await first.fill('12345');
+   await page.locator('[data-filter="prices"]').click();await first.fill('12345');await waitPrimary(page,r=>activeState(r,'المعلا','2026-12-10')?.prices.f1==='12345');
    const other=await context.newPage();other.on('pageerror',e=>errors.push(String(e)));
    await other.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
    await other.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+   await other.waitForFunction(()=>document.querySelector('#directorateSelect').value==='المعلا'&&document.querySelector('#visitDateInput').value==='2026-12-10');
    await other.locator('.price-input').first().fill('54321');
-   const saved=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).map(k=>JSON.parse(localStorage.getItem(k))).filter(s=>s.directorate==='المعلا'&&s.visitDate==='2026-12-10').map(s=>s.prices.f1));
-   assert.ok(saved.includes('12345')&&saved.includes('54321'),'both writers durable');
+   const both=await waitPrimary(page,r=>activeState(r,'المعلا','2026-12-10')?.prices.f1==='12345'&&r.conflicts.some(x=>x.scope===JSON.stringify(['المعلا','2026-12-10'])&&!x.resolvedAt&&rawPrice(x)==='54321'));
+   assert(both.drafts.length&&both.conflicts.length,'both writers durable in primary and conflict stores');
    await page.waitForFunction(()=>document.getElementById('moit567SaveStatus').textContent.includes('تبويب آخر'));
    assert.equal(await page.evaluate(()=>window.moit567CheckDraftConflict()),false,'concurrent conflict requires explicit review');
    assert.equal(await page.locator('#moit567DraftPanel').isVisible(),true);
    await page.locator('#moit567DraftClose').click();
    await page.reload({waitUntil:'load',timeout:60000});
    await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
-   assert.equal(await page.locator('.price-input').first().inputValue(),'12,345','tab-specific reload');
+   await page.waitForFunction(()=>Number(document.querySelector('.price-input').value.replaceAll(',',''))===12345);assert.equal(Number((await page.locator('.price-input').first().inputValue()).replaceAll(',','')),12345,'tab-specific reload');
    await other.close();
    // Model a still-open pre-v56.7 tab that writes only the legacy key.
    // Do not use a v56.7 save helper to produce this fixture.
@@ -189,23 +204,25 @@ async function main(){
    });
    await page.waitForFunction(()=>document.getElementById('moit567SaveStatus').textContent.includes('تبويب آخر'));
    assert.equal(await page.evaluate(()=>window.moit567CheckDraftConflict()),false,'legacy pointer conflict blocks sending');
-   assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='65432')),true,'legacy edits independently preserved');
+   await archiveHas(page,['65432']);
    await page.locator('#moit567DraftClose').click();
    await page.locator('.price-input').first().fill('12346');
-   assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='65432')),true,'new save does not overwrite archived legacy snapshot');
+   await archiveHas(page,['65432']);
    // An unresolved quota error must veto actual mandatory-update handoff.
    // Keep two distinct old writes and recover both after quota is restored.
    await page.evaluate(()=>{window.__fixtureStorageSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('moit_v567_scoped_draft_v1_'))throw new DOMException('fixture quota','QuotaExceededError');return window.__fixtureStorageSet.call(this,k,v);};});
-   try{
+   await injectPrimaryFailure(page,true);try{
      for(const value of ['65433','65434']){
        await legacyTab.evaluate(value=>{const raw=JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2'));raw.prices.f1=value;raw._savedAtIso=new Date().toISOString();localStorage.setItem('moit_aden_last_saved_report_v2',JSON.stringify(raw));},value);
        await page.waitForFunction(()=>document.getElementById('moit567SaveStatus').textContent.includes('تعذر حفظ نسخة التعارض'));
      }
      assert.equal(await page.evaluate(()=>window.moitPrepareMandatoryUpdate()),false,'automatic navigation cannot discard pending legacy conflict');
-   }finally{await page.evaluate(()=>{Storage.prototype.setItem=window.__fixtureStorageSet;delete window.__fixtureStorageSet;});}
+   }finally{await restorePrimaryFailure(page);await page.evaluate(()=>{Storage.prototype.setItem=window.__fixtureStorageSet;delete window.__fixtureStorageSet;});}
    await page.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease);
-   assert.equal(await page.evaluate(()=>window.moitPrepareMandatoryUpdate()),true,'update gate recovers after quota is restored');
-   assert.equal(await page.evaluate(()=>['65433','65434'].every(v=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1===v))),true,'all pending conflict snapshots archived before handoff');
+   // Explicitly resolve the previous live conflict before allowing a confirmed primary handoff.
+   await page.evaluate(()=>window.moitPrepareMandatoryUpdate());await archiveHas(page,['65433','65434']);
+   await page.locator('#moit567DraftOpen').click();acceptConfirm=true;await page.locator('#moit567DraftKeep').click();await settled(page);acceptConfirm=false;
+   await page.waitForFunction(()=>window.moitPrepareMandatoryUpdate()===true,null,{timeout:30000});
    await page.evaluate(()=>sessionStorage.removeItem('MOIT_MANDATORY_DISTRICT_DRAFT_V1')); // test invoked gate without navigation
    await legacyTab.close();
    // A03: actual browser keyboard traversal across the complete catalog.
@@ -218,7 +235,7 @@ async function main(){
        await field.fill(String(16000+i));
        if(i<88)await field.press('Enter');
      }
-     const persisted=await page.evaluate(()=>JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')));
+     const persisted=activeState(await waitPrimary(page,r=>{const s=activeState(r,'المعلا','2026-12-10');return s&&Object.values(s.prices).some(v=>Number(String(v).replaceAll(',',''))===16088);}), 'المعلا','2026-12-10');
      for(const [i,id] of (await all.evaluateAll(els=>els.map(e=>e.dataset.priceId))).entries())assert.equal(Number(String(persisted.prices[id]).replaceAll(',','')),16000+i);
    }
    if(width===1366&&legacyDist){
@@ -233,9 +250,9 @@ async function main(){
        assert.notEqual(await old.locator('meta[name="moit-build-id"]').getAttribute('content'),await page.locator('meta[name="moit-build-id"]').getAttribute('content'));
        await old.evaluate(()=>{const d=document.getElementById('directorateSelect');d.value='المعلا';document.getElementById('visitDateInput').value='2026-12-10';d.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('.tab-btn[data-filter="prices"]').click();});
        await old.locator('.price-input').first().fill('67891');
-       await page.waitForFunction(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='67891'));
+       await archiveHas(page,['67891']);
        await page.locator('.price-input').first().fill('67892');
-       assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='67891')),true,'exact v56.6 save survives v56.7 save');
+       await archiveHas(page,['67891']);
        assert.equal(await old.locator('.price-input').first().inputValue(),'67891','old page is not overwritten');
        console.log('PASS '+name+' exact v56.6/v56.7 coexistence with actual UI saves');
      }finally{await old.close();}
@@ -252,8 +269,8 @@ async function main(){
      });
      try{
        await page.locator('.price-input').first().fill('67893');
-       await page.reload({waitUntil:'load',timeout:60000});
-       await page.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
+       await waitPrimary(page,r=>[...r.drafts,...r.conflicts].some(x=>rawPrice(x)==='67893'));await page.reload({waitUntil:'load',timeout:60000});
+       await page.waitForFunction(()=>Number((document.querySelector('.price-input')?.value||'').replaceAll(',',''))===67893);
        assert.equal(Number((await page.locator('.price-input').first().inputValue()).replaceAll(',','')),67893,'retention workload restores new edit');
        assert.equal(await page.evaluate(records=>records.every(([k,v])=>localStorage.getItem(k)===v),retention.records),true,'90 independent historical snapshots unchanged');
        console.log('PASS '+name+' retention 90 scopes '+retention.bytes+' estimated UTF-16 bytes');
@@ -263,7 +280,7 @@ async function main(){
        await isolated.route('**/*',route=>{const r=route.request(),u=new URL(r.url());return r.method()==='GET'&&(u.origin===origin||['cdn.tailwindcss.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))?route.continue():route.abort();});
        const fresh=await isolated.newPage();await fresh.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});
        await fresh.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
-       assert.equal(await fresh.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('moit_v567_scoped_draft_v1_')).some(k=>JSON.parse(localStorage.getItem(k)).prices.f1==='67893')),false,'separate browser profile cannot read another profile recovery data');
+       assert.equal((await primaryRecords(fresh)).drafts.some(x=>rawPrice(x)==='67893'),false,'separate browser profile cannot read another profile recovery data');
        console.log('PASS '+name+' separate browser profile isolation (not shared profile user authentication)');
      }finally{await isolated.close();}
    }

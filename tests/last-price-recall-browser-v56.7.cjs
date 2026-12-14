@@ -3,6 +3,19 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const {chromium,firefox}=require('playwright');
 const dist=path.resolve('hosting-dist'),allowed=new Set(fs.readdirSync(dist)),output='smart-entry-acceptance';
 const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(req.method!=='GET'||!allowed.has(p)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'application/javascript':p.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(dist,p)));});
+
+// Read authoritative records directly from IndexedDB, not an app status flag or mirror.
+async function primaryRecords(page){
+ return page.evaluate(async()=>{const db=await new Promise((ok,no)=>{const q=indexedDB.open('MOIT_P1_PRIMARY_DRAFT_V1',1);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});try{return await new Promise((ok,no)=>{const tx=db.transaction(['drafts','conflicts'],'readonly'),a=tx.objectStore('drafts').getAll(),b=tx.objectStore('conflicts').getAll();tx.oncomplete=()=>ok({drafts:a.result,conflicts:b.result});tx.onabort=()=>no(tx.error);});}finally{db.close();}});
+}
+async function waitPrimary(page,fn){let last;for(let i=0;i<100;i++){last=await primaryRecords(page);if(fn(last))return last;await page.waitForTimeout(100);}throw Error('primary persistence assertion: '+JSON.stringify(last?.drafts?.map(x=>({scope:x.scope,revision:x.revision}))));}
+const activeState=(r,dir,date)=>{const d=r.drafts.find(x=>x.scope===JSON.stringify([dir,date]));return d?JSON.parse(d.raw):null;};
+const rawPrice=(r)=>String(JSON.parse(r.raw).prices.f1||'').replaceAll(',','');
+async function archiveHas(page,values){await page.waitForFunction(async values=>{let db;try{db=await new Promise((ok,no)=>{const q=indexedDB.open('MOIT_P1_DRAFT_ARCHIVE_V1',1);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});const rows=await new Promise((ok,no)=>{const q=db.transaction('copies','readonly').objectStore('copies').getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});return values.every(v=>rows.some(r=>{try{return JSON.parse(r.raw).prices?.f1===v;}catch(_){return false;}}));}catch(_){return false;}finally{db?.close();}},values,{timeout:15000});}
+async function settled(page){await page.waitForFunction(()=>!window.__moitP1MutationBusy&&!window.__moitP1ArchiveBusy);}
+async function injectPrimaryFailure(page,alsoArchive=false){await page.evaluate(alsoArchive=>{window.__p1FixtureTx=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(...args){if(this.name==='MOIT_P1_PRIMARY_DRAFT_V1'||(alsoArchive&&this.name==='MOIT_P1_DRAFT_ARCHIVE_V1'))throw new DOMException('fixture quota','QuotaExceededError');return window.__p1FixtureTx.apply(this,args);};},alsoArchive);}
+async function restorePrimaryFailure(page){await page.evaluate(()=>{if(window.__p1FixtureTx){IDBDatabase.prototype.transaction=window.__p1FixtureTx;delete window.__p1FixtureTx;}});}
+
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;fs.mkdirSync(output,{recursive:true});
  const results=[],failures=[];
@@ -73,9 +86,9 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
  assert.equal((await values())[ids[0]],30001,'LP07 manual edit durable');assert.equal((await values())[ids[1]],30002);assert.equal((await values())[ids[2]],expected[ids[2]]);
  assert.match(await page.locator('.moit567-recall-source').first().innerText(),/2026-12-07.*تم تعديل السعر/,'LP16 provenance restored after handoff');
  await scope();await page.locator('[data-filter="prices"]').click();
- stage='date-carry';const oldPrices=await values();await $('visitDateInput').focus();await $('visitDateInput').fill('2026-12-11');await $('visitDateInput').press('Tab');
+ stage='date-carry';const oldPrices=await values();await $('visitDateInput').focus();await $('visitDateInput').fill('2026-12-11');await $('visitDateInput').press('Tab');await settled(page);await waitPrimary(page,r=>!!activeState(r,'المعلا','2026-12-11'));
  assert.deepEqual(await values(),oldPrices,'LP06 price-only date carry');assert.equal(await $('visitDateInput').inputValue(),'2026-12-11');
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')).visitDate),'2026-12-11');
+ assert.equal(activeState(await primaryRecords(page),'المعلا','2026-12-11').visitDate,'2026-12-11');
  assert.equal(await page.evaluate(()=>window.__loadedCloudReportId||''),'');
  const dialogStart=dialogs.length;await btn.click();await waitDone();assert.deepEqual(await values(),expected,'LPF17/37 one-click replacement');assert.equal(dialogs.length,dialogStart,'no confirm');assert.equal(await $('moit567RecallReplace').count(),0);
  await $('moit567Undo').click();assert.deepEqual(await values(),oldPrices);
@@ -85,8 +98,8 @@ const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://local
  stage='truncated';responseMode='truncated';records=[cloud('2026-12-03',expected),cloud('2026-12-10',{[ids[0]]:4321})];const truncStart=posts.length;await btn.click();await waitDone();assert.equal((await values())[ids[0]],4321);assert.equal((await values())[ids[1]],null);assert.deepEqual(posts.slice(truncStart).map(x=>String(x.days)),['60','all'],'LPF13 expand incomplete coverage');
  stage='quota';await reset('2026-12-13');await page.evaluate(()=>{window.__recallSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('moit_v567_scoped_draft_v1_'))throw new DOMException('fixture quota','QuotaExceededError');return window.__recallSet.call(this,k,v);};});
  responseMode='full';records=[cloud('2026-12-09',expected)];const beforeQuota=await values();
- try{await btn.click();await waitDone();assert.match(await status.innerText(),/تعذر حفظ/);assert.deepEqual(await values(),beforeQuota,'LP12 rollback');}
- finally{await page.evaluate(()=>{Storage.prototype.setItem=window.__recallSet;delete window.__recallSet;});}
+ await injectPrimaryFailure(page);try{await btn.click();await waitDone();assert.match(await status.innerText(),/تعذر حفظ/);assert.deepEqual(await values(),beforeQuota,'LP12 rollback');}
+ finally{await restorePrimaryFailure(page);await page.evaluate(()=>{Storage.prototype.setItem=window.__recallSet;delete window.__recallSet;});}
  // Missing session must use the existing PIN dialog; do not make a
  // history request until authentication succeeds.
  stage='auth';await reset('2026-12-14');delay=0;await page.evaluate(()=>moitClearDirSession('المعلا',moitDirSession('المعلا')));
