@@ -14,7 +14,12 @@ const result=await p.evaluate(async()=>{
  const db=await MoitV3DraftCore.create('V3-test',{hash:async()=> 'forced-collision'});
  const saved=await db.save({scope:a,draftId:'draft-a',expectedRevision:0,generation:1,state});
  equal(saved.state,state,'full exact state');equal(await db.stats(),{drafts:1,attachments:2,blobBytes:38},'exact content dedup despite forced hash collision');
+ const before=db.performanceStats();
  await db.save({scope:a,draftId:'draft-b',expectedRevision:0,generation:1,state});
+ const after=db.performanceStats();
+ equal(after.decode-before.decode,0,'unchanged images not decoded again');
+ equal(after.restoreUnique-before.restoreUnique,2,'readback once per unique attachment, not per reference');
+ equal(after.hash-before.hash,2,'persisted bytes still verified despite exact-content cache');
  equal((await db.stats()).attachments,2,'dedup across drafts');
  await fail(db.save({scope:b,draftId:'bad',expectedRevision:0,generation:1,state}),'STATE_SCOPE_MISMATCH');
  const other={...state,directorate:b.directorate};await db.save({scope:b,draftId:'draft-a',expectedRevision:0,generation:1,state:other});equal((await db.stats()).attachments,4,'scope separation');
@@ -27,7 +32,15 @@ const result=await p.evaluate(async()=>{
  await db.save({scope:a,draftId:'draft-a',expectedRevision:2,generation:4,state:{...edited.state,logRows:[]}});
  equal((await db.stats()).attachments,4,'no premature reclaim');
  equal((await db.restore(a,'draft-b')).state,state,'retained attachment references');
- db.close();peer.close();return {revision:edited.revision,checks:12};
+ // Corrupt a persisted Blob with same length; real hash mode must reject even
+ // when its source JPEG was cached in the same connection.
+ const safe=await MoitV3DraftCore.create('V3-corruption-test');
+ await safe.save({scope:a,draftId:'safe',expectedRevision:0,generation:1,state});
+ const raw=await new Promise((resolve,reject)=>{const q=indexedDB.open('V3-corruption-test');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+ await new Promise((resolve,reject)=>{const t=raw.transaction('attachments','readwrite'),c=t.objectStore('attachments').openCursor();c.onsuccess=()=>{const x=c.result;if(x){const v=x.value;v.blob=new Blob([new Uint8Array(v.size)],{type:'image/jpeg'});x.update(v);}};t.oncomplete=resolve;t.onabort=()=>reject(t.error);});
+ await fail(safe.restore(a,'safe'),'ATTACHMENT_DIGEST_MISMATCH');
+ raw.close();safe.close();
+ db.close();peer.close();return {revision:edited.revision,checks:16,cacheStats:after};
  });
  await p.reload();const restored=await p.evaluate(async()=>{const db=await MoitV3DraftCore.create('V3-test',{hash:async()=> 'forced-collision'});const s=await db.restore({directorate:'المعلا',date:'2026-12-14',shift:'صباحي'},'draft-b');const stats=await db.stats();db.close();return {photos:s.state.logRows[0].photos,stats};});assert.equal(restored.photos.length,2);assert.equal(restored.photos[0],restored.photos[1]);assert.equal(restored.stats.drafts,3);fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({result,restored},null,2));console.log('PASS '+name+' actual IndexedDB CAS, scoped blobs, forced digest collision, reload');await ctx.close();
 }finally{await browser.close();}}}finally{await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1});

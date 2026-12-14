@@ -5,6 +5,20 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const roots={base:path.resolve(process.argv[2]),primary:path.resolve('hosting-dist')},out='v3-rollback-evidence';fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((req,res)=>{const [,tag,name='index.html']=new URL(req.url,'http://localhost').pathname.split('/'),root=roots[tag];if(req.method!=='GET'||!root||path.basename(name)!==name||!fs.existsSync(path.join(root,name))){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.js')?'application/javascript':name.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(root,name)));});
 const comparable=s=>{const {_savedAt,_savedAtIso,...state}=s;return state;};
+// The real old UI formats digit grouping. Allow only a valid grouping of the
+// exact original digit sequence; blank/null/zero/decimal text and all other
+// fields retain exact equality. Do not coerce with Number().
+function assertLegacyDisplay(actual,expected){
+ const copy=structuredClone(actual),changed=[];
+ for(const key of Object.keys(expected.prices||{})){
+  const before=expected.prices[key],after=copy.prices[key];
+  if(before===after)continue;
+  assert(typeof before==='string'&&typeof after==='string'&&/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(after)&&after.replaceAll(',','')===before,'only correct thousands grouping '+key);
+  copy.prices[key]=before;changed.push(key);
+ }
+ assert.deepEqual(copy,expected,'old build exact state except valid display grouping');
+ return changed;
+}
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
  const b=await engine.launch(),posts=[];
@@ -46,7 +60,9 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
  const restored=await context(),oldPage=await restored.newPage();oldPage.on('dialog',d=>d.accept());
  await oldPage.addInitScript(({state,history,queue})=>{if(sessionStorage.getItem('rollback-fixture-seeded'))return;sessionStorage.setItem('rollback-fixture-seeded','1');if(localStorage.length)throw Error('ROLLBACK_REQUIRES_EMPTY_PROFILE');localStorage.setItem('moit_aden_last_saved_report_v2',JSON.stringify(state));localStorage.setItem('moit_aden_saved_history_v1',JSON.stringify(history));localStorage.setItem('moit_aden_offline_outbox_v1',JSON.stringify(queue));},{state:selected.state,history:[{id:'rollback-conflict',directorate:conflict.state.directorate,date:conflict.state.visitDate,state:conflict.state}],queue:exp.outbox.rows});
  await oldPage.goto(origin+'/base/index.html',{waitUntil:'load'});await ready(oldPage);
- assert.deepEqual(await oldPage.evaluate(()=>collectFullFormState()),modern,'actual older build reads post-cutover report and new JPEG');
+ const oldDisplay=await oldPage.evaluate(()=>collectFullFormState()),formattedPriceIds=assertLegacyDisplay(oldDisplay,modern);
+ const storedRaw=await oldPage.evaluate(()=>JSON.parse(localStorage.getItem('moit_aden_last_saved_report_v2')));
+ assert.deepEqual(comparable(storedRaw),modern,'old build did not alter original raw price or image');
  assert.equal(await oldPage.evaluate(()=>getOfflineOutbox()[0]?.operationId),pending.operationId);
  assert.equal(await oldPage.evaluate(()=>JSON.parse(localStorage.getItem('moit_aden_saved_history_v1'))[0].state.notes),'conflict branch');
  await oldPage.goto(origin+'/primary/index.html?v3Primary=1',{waitUntil:'load'});await ready(oldPage,true);
@@ -56,7 +72,7 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
  assert(re.durable.drafts.some(d=>d.state.notes==='conflict branch'));assert.equal(re.outbox.rows[0].operationId,pending.operationId);
  await p.reload({waitUntil:'load'});await ready(p,true);assert.deepEqual(await p.evaluate(()=>collectFullFormState()),modern,'original profile remains untouched by rollback rehearsal');
  assert.equal(posts.length,0);
- fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({status:'PASS',method:'actual old build, primary, fresh-profile compatibility restoration, re-upgrade',preservedPhotos:1,conflictBranches:2,pendingOperations:1,originalProfileUnchanged:true,automaticInPlaceRollback:false},null,2));
+ fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({status:'PASS',method:'actual old build, primary, fresh-profile compatibility restoration, re-upgrade',formattedPriceIds,preservedPhotos:1,conflictBranches:2,pendingOperations:1,originalProfileUnchanged:true,automaticInPlaceRollback:false},null,2));
  console.log('ROLLBACK_REHEARSAL_PASS '+name);
  await restored.close();await original.close();
  }finally{await b.close();}

@@ -15,6 +15,11 @@ let frozenSources=null;
 const now=()=>new Date().toISOString();
 let db=null,tabId='',head=null,committed=null,adapter=null,initialBase=null,approvedBranches=null,mismatchFields=[],phase='OPENING',lastError='',dirty=false,queued=null,timer=0,first=0,chain=Promise.resolve(),pending=0,checkpoint=null,checkpointFlight=null,activation=null,foreign=false;
 const revisions=new Map(),priceRefs=new Map();
+let committedContent=null;
+const perf={collectCalls:0,collectMs:0,compareCalls:0,compareMs:0,commitCalls:0,commitMs:0,queueDelayMs:0};
+function collect(){const t=performance.now(),s=adapter.collect();perf.collectCalls++;perf.collectMs+=performance.now()-t;return s;}
+function setCommitted(state){committed=state;committedContent=comparable(state);}
+function compareContent(snapshot){const t=performance.now(),content=comparable(snapshot);perf.compareCalls++;perf.compareMs+=performance.now()-t;return content;}
 const rememberPrice=(id,scope,state)=>priceRefs.set(JSON.stringify([id,scope]),{draftId:id,scope,directorate:state.directorate,visitDate:state.visitDate,prices:structuredClone(state.prices||{}),reportExtra:{priceCatalogRevision:state.reportExtra?.priceCatalogRevision},source:'local'});
 const info=()=>({phase,error:lastError,pending,dirty,authoritative:phase==='BLOCKED'?'NONE':'INDEXEDDB_CANDIDATE',tabId,headGeneration:head?.generation||0,cutoverQualified:false,mismatchFields:[...mismatchFields]});
 function emit(){global.dispatchEvent(new CustomEvent('moit-v3-primary-state',{detail:info()}));}
@@ -87,7 +92,7 @@ async function init(){
   if(!await acquire(tabId)){tabId='tab:'+crypto.randomUUID();if(!await acquire(tabId))throw fail('TAB_FENCE_UNAVAILABLE');head=null;}
   else head=source?.head||null;
   sessionStorage.setItem(TAB,tabId);if(sessionStorage.getItem(TAB)!==tabId)throw fail('TAB_ID_NOT_DURABLE');
-  if(head&&source){committed=source.saved.state;revisions.set(head.scope,source.saved.revision);}
+  if(head&&source){setCommitted(source.saved.state);revisions.set(head.scope,source.saved.revision);}
   initialBase=source?.head?.base||null;checkFence();status('READY');return source?.saved.state||migrated||null;
  }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');throw e;}
 }
@@ -100,9 +105,10 @@ function start(form){if(activation)return activation;adapter=form;
   }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');form.onError?.(lastError);return false;}
  })();return activation;
 }
-function isDurable(snapshot){return !!committed&&!foreign&&phase!=='BLOCKED'&&comparable(committed)===comparable(snapshot);}
+function isDurable(snapshot){return !!committed&&!foreign&&phase!=='BLOCKED'&&committedContent===compareContent(snapshot);}
 function snapshotWithStamp(s){const copy=structuredClone(s);copy._savedAt=copy.visitDate+' ('+new Date().toLocaleTimeString('ar-YE',{hour:'2-digit',minute:'2-digit'})+')';copy._savedAtIso=now();return copy;}
 function commit(snapshot){
+ const started=performance.now();perf.commitCalls++;
  const data=structuredClone(snapshot),rawBase=adapter?.cloudBase?.(),base=rawBase&&rawBase.reportId===data.cloudReportId&&Number(rawBase.revision)===Number(data.cloudRevision)?structuredClone(rawBase):null;pending++;dirty=true;emit();
  const job=chain.then(async()=>{
   if(phase==='BLOCKED'||!db||!tabId)throw fail('PRIMARY_NOT_READY');
@@ -114,12 +120,12 @@ function commit(snapshot){
   if(rev===undefined){const old=await db.restore(scope,id);rev=old?.revision||0;revisions.set(key,rev);}
   const gen=(head?.generation||0)+1;
   const saved=await db.save({scope,draftId:id,expectedRevision:rev,generation:gen,state:snapshotWithStamp(data),head:{headId:id,expectedGeneration:gen-1,generation:gen,base}});
-  head=await db.readHead(id);revisions.set(key,saved.revision);committed=saved.state;rememberPrice(id,key,committed);
+  head=await db.readHead(id);revisions.set(key,saved.revision);setCommitted(saved.state);rememberPrice(id,key,committed);
   checkFence();return true;
  });
  chain=job.catch(()=>{});
  return job.then(ok=>{lastError='';return ok;},e=>{lastError=e.code||e.name||'SAVE_FAILED';if(['HEAD_CONFLICT','DRAFT_CONFLICT','LEGACY_SOURCE_CHANGED','LEGACY_WRITER_DETECTED'].includes(lastError)){foreign=true;phase='BLOCKED';}else phase='ERROR';return false;}).finally(()=>{
-  pending--;dirty=!!queued||pending>0||!!lastError||!adapter||!isDurable(adapter.collect());if(phase!=='BLOCKED'&&!lastError)phase=dirty?'DIRTY':'DURABLE';emit();
+  perf.commitMs+=performance.now()-started;pending--;dirty=!!queued||pending>0||!!lastError||!adapter||!isDurable(collect());if(phase!=='BLOCKED'&&!lastError)phase=dirty?'DIRTY':'DURABLE';emit();
  });
 }
 const CURRENT=Symbol('collect-on-flush');
@@ -132,7 +138,7 @@ function schedule(snapshot){
 }
 function queue(value){
  queued=value;dirty=true;if(!first)first=Date.now();status('DIRTY');
- if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;first=0;const next=queued;queued=null;if(next){const snapshot=next===CURRENT?adapter.collect():next;void commit(snapshot);}},Math.max(0,Math.min(120,240-(Date.now()-first))));
+ if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;perf.queueDelayMs+=Date.now()-first;first=0;const next=queued;queued=null;if(next){const snapshot=next===CURRENT?collect():next;void commit(snapshot);}},Math.max(0,Math.min(120,240-(Date.now()-first))));
  return false;
 }
 async function flush(snapshot){
@@ -141,7 +147,7 @@ async function flush(snapshot){
  const ok=await commit(snapshot);
  return ok&&isDurable(snapshot);
 }
-async function flushCurrent(){if(!adapter)return false;const s=adapter.collect();return await flush(s)&&isDurable(adapter.collect());}
+async function flushCurrent(){if(!adapter)return false;const s=collect();return await flush(s)&&isDurable(collect());}
 function checkpointReady(snapshot){return !!checkpoint&&checkpoint.content===comparable(snapshot)&&!foreign;}
 async function saveCheckpoint(snapshot,reason){
  if(checkpointReady(snapshot))return true;
@@ -281,5 +287,5 @@ function updateGate(snapshot){
  return !!head;
 }
 global.addEventListener('beforeunload',e=>{if(phase==='BLOCKED'||dirty||pending||queued){e.preventDefault();e.returnValue='';}});
-global.MoitV3Primary=Object.freeze({start,schedule,scheduleCurrent,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,pinSubmission,recordReceipt,listReceipts:async()=>db.listReceipts(),canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),exportRecovery,legacySources,retireLegacy});
+global.MoitV3Primary=Object.freeze({start,schedule,scheduleCurrent,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,pinSubmission,recordReceipt,listReceipts:async()=>db.listReceipts(),canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),performanceStats:()=>({primary:{...perf},core:db?.performanceStats()||null}),exportRecovery,legacySources,retireLegacy});
 })(globalThis);

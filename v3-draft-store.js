@@ -3,7 +3,7 @@
 'use strict';
 const DB='MOIT_V3_DraftCore', VERSION=5;
 const err=(code)=>Object.assign(new Error(code),{code});
-const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+const same=(a,b)=>{if(a.length!==b.length)return false;let i=0;for(;i+3<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])return false;for(;i<a.length;i++)if(a[i]!==b[i])return false;return true;};
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
 const digest=async b=>hex(await crypto.subtle.digest('SHA-256',b));
 function scopeKey(scope){
@@ -31,7 +31,7 @@ function run(db,names,mode,body){
 }
 function jpeg(value){
  if(typeof value!=='string'||!value.startsWith('data:image/jpeg;base64,'))return null;
- try{const raw=value.slice(23),decoded=atob(raw);if(btoa(decoded)!==raw)return null;return Uint8Array.from(decoded,c=>c.charCodeAt(0));}catch(_){return null;}
+ try{const raw=value.slice(23),decoded=atob(raw);if(btoa(decoded)!==raw)return null;const bytes=new Uint8Array(decoded.length);for(let i=0;i<decoded.length;i++)bytes[i]=decoded.charCodeAt(i);return bytes;}catch(_){return null;}
 }
 function toDataURL(bytes){
  let b='';for(let i=0;i<bytes.length;i+=16384)b+=String.fromCharCode(...bytes.subarray(i,i+16384));
@@ -42,24 +42,43 @@ function validateState(scope,state){
 }
 async function create(name=DB,{hash=digest}={}){
  const db=await open(name);
+ // Bounded exact-content cache; never caches DB existence or skips verifying
+ // current persisted bytes. No cross-scope attachment identity is cached.
+ const decoded=new Map(),MAX_CACHE_BYTES=8*1024*1024,MAX_CACHE_ENTRIES=48;
+ let cachedBytes=0;
+ const counters={decode:0,decodeHit:0,hash:0,attachmentReads:0,restoreUnique:0,prepareMs:0,txMs:0,readbackMs:0,saves:0};
+ const photoWeight=(p,v)=>2*p.length+v.bytes.byteLength;
+ async function decodePhoto(p){
+  if(decoded.has(p)){const v=decoded.get(p);decoded.delete(p);decoded.set(p,v);counters.decodeHit++;return v;}
+  const bytes=jpeg(p);if(!bytes)return null;counters.decode++;counters.hash++;
+  const v={bytes,d:await hash(bytes)},weight=photoWeight(p,v);
+  if(weight<=MAX_CACHE_BYTES){
+   while(decoded.size&&(decoded.size>=MAX_CACHE_ENTRIES||cachedBytes+weight>MAX_CACHE_BYTES)){const [k,x]=decoded.entries().next().value;cachedBytes-=photoWeight(k,x);decoded.delete(k);}
+   decoded.set(p,v);cachedBytes+=weight;
+  }
+  return v;
+ }
+ const refKey=r=>JSON.stringify([r.digest,r.slot]);
  const candidates=(scope,d)=>run(db,['attachments'],'readonly',(t,set)=>{const q=t.objectStore('attachments').index('byDigest').getAll(IDBKeyRange.only([scope,d]));q.onsuccess=()=>set(q.result);});
  async function prepare(scope,state){
-  const raw=structuredClone(state),refs=[],newRecords=[],groups=new Map(),photoHashes=new Map();
+  const raw=structuredClone(state),refs=[],newRecords=[],groups=new Map(),resolved=new Map();
   for(const [rowIndex,row] of (Array.isArray(raw.logRows)?raw.logRows:[]).entries()){
    if(!Array.isArray(row?.photos))continue;
    for(const [photoIndex,p] of row.photos.entries()){
-    let photo=photoHashes.get(p);if(!photo){const bytes=jpeg(p);if(!bytes)continue;photo={bytes,d:await hash(bytes)};photoHashes.set(p,photo);}
-    const {bytes,d}=photo;if(typeof d!=='string'||!d)throw err('INVALID_DIGEST');
-    if(!groups.has(d)){
-     const found=await candidates(scope,d);
-     const group=[];
-     for(const a of found){if(!(a.blob instanceof Blob)||a.blob.type!=='image/jpeg'||a.blob.size!==a.size)throw err('INVALID_ATTACHMENT');group.push({record:a,bytes:new Uint8Array(await a.blob.arrayBuffer())});}
-     groups.set(d,group);
+    let photo=resolved.get(p);
+    if(!photo){
+     const decodedPhoto=await decodePhoto(p);if(!decodedPhoto)continue;
+     const {bytes,d}=decodedPhoto;if(typeof d!=='string'||!d)throw err('INVALID_DIGEST');
+     if(!groups.has(d)){
+      const found=await candidates(scope,d);counters.attachmentReads++;
+      const group=await Promise.all(found.map(async a=>{if(!(a.blob instanceof Blob)||a.blob.type!=='image/jpeg'||a.blob.size!==a.size)throw err('INVALID_ATTACHMENT');return {record:a,bytes:new Uint8Array(await a.blob.arrayBuffer())};}));
+      groups.set(d,group);
+     }
+     const group=groups.get(d);let item=group.find(x=>same(x.bytes,bytes));
+     if(!item){const slot=group.reduce((m,x)=>Math.max(m,x.record.slot),-1)+1;const record={scope,digest:d,slot,size:bytes.length,blob:new Blob([bytes],{type:'image/jpeg'})};item={record,bytes};group.push(item);newRecords.push(record);}
+     photo={digest:d,slot:item.record.slot,size:bytes.length};resolved.set(p,photo);
     }
-    const group=groups.get(d);let item=group.find(x=>same(x.bytes,bytes));
-    if(!item){const slot=group.reduce((m,x)=>Math.max(m,x.record.slot),-1)+1;const record={scope,digest:d,slot,size:bytes.length,blob:new Blob([bytes],{type:'image/jpeg'})};item={record,bytes};group.push(item);newRecords.push(record);}
-    refs.push({rowIndex,photoIndex,digest:d,slot:item.record.slot,size:bytes.length});
-    row.photos[photoIndex]=null;
+    refs.push({rowIndex,photoIndex,...photo});row.photos[photoIndex]=null;
    }
   }
   return {raw,refs,newRecords};
@@ -70,18 +89,25 @@ async function create(name=DB,{hash=digest}={}){
    const q=t.objectStore('drafts').get([key,draftId]);
    q.onsuccess=()=>{
     const record=q.result;if(!record){set(null);return;}
-    const blobs=[];let pending=record.refs.length;if(!pending){set({record,blobs});return;}
-    for(const [i,ref] of record.refs.entries()){
+    const unique=new Map(),blobs=new Map();
+    for(const ref of record.refs){const k=refKey(ref),previous=unique.get(k);if(previous&&previous.size!==ref.size){fail(err('INVALID_REFERENCE'));return;}unique.set(k,ref);}
+    let pending=unique.size;if(!pending){set({record,blobs});return;}
+    for(const [k,ref] of unique){
+     counters.attachmentReads++;
      const a=t.objectStore('attachments').get([key,ref.digest,ref.slot]);
-     a.onsuccess=()=>{if(!a.result||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size){fail(err('MISSING_ATTACHMENT'));return;}blobs[i]=a.result.blob;if(--pending===0)set({record,blobs});};
+     a.onsuccess=()=>{if(!a.result||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size||a.result.size!==ref.size){fail(err('MISSING_ATTACHMENT'));return;}blobs.set(k,{blob:a.result.blob,digest:ref.digest});if(--pending===0)set({record,blobs});};
     }
    };
   });
   if(!read)return null;
-  const {record,blobs}=read,state=record.state;
-  for(const [i,ref] of record.refs.entries()){
-   const row=state.logRows?.[ref.rowIndex];if(!Array.isArray(row?.photos)||row.photos[ref.photoIndex]!==null)throw err('INVALID_REFERENCE');
-   const bytes=new Uint8Array(await blobs[i].arrayBuffer());if(await hash(bytes)!==ref.digest)throw err('ATTACHMENT_DIGEST_MISMATCH');row.photos[ref.photoIndex]=toDataURL(bytes);
+  const {record,blobs}=read,state=record.state,urls=new Map();
+  // One read, hash and encoding per unique reference, never per occurrence.
+  await Promise.all([...blobs].map(async ([k,{blob,digest:d}])=>{
+   const bytes=new Uint8Array(await blob.arrayBuffer());counters.hash++;counters.restoreUnique++;
+   if(await hash(bytes)!==d)throw err('ATTACHMENT_DIGEST_MISMATCH');urls.set(k,toDataURL(bytes));
+  }));
+  for(const ref of record.refs){
+   const row=state.logRows?.[ref.rowIndex],url=urls.get(refKey(ref));if(!Array.isArray(row?.photos)||row.photos[ref.photoIndex]!==null||!url)throw err('INVALID_REFERENCE');row.photos[ref.photoIndex]=url;
   }
   validateState(scope,state);return {draftId,revision:record.revision,generation:record.generation,state};
  }
@@ -90,14 +116,16 @@ async function create(name=DB,{hash=digest}={}){
   const key=scopeKey(scope);validateState(scope,state);const input=structuredClone(state);
   if(head&&(!head.headId||!Number.isSafeInteger(head.expectedGeneration)||head.expectedGeneration<0||!Number.isSafeInteger(head.generation)||head.generation!==head.expectedGeneration+1))throw err('INVALID_HEAD');
   for(let attempt=0;attempt<3;attempt++){
-   const p=await prepare(key,input);
+   const preparedAt=performance.now(),p=await prepare(key,input);counters.prepareMs+=performance.now()-preparedAt;
+   const txAt=performance.now();
    try{
     await run(db,head?['drafts','attachments','heads']:['drafts','attachments'],'readwrite',(t,set,fail)=>{
      const drafts=t.objectStore('drafts'),attachments=t.objectStore('attachments'),q=drafts.get([key,draftId]);
      const commit=()=>{
       const prior=q.result;if((prior?.revision??0)!==expectedRevision||prior&&generation<=prior.generation){fail(err('DRAFT_CONFLICT'));return;}
       for(const a of p.newRecords)attachments.add(a);
-      for(const ref of p.refs){const a=attachments.get([key,ref.digest,ref.slot]);a.onsuccess=()=>{if(!a.result||a.result.size!==ref.size)fail(err('MISSING_ATTACHMENT'));};}
+      const unique=new Map(p.refs.map(ref=>[refKey(ref),ref]));
+      for(const ref of unique.values()){counters.attachmentReads++;const a=attachments.get([key,ref.digest,ref.slot]);a.onsuccess=()=>{if(!a.result||a.result.size!==ref.size||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size)fail(err('MISSING_ATTACHMENT'));};}
       drafts.put({scope:key,draftId,revision:expectedRevision+1,generation,state:p.raw,refs:p.refs});
       if(head)t.objectStore('heads').put({headId:head.headId,scope:key,draftId,revision:expectedRevision+1,generation:head.generation,updatedAt:input._savedAtIso||new Date().toISOString(),base:head.base||null});
       set(true);
@@ -105,9 +133,11 @@ async function create(name=DB,{hash=digest}={}){
      q.onsuccess=()=>{if(!head){commit();return;}const h=t.objectStore('heads').get(head.headId);h.onsuccess=()=>{if((h.result?.generation??0)!==head.expectedGeneration){fail(err('HEAD_CONFLICT'));return;}commit();};};
     });
    }catch(e){if(e?.name==='ConstraintError'&&attempt<2)continue;throw e;}
+   counters.txMs+=performance.now()-txAt;const readAt=performance.now();
    const saved=await restore(scope,draftId);
    if(!saved||saved.revision!==expectedRevision+1||saved.generation!==generation||JSON.stringify(saved.state)!==JSON.stringify(input))throw err('DURABILITY_READBACK_MISMATCH');
    if(head){const h=await readHead(head.headId);if(!h||h.generation!==head.generation||h.draftId!==draftId||h.revision!==saved.revision)throw err('HEAD_READBACK_MISMATCH');}
+   counters.readbackMs+=performance.now()-readAt;counters.saves++;
    return {...saved,status:'DURABLE'};
   }
   throw err('WRITE_RETRY_EXHAUSTED');
@@ -219,7 +249,7 @@ async function create(name=DB,{hash=digest}={}){
   }
   return {format:'moit-v3-recovery-v1',sources,drafts,heads:await listHeads(),migrationFence:await readMigrationFence(),legacyRetirement:await readRetirement(),receipts:await listReceipts()};
  }
- return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,priceReferences,recordReceipt,listReceipts,archiveLegacy,readMigrationFence,sealMigrationFence,readRetirement,writeRetirement,readArchivedSource:journalGet,recoveryBundle,close:()=>db.close()});
+ return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,priceReferences,recordReceipt,listReceipts,archiveLegacy,readMigrationFence,sealMigrationFence,readRetirement,writeRetirement,readArchivedSource:journalGet,recoveryBundle,performanceStats:()=>({...counters,cacheEntries:decoded.size,cacheBytes:cachedBytes}),close:()=>{decoded.clear();cachedBytes=0;db.close();}});
 }
 global.MoitV3DraftCore=Object.freeze({create});
 })(globalThis);
