@@ -17,6 +17,8 @@ function apply(source,engine,patch){
  // Block concurrent edits to the same identity when a different durable operation is unresolved.
  c("check_(!all.some(function(o){return o.operationId===op;}),'OPERATION_CONFLICT','معرف العملية مستخدم');",
  "check_(!all.some(function(o){return o.operationId===op;}),'OPERATION_CONFLICT','معرف العملية مستخدم');check_(!history.some(function(r){if(r[5]!=='PREPARED'||r[1]!==dir)return false;var x=JSON.parse(r[4]);return (agentId&&x.agentId===agentId)||v54AgentKey_(dir,x.name)===v54AgentKey_(dir,name); }),'PENDING_AGENT_OPERATION','توجد عملية وكيل معلقة؛ استأنفها أولاً');");
+ c("previous=prior?{agentId:prior.agentId,revision:prior.revision,payloadHash:prior.payloadHash,name:prior.name,addr:prior.addr,phone:prior.phone,phone2:prior.phone2,notes:prior.notes,coverage:prior.coverage,type:prior.type,status:prior.status}:null;",
+ "if(gasAgentV2Enabled_(ss))gasAgentV2ValidateFresh_(a,prior);previous=prior?{agentId:prior.agentId,revision:prior.revision,payloadHash:prior.payloadHash,name:prior.name,addr:prior.addr,phone:prior.phone,phone2:prior.phone2,notes:prior.notes,coverage:prior.coverage,type:prior.type,status:prior.status}:null;");
  source=source.slice(0,start)+core+source.slice(end);
  const dispatch="    if (a === 'agent_registry_read') {";
  const anchor=source.indexOf(dispatch),auth=source.lastIndexOf('var s = auth_(d);',anchor),lock=source.lastIndexOf('held = lock.tryLock(',auth);
@@ -32,7 +34,9 @@ function apply(source,engine,patch){
  "    if(a==='gas_agent_v2_legacy_resolve')return out_(gasAgentV2LegacyResolve_(ss,d,s));",
  dispatch].join('\n'));
  once("        return out_(Object.assign({ status: 'success' }, registry));","        if(gasAgentV2Enabled_(ss))registry.centralWriteContract='gas-agent-v2';\n        return out_(Object.assign({ status: 'success' }, registry));");
- once("return out_(v54AgentUpsert_(ss, d, s));","return out_(gasAgentV2Enabled_(ss)?gasAgentV2LegacyAdmin_(ss,d,s):v54AgentUpsert_(ss,d,s));");
+ once("return out_(v54AgentUpsert_(ss, d, s));","return out_(gasAgentV2Requested_()?gasAgentV2LegacyAdmin_(ss,d,s):v54AgentUpsert_(ss,d,s));");
+ once("if (a === 'district_agent_upsert_v1') return out_(districtAgentUpsertV1_(ss,d,s));","if (a === 'district_agent_upsert_v1') { if(gasAgentV2Requested_())gasAgentV2Require_(ss,s,false); return out_(districtAgentUpsertV1_(ss,d,s)); }");
+ once("if (districtAgentWriteEnabledV1_(ss,s)) registry.districtWriteContract='district-agent-v1';","if ((!gasAgentV2Requested_()||gasAgentV2Enabled_(ss))&&districtAgentWriteEnabledV1_(ss,s)) registry.districtWriteContract='district-agent-v1';");
  once("agentRegistry: s.role === 'admin' ? v54AgentRead_(ss, s) : { enabled: false, rows: [] }","agentRegistry: s.role === 'admin' ? (gasAgentV2Enabled_(ss)?districtAgentRowsV1_(ss,s):v54AgentRead_(ss,s)) : { enabled: false, rows: [] }");
  const result=source+'\n\n'+engine+'\n\n'+patch+'\n';new Function(result);return result;
 }
