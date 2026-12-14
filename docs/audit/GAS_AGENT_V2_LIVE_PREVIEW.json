@@ -1,10 +1,12 @@
 {
+  "readOnly": true,
   "baseline": {
     "reportRows": 72,
     "registry": 147,
     "uniqueIds": 147,
     "history": 147,
-    "committed": 147
+    "committed": 147,
+    "historyMatches": 147
   },
   "extraction": {
     "reports": 72,
@@ -16,25 +18,25 @@
     "rejected": 94
   },
   "plan": {
-    "REVIEW_CONFLICT": 118,
-    "ADD": 236
+    "REVIEW_CONFLICT": 140,
+    "ADD": 214
   },
   "byDirectorate": {
     "المعلا": {
-      "REVIEW_CONFLICT": 21,
-      "ADD": 20
+      "REVIEW_CONFLICT": 25,
+      "ADD": 16
     },
     "خور مكسر": {
-      "ADD": 27,
-      "REVIEW_CONFLICT": 3
+      "ADD": 21,
+      "REVIEW_CONFLICT": 9
     },
     "التواهي": {
-      "ADD": 22,
-      "REVIEW_CONFLICT": 8
+      "ADD": 14,
+      "REVIEW_CONFLICT": 16
     },
     "البريقة": {
-      "ADD": 54,
-      "REVIEW_CONFLICT": 5
+      "ADD": 53,
+      "REVIEW_CONFLICT": 6
     },
     "صيرة (كريتر)": {
       "REVIEW_CONFLICT": 27,
@@ -45,27 +47,30 @@
       "REVIEW_CONFLICT": 2
     },
     "المنصورة": {
-      "REVIEW_CONFLICT": 51,
-      "ADD": 4
+      "REVIEW_CONFLICT": 52,
+      "ADD": 3
     },
     "الشيخ عثمان": {
-      "ADD": 55,
-      "REVIEW_CONFLICT": 1
+      "ADD": 53,
+      "REVIEW_CONFLICT": 3
     }
   },
   "issues": {
     "MULTIPLE_ADDRESSES": 29,
     "AMBIGUOUS_ENTITY": 4,
+    "POSSIBLE_NAME_VARIANT": 29,
     "MULTIPLE_PHONES": 14,
     "COVERAGE_REVIEW": 17,
+    "SHARED_PHONE_REVIEW": 53,
     "INVALID_PHONE": 7,
     "HISTORICAL_CONFLICT_ADDR": 37,
-    "POSSIBLE_NAME_VARIANT": 17,
-    "SHARED_PHONE_REVIEW": 35,
+    "POSSIBLE_NAME_TYPO": 5,
     "HISTORICAL_CONFLICT_PHONE": 5
   },
   "rejectionReasons": {
     "INVALID_AGENT_OR_SOURCE": 94
   },
-  "showrooms": 3
+  "showrooms": 3,
+  "exactExisting": 39,
+  "newAddsRequiringExplicitStatus": 214
 }
