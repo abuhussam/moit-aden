@@ -98,26 +98,27 @@ function gasRegistryV24Snapshot(input){
  const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
  const str=v=>String(v??'').trim(), strict=v=>str(v).normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim();
  const loose=v=>strict(v).replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
- const dir=v=>{const n=strict(v);return ['صيرة','كريتر','صيرة(كريتر)'].includes(n)?dirs[0]:dirs.includes(n)?n:'';};
+ const dir=v=>{if(dirs.includes(v))return v;const n=strict(v);return ['صيرة','كريتر','صيرة(كريتر)'].includes(n)?dirs[0]:dirs.includes(n)?n:'';};
  const generic=v=>{const n=loose(v).replace(/[()（）]/g,'').trim();return !!dir(v)||dirs.some(d=>loose(d)===n)||/^(?:غير\s*مسم[ىي]|بدون\s*(?:اسم|وكيل)|مجهول|غير\s*معلوم|غير\s*محدد|لا\s*يوجد|معرض(?:\s+الشركه)?|محطه(?:\s+الغاز)?|شركه(?:\s+الغاز)?|وكيل|مسوق|صرف\s*طبيعي|موقوف|تغطيه\s*مربع(?:\s*وكيل)?)$/u.test(n)||/^(?:مخصص|مخصصات|حصة|حصه|اجمالي|مجموع|تم\s+توزيع|توزيع\s+الكميه|تغطيه\s+مربع|بدون\s+اسم|اسم الوكيل|الاسم|الوكيل)(?:\s|$)/u.test(n);};
  const validName=v=>typeof v==='string'&&strict(v).length<=160&&/\p{L}/u.test(strict(v))&&!/^[=+@-]|[\u0000-\u001f\u007f]/.test(str(v))&&!generic(v);
  const phones=v=>str(v).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).split(/[,،;؛\/\n]/).map(x=>x.replace(/[ ()-]/g,'').replace(/^(?:\+967|00967)(?=7\d{8}$)/,'')).filter(x=>/^7\d{8}$/.test(x));
- const byId=new Map(),byName=new Map(),byLoose=new Map(),byPhone=new Map(),issues=[],rows=[];
+ const byId=new Map(),byName=new Map(),byLoose=new Map(),byPhone=new Map(),issues=[],rows=[],nameKeys=new Map(),identityCache=new Map();
+ const nameKey=v=>{if(nameKeys.has(v))return nameKeys.get(v);const n=strict(v);if(nameKeys.size<20000)nameKeys.set(v,n);return n;};
  const push=(map,k,v)=>{if(!map.has(k))map.set(k,[]);map.get(k).push(v);};
  const available=input?.enabled===true&&Array.isArray(input.rows);
  if(available)for(const a of input.rows){
   const id=str(a?.agentId),d=dir(a?.directorate),type=a?.type;
   if(!id||!d||!validName(a?.name)||!['agent','showroom'].includes(type)||!['ACTIVE','INACTIVE'].includes(a.status)||byId.has(id)){issues.push('INVALID_OR_DUPLICATE_REGISTRY_ID');continue;}
   const row={...a,agentId:id,dir:d,directorate:d,name:str(a.name),addr:str(a.addr),phone:str(a.phone),phone2:str(a.phone2),source:'central'};
-  rows.push(row);byId.set(id,row);push(byName,JSON.stringify([d,strict(row.name)]),row);push(byLoose,JSON.stringify([d,loose(row.name).replace(/\s/g,'')]),row);for(const p of new Set([...phones(row.phone),...phones(row.phone2)]))push(byPhone,p,row);
+  rows.push(row);byId.set(id,row);push(byName,JSON.stringify([d,nameKey(row.name)]),row);push(byLoose,JSON.stringify([d,loose(row.name).replace(/\s/g,'')]),row);for(const p of new Set([...phones(row.phone),...phones(row.phone2)]))push(byPhone,p,row);
  }
  const ready=available&&!issues.length;
- function resolve(d,g){
+ function resolveUncached(d,g){
   const scope=dir(d),id=str(g.agentId),name=str(g.agent),showroom=str(g.status)==='معرض الشركة',type=g.type|| (showroom?'showroom':null);
   const result=(kind,reason,agent=null)=>({kind,reason,agent});
   if(!scope)return result('IDENTITY_CONFLICT','UNKNOWN_SCOPE');if(type&&!['agent','showroom'].includes(type)||showroom&&type!=='showroom')return result('IDENTITY_CONFLICT','CONTRADICTORY_TYPE');
   if(!ready)return result('UNIDENTIFIED','REGISTRY_UNAVAILABLE');
-  const named=validName(name),matches=named?(byName.get(JSON.stringify([scope,strict(name)]))||[]):[];
+  const named=validName(name),matches=named?(byName.get(JSON.stringify([scope,nameKey(name)]))||[]):[];
   const evidence=[...phones(g.phone),...phones(g.phone2)];
   const phoneConflict=a=>evidence.some(p=>{const owners=byPhone.get(p)||[];return owners.length&&!owners.some(x=>x.agentId===a.agentId);});
   if(id){const a=byId.get(id);if(!a||a.dir!==scope||(type&&a.type!==type)||matches.some(x=>x.agentId!==a.agentId)||phoneConflict(a))return result('IDENTITY_CONFLICT','ID_SCOPE_TYPE_OR_EVIDENCE');return result('MATCH_ID','EXPLICIT_ID',a);}
@@ -125,6 +126,11 @@ function gasRegistryV24Snapshot(input){
   if(matches.length!==1){if(matches.length)return result('IDENTITY_CONFLICT','AMBIGUOUS_NAME');return (byLoose.get(JSON.stringify([scope,loose(name).replace(/\s/g,'')]))||[]).length?result('IDENTITY_CONFLICT','POSSIBLE_NAME_VARIANT'):result('UNAPPROVED_CANDIDATE','NAME_NOT_CENTRAL');}
   const a=matches[0];if((type&&a.type!==type)||phoneConflict(a))return result('IDENTITY_CONFLICT','TYPE_OR_PHONE_EVIDENCE');
   return result('MATCH_UNIQUE_NAME','EXACT_NAME_SCOPE',a);
+ }
+ function resolve(d,g){
+  const k=JSON.stringify([d,g.agentId??null,g.agent??null,g.type??null,g.status??null,g.phone??null,g.phone2??null]);
+  if(identityCache.has(k))return identityCache.get(k);
+  const r=resolveUncached(d,g);if(identityCache.size<30000)identityCache.set(k,r);return r;
  }
  return {ready,issues,rows:ready?rows:[],count:ready?rows.length:null,dirs,dir,str,strict,validName,generic,resolve};
 }
@@ -147,10 +153,10 @@ function gasRegistryV24Analytics(reports,snapshot,filters={}){
    const explicitZero=g.qtyObserved===true||g.quantityState==='observedZero';
    const placeholder=!hasEvidence&&(qty===null&&z.state==='missing'||qty===0&&!explicitZero&&g.qtyDefault===true);
    const ambiguousZero=!hasEvidence&&qty===0&&!explicitZero&&!placeholder;
-   const result=placeholder?{kind:'PLACEHOLDER',reason:'EMPTY_DEFAULT_ROW',agent:null}:ambiguousZero?{kind:'UNIDENTIFIED',reason:'UNPROVEN_ZERO',agent:null}:resolve(d,g);
+   let result=placeholder?{kind:'PLACEHOLDER',reason:'EMPTY_DEFAULT_ROW',agent:null}:ambiguousZero?{kind:'UNIDENTIFIED',reason:'UNPROVEN_ZERO',agent:null}:resolve(d,g);
    const a=result.agent;
    const nonAgent=!a&&!str(g.agentId)&&!snapshot.validName(name)&&(status==='تغطية مربع وكيل'||(snapshot.generic(name)&&/^(?:مخصص|مخصصات|حصة|حصه|تغطيه|تغطية)/u.test(strict(name))));
-   if(nonAgent){result.kind='NON_AGENT_ACTIVITY';result.reason='COVERAGE_OR_ALLOCATION';}
+   if(nonAgent)result={kind:'NON_AGENT_ACTIVITY',reason:'COVERAGE_OR_ALLOCATION',agent:null};
    const bucket=a?'matched':nonAgent?'nonAgent':'unresolved';
    if(placeholder)placeholderRows++;else if(qty!==null){add(amounts,bucket,qty);if(ambiguousZero)unprovenZeros++;else rawTotal=(rawTotal??0)+qty;}else missing++;
    const accepted=(!stF||status===stF)&&matchesQuery(name,loc,phone,g.phone2,notes,d,a?.name,a?.addr,a?.phone,a?.phone2);
