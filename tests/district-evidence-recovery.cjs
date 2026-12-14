@@ -32,7 +32,7 @@ const fixtures=await p.evaluate(async()=>{
 });
 const files=fixtures.map((data,i)=>({name:'fixture-'+i+'.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')}));
 const key=await p.evaluate(()=>moitEvidenceRowKey(document.querySelector('#logTbody tr')));
-const waitJournal=async(page,key,predicate)=>{const deadline=Date.now()+30000;while(Date.now()<deadline){const state=await page.evaluate(async key=>{const r=await moitEvidenceJournal('get',key);return r?{sources:r.entries.filter(e=>e.source instanceof Blob).length,outputs:r.entries.filter(e=>e.output).length}:null;},key);if(predicate(state))return state;await page.waitForTimeout(50);}throw Error('journal poll timed out');};
+const waitJournal=async(page,key,predicate)=>{const deadline=Date.now()+30000;while(Date.now()<deadline){const state=await page.evaluate(async key=>{const r=await moitEvidenceJournal('get',key);return r?{sources:r.entries.filter(e=>e.source instanceof Blob||e.sourceKey).length,outputs:r.entries.filter(e=>e.output).length}:null;},key);if(predicate(state))return state;await page.waitForTimeout(50);}throw Error('journal poll timed out');};
 const pause=async()=>p.evaluate(()=>{const real=compressImageFileToDataUrl;window.__evidenceTestReal=real;compressImageFileToDataUrl=(...args)=>{window.__evidenceTestRelease=()=>real(...args);};});
 await pause();await input.setInputFiles(files);
 await waitJournal(p,key,r=>r?.sources===2);
@@ -47,7 +47,7 @@ await p.reload({waitUntil:'load'});
 try{await p.waitForFunction(()=>{const tr=document.querySelector('#logTbody tr');return tr?._photos.length===2&&!moitEvidenceOutstanding();},null,{timeout:60000});}catch(e){
  console.log('RECOVERY_DIAGNOSTIC '+name+' '+JSON.stringify(await p.evaluate(async key=>{
    const tr=document.querySelector('#logTbody tr'),record=await moitEvidenceJournal('get',key);
-   return {keyMatch:moitEvidenceRowKey(tr)===key,photos:tr._photos.length,scan:moitEvidenceScanning,work:!!tr._photoWork,pending:!!tr._photoPending,problem:tr._photoProblem||'',status:tr.querySelector('.moit-evidence-status').textContent,record:record?{sources:record.entries.filter(x=>x.source).length,outputs:record.entries.filter(x=>x.output).length}:null,locks:(await navigator.locks.query()).held.length};
+   return {keyMatch:moitEvidenceRowKey(tr)===key,photos:tr._photos.length,scan:moitEvidenceScanning,work:!!tr._photoWork,pending:!!tr._photoPending,problem:tr._photoProblem||'',status:tr.querySelector('.moit-evidence-status').textContent,record:record?{sources:record.entries.filter(x=>x.source||x.sourceKey).length,outputs:record.entries.filter(x=>x.output).length}:null,locks:(await navigator.locks.query()).held.length};
  },key)));
  await p.screenshot({path:out+'/'+name+'-recovery-failure.png'});throw e;
 }
@@ -83,6 +83,22 @@ await input.setInputFiles(files[1]);
 await p.waitForFunction(()=>!moitEvidenceOutstanding()&&document.querySelector('#logTbody tr')._photos.length===1);
 assert.equal(await p.evaluate(()=>document.querySelector('#logTbody tr:nth-child(2)')._photos.length),0);
 assert.equal(await p.evaluate(()=>moitEvidenceDurableRow(document.querySelector('#logTbody tr'),document.querySelector('#logTbody tr')._photos)),true);
+// Inject a decoder failure on a valid source. Verify the original is
+// still byte-identical after the failure, then retry with the real decoder.
+await row.locator('.remove-one-photo').first().click();
+await p.evaluate(()=>{const real=compressImageFileToDataUrl;window.__evidenceFaultReal=real;compressImageFileToDataUrl=(file,dim,q,ok,no)=>no(Error('IMAGE_DECODE'));});
+await input.setInputFiles(files);
+await p.waitForFunction(()=>{const tr=document.querySelector('#logTbody tr');return tr._photoPending&&!tr._photoWork&&tr._photoProblem==='EVIDENCE_DECODE_RETRY';});
+const snapshot=await p.evaluate(async key=>{const r=await moitEvidenceJournal('get',key);return {version:r.version,entries:await Promise.all(r.entries.map(async e=>{const b=await moitEvidenceReadSource(e);return Array.from(new Uint8Array(await b.arrayBuffer()));}))};},key);
+assert.equal(snapshot.version,2);assert.deepEqual(snapshot.entries,files.map(f=>Array.from(f.buffer)));
+assert.equal(await p.evaluate(()=>moitEvidenceOutstanding()),true);
+await p.evaluate(()=>document.getElementById('sendToGsBtn').click());
+await p.evaluate(()=>{compressImageFileToDataUrl=window.__evidenceFaultReal;});
+await row.locator('.moit-photo-retry').click();
+await p.waitForFunction(()=>!moitEvidenceOutstanding()&&document.querySelector('#logTbody tr')._photos.length===2);
+await waitJournal(p,key,r=>r===null);
+assert.equal(await p.evaluate(async()=> (await moitEvidenceJournal('keys')).filter(k=>String(k).startsWith('source:')).length),0,'no orphan source records');
+console.log('PASS decoder failure retains both exact original byte streams, retry and source cleanup '+name);
 assert.deepEqual(errors,[]);assert(posts.every(x=>['read_data','verify_dir_pin','agent_registry_read'].includes(x)),JSON.stringify(posts));
 console.log('PASS replacement and row isolation '+name);
 await ctx.close();

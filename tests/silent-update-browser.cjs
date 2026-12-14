@@ -49,6 +49,7 @@ const server=http.createServer((req,res)=>{
    if(d.action==='admin_verify_pin')body=d.adminPin==='2468'?{status:'success',valid:true,sessionToken:'fixture-session'}:{status:'error',code:'INVALID_ADMIN_PIN'};
    else if(d.sessionToken!=='fixture-session')body={status:'error',code:'AUTH_REQUIRED'};
    else if(d.action==='read_data')body={status:'success',schemaVersion:'v53-integrity',reports:[],fxObservations:[],evidenceRows:[],campaignRows:[],campaigns:[],exclusions:[],syncMeta:{days:d.days||'all'}};
+   else if(d.action==='agent_registry_read')body={status:'success',enabled:true,rows:[],centralWriteContract:'gas-agent-v2'};
    else body={status:'error',code:'FIXTURE_READ_ONLY'};
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body));
   });return;
@@ -192,7 +193,8 @@ async function actualUpgrade(name,engine,origin){
    if(type==='ops'){
     await page.locator('#opsFullLockOverlay').waitFor({state:'visible'});
     check(await page.evaluate(()=>!window.__moitOpsToken),'ops auto update preserves existing authentication policy');
-    check((state.opsActions||[]).every(a=>['admin_verify_pin','read_data'].includes(a)),'ops migration produced no mutation or AI request');
+    console.log('OPS_UPDATE_ACTIONS '+name+' '+JSON.stringify(state.opsActions||[]));
+    check((state.opsActions||[]).every(a=>['admin_verify_pin','read_data','agent_registry_read'].includes(a)),'ops migration produced no mutation or AI request: '+JSON.stringify(state.opsActions||[]));
    }
    if(type==='district'){
     await page.waitForFunction(()=>document.getElementById('notesTextarea')?.value==='مسودة ميدانية غير مرسلة — تحديث تلقائي',null,{timeout:30000});

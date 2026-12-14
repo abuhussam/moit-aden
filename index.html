@@ -3878,6 +3878,9 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       return JSON.stringify([document.getElementById('directorateSelect')?.value||'',document.getElementById('visitDateInput')?.value||'',document.getElementById('shiftSelect')?.value||'',tr._violationId,tr._evidenceOwner||'',tr._ownerReportId||'',window.__loadedCloudReportId||'',window.__loadedCloudRevision||0]);
     }
     function moitEvidenceCanJournal(){return !!window.indexedDB&&typeof navigator.locks?.request==='function';}
+    function moitEvidenceSourceKey(key,id){return 'source:'+JSON.stringify([key,id]);}
+    // Source records are immutable and independent of the manifest. Updating
+    // one JPEG never clones or replaces another unresolved IDB-backed Blob.
     function moitEvidenceJournal(op,key,value){
       return new Promise((resolve,reject)=>{
         let db,tx,finished=false;
@@ -3895,8 +3898,23 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               const store=tx.objectStore('pending');
               let req;
               if(op==='get')req=store.get(key);else if(op==='keys')req=store.getAllKeys();
-              else if(op==='add')req=store.add(value);else if(op==='put')req=store.put(value);
-              else if(op==='delete')req=store.delete(key);else throw Error('EVIDENCE_IDB_OP');
+              else if(op==='add'||op==='migrate'){
+                const manifest={...value,version:2,entries:value.entries.map(e=>{
+                  if(!e.source)return e;
+                  const sourceKey=moitEvidenceSourceKey(key,e.id);
+                  store.add({key:sourceKey,source:e.source,size:e.source.size,mime:e.source.type});
+                  return {id:e.id,sourceKey,size:e.source.size,mime:e.source.type};
+                })};
+                req=op==='add'?store.add(manifest):store.put(manifest);
+              }else if(op==='put'){
+                if(value.version!==2)throw Error('EVIDENCE_MANIFEST_VERSION');
+                for(const e of value.entries)if(e.output||e.skipped)store.delete(moitEvidenceSourceKey(key,e.id));
+                req=store.put(value);
+              }else if(op==='delete'){
+                // Remove only this manifest and its exact owned sources.
+                req=store.get(key);
+                req.onsuccess=()=>{for(const e of req.result?.entries||[])store.delete(moitEvidenceSourceKey(key,e.id));store.delete(key);};
+              }else throw Error('EVIDENCE_IDB_OP');
               tx.oncomplete=()=>finish(null,req.result);
               tx.onerror=tx.onabort=()=>finish(tx.error||req.error||Error('EVIDENCE_IDB_TX'));
             }catch(e){finish(e);}
@@ -3921,7 +3939,33 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       return ok&&moitEvidenceDurableRow(tr,tr._photos||[]);
     }
     function moitEvidenceValidRecord(record,key){
-      return record?.version===1&&record.key===key&&Array.isArray(record.base)&&Array.isArray(record.entries)&&record.entries.length>0&&record.base.length+record.entries.length<=2&&record.entries.every(e=>e&&typeof e.id==='string'&&((e.source instanceof Blob&&e.source.size>0&&!e.output&&!e.skipped)||(typeof e.output==='string'&&/^data:image\/jpeg;base64,/.test(e.output)&&!e.source&&!e.skipped)||(e.skipped===true&&!e.source&&!e.output)));
+      return [1,2].includes(record?.version)&&record.key===key&&Array.isArray(record.base)&&Array.isArray(record.entries)&&record.entries.length>0&&record.base.length+record.entries.length<=2&&new Set(record.entries.map(e=>e?.id)).size===record.entries.length&&record.entries.every(e=>e&&typeof e.id==='string'&&(
+        (record.version===1&&e.source instanceof Blob&&e.source.size>0&&!e.output&&!e.skipped)||
+        (record.version===2&&e.sourceKey===moitEvidenceSourceKey(key,e.id)&&Number.isSafeInteger(e.size)&&e.size>0&&!e.output&&!e.skipped&&!e.source)||
+        (typeof e.output==='string'&&/^data:image\/jpeg;base64,/.test(e.output)&&!e.source&&!e.sourceKey&&!e.skipped)||
+        (e.skipped===true&&!e.source&&!e.sourceKey&&!e.output)));
+    }
+    async function moitEvidenceOwnedBlob(blob,size,mime){
+      if(!(blob instanceof Blob)||blob.size!==size)throw Error('EVIDENCE_SOURCE_MISSING');
+      let bytes;try{bytes=await blob.arrayBuffer();}catch(_){throw Error('EVIDENCE_SOURCE_READ');}
+      if(bytes.byteLength!==size)throw Error('EVIDENCE_SOURCE_TRUNCATED');
+      return new Blob([bytes],{type:mime||blob.type});
+    }
+    async function moitEvidenceReadSource(entry){
+      if(entry.source instanceof Blob)return entry.source; // volatile session only
+      const row=await moitEvidenceJournal('get',entry.sourceKey);
+      if(!row||row.key!==entry.sourceKey||row.size!==entry.size)throw Error('EVIDENCE_SOURCE_MISSING');
+      // Detach browser-owned IDB storage before worker transfer/decode.
+      return moitEvidenceOwnedBlob(row.source,entry.size,entry.mime);
+    }
+    async function moitEvidenceClearlyInvalid(blob){
+      // Only an objectively impossible/truncated declared PNG/JPEG is
+      // rejected on initial selection. A decode failure alone proves nothing.
+      if(!(blob instanceof Blob)||!blob.size)return true;
+      const a=new Uint8Array(await blob.slice(0,16).arrayBuffer());
+      if(blob.type==='image/png')return a.length<16&&!([137,80,78,71,13,10,26,10].every((v,i)=>a[i]===v));
+      if(blob.type==='image/jpeg')return a.length<4&&!(a[0]===255&&a[1]===216);
+      return false;
     }
     function moitEvidenceOutstanding(){return moitEvidenceScanning||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork||tr._photoPending);}
     function moitEvidenceVolatile(){return [...document.querySelectorAll('#logTbody tr')].some(tr=>(tr._photoWork&&!tr._photoWork.durable)||(tr._photoSaveUnconfirmed&&!tr._photoWork?.durable&&!tr._photoJournalConfirmed));}
@@ -3931,7 +3975,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       moitEvidenceScanning=true;
       queueMicrotask(async()=>{
         try{
-          const keys=new Set(await moitEvidenceJournal('keys'));
+          const keys=new Set((await moitEvidenceJournal('keys')).filter(k=>typeof k==='string'&&!k.startsWith('source:')));
           if(generation!==moitEvidenceScanRevision)return;
           for(const tr of document.querySelectorAll('#logTbody tr')){
             if(!tr._photoWork&&keys.has(moitEvidenceRowKey(tr))&&!(tr._cloudPhotoRefs||[]).some(Boolean)){
@@ -4072,13 +4116,18 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           }
           if(!record){
             if(!files){journaled=tr._photoPending===true;throw Error('EVIDENCE_MISSING');}
-            record={version:1,key,base:(tr._photos||[]).slice(),entries:files.map(source=>({id:moitUUID(),source}))};
+            record={version:1,key,base:(tr._photos||[]).slice(),entries:[]};
+            for(const source of files){
+              const id=moitUUID();
+              let invalid=false;try{invalid=await moitEvidenceClearlyInvalid(source);}catch(_){}
+              record.entries.push(invalid?{id,skipped:true}:{id,source});
+            }
             if(moitEvidenceCanJournal()&&moitEvidenceValidRecord(record,key)){
               // Persist the identity-bearing report before accepting the originals.
               if(!moitEvidenceDurableRow(tr,record.base)&&!moitEvidenceSaveRow(tr)){
                 showToast('تعذر تثبيت المسودة قبل التجهيز؛ لا تغلق الصفحة حتى يكتمل الحفظ','⚠️');
               }else if(current()){
-                try{await moitEvidenceJournal('add',key,record);journaled=true;work.durable=true;}
+                try{await moitEvidenceJournal('add',key,record);journaled=true;work.durable=true;record=await moitEvidenceJournal('get',key);}
                 catch(_){
                   // A timeout is not proof of rollback. Check the committed
                   // journal before falling back to session-only processing.
@@ -4097,6 +4146,16 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             }
             if(!moitEvidenceValidRecord(record,key))throw Error('EVIDENCE_RECORD');
           }
+          // Upgrade an existing v1 record without mutating or deleting its
+          // originals until every unresolved source has been detached.
+          if(journaled&&record.version===1){
+            const copy={...record,entries:[]};
+            for(const e of record.entries)copy.entries.push(e.source?{id:e.id,source:await moitEvidenceOwnedBlob(e.source,e.source.size,e.source.type)}:e);
+            if(!current())return;
+            await moitEvidenceJournal('migrate',key,copy);
+            record=await moitEvidenceJournal('get',key);
+            if(!moitEvidenceValidRecord(record,key))throw Error('EVIDENCE_RECORD');
+          }
           // A completed output may already be in the report if the browser
           // closed between the verified draft write and journal cleanup.
           const possible=record.base.concat(record.entries.filter(e=>e.output).map(e=>e.output));
@@ -4110,13 +4169,16 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             photoPhase('processing','جارٍ ضغط وتجهيز '+(i+1)+' من '+record.entries.length+'…');
             if(!entry.output){
               let result;
-              try{result=await Promise.race([new Promise((resolve,reject)=>compressImageFileToDataUrl(entry.source,800,.65,resolve,reject,current)),leaving]);}
-              catch(e){
+              try{
+                const source=await moitEvidenceReadSource(entry);
                 if(!current())break;
-                if(!['IMAGE_EMPTY','IMAGE_DECODE'].includes(e?.message))throw e;
-                record.entries[i]={id:entry.id,skipped:true};
-                if(journaled)await moitEvidenceJournal('put',key,record);
-                failed++;continue;
+                result=await Promise.race([new Promise((resolve,reject)=>compressImageFileToDataUrl(source,800,.65,resolve,reject,current)),leaving]);
+              }catch(e){
+                if(!current())break;
+                // Fail closed. A persisted valid-size source is never
+                // discarded just because a decoder failed or timed out.
+                tr._photoDecodeFailure=e?.message||'IMAGE_UNKNOWN';
+                throw Error('EVIDENCE_DECODE_RETRY');
               }
               if(!current())break;
               if(!/^data:image\/jpeg;base64,/.test(result.dataUrl||''))throw Error('EVIDENCE_ENCODE');
@@ -4173,7 +4235,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             tr._photoProblem=problem;tr._photoJournalConfirmed=journaled&&work.durable;
             tr._photoPending=journaled;photoRetry.hidden=true;photoCancel.hidden=true;refreshEvidenceUI();
             if(journaled){
-              const msg=problem==='EVIDENCE_SAVE'?'لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ. الصور محفوظة للاسترداد.':problem==='EVIDENCE_LOCKED'?'الصور قيد التجهيز في تبويب آخر؛ استأنف بعد إغلاقه.':problem==='EVIDENCE_CONFLICT'?'تعارض في نسخة التقرير؛ استعد المسودة الصحيحة قبل الاستئناف.':problem==='EVIDENCE_MISSING'?'قد تكون الصور اكتملت في تبويب آخر؛ أعد فتح المسودة المحفوظة للتحقق.':problem==='EVIDENCE_JOURNAL_UNCERTAIN'?'لم يتأكد حفظ سجل الاسترداد؛ استأنف للتحقق قبل الإرسال.':'تعذر استكمال الصور؛ النسخة المحلية محفوظة للاستئناف.';
+              const msg=problem==='EVIDENCE_SAVE'?'لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ. الصور محفوظة للاسترداد.':problem==='EVIDENCE_LOCKED'?'الصور قيد التجهيز في تبويب آخر؛ استأنف بعد إغلاقه.':problem==='EVIDENCE_CONFLICT'?'تعارض في نسخة التقرير؛ استعد المسودة الصحيحة قبل الاستئناف.':problem==='EVIDENCE_MISSING'?'قد تكون الصور اكتملت في تبويب آخر؛ أعد فتح المسودة المحفوظة للتحقق.':problem==='EVIDENCE_JOURNAL_UNCERTAIN'?'لم يتأكد حفظ سجل الاسترداد؛ استأنف للتحقق قبل الإرسال.':problem==='EVIDENCE_DECODE_RETRY'?'تعذر فك ترميز صورة محفوظة؛ الأصل محفوظ. استأنف أو ألغِ الصورة صراحةً.':'تعذر استكمال الصور؛ النسخة المحلية محفوظة للاستئناف.';
               showEvidencePending(msg);
             }else if(problem==='EVIDENCE_SAVE')photoPhase('error','لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ.');
             else if(problem)photoPhase('error','تعذر تجهيز الصورة؛ اختر ملف صورة صالحاً أو أعد المحاولة.');
