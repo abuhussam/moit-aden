@@ -10,11 +10,11 @@ Status: RC_WITH_BLOCKERS. Based on V2.1 5e9f4f2691c8c0f636dbc1aafba9364ea77cc4e7
 - Planner now flags newly shared phones across directorates consistently with writer. This is conservative review, not a finding of fraud or a merge. V2.1 preview 212 ADD /142 REVIEW cannot be reused for approval.
 
 ## Actual checks before push
-Executed V2 43 PASS (plus one metric), V2.1 16 PASS, V2.2 24 PASS using connector JavaScript execution with mocked Sheets/auth boundary. Includes grouped writes, loss after journal/registry, exact replay, conflicting phones, stale revision, cross-scope historical source, preservation, compensating restore and later-update refusal. Syntax checks on patch and UI. CI configured for isolated branch, no deployment. No native GAS or browser claim.
+Executed V2 43 PASS (plus one metric), V2.1 16 PASS, V2.2 27 PASS using connector JavaScript execution with mocked Sheets/auth boundary. Includes grouped writes, loss after journal/registry, exact replay, conflicting phones, stale revision, cross-scope historical source, preservation, compensating restore, later-update refusal, server reconstruction without browser tickets and legacy PREPARED update recovery. Syntax checks on patch and UI. CI configured for isolated branch, no deployment. No native GAS or browser claim.
 
 ## Remaining gates
 - Reconcile original deployed GAS source with guarded transformer; qualify native isolated GAS/Sheets and full backup/export/restore rehearsal. Same-script lock only; external spreadsheet editors/scripts must be excluded from LAB writes or operationally controlled. Verify actual text/date formatting and range write/readback behavior.
-- Browser visual/device/session/reconnect and cross-device recovery; current automatic resume uses original browser outbox, not cross-device server reconstruction. Confirm rejected batch UX and intentional restore flow.
+- Browser visual/device/session/reconnect and cross-device recovery; automatic resume uses the original outbox; explicit admin recovery also reconstructs previously PREPARED operations from durable journal after checking their exact hashes and pending IDs; native cross-device behavior remains untested. Confirm rejected batch UX and intentional restore flow.
 - Native performance 147/500/1000, concurrent native requests and interruption tests; audit all acceptance A01–A52, refresh read-only production preview using updated global phone rule. No historical application without separate explicit approval.
 - Differential history is not a complete independent backup. A separate spreadsheet backup and native recovery drill are mandatory before production; no auto deletion of new additions. Do not certify as fully transactional.
 - No PR because existing PR workflow deploys a preview.

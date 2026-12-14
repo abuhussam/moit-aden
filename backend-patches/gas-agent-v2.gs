@@ -226,7 +226,7 @@ function gasAgentV2BatchSame_(a,b){
  return !!a&&['agentId','directorate','revision','operationId','payloadHash'].concat(GasAgentRecoveryV2.FIELDS).every(function(k){return a[k]===b[k];});
 }
 function gasAgentV2BatchBefore_(a,b){
- return !!a&&!!b&&['agentId','directorate','revision','operationId','payloadHash'].concat(GasAgentRecoveryV2.FIELDS).every(function(k){return b[k]===undefined&&k==='operationId'||a[k]===b[k];});
+ return !!a&&!!b&&['agentId','directorate','revision','operationId','payloadHash'].concat(GasAgentRecoveryV2.FIELDS).every(function(k){return b[k]===undefined&&(k==='operationId'||k==='directorate')||a[k]===b[k];});
 }
 function gasAgentV2BatchRuns_(rows,write){
  rows.sort(function(a,b){return a.row-b.row;});
@@ -261,7 +261,7 @@ function gasAgentV2BatchApply_(ss,d,s){
    p.fresh=true;
   }
   check_(!targets.has(p.after.agentId),'OPERATION_CONFLICT','تكرار هدف في الدفعة');targets.add(p.after.agentId);
-  if(!p.committed){var current=am.get(p.after.agentId);p.written=gasAgentV2BatchSame_(current,p.after);check_(p.written||(p.before?gasAgentV2BatchBefore_(current,p.before):!current),'REVISION_CONFLICT','تغير الوكيل أثناء الاستئناف');}
+  if(!p.committed){var current=am.get(p.after.agentId);p.written=gasAgentV2BatchSame_(current,p.after);check_(p.written||(p.before?current&&current.directorate===p.di&&gasAgentV2BatchBefore_(current,p.before):!current),'REVISION_CONFLICT','تغير الوكيل أثناء الاستئناف');}
  });
  // Compare final targets against live identities AND one another, never auto-merge.
  ps.filter(function(p){return !p.committed;}).forEach(function(p){
@@ -312,4 +312,27 @@ function gasAgentV2RestorePlan_(ss,d,s){
  var desired={};GasAgentRecoveryV2.FIELDS.forEach(function(k){check_(typeof before[k]==='string','AGENT_SCHEMA_ERROR','النسخة الاحتياطية غير مكتملة');desired[k]=before[k];});
  var ticket={source:'manual',directorate:after.directorate,kind:'UPDATE',agentId:after.agentId,baseRevision:after.revision,desired:desired,operationId:newId_('AGV2'),issued:Date.now(),sourceRefs:[{restoreOf:op,backupHash:r[2]}]};
  return {status:'success',ticket:ticket,signature:gasAgentV2Sign_(ticket),current:current,desired:desired};
+}
+
+/* Recover already approved PREPARED operations if the original browser storage is gone.
+ * No new rows are planned: identities and payload hashes must match the durable journal. */
+function gasAgentV2RecoverBatch_(ss,d,s){
+ gasAgentV2Require_(ss,s,true);
+ var history=gasAgentV2HistoryRows_(ss),pending=history.filter(function(r){return r[5]==='PREPARED';});
+ check_(pending.length<=GAS_AGENT_BATCH_MAX_,'LIMIT','عمليات معلقة تتجاوز الحد؛ تحتاج مراجعة إدارية');
+ var ids=pending.map(function(r){return r[0];});
+ check_(new Set(ids).size===ids.length,'AGENT_SCHEMA_ERROR','معرف عملية معلق مكرر');
+ if(d.preview===true)return {status:'success',readOnly:true,operationIds:ids,count:ids.length};
+ check_(d.approved===true&&Array.isArray(d.operationIds)&&stable_(d.operationIds)===stable_(ids),'REVISION_CONFLICT','تغيرت العمليات المعلقة؛ أعد المعاينة');
+ if(!ids.length)return {status:'success',contract:'gas-agent-batch-v22',receipts:[]};
+ var items=pending.map(function(r){
+  var before=JSON.parse(r[3]),after=JSON.parse(r[4]),desired={};
+  check_(after&&after.operationId===r[0]&&after.directorate===r[1]&&after.payloadHash===r[2]&&Number.isSafeInteger(after.revision),'AGENT_SCHEMA_ERROR','نسخة استرداد غير مطابقة');
+  GasAgentRecoveryV2.FIELDS.forEach(function(k){check_(typeof after[k]==='string','AGENT_SCHEMA_ERROR','نسخة استرداد ناقصة');desired[k]=after[k];});
+  var ticket={source:['historical','excel','manual'].indexOf(r[8])>=0?r[8]:'manual',directorate:after.directorate,kind:before?(['UPDATE','ENRICH_MISSING'].indexOf(r[9])>=0?r[9]:'UPDATE'):'ADD',agentId:before?after.agentId:null,baseRevision:after.revision-1,desired:desired,operationId:r[0],issued:Date.now(),sourceRefs:r[10]?JSON.parse(r[10]):[]};
+  var item={ticket:ticket,signature:gasAgentV2Sign_(ticket),approved:true,approvedStatus:after.status};
+  check_(gasAgentV2BatchPayload_(ticket,item).hash===r[2],'OPERATION_CONFLICT','بصمة الاسترداد لا تطابق السجل');
+  return item;
+ });
+ return gasAgentV2BatchApply_(ss,{items:items},s);
 }

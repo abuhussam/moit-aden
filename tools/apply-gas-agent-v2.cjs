@@ -30,6 +30,7 @@ function apply(source,engine,patch){
  "    if(a==='gas_agent_v2_apply')return out_(gasAgentV2Apply_(ss,d,s));",
  "    if(a==='gas_agent_v2_batch_apply')return out_(gasAgentV2BatchApply_(ss,d,s));",
  "    if(a==='gas_agent_v2_restore_plan')return out_(gasAgentV2RestorePlan_(ss,d,s));",
+ "    if(a==='gas_agent_v2_recover_batch')return out_(gasAgentV2RecoverBatch_(ss,d,s));",
  "    if(a==='gas_agent_v2_write')return out_(gasAgentV2Manual_(ss,d,s));",
  "    if(a==='gas_agent_v2_status')return out_(gasAgentV2HistoryReceipt_(ss,d,s));",
  "    if(a==='gas_agent_v2_history')return out_(gasAgentV2HistoryPage_(ss,d,s));",
