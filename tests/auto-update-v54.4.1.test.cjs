@@ -117,11 +117,11 @@ now+=25000;peerTicks[1]();ok(peerReloads===2&&peerFetches===0,'stalled navigatio
 // A modern app temporarily controlled by the old worker may not start a
 // legacy verification or reload. It must request a worker upgrade instead.
 now+=200000;mockProtocol=4;remote=B;let oldReloads=0,upgradeChecks=0;
-const oldSw={controller:gateSw.controller,register:async()=>({update:async()=>{upgradeChecks++}}),addEventListener(){}};
+const oldRegistrations=[];const oldSw={controller:{...gateSw.controller,scriptURL:'https://moit.test/sw.js'},register:async(url,options)=>{oldRegistrations.push({url,options});return {update:async()=>{upgradeChecks++}}},addEventListener(){}};
 const oldWin={...gateWin,fetch:async()=>({ok:true,json:async()=>({id:remote})})};
 const beforeOld=verifications;
 new Function('navigator','document','window','location','setInterval','sessionStorage','MessageChannel','Date',updater)({...gateNav,serviceWorker:oldSw},gateDoc,oldWin,{protocol:'https:',hostname:'moit.test',reload(){oldReloads++}},()=>{}, {getItem:()=>null,setItem:()=>{}},MockChannel,{now:()=>now});
 await oldWin.MoitUpdate54.enforce();await new Promise(r=>setImmediate(r));
-ok(oldReloads===0&&verifications===beforeOld&&upgradeChecks>=1&&oldWin.MoitUpdate54.status().reason==='WORKER_PROTOCOL','legacy verification is never delegated by modern client');
+ok(oldReloads===0&&verifications===beforeOld&&oldRegistrations.some(x=>x.url==='./sw.js?moit_worker=silent-v6'&&x.options.scope==='./'&&x.options.updateViaCache==='none')&&oldWin.MoitUpdate54.status().reason==='WORKER_PROTOCOL','legacy verification is never delegated; desired protocol URL is explicitly registered');
 mockProtocol=6;
 console.log(JSON.stringify({passed:n,failed:0,scope:'Node VM worker/cache mock and source/build checks; no real API calls'}));})().catch(e=>{console.error(e);process.exitCode=1});

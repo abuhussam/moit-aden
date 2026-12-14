@@ -6,6 +6,13 @@ const sw=navigator.serviceWorker, build=document.querySelector('meta[name="moit-
 const valid=id=>typeof id==='string'&&/^[a-f0-9]{16}$/.test(id);
 let verifying=null,lastVerification=null;
 const requiredProtocol=6,requiredWorker='silent-v6';
+// A stable URL per worker protocol, not per application build. A stale
+// registration at the historical unversioned URL must not trap recovery in
+// update() of that same script identity.
+const workerScript='./sw.js?moit_worker='+requiredWorker;
+const targetWorker=w=>{try{return !!w?.scriptURL&&new URL(w.scriptURL).searchParams.get('moit_worker')===requiredWorker;}catch(_){return false;}};
+const wrongScript=()=>!!sw.controller?.scriptURL&&!targetWorker(sw.controller);
+let workerRecovery=false,workerDiagnostic={attempts:0,lastAttempt:null,lastError:null,controllerChanges:0,lastController:null};
 function workerIdentity(worker){
  return new Promise(resolve=>{
   if(!worker)return resolve(null);
@@ -26,6 +33,7 @@ function verify(){
    // A newly loaded application must not delegate asset verification to the
    // legacy 8-second transport, even if the legacy worker still controls it.
    // Request a normal worker update, preserving all caches and form state.
+   workerRecovery=true;
    void ensureWorkerUpgrade();
    return {state:'unavailable',current:valid(build)?build:null,remote:null,verified:null,failure:{code:'WORKER_PROTOCOL',worker:identity?.worker||null}};
   }
@@ -50,7 +58,7 @@ let retryAfter=0,releaseFailures=0,verifiedRelease=null,observedSlowUntil=0;
 let phase='idle',reason='INITIAL',reloadStarted=0,indicator=null;
 function lastAutomaticUpdate(){try{const v=JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')||'null');return v?.to===build&&valid(v.from)&&Number.isFinite(v.at)?v.at:null;}catch(_){return null;}}
 function mark(p,r){phase=p;reason=r;renderStatus();}
-function status(){return {current:valid(build)?build:null,pending:verifiedRelease?.id||null,phase,reason,retryAfter,interval:discoveryInterval(),lastCheckedAt:Number.isFinite(lastReleaseCheck)?lastReleaseCheck:null,lastAutomaticUpdate:lastAutomaticUpdate(),verification:lastVerification};}
+function status(){return {current:valid(build)?build:null,pending:verifiedRelease?.id||null,phase,reason,retryAfter,interval:discoveryInterval(),lastCheckedAt:Number.isFinite(lastReleaseCheck)?lastReleaseCheck:null,lastAutomaticUpdate:lastAutomaticUpdate(),verification:lastVerification,worker:{...workerDiagnostic,recovering:workerRecovery,controllerURL:sw.controller?.scriptURL||null,activeURL:reg?.active?.scriptURL||null,installingURL:reg?.installing?.scriptURL||null,waitingURL:reg?.waiting?.scriptURL||null}};}
 // A passive footer only: no overlays, buttons, user actions or network traffic.
 function renderStatus(){
  if(!document.body||typeof document.createElement!=='function'||!valid(build))return;
@@ -124,7 +132,15 @@ function enforce(){
   if(!verifiedRelease){
     mark('verifying','STAGING');
     const v=await verify();
-    if(v.state!=='ready'||v.remote!==remote||v.verified!==remote){releaseFailure(v.failure?.code==='WORKER_PROTOCOL'?'WORKER_PROTOCOL':'VERIFY_FAILED');return;}
+    if(v.state!=='ready'||v.remote!==remote||v.verified!==remote){
+     if(v.failure?.code==='WORKER_PROTOCOL'||v.failure?.code==='WORKER_RESPONSE_MISMATCH'){
+      // Transport identity recovery has its own bounded clock. Do not
+      // exponentially postpone recovery because the application release
+      // itself has not failed verification.
+      workerRecovery=true;verifiedRelease=null;retryAfter=0;mark('pending','WORKER_PROTOCOL');void ensureWorkerUpgrade();return;
+     }
+     releaseFailure('VERIFY_FAILED');return;
+    }
     verifiedRelease={id:remote,worker:sw.controller,at:Date.now()};
   }
   releaseSuccess();mark('pending','VERIFIED');applyVerified();
@@ -135,6 +151,7 @@ function tick(){
  renderStatus();
  // A cancelled or stalled navigation must not disable the scheduler forever.
  if(reloading&&Date.now()-reloadStarted>=30000){reloading=false;mark('pending','RELOAD_COOLDOWN');}
+ if(navigator.onLine!==false&&(workerRecovery||wrongScript()))void ensureWorkerUpgrade();
  if(reloading||releaseFlight)return;
  if(navigator.onLine===false){mark('idle','OFFLINE');return;}
  if(pendingFresh()){applyVerified();return;}
@@ -144,22 +161,41 @@ function tick(){
 window.MoitUpdate54=Object.freeze({verify,enforce,status});
 let reg=null,checking=false,lastCheck=-Infinity;
 function pin(){if(!/^[a-f0-9]{16}$/.test(build||''))return;try{sw.controller?.postMessage({type:'MOIT_BUILD_PIN',build})}catch(_){}}
-async function check(){if(!reg||checking||navigator.onLine===false||Date.now()-lastCheck<(typeof window.moitPrepareMandatoryUpdate==='function'?300000:5000)||postCount)return;checking=true;lastCheck=Date.now();try{await reg.update()}catch(_){}finally{checking=false;pin()}}
+async function check(){
+ if(!reg||checking||starting||workerUpgradeFlight||navigator.onLine===false||postCount)return;
+ if(wrongScript()||workerRecovery){void ensureWorkerUpgrade();return;}
+ if(Date.now()-lastCheck<(typeof window.moitPrepareMandatoryUpdate==='function'?300000:5000))return;
+ checking=true;lastCheck=Date.now();try{await reg.update()}catch(_){}finally{checking=false;pin()}
+}
 let starting=null,workerUpgradeFlight=null,lastWorkerUpgrade=-Infinity;
 function ensureWorkerUpgrade(){
- if(workerUpgradeFlight||Date.now()-lastWorkerUpgrade<15000)return workerUpgradeFlight;
- lastWorkerUpgrade=Date.now();
+ if(workerUpgradeFlight||starting||checking||navigator.onLine===false||Date.now()-lastWorkerUpgrade<15000)return workerUpgradeFlight;
+ // Do not replace a correct worker already progressing through installation.
+ if(targetWorker(reg?.installing)||targetWorker(reg?.waiting))return null;
+ lastWorkerUpgrade=Date.now();workerDiagnostic.attempts++;workerDiagnostic.lastAttempt=lastWorkerUpgrade;
  workerUpgradeFlight=(async()=>{
-  try{const r=reg||await start();if(r&&!checking)await r.update();}catch(_){}
+  try{
+   const current=sw.controller,identity=await workerIdentity(current);
+   if(current===sw.controller&&targetWorker(current)&&identity?.protocol===requiredProtocol&&identity?.worker===requiredWorker){
+    workerRecovery=false;workerDiagnostic.lastError=null;return;
+   }
+   // Re-register the desired URL, rather than asking the potentially legacy
+   // registration object to update its own URL. Same scope, no unregister.
+   const r=await sw.register(workerScript,{scope:'./',updateViaCache:'none'});
+   reg=r;
+   if(!targetWorker(r.installing)&&!targetWorker(r.waiting)&&!targetWorker(sw.controller))await r.update();
+   workerDiagnostic.lastError=null;pin();
+  }catch(e){workerDiagnostic.lastError=e?.name||'WORKER_REGISTER_FAILED';}
  })().finally(()=>{workerUpgradeFlight=null;});
  return workerUpgradeFlight;
 }
 function start(){
  if(reg)return Promise.resolve(reg);
  if(starting)return starting;
+ if(workerUpgradeFlight)return workerUpgradeFlight.then(()=>reg);
  let finish;
  const pending=new Promise(resolve=>{finish=resolve;});starting=pending;
- void (async()=>{try{reg=await sw.register('./sw.js',{updateViaCache:'none'});pin();void check();return reg;}catch(_){return null;}})().then(result=>{starting=null;finish(result);});
+ void (async()=>{try{reg=await sw.register(workerScript,{scope:'./',updateViaCache:'none'});pin();return reg;}catch(e){workerDiagnostic.lastError=e?.name||'WORKER_REGISTER_FAILED';return null;}})().then(result=>{starting=null;finish(result);if(result)void check();});
  return pending;
 }
 // The active worker is the sole broadcaster of a fully verified generation.
@@ -170,7 +206,13 @@ sw.addEventListener('message',e=>{
  if(d.id===build){verifiedRelease=null;releaseSuccess();mark('idle','CURRENT');return;}
  verifiedRelease={id:d.id,worker:sw.controller,at:Date.now()};lastReleaseCheck=Date.now();releaseSuccess();mark('pending','VERIFIED');applyVerified();
 });
-sw.addEventListener('controllerchange',()=>{verifiedRelease=null;lastReleaseCheck=-Infinity;retryAfter=0;pin();void enforce()});
+sw.addEventListener('controllerchange',()=>{
+ workerDiagnostic.controllerChanges++;workerDiagnostic.lastController=sw.controller?.scriptURL||null;
+ verifiedRelease=null;lastVerification=null;lastReleaseCheck=-Infinity;retryAfter=0;pin();
+ if(wrongScript()){workerRecovery=true;void ensureWorkerUpgrade();}
+ else if(targetWorker(sw.controller)){workerRecovery=false;workerDiagnostic.lastError=null;}
+ void enforce();
+});
 function wake(){if(reg)void check();else void start();tick()}
 window.addEventListener('online',()=>{retryAfter=0;releaseFailures=0;lastReleaseCheck=-Infinity;wake()});
 for(const k of ['focus','pageshow'])window.addEventListener(k,wake);

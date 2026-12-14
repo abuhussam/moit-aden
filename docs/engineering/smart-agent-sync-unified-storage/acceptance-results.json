@@ -939,16 +939,16 @@
       "subcases": [
         "S08"
       ],
-      "commitSha": "5c0410b9e1e387701bc37d5232b4b1c01fdb699d",
+      "commitSha": "ac286c709c39fffab90185ce6e6ece9b69890c3a",
       "environment": "Chromium/Firefox isolated actual browser, no production write",
       "command": "node tests/silent-update-browser.cjs",
       "expected": "أحدث إصدار موثق أو fallback موثق؛ لا فقد مسودة",
-      "observed": "Latest transport passed Chromium and Firefox, including 9.5-second body delay; earlier identical-code run failed with legacy controller. Primary-cutover real SW combined S08 and stability remain unqualified.",
+      "observed": "Chromium second actual slow update: v4 controller after earlier v6 handshake; WORKER_PROTOCOL repeatedly 35–145s, canonical sw.js requests returned, no v6 asset generation request. Exact source of regression not instrumented in old run; recovery uses stable protocol URL and independent retry clock, with deterministic actual stale-canonical-worker fixture and response SHA trace. Firefox prior pass not enough.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49389325854/job/152008891194"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49396999914/job/152036197239"
       ],
-      "status": "NOT_RUN",
-      "blocker": null,
+      "status": "FAIL",
+      "blocker": "Chromium second actual slow update: v4 controller after earlier v6 handshake; WORKER_PROTOCOL repeatedly 35–145s, canonical sw.js requests returned, no v6 asset generation request. Exact source of regression not instrumented in old run; recovery uses stable protocol URL and independent retry clock, with deterministic actual stale-canonical-worker fixture and response SHA trace. Firefox prior pass not enough.",
       "scenario": "تحديث بطيء/Offline/عودة الاتصال وrollback SW"
     },
     {
@@ -985,16 +985,16 @@
     {
       "id": "A60",
       "subcases": [],
-      "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
+      "commitSha": "ac286c709c39fffab90185ce6e6ece9b69890c3a",
       "environment": "Chromium/Firefox isolated actual browser, no production write",
       "command": "node tests/v3-final-performance.cjs",
       "expected": "بوابات الأداء أدناه مع بيانات خام وتكرار قابل للإعادة",
-      "observed": "Latest P95 472.1 / 501.1 / 356.0ms (CPU4x); 20 edits per cycle show 20 prep transactions despite unchanged images, 120 attachment reads, preparation 45–76 ms/save, commit 25–37 ms, readback 22–57 ms. New warmed plan avoids separate digest lookup on identical verified current draft only and validates actual persisted bytes inside write transaction before commit and again after commit.",
+      "observed": "Latest benchmark passed all six pairs, CPU4x P95 355.7/319.2/318.2ms and CPU6x 456.6/444.1/472.0ms; zero digest lookup transactions on warm edits; 72.94% logical storage reduction. Repeatability on final unchanged source and full qualification remain open.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969608"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49396999914/job/152036197237"
       ],
-      "status": "FAIL",
-      "blocker": "Latest P95 472.1 / 501.1 / 356.0ms (CPU4x); 20 edits per cycle show 20 prep transactions despite unchanged images, 120 attachment reads, preparation 45–76 ms/save, commit 25–37 ms, readback 22–57 ms. New warmed plan avoids separate digest lookup on identical verified current draft only and validates actual persisted bytes inside write transaction before commit and again after commit.",
+      "status": "NOT_RUN",
+      "blocker": null,
       "scenario": "أداء البحث والكتابة والحفظ وفتح الصفحة"
     },
     {
@@ -1258,8 +1258,8 @@
     }
   ],
   "currentCandidate": {
-    "sha": "83fbc35739496e0071f0b625c63983a605afd6fb",
-    "run": 49394404385,
+    "sha": "ac286c709c39fffab90185ce6e6ece9b69890c3a",
+    "run": 49396999914,
     "status": "FAIL",
     "productionCutover": false,
     "hideLegacyButtons": false
