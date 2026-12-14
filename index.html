@@ -5592,6 +5592,12 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           apply:state=>applyFullFormState(state,{updateHandoff:true,primaryLocal:true}),
           cloudBase:()=>window.__loadedCloudBase,
           digest:state=>moitFormDigest(state),
+          exportOutbox:async()=>{
+            if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLease||moitQueueLockPending||_outboxSyncRunning||window.__moitDirectSubmitBusy)throw Error('OUTBOX_EXPORT_BUSY_OR_UNVERIFIED');
+            if(moitQueueLocal)return {mode:'legacy',rows:validateMoitQueue(moitReadLegacyQueue())};
+            const r=await moitReadQueueRecord();if(!r||localStorage.getItem(OFFLINE_OUTBOX_KEY)!==MOIT_QUEUE_MARKER)throw Error('OUTBOX_EXPORT_UNVERIFIED');
+            return {mode:'indexeddb',revision:r.revision,rows:moitValidateQueueRecord(r)};
+          },
           restoreBase:base=>{window.__loadedCloudBase=base;},
           onReady:()=>{moitEvidenceScheduleRecovery();if(typeof updatePriceChangeRadar==='function')updatePriceChangeRadar();},
           onError:async code=>{const b=document.createElement('div');b.className='fixed top-3 inset-x-3 z-[9999] bg-rose-900 text-white p-4 rounded-xl font-bold';b.setAttribute('role','alert');b.textContent='تعذر تفعيل محرك الحفظ التجريبي: '+code+' — لم تُحذف بيانات. استخدم النسخة القديمة أو نسخة استرداد مستقلة.';document.body.append(b);const exportBtn=document.createElement('button');exportBtn.type='button';exportBtn.className='block bg-white text-rose-900 p-2 m-1 rounded';exportBtn.textContent='تنزيل نسخة إنقاذ (تتضمن البيانات غير المؤكدة)';exportBtn.onclick=async()=>downloadOutboxBackup(JSON.stringify(await window.MoitV3Primary.exportRecovery()),'MOIT-V3-emergency-recovery.json');b.append(exportBtn);if(code==='MULTIPLE_HEADS_REQUIRE_EXPLICIT_RECOVERY'){for(const h of await window.MoitV3Primary.recoverableHeads()){const btn=document.createElement('button');btn.type='button';btn.className='block bg-white text-rose-900 p-2 m-1 rounded';btn.textContent=[h.scope[0],h.scope[1],h.scope[2],h.updatedAt].join(' · ');btn.onclick=()=>{if(confirm('استعادة هذه المسودة المحلية المستقلة؟'))window.MoitV3Primary.chooseHead(h.headId);};b.append(btn);}}}

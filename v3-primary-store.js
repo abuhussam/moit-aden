@@ -199,7 +199,14 @@ async function conflictBranches(snapshot){
 }
 async function canSubmit(snapshot){const branches=await conflictBranches(snapshot);return !branches.length||approvedBranches===JSON.stringify({scope:scopeOf(snapshot),content:comparable(snapshot),branches});}
 async function approveConflicts(snapshot){approvedBranches=JSON.stringify({scope:scopeOf(snapshot),content:comparable(snapshot),branches:await conflictBranches(snapshot)});return true;}
-async function exportRecovery(){const current=adapter?.collect?.()||null;let durable=null,error='';try{if(db)durable=await db.recoveryBundle();}catch(e){error=e.code||e.name||'EXPORT_FAILED';}return {format:'moit-v3-recovery-with-current-v1',durable,unsaved:current&&!isDurable(current)?{status:'UNCONFIRMED',state:current}:null,error};}
+async function exportRecovery(){
+ const current=adapter?.collect?.()||null;let durable=null,error='',outbox=null,outboxError='';
+ try{if(db)durable=await db.recoveryBundle();}catch(e){error=e.code||e.name||'EXPORT_FAILED';}
+ // The queue is separately authoritative. Export it explicitly; never imply an
+ // atomic cross-database snapshot. A concurrent queue mutation marks the export incomplete.
+ try{if(!adapter?.exportOutbox)throw fail('OUTBOX_EXPORT_UNAVAILABLE');const before=await adapter.exportOutbox();const after=await adapter.exportOutbox();if(JSON.stringify(before)!==JSON.stringify(after))throw fail('OUTBOX_CHANGED_DURING_EXPORT');outbox=after;}catch(e){outboxError=e.code||e.name||'OUTBOX_EXPORT_FAILED';}
+ return {format:'moit-v3-recovery-with-current-v1',durable,unsaved:current&&!isDurable(current)?{status:'UNCONFIRMED',state:current}:null,error,outbox,outboxError,atomicAcrossDatabases:false};
+}
 async function recoverableHeads(){if(!db)return [];return (await db.listHeads()).map(h=>({headId:h.headId,scope:JSON.parse(h.scope),updatedAt:h.updatedAt}));}
 function chooseHead(id){if(!/^tab:[a-f0-9-]{36}$/.test(id))throw fail('INVALID_HEAD');sessionStorage.setItem(TAB,id);location.reload();}
 function updateGate(snapshot){

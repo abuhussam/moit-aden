@@ -257,3 +257,26 @@ jobs:
           path: |
             MOIT_Aden_V3_RC_PREVIEW.zip
             MOIT_Aden_V3_RC_PREVIEW.sha256
+  v3-rollback-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          git worktree add --detach ../v3-rollback-base c0432ca9cf03e66c24a0e3446e87c84309e9dce9
+          (cd ../v3-rollback-base && bash prepare-hosting.sh)
+          bash prepare-hosting.sh
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium firefox
+      - run: node tests/v3-rollback-rehearsal.cjs ../v3-rollback-base/hosting-dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-rollback-evidence
+          path: v3-rollback-evidence/
