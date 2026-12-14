@@ -3599,16 +3599,43 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       if (idx >= 0) map[dir][idx] = agentObj; else map[dir].push(agentObj);
       try { localStorage.setItem(CUSTOM_GAS_AGENTS_KEY, JSON.stringify(map)); } catch (e) {}
     }
+    // V3_SEARCH_BEGIN
+    function v3AgentSearchKey(v){
+      return String(v??'').normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[أإآٱ]/g,'ا').trim().replace(/\s+/g,' ').toLowerCase();
+    }
+    function v3BuildAgentIndex(agents){
+      return agents.map((agent,order)=>{const name=v3AgentSearchKey(agent.name);return {agent,order,name,search:v3AgentSearchKey([agent.name,agent.addr,agent.phone,agent.phone2].filter(Boolean).join(' '))};});
+    }
+    function v3SearchAgents(index,query){
+      const q=v3AgentSearchKey(query);if(!q)return index.map(x=>x.agent);
+      const words=q.split(' ');
+      return index.map(x=>({x,rank:x.name===q?0:x.name.startsWith(q)?1:words.every(w=>x.search.includes(w))?2:3})).filter(x=>x.rank<3).sort((a,b)=>a.rank-b.rank||a.x.order-b.x.order).map(x=>x.x.agent);
+    }
+    function v3ExactAgent(agents,name){
+      const q=String(name??'').trim();if(!q)return null;
+      const exact=agents.filter(a=>a.name.trim()===q);return exact.length===1?exact[0]:null;
+    }
+    // V3_SEARCH_END
+    let v3ChoiceRegistry=null,v3ChoiceList=null,v3ChoiceIndex=null;
     function getGasAgentsForDirectorate(dir) {
       const base = (dir && OFFICIAL_GAS_AGENTS_DB[dir]) ? OFFICIAL_GAS_AGENTS_DB[dir] : [];
       const custom = (dir && getCustomGasAgentsMap()[dir]) ? getCustomGasAgentsMap()[dir] : [];
       const registry=v54DirRegistry?.dir===dir&&v54DirRegistry.token===moitDirSession(dir)?v54DirRegistry:null;
+      if(registry?.enabled&&registry.contract==='gas-agent-v2'){
+        if(v3ChoiceRegistry!==registry){
+          v3ChoiceRegistry=registry;
+          v3ChoiceList=registry.rows.filter(a=>a.status==='ACTIVE'&&a.name).map(a=>({name:String(a.name),addr:String(a.addr||''),phone:String(a.phone||''),phone2:String(a.phone2||''),type:a.type==='showroom'?'showroom':'agent',source:'central',agentId:a.agentId,revision:a.revision}));
+          v3ChoiceIndex=v3BuildAgentIndex(v3ChoiceList);
+        }
+        return v3ChoiceList;
+      }
+      v3ChoiceRegistry=v3ChoiceList=v3ChoiceIndex=null;
       return MoitClosure.agentChoices(dir,registry,registry?.contract==='gas-agent-v2'?[]:[...base,...custom]);
     }
     function findGasAgentRecord(dir, name) {
       const q = (name || '').trim();
       if (!q) return null;
-      return getGasAgentsForDirectorate(dir).find(a => a.name.trim() === q) || null;
+      return v3ExactAgent(getGasAgentsForDirectorate(dir),q);
     }
     function refreshGasAgentsDatalist() {
       const dir = document.getElementById('directorateSelect')?.value || '';
@@ -3620,6 +3647,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       const badge = document.getElementById('gasDirAgentsCountBadge');
       if (badge) badge.textContent = `${v3RegistryState==='FRESH'||v3RegistryState==='EMPTY_CONFIRMED'?agents.filter(a=>a.source==='central').length+' مركزي':v3RegistryState==='LOADING'?'جاري قراءة السجل':v3RegistryState==='STALE_AUTHORIZED'?'السجل بحاجة تحديث':'السجل المركزي غير متاح'} | ${agents.filter(a=>a.source==='local').length} محلي غير معتمد`;
       updateGasStatusSummaries();
+      if(typeof v3RedrawOpenGasMenu==='function')queueMicrotask(v3RedrawOpenGasMenu);
     }
     // Read-only summary: identities use only this directorate's authenticated registry.
     let v24DirRegistryModel=null,v24DirRegistryRef=null;
@@ -3726,7 +3754,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         const rec = findGasAgentRecord(dir, agInp.value);
         if (rec) {
           if (rec.addr) locInp.value = rec.addr;
-          if (rec.phone !== undefined) phInp.value = rec.phone || '';
+          if (rec.phone) phInp.value = rec.phone;
           if (rec.type === 'showroom') {
             stSel.value = 'معرض الشركة';
           }
@@ -3746,7 +3774,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       agInp.addEventListener('input', () => {
         openMenu(false);
         const dir = document.getElementById('directorateSelect')?.value || '';
-        if (findGasAgentRecord(dir, agInp.value)) syncFromAgentName();
+        // Search while typing; only exact change/explicit selection may fill metadata.
         updateGasStatusSummaries();
       });
 
@@ -3782,6 +3810,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       });
 
       if (prefill) {
+        if(prefill.agentId)tr._gasSnapshot={agent:prefill.agent,agentId:prefill.agentId,agentRevision:prefill.agentRevision};
         if (prefill.agent) agInp.value = prefill.agent;
         if (prefill.loc) locInp.value = prefill.loc;
         if (prefill.phone) phInp.value = prefill.phone;
@@ -5595,7 +5624,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         // Append only; never reuse or overwrite a partly edited row.
         const added=[];
         try{
-          for(const a of chosen)added.push(appendGasRow(undefined,{agent:a.name,loc:a.addr,phone:a.phone,qty:'',status:'صرف طبيعي'}));
+          for(const a of chosen)added.push(appendGasRow(undefined,{agent:a.name,agentId:a.agentId,agentRevision:a.revision,loc:a.addr,phone:a.phone,qty:'',status:'صرف طبيعي'}));
           recalculateKPIs();updateGasStatusSummaries();
           if(saveReportInternally(false,false)!==true)throw Error('SAVE');
         }catch(_){
@@ -10422,6 +10451,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       window.addEventListener('moit-session-ready',e=>{if(e.detail?.directorate===document.getElementById('directorateSelect')?.value){const dir=e.detail.directorate,token=moitDirSession(dir);if((v54DirRegistry&&v54DirRegistry.token!==token)||(v3RegistryFlight&&v3RegistryFlight.token!==token))v3InvalidateRegistry();void refreshCentralGasAgents(false);}});
       window.addEventListener('moit-session-cleared',e=>{if(e.detail?.directorate===document.getElementById('directorateSelect')?.value){v3InvalidateRegistry();v3RegistryState='AUTH_REQUIRED';refreshGasAgentsDatalist();}});
       window.addEventListener('online',()=>{void refreshCentralGasAgents(false);});
+      document.addEventListener('moit567-form-restored',()=>queueMicrotask(()=>{const dir=document.getElementById('directorateSelect')?.value;if((v54DirRegistry&&v54DirRegistry.dir!==dir)||(v3RegistryFlight&&v3RegistryFlight.dir!==dir))v3InvalidateRegistry();if(!v54DirRegistry&&!v3RegistryFlight)void refreshCentralGasAgents(false);}));
       void refreshCentralGasAgents(false);
       // New Gas Agent Modal & Showroom Quick Add
       const ngModal = document.getElementById('newGasAgentModal');
@@ -10583,7 +10613,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 
   
     // ==================== FLOATING SEARCHABLE GAS AGENT COMBOBOX (ALL BROWSERS) ====================
-    let _activeGasMenuInput = null;
+    let _activeGasMenuInput = null, v3GasMenuScope=null;
+    function v3RedrawOpenGasMenu(){const x=v3GasMenuScope;if(!x)return;if(!x.inp.isConnected||x.dir!==document.getElementById('directorateSelect')?.value){closeGasAgentDropdown();return;}openGasAgentDropdown(x.inp,x.tr,x.showAll);}
     function getGasFloatingMenu() {
       let el = document.getElementById('gasAgentFloatingMenu');
       if (!el) {
@@ -10598,34 +10629,35 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       const m = document.getElementById('gasAgentFloatingMenu');
       if (m) m.style.display = 'none';
       _activeGasMenuInput = null;
+      v3GasMenuScope=null;
     }
     function openGasAgentDropdown(inp, tr, showAll) {
       const dir = document.getElementById('directorateSelect')?.value || '';
       const agents = getGasAgentsForDirectorate(dir);
-      const q = showAll ? '' : (inp.value || '').trim().toLowerCase();
-      const filtered = q
-        ? agents.filter(a => ((a.name || '') + ' ' + (a.addr || '') + ' ' + (a.phone || '')).toLowerCase().includes(q))
-        : agents;
+      const q=showAll?'':inp.value;
+      const filtered=v3SearchAgents(agents===v3ChoiceList?v3ChoiceIndex:v3BuildAgentIndex(agents),q);
+      const generation=v54DirRegistrySeq,session=moitDirSession(dir);
 
       const menu = getGasFloatingMenu();
       _activeGasMenuInput = inp;
+      v3GasMenuScope={inp,tr,showAll,dir};
 
       let html = '';
       if (!dir) {
         html = '<div class="ga-item text-center text-rose-700 font-bold">⚠️ اختر المديرية أولاً من أعلى النموذج لتظهر قائمة وكلائها</div>';
       } else if (!filtered.length) {
-        html = `<div class="ga-item text-center text-slate-500 font-bold">لا يوجد وكيل مطابق لـ «${(inp.value || '').replace(/</g, '&lt;')}» في مديرية ${dir}</div>`;
+        html = `<div class="ga-item text-center text-slate-500 font-bold">${v3RegistryState==='LOADING'?'جارٍ قراءة سجل الوكلاء…':!session?'يلزم توثيق المديرية لعرض السجل المركزي':v3RegistryState==='FRESH'||v3RegistryState==='EMPTY_CONFIRMED'?'لا يوجد وكيل مطابق لـ «'+moitEsc(inp.value)+'»':'السجل المركزي غير متاح؛ يمكنك الإدخال اليدوي'}</div>`;
       } else {
         html = filtered.map((a, idx) => `
-          <div class="ga-item" data-ga-idx="${idx}">
+          <div class="ga-item" role="button" tabindex="0" data-ga-idx="${idx}">
             <div class="ga-name">${a.type === 'showroom' ? '🏢 ' : '👤 '}${moitEsc(a.name)}</div>
-            <div class="ga-meta">${a.addr ? '📍 ' + moitEsc(a.addr) : ''}${a.phone ? ' &nbsp;|&nbsp; 📱 ' + moitEsc(a.phone) : ''}</div>
+            <div class="ga-meta">${a.addr ? '📍 ' + moitEsc(a.addr) : ''}${a.phone ? ' &nbsp;|&nbsp; 📱 ' + moitEsc(a.phone) : ''}${a.phone2?' | '+moitEsc(a.phone2):''}${a.source==='local'?' | محلي غير معتمد':''}</div>
           </div>
         `).join('');
       }
       if (dir) {
         const addLabel = (inp.value || '').trim()
-          ? `➕ إضافة «${(inp.value || '').trim().replace(/</g, '&lt;')}» كوكيل جديد لمديرية ${dir}`
+          ? `➕ إضافة «${moitEsc(inp.value.trim())}» كوكيل جديد لمديرية ${moitEsc(dir)}`
           : `➕ إضافة وكيل جديد لمديرية ${dir}`;
         html += `<div class="ga-add" data-ga-add="1">${addLabel}</div>`;
       }
@@ -10633,7 +10665,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 
       // Position menu right under the input using fixed coordinates (never clipped by table scroll!)
       const rect = inp.getBoundingClientRect();
-      const menuW = Math.max(rect.width + 40, 270);
+      const menuW = Math.max(0,Math.min(window.innerWidth-16,Math.max(rect.width+40,270)));
       menu.style.width = menuW + 'px';
       let leftPos = rect.right - menuW;
       if (leftPos < 8) leftPos = 8;
@@ -10650,17 +10682,20 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       menu.style.display = 'block';
 
       menu.querySelectorAll('[data-ga-idx]').forEach(item => {
-        item.addEventListener('mousedown', (e) => {
+        const select=e=>{
           e.preventDefault();
-          const a = filtered[Number(item.getAttribute('data-ga-idx'))];
-          if (!a) return;
+          const a=filtered[Number(item.getAttribute('data-ga-idx'))];
+          if(!a||_activeGasMenuInput!==inp||!inp.isConnected||dir!==document.getElementById('directorateSelect')?.value||generation!==v54DirRegistrySeq||session!==moitDirSession(dir))return;
+          if(a.source==='central'&&!getGasAgentsForDirectorate(dir).some(x=>x.agentId===a.agentId&&x.revision===a.revision&&x.name===a.name))return;
           inp.value = a.name;
           const locInp = tr.querySelector('.gas-loc');
           const phInp = tr.querySelector('.gas-phone');
           const qtyInp = tr.querySelector('.gas-qty');
           const stSel = tr.querySelector('.gas-status');
-          if (locInp) locInp.value = a.addr || '';
-          if (phInp) phInp.value = a.phone || '';
+          if(locInp&&a.addr)locInp.value=a.addr;
+          if(phInp&&a.phone)phInp.value=a.phone;
+          if(a.source==='central'&&a.agentId){tr._gasSnapshot={...(tr._gasSnapshot||{}),agent:a.name,agentId:a.agentId,agentRevision:a.revision};}
+          else if(tr._gasSnapshot){delete tr._gasSnapshot.agentId;delete tr._gasSnapshot.agentRevision;}
           if (a.type === 'showroom') {
             if (stSel) stSel.value = 'معرض الشركة';
           } else {
@@ -10670,7 +10705,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           recalculateKPIs();
           updateGasStatusSummaries();
           closeGasAgentDropdown();
-        });
+          if(typeof districtReportReviewSave==='function')districtReportReviewSave();
+        };
+        item.addEventListener('mousedown',select);
+        item.addEventListener('click',select);
+        item.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')select(e);});
       });
 
       menu.querySelector('[data-ga-add]')?.addEventListener('mousedown', (e) => {
