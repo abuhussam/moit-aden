@@ -1,7 +1,7 @@
 /* V3 draft storage foundation. Not enabled in production UI until cutover qualification. */
 (function(global){
 'use strict';
-const DB='MOIT_V3_DraftCore', VERSION=2;
+const DB='MOIT_V3_DraftCore', VERSION=3;
 const err=(code)=>Object.assign(new Error(code),{code});
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
@@ -13,7 +13,7 @@ function scopeKey(scope){
 function open(name){
  return new Promise((resolve,reject)=>{
   const r=indexedDB.open(name,VERSION);
-  r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts',{keyPath:['scope','draftId']});if(!db.objectStoreNames.contains('attachments')){const a=db.createObjectStore('attachments',{keyPath:['scope','digest','slot']});a.createIndex('byDigest',['scope','digest']);}if(!db.objectStoreNames.contains('migrationJournal'))db.createObjectStore('migrationJournal',{keyPath:'sourceId'});};
+  r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts',{keyPath:['scope','draftId']});if(!db.objectStoreNames.contains('attachments')){const a=db.createObjectStore('attachments',{keyPath:['scope','digest','slot']});a.createIndex('byDigest',['scope','digest']);}if(!db.objectStoreNames.contains('migrationJournal'))db.createObjectStore('migrationJournal',{keyPath:'sourceId'});if(!db.objectStoreNames.contains('heads'))db.createObjectStore('heads',{keyPath:'headId'});};
   r.onerror=()=>reject(r.error||err('OPEN_FAILED'));
   r.onblocked=()=>reject(err('OPEN_BLOCKED'));
   r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>db.close();resolve(db);};
@@ -44,12 +44,12 @@ async function create(name=DB,{hash=digest}={}){
  const db=await open(name);
  const candidates=(scope,d)=>run(db,['attachments'],'readonly',(t,set)=>{const q=t.objectStore('attachments').index('byDigest').getAll(IDBKeyRange.only([scope,d]));q.onsuccess=()=>set(q.result);});
  async function prepare(scope,state){
-  const raw=structuredClone(state),refs=[],newRecords=[],groups=new Map();
+  const raw=structuredClone(state),refs=[],newRecords=[],groups=new Map(),photoHashes=new Map();
   for(const [rowIndex,row] of (Array.isArray(raw.logRows)?raw.logRows:[]).entries()){
    if(!Array.isArray(row?.photos))continue;
    for(const [photoIndex,p] of row.photos.entries()){
-    const bytes=jpeg(p);if(!bytes)continue;
-    const d=await hash(bytes);if(typeof d!=='string'||!d)throw err('INVALID_DIGEST');
+    let photo=photoHashes.get(p);if(!photo){const bytes=jpeg(p);if(!bytes)continue;photo={bytes,d:await hash(bytes)};photoHashes.set(p,photo);}
+    const {bytes,d}=photo;if(typeof d!=='string'||!d)throw err('INVALID_DIGEST');
     if(!groups.has(d)){
      const found=await candidates(scope,d);
      const group=[];
@@ -85,29 +85,55 @@ async function create(name=DB,{hash=digest}={}){
   }
   validateState(scope,state);return {draftId,revision:record.revision,generation:record.generation,state};
  }
- async function save({scope,draftId,expectedRevision,generation,state}){
+ async function save({scope,draftId,expectedRevision,generation,state,head=null}){
   if(typeof draftId!=='string'||!draftId||!Number.isSafeInteger(expectedRevision)||expectedRevision<0||!Number.isSafeInteger(generation)||generation<0)throw err('INVALID_WRITE');
   const key=scopeKey(scope);validateState(scope,state);const input=structuredClone(state);
+  if(head&&(!head.headId||!Number.isSafeInteger(head.expectedGeneration)||head.expectedGeneration<0||!Number.isSafeInteger(head.generation)||head.generation!==head.expectedGeneration+1))throw err('INVALID_HEAD');
   for(let attempt=0;attempt<3;attempt++){
    const p=await prepare(key,input);
    try{
-    await run(db,['drafts','attachments'],'readwrite',(t,set,fail)=>{
+    await run(db,head?['drafts','attachments','heads']:['drafts','attachments'],'readwrite',(t,set,fail)=>{
      const drafts=t.objectStore('drafts'),attachments=t.objectStore('attachments'),q=drafts.get([key,draftId]);
-     q.onsuccess=()=>{
+     const commit=()=>{
       const prior=q.result;if((prior?.revision??0)!==expectedRevision||prior&&generation<=prior.generation){fail(err('DRAFT_CONFLICT'));return;}
       for(const a of p.newRecords)attachments.add(a);
       for(const ref of p.refs){const a=attachments.get([key,ref.digest,ref.slot]);a.onsuccess=()=>{if(!a.result||a.result.size!==ref.size)fail(err('MISSING_ATTACHMENT'));};}
-      drafts.put({scope:key,draftId,revision:expectedRevision+1,generation,state:p.raw,refs:p.refs});set(true);
+      drafts.put({scope:key,draftId,revision:expectedRevision+1,generation,state:p.raw,refs:p.refs});
+      if(head)t.objectStore('heads').put({headId:head.headId,scope:key,draftId,revision:expectedRevision+1,generation:head.generation,updatedAt:input._savedAtIso||new Date().toISOString()});
+      set(true);
      };
+     q.onsuccess=()=>{if(!head){commit();return;}const h=t.objectStore('heads').get(head.headId);h.onsuccess=()=>{if((h.result?.generation??0)!==head.expectedGeneration){fail(err('HEAD_CONFLICT'));return;}commit();};};
     });
    }catch(e){if(e?.name==='ConstraintError'&&attempt<2)continue;throw e;}
    const saved=await restore(scope,draftId);
    if(!saved||saved.revision!==expectedRevision+1||saved.generation!==generation||JSON.stringify(saved.state)!==JSON.stringify(input))throw err('DURABILITY_READBACK_MISMATCH');
+   if(head){const h=await readHead(head.headId);if(!h||h.generation!==head.generation||h.draftId!==draftId||h.revision!==saved.revision)throw err('HEAD_READBACK_MISMATCH');}
    return {...saved,status:'DURABLE'};
   }
   throw err('WRITE_RETRY_EXHAUSTED');
  }
  const stats=()=>run(db,['drafts','attachments'],'readonly',(t,set)=>{let d,a;const done=()=>{if(d!==undefined&&a!==undefined)set({drafts:d,attachments:a.length,blobBytes:a.reduce((n,x)=>n+x.size,0)});};const q=t.objectStore('drafts').count(),r=t.objectStore('attachments').getAll();q.onsuccess=()=>{d=q.result;done();};r.onsuccess=()=>{a=r.result;done();};});
+ async function readHead(headId){
+  return run(db,['heads'],'readonly',(t,set)=>{const q=t.objectStore('heads').get(headId);q.onsuccess=()=>set(q.result||null);});
+ }
+ async function listHeads(){
+  return run(db,['heads'],'readonly',(t,set)=>{const q=t.objectStore('heads').getAll();q.onsuccess=()=>set(q.result);});
+ }
+ async function restoreHead(headId){
+  const h=await readHead(headId);if(!h)return null;
+  const [directorate,date,shift,cloudReportId,cloudRevision]=JSON.parse(h.scope);
+  const saved=await restore({directorate,date,shift,cloudReportId,cloudRevision},h.draftId);
+  const latest=await readHead(headId);
+  if(!saved||saved.revision!==h.revision||JSON.stringify(latest)!==JSON.stringify(h))throw err('HEAD_CHANGED_OR_MISSING');
+  return {head:h,saved};
+ }
+ async function accounting(){
+  return run(db,['drafts','attachments','migrationJournal','heads'],'readonly',(t,set)=>{
+   const result={},names=['drafts','attachments','migrationJournal','heads'];let remaining=names.length;
+   const bytes=x=>new TextEncoder().encode(JSON.stringify(x)).length;
+   for(const name of names){const q=t.objectStore(name).getAll();q.onsuccess=()=>{const records=q.result;result[name]={count:records.length,jsonUtf8Bytes:records.reduce((n,r)=>n+bytes(r),0),blobBytes:name==='attachments'?records.reduce((n,r)=>n+r.size,0):0};if(--remaining===0)set(result);};}
+  });
+ }
  async function listDrafts(){
   return run(db,['drafts'],'readonly',(t,set)=>{const q=t.objectStore('drafts').getAll();q.onsuccess=()=>set(q.result.map(r=>({scope:JSON.parse(r.scope),draftId:r.draftId,revision:r.revision,generation:r.generation,lastSavedAt:r.state?._savedAtIso||'',imageCount:r.refs.length})));});
  }
@@ -165,7 +191,7 @@ async function create(name=DB,{hash=digest}={}){
   }
   return {format:'moit-v3-recovery-v1',sources,drafts};
  }
- return Object.freeze({save,restore,stats,listDrafts,archiveLegacy,recoveryBundle,close:()=>db.close()});
+ return Object.freeze({save,restore,stats,listDrafts,readHead,listHeads,restoreHead,accounting,archiveLegacy,recoveryBundle,close:()=>db.close()});
 }
 global.MoitV3DraftCore=Object.freeze({create});
 })(globalThis);
