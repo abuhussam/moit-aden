@@ -1,0 +1,78 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{chromium,firefox}=require('playwright');
+const dist=path.resolve('hosting-dist'),out='v3-primary-evidence';fs.mkdirSync(out,{recursive:true});
+const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(req.method!=='GET'||path.basename(name)!==name||!fs.existsSync(path.join(dist,name))){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.js')?'application/javascript':name.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(dist,name)));});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port,dir='المعلا',date='2026-12-14';
+try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){const browser=await engine.launch();try{
+ const all=[];
+ for(const mode of ['legacy','primary']){
+ const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),posts=[],errors=[];
+ await ctx.route('**/*',r=>{const req=r.request();if(req.method()==='GET'&&new URL(req.url()).origin===origin)return r.continue();if(req.method()==='POST')posts.push(req.postDataJSON()?.action);return r.abort();});
+ const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.accept());
+ try{
+ await p.goto(origin+'/index.html'+(mode==='primary'?'?v3Primary=1':''),{waitUntil:'load',timeout:60000});
+ await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===89&&typeof districtReportReviewSave==='function');
+ if(mode==='primary')await p.waitForFunction(()=>MoitV3Primary.info().phase==='READY'&&!document.querySelector('main').inert);
+ await p.evaluate(({dir,date})=>{const d=document.getElementById('directorateSelect'),v=document.getElementById('visitDateInput');d.value=dir;v.value=date;d._moitPreviousScope=d.value;v._moitPreviousScope=v.value;d.dispatchEvent(new Event('change',{bubbles:true}));},{dir,date});
+ const snapshot=await p.evaluate(async()=>{
+  const row=document.querySelector('#logTbody tr');row._evidenceOwner=MoitReportIntegrity.scope(document.getElementById('directorateSelect').value,document.getElementById('visitDateInput').value);row.querySelector('.log-firm').value='منشأة اختبار';row.querySelector('.log-type').value='مخالفة اختبار';
+  document.getElementById('notesTextarea').value='fixture';document.querySelector('.price-input').value='12345';
+  if(!await districtReportReviewSave())throw Error('INITIAL_SAVE_FAILED');return collectFullFormState();
+ });
+ await p.locator('[data-filter="violations"]').click();
+ const image=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=200;c.height=140;const g=c.getContext('2d');g.fillStyle='#0c8261';g.fillRect(0,0,200,140);return c.toDataURL('image/png').split(',')[1]});
+ const file={name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')};
+ const input=p.locator('#logTbody tr').first().locator('.log-photo-input');
+ await input.setInputFiles([file,file]);
+ await p.waitForFunction(()=>document.querySelector('#logTbody .log-photo-btn').dataset.photoPhase==='complete'&&!moitEvidenceOutstanding(),null,{timeout:60000});
+ assert.equal(await p.evaluate(()=>moitEvidenceDurableRow(document.querySelector('#logTbody tr'),document.querySelector('#logTbody tr')._photos)),true,'exact evidence durable');
+ // Same 25 distinct manual versions and identical repeated images in both modes.
+ const metrics=await p.evaluate(async mode=>{
+  const notes=document.getElementById('notesTextarea'),times=[];
+  for(let i=0;i<25;i++){notes.value='distinct history '+i;const t=performance.now();
+   if(mode==='primary'){if(!await districtReportReviewSave())throw Error('PRIMARY_SAVE');if(!await MoitV3Primary.saveCheckpoint(collectFullFormState(),'manual-history'))throw Error('PRIMARY_CHECKPOINT');}
+   else document.getElementById('saveInternalBtn').click();
+   times.push(performance.now()-t);
+  }
+  const ls=Object.keys(localStorage).map(k=>({key:k,bytes:new TextEncoder().encode(k+localStorage.getItem(k)).length,utf16Bytes:2*(k.length+localStorage.getItem(k).length)}));
+  const primary=mode==='primary'?await MoitV3Primary.accounting():null;
+  const historyCount=mode==='primary'?(await MoitV3Primary.listDrafts()).filter(x=>x.draftId.startsWith('checkpoint:')).length:JSON.parse(localStorage.getItem('moit_aden_saved_history_v1')).length;
+  return {times,ls,primary,historyCount,estimate:await navigator.storage.estimate(),state:collectFullFormState()};
+ },mode);
+ assert.equal(metrics.historyCount,25,'preserve equivalent distinct versions');
+ if(mode==='primary'){
+ assert.deepEqual(await p.evaluate(()=>MoitV3Primary.legacySources()),[],'no duplicate legacy report writer');
+ assert.equal(metrics.primary.attachments.count,1,'same JPEG stored once for every checkpoint');
+ const gate=await p.evaluate(async()=>{document.getElementById('notesTextarea').value='update exact handoff';const blocked=window.moitPrepareMandatoryUpdate()===false;const saved=await districtReportReviewSave();return {blocked,saved,gate:window.moitPrepareMandatoryUpdate(),head:MoitV3Primary.head(),handoff:sessionStorage.getItem('MOIT_MANDATORY_DISTRICT_DRAFT_V1'),state:collectFullFormState()};});
+ assert(gate.blocked&&gate.saved&&gate.head&&!gate.handoff,'update waits for IDB commit rather than duplicating state in sessionStorage');
+ // Actual existing guard may still be waiting for unrelated outbox init; wait for it.
+ await p.waitForFunction(()=>window.moitPrepareMandatoryUpdate()===true);
+ const tab=await p.evaluate(()=>MoitV3Primary.info().tabId);
+ await p.reload({waitUntil:'load'});await p.waitForFunction(()=>typeof MoitV3Primary==='object'&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='update exact handoff');
+ assert.equal(await p.evaluate(()=>MoitV3Primary.info().tabId),tab,'stable writer identity through reload');
+ assert.deepEqual(await p.evaluate(()=>collectFullFormState()),gate.state,'exact current form, all photos and identities restored from durable head');
+ assert.deepEqual(await p.evaluate(()=>MoitV3Primary.legacySources()),[]);
+ const other=await ctx.newPage();
+ await other.goto(origin+'/index.html?v3Primary=1');await other.waitForFunction(()=>typeof MoitV3Primary==='object'&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='update exact handoff');
+ assert.notEqual(await other.evaluate(()=>MoitV3Primary.info().tabId),tab,'concurrent tab receives independent writer');
+ await other.evaluate(async()=>{document.getElementById('notesTextarea').value='other tab branch';if(!await districtReportReviewSave())throw Error('PEER_SAVE');});
+ assert.equal(await p.evaluate(()=>document.getElementById('notesTextarea').value),'update exact handoff');
+ await other.close();
+ // Old writer mutation must stop candidate writes, never overwrite its bytes.
+ const old=await ctx.newPage();await old.goto(origin+'/index.html');
+ await old.evaluate(()=>localStorage.setItem('moit_aden_last_saved_report_v2','{"protected":"old writer"}'));
+ await p.waitForFunction(()=>MoitV3Primary.info().phase==='BLOCKED');
+ assert.equal(await p.evaluate(async()=>{document.getElementById('notesTextarea').value='must not save';return await districtReportReviewSave();}),false);
+ assert.equal(await old.evaluate(()=>localStorage.getItem('moit_aden_last_saved_report_v2')),'{"protected":"old writer"}');
+ await old.close();
+ }
+ assert.deepEqual(posts,[]);assert.deepEqual(errors,[]);
+ const {state,...rest}=metrics,sorted=rest.times.slice().sort((a,b)=>a-b);all.push({mode,...rest,p95:sorted[Math.ceil(sorted.length*.95)-1]});
+ console.log('PASS '+name+' '+mode+' exact evidence and '+metrics.historyCount+' historical versions');
+ }catch(e){const diagnostic=await p.evaluate(()=>({status:window.MoitV3Primary?.info(),dir:document.getElementById('directorateSelect')?.value,notes:document.getElementById('notesTextarea')?.value,photo:document.querySelector('#logTbody .log-photo-btn')?.dataset.photoPhase,legacyKeys:Object.keys(localStorage).filter(k=>/draft|history|last_saved/i.test(k)),pageErrors:[]})).catch(()=>null);console.log('PRIMARY_DIAGNOSTIC '+JSON.stringify({mode,diagnostic,errors}));fs.writeFileSync(path.join(out,name+'-'+mode+'-failure.json'),JSON.stringify({diagnostic,errors},null,2));await p.screenshot({path:out+'/'+name+'-'+mode+'-failure.png'}).catch(()=>{});throw e;}finally{await ctx.close();}
+ }
+ const legacy=all.find(x=>x.mode==='legacy'),primary=all.find(x=>x.mode==='primary'),reportLS=x=>x.ls.filter(x=>/moit_aden_last_saved_report|moit_aden_saved_history|moit_v567_scoped_draft|MOIT_DIR_AUTODRAFT/.test(x.key)).reduce((n,x)=>n+x.bytes,0);
+ const before=reportLS(legacy),after=reportLS(primary),idb=Object.values(primary.primary).reduce((n,x)=>n+x.jsonUtf8Bytes+x.blobBytes,0),reduction=1-(after+idb)/before;
+ const data={browser:name,browserVersion:browser.version(),method:'same 25 distinct checkpoints and two identical real compressed JPEGs, UTF8 serialized logical content plus Blob bytes; not physical disk',beforeReportBytes:before,afterLegacyReportBytes:after,afterPrimaryLogicalBytes:idb,reduction,results:all};
+ fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify(data,null,2));console.log('PRIMARY_MEASURE '+JSON.stringify({browser:name,before,after,idb,reduction,p95:primary.p95}));assert.equal(after,0,'legacy duplicate report bytes eliminated on fresh candidate origin');assert(reduction>=.50,'high-repetition fixture logical content reduction >=50%');
+ }finally{await browser.close();}}}finally{await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1});
