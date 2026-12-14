@@ -14029,9 +14029,11 @@ function makeReportCore(catalog,violations,actions){
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">
  <label>الاسم الكامل<input id="darName" class="input-cell" required maxlength="160"></label>
  <label>الجوال<input id="darPhone" class="input-cell" type="tel" dir="ltr" maxlength="30"></label>
+ <label>جوال إضافي<input id="darPhone2" class="input-cell" type="tel" dir="ltr" maxlength="30"></label>
  <label>العنوان<input id="darAddr" class="input-cell" maxlength="300"></label>
  <label>التصنيف<select id="darType" class="input-cell"><option value="agent">وكيل</option><option value="showroom">معرض الشركة</option></select></label>
  <label>حالة القيد<select id="darStatus" class="input-cell"><option value="ACTIVE">نشط</option><option value="INACTIVE">موقوف</option></select></label>
+ <label>التغطية<input id="darCoverage" class="input-cell" maxlength="500"></label><label>ملاحظات<input id="darNotes" class="input-cell" maxlength="1000"></label>
  </div><div style="display:flex;gap:8px;margin-top:12px"><button id="darSave" type="submit" class="rounded-lg bg-amber-500 px-4 py-2 font-bold">حفظ في السجل المركزي</button><button id="darCancel" type="button" class="rounded-lg bg-slate-100 px-3 py-2">إلغاء</button></div></form>
 </dialog>
 <script>
@@ -14046,9 +14048,9 @@ const normalize=v=>String(v||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670
 function buttons(){by('darAdd').disabled=busy||!writeEnabled||!!pending;by('darReload').disabled=busy||!!pending;by('darClose').disabled=busy;by('darSave').disabled=busy||!writeEnabled;by('darCancel').disabled=busy||!!pending;for(const el of form.querySelectorAll('input,select'))el.disabled=busy||!!pending;}
 function clear(){serial++;scope='';token='';rows=[];selected=null;pending=null;writeEnabled=false;form.hidden=true;by('darRows').replaceChildren();by('darSearch').value='';message('');buttons();}
 function render(){const q=normalize(by('darSearch').value),list=by('darRows');list.replaceChildren();
- for(const a of rows){if(q&&!normalize([a.name,a.phone,a.addr].join(' ')).includes(q))continue;
+ for(const a of rows){if(q&&!normalize([a.name,a.phone,a.phone2,a.addr,a.coverage,a.notes].join(' ')).includes(q))continue;
  const card=document.createElement('div');card.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e2e8f0;border-radius:9px;padding:8px';
- const label=document.createElement('div');const name=document.createElement('strong');name.textContent=a.name;const meta=document.createElement('div');meta.style.cssText='font-size:12px;overflow-wrap:anywhere';meta.textContent=[a.phone||'بدون جوال',a.addr||'بدون عنوان',a.status==='ACTIVE'?'نشط':'موقوف'].join(' | ');label.append(name,meta);
+ const label=document.createElement('div');const name=document.createElement('strong');name.textContent=a.name;const meta=document.createElement('div');meta.style.cssText='font-size:12px;overflow-wrap:anywhere';meta.textContent=[a.phone||'بدون جوال',a.phone2,a.addr||'بدون عنوان',a.status==='ACTIVE'?'نشط':'موقوف',a.coverage,a.notes].filter(Boolean).join(' | ');label.append(name,meta);
  const edit=document.createElement('button');edit.type='button';edit.className='rounded-lg bg-slate-100 px-3 py-2 font-bold';edit.textContent='تعديل';edit.disabled=busy||!writeEnabled||!!pending;edit.addEventListener('click',()=>startEdit(a));card.append(label,edit);list.append(card);}
  if(!list.children.length){const p=document.createElement('p');p.textContent='لا توجد نتائج مطابقة';list.append(p);}
 }
@@ -14059,7 +14061,7 @@ async function load(){if(busy||!valid())return;const seq=++serial;busy=true;writ
  rows=j.rows;writeEnabled=j.districtWriteContract==='district-agent-v1';message(writeEnabled?'عدد الوكلاء: '+rows.length:'السجل للقراءة فقط؛ يلزم تفعيل إصدار الخادم المتوافق.');}
  catch(e){if(valid()&&seq===serial){rows=[];message(e.message||'تعذر قراءة السجل');}}
  finally{busy=false;if(!valid()){modal.close();clear();return;}buttons();render();}}
-function startEdit(a){if(busy||pending||!valid()||!writeEnabled)return;selected=a||null;by('darEditTitle').textContent=a?'تعديل الوكيل':'إضافة وكيل';by('darName').value=a?.name||'';by('darPhone').value=a?.phone||'';by('darAddr').value=a?.addr||'';by('darType').value=a?.type||'agent';by('darStatus').value=a?.status||'ACTIVE';form.hidden=false;by('darName').focus();}
+function startEdit(a){if(busy||pending||!valid()||!writeEnabled)return;selected=a||null;by('darEditTitle').textContent=a?'تعديل الوكيل':'إضافة وكيل';by('darName').value=a?.name||'';by('darPhone').value=a?.phone||'';by('darPhone2').value=a?.phone2||'';by('darNotes').value=a?.notes||'';by('darCoverage').value=a?.coverage||'';by('darAddr').value=a?.addr||'';by('darType').value=a?.type||'agent';by('darStatus').value=a?.status||'ACTIVE';form.hidden=false;by('darName').focus();}
 by('districtAgentRegistryBtn').addEventListener('click',async()=>{if(modal.open||busy)return;clear();scope=currentDir();if(!scope){showToast('اختر المديرية أولاً','⚠️');return;}modal.showModal();by('darScope').textContent=scope;message('التحقق من جلسة المديرية...');
  try{if(!moitDirSession(scope)){modal.close();await window.promptCloudPinBeforeSubmit(scope,'توثيق إدارة وكلاء المديرية');if(scope!==currentDir()||!moitDirSession(scope)){clear();return;}modal.showModal();}token=moitDirSession(scope);if(!valid()){message('يلزم توثيق جلسة المديرية');return;}await load();}catch(e){message(e.message||'تعذر توثيق الجلسة');}});
 by('darClose').addEventListener('click',()=>{if(!busy){if(pending&&!confirm('لم يتأكد الحفظ. أغلق فقط إذا كنت ستراجع السجل قبل المحاولة مجدداً.'))return;modal.close();clear();}});
@@ -14067,7 +14069,7 @@ modal.addEventListener('cancel',e=>{e.preventDefault();by('darClose').click();})
 by('directorateSelect').addEventListener('change',()=>{if(modal.open&&!busy){modal.close();clear();}});
 by('darSearch').addEventListener('input',render);by('darReload').addEventListener('click',load);by('darAdd').addEventListener('click',()=>startEdit(null));by('darCancel').addEventListener('click',()=>{if(!pending)form.hidden=true;});
 form.addEventListener('submit',async e=>{e.preventDefault();if(busy||!valid()||!writeEnabled)return;
- if(!pending){const agent={directorate:scope,name:by('darName').value.normalize('NFKC').replace(/\s+/g,' ').trim(),addr:by('darAddr').value.trim(),phone:by('darPhone').value.trim(),type:by('darType').value,status:by('darStatus').value};
+ if(!pending){const agent={directorate:scope,name:by('darName').value.normalize('NFKC').replace(/\s+/g,' ').trim(),addr:by('darAddr').value.trim(),phone:by('darPhone').value.trim(),phone2:by('darPhone2').value.trim(),notes:by('darNotes').value.trim(),coverage:by('darCoverage').value.trim(),type:by('darType').value,status:by('darStatus').value};
  if(!agent.name){message('اسم الوكيل مطلوب');return;}
  if(rows.some(a=>a.agentId!==selected?.agentId&&normalize(a.name)===normalize(agent.name))){message('يوجد وكيل بالاسم نفسه');return;}
  if(!globalThis.crypto?.randomUUID){message('يتطلب الحفظ متصفحاً آمناً يدعم معرف العمليات');return;}
