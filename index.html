@@ -11137,7 +11137,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const list=getOfflineOutbox(),current=list.find(x=>x.operationId===operationId);
         if(!current||JSON.stringify(current)!==JSON.stringify(entry))throw Error('OUTBOX_CHANGED');
         const backupKey='moit_v548_recovery_'+moitUUID(),backup=JSON.stringify({reason:'outbox-cancel',savedAt:new Date().toISOString(),entry});
-        localStorage.setItem(backupKey,backup);if(localStorage.getItem(backupKey)!==backup)throw Error('STORAGE_VERIFY');
+        if(window.MoitV3Primary){if(!await window.MoitV3Primary.archiveRecovery(backupKey,backup))throw Error('STORAGE_VERIFY');}else{localStorage.setItem(backupKey,backup);if(localStorage.getItem(backupKey)!==backup)throw Error('STORAGE_VERIFY');}
         downloadOutboxBackup(JSON.stringify(entry.payload,null,2),'MOIT-cancelled-review.json');
         await saveOfflineOutbox(list.filter(x=>x.operationId!==operationId));showToast('تم إلغاء التقرير المحدد محلياً بعد التحقق','✅');
       }catch(_){showToast('تعذر حسم حالة التقرير أو حفظ التغيير — لم يتم تأكيد الإلغاء','⚠️');}
