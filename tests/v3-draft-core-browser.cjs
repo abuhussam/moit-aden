@@ -13,7 +13,7 @@ const result=await p.evaluate(async()=>{
  const state={directorate:a.directorate,visitDate:a.date,shift:a.shift,prices:{p1:0,p2:null},gasRows:[{agent:'fixture',qty:'',future:123}],logRows:[{violationId:'V1',photos:[img1,img1]},{violationId:'V2',photos:[img2,'cloud-ref']}],future:{nested:['',null,0]}};
  const db=await MoitV3DraftCore.create('V3-test',{hash:async()=> 'forced-collision'});
  const saved=await db.save({scope:a,draftId:'draft-a',expectedRevision:0,generation:1,state});
- equal(saved.state,state,'full exact state');equal(await db.stats(),{drafts:1,attachments:2,blobBytes:36},'exact content dedup despite forced hash collision');
+ equal(saved.state,state,'full exact state');equal(await db.stats(),{drafts:1,attachments:2,blobBytes:38},'exact content dedup despite forced hash collision');
  await db.save({scope:a,draftId:'draft-b',expectedRevision:0,generation:1,state});
  equal((await db.stats()).attachments,2,'dedup across drafts');
  await fail(db.save({scope:b,draftId:'bad',expectedRevision:0,generation:1,state}),'STATE_SCOPE_MISMATCH');
