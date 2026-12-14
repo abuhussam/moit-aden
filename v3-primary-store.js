@@ -120,7 +120,7 @@ function commit(snapshot){
   if(rev===undefined){const old=await db.restore(scope,id);rev=old?.revision||0;revisions.set(key,rev);}
   const gen=(head?.generation||0)+1;
   const saved=await db.save({scope,draftId:id,expectedRevision:rev,generation:gen,state:snapshotWithStamp(data),head:{headId:id,expectedGeneration:gen-1,generation:gen,base}});
-  head=await db.readHead(id);revisions.set(key,saved.revision);setCommitted(saved.state);rememberPrice(id,key,committed);
+  head=saved.head;revisions.set(key,saved.revision);setCommitted(saved.state);rememberPrice(id,key,committed);
   checkFence();return true;
  });
  chain=job.catch(()=>{});
@@ -138,7 +138,7 @@ function schedule(snapshot){
 }
 function queue(value){
  queued=value;dirty=true;if(!first)first=Date.now();status('DIRTY');
- if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;perf.queueDelayMs+=Date.now()-first;first=0;const next=queued;queued=null;if(next){const snapshot=next===CURRENT?collect():next;void commit(snapshot);}},Math.max(0,Math.min(120,240-(Date.now()-first))));
+ if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;perf.queueDelayMs+=Date.now()-first;first=0;const next=queued;queued=null;if(next){const snapshot=next===CURRENT?collect():next;void commit(snapshot);}},Math.max(0,Math.min(45,120-(Date.now()-first))));
  return false;
 }
 async function flush(snapshot){

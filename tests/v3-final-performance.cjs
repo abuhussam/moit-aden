@@ -25,11 +25,12 @@ try{for(const cpu of [4,6])for(let cycle=0;cycle<3;cycle++)for(const mode of (cy
  return {jpegBytes:photos.map(x=>atob(x.split(',')[1]).length)};
  },mode);
  const stageBefore=mode==='primary'?await p.evaluate(()=>MoitV3Primary.performanceStats()):null;
- const times=[],visual=[];
- for(let i=0;i<20;i++){const m=await p.evaluate(async({mode,i})=>{const n=document.getElementById('notesTextarea'),start=performance.now();n.value='edit '+i;n.dispatchEvent(new Event('input',{bubbles:true}));const frame=await new Promise(r=>requestAnimationFrame(()=>r(performance.now()-start)));
+ const times=[],visual=[],eventTimes=[];
+ for(let i=0;i<20;i++){const m=await p.evaluate(async({mode,i})=>{const n=document.getElementById('notesTextarea'),start=performance.now();let eventMs=null;const listener=e=>{if(e.detail.phase==='DURABLE'&&!e.detail.pending&&!e.detail.dirty&&MoitV3Primary.isDurable(collectFullFormState()))eventMs??=performance.now()-start;};if(mode==='primary')window.addEventListener('moit-v3-primary-state',listener);n.value='edit '+i;n.dispatchEvent(new Event('input',{bubbles:true}));const frame=await new Promise(r=>requestAnimationFrame(()=>r(performance.now()-start)));
  if(mode==='primary'){const until=performance.now()+15000;while(!MoitV3Primary.isDurable(collectFullFormState())){if(performance.now()>until)throw Error('AUTOSAVE_NOT_DURABLE');await new Promise(r=>setTimeout(r,10));}}
  else if(!districtReportReviewSave())throw Error('LEGACY_SAVE_NOT_DURABLE');
- return {ms:performance.now()-start,frame};},{mode,i});times.push(m.ms);visual.push(m.frame);}
+ if(mode==='primary')window.removeEventListener('moit-v3-primary-state',listener);
+ return {ms:performance.now()-start,frame,eventMs};},{mode,i});times.push(m.ms);visual.push(m.frame);eventTimes.push(m.eventMs);}
  const stageAfter=mode==='primary'?await p.evaluate(()=>MoitV3Primary.performanceStats()):null;
  const m=await p.evaluate(async mode=>{
  const n=document.getElementById('notesTextarea');for(let i=0;i<25;i++){n.value='history '+i;if(mode==='primary'){if(!await MoitV3Primary.saveCheckpoint(collectFullFormState(),'perf'))throw Error('CHECKPOINT');}else document.getElementById('saveInternalBtn').click();}
@@ -41,7 +42,7 @@ try{for(const cpu of [4,6])for(let cycle=0;cycle<3;cycle++)for(const mode of (cy
  const start=Date.now();await p.reload({waitUntil:'load'});await p.waitForFunction(()=>document.getElementById('notesTextarea')?.value==='history 24'&&(!window.MoitV3Primary||!document.querySelector('main').inert));const restoreMs=Date.now()-start;
  assert.deepEqual(await p.evaluate(()=>collectFullFormState()),m.state,'exact reload of 20 photos');
  const {state,...metrics}=m,idbBytes=m.idb?Object.values(m.idb).reduce((n,x)=>n+x.jsonUtf8Bytes+x.blobBytes,0):0;
- const record={mode,cpu,cycle,openingMs,restoreMs,photoCount:20,historyCount:m.count,stageBefore,stageAfter,...setup,...metrics,idbBytes,times,visual,p50:pct(times,.5),p95:pct(times,.95),max:Math.max(...times),visualP95:pct(visual,.95)};results.push(record);console.log('FINAL_PERF '+JSON.stringify({mode,cpu,cycle,p95:record.p95,visualP95:record.visualP95,restoreMs,reportBytes:m.reportBytes,idbBytes,stageBefore,stageAfter}));
+ const record={mode,cpu,cycle,openingMs,restoreMs,photoCount:20,historyCount:m.count,stageBefore,stageAfter,...setup,...metrics,idbBytes,times,visual,eventTimes,p50:pct(times,.5),p95:pct(times,.95),max:Math.max(...times),visualP95:pct(visual,.95)};results.push(record);console.log('FINAL_PERF '+JSON.stringify({mode,cpu,cycle,p95:record.p95,visualP95:record.visualP95,restoreMs,reportBytes:m.reportBytes,idbBytes,stageBefore,stageAfter}));
  }catch(e){failures.push({mode,cpu,cycle,error:String(e)});console.error('FINAL_PERF_FAILURE',failures.at(-1));}finally{await ctx.close();}
  }
  const pairs=[];for(const cpu of [4,6])for(let cycle=0;cycle<3;cycle++){const old=results.find(x=>x.mode==='base'&&x.cpu===cpu&&x.cycle===cycle),next=results.find(x=>x.mode==='primary'&&x.cpu===cpu&&x.cycle===cycle);if(!old||!next)continue;const reduction=1-(next.reportBytes+next.idbBytes)/old.reportBytes,lsReduction=1-next.reportBytes/old.reportBytes;

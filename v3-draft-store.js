@@ -46,7 +46,7 @@ async function create(name=DB,{hash=digest}={}){
  // current persisted bytes. No cross-scope attachment identity is cached.
  const decoded=new Map(),MAX_CACHE_BYTES=8*1024*1024,MAX_CACHE_ENTRIES=48;
  let cachedBytes=0;
- const counters={decode:0,decodeHit:0,hash:0,attachmentReads:0,restoreUnique:0,prepareMs:0,txMs:0,readbackMs:0,saves:0};
+ const counters={decode:0,decodeHit:0,hash:0,attachmentReads:0,restoreUnique:0,prepareMs:0,txMs:0,readbackMs:0,saves:0,prepareTransactions:0,readbackTransactions:0,exactReadbackBytes:0};
  const photoWeight=(p,v)=>2*p.length+v.bytes.byteLength;
  async function decodePhoto(p){
   if(decoded.has(p)){const v=decoded.get(p);decoded.delete(p);decoded.set(p,v);counters.decodeHit++;return v;}
@@ -59,58 +59,82 @@ async function create(name=DB,{hash=digest}={}){
   return v;
  }
  const refKey=r=>JSON.stringify([r.digest,r.slot]);
- const candidates=(scope,d)=>run(db,['attachments'],'readonly',(t,set)=>{const q=t.objectStore('attachments').index('byDigest').getAll(IDBKeyRange.only([scope,d]));q.onsuccess=()=>set(q.result);});
+ // Read all unique digest buckets in one transaction, not one round-trip per JPEG.
  async function prepare(scope,state){
-  const raw=structuredClone(state),refs=[],newRecords=[],groups=new Map(),resolved=new Map();
+  const raw=structuredClone(state),refs=[],newRecords=[],groups=new Map(),resolved=new Map(),locations=[];
   for(const [rowIndex,row] of (Array.isArray(raw.logRows)?raw.logRows:[]).entries()){
    if(!Array.isArray(row?.photos))continue;
    for(const [photoIndex,p] of row.photos.entries()){
-    let photo=resolved.get(p);
-    if(!photo){
-     const decodedPhoto=await decodePhoto(p);if(!decodedPhoto)continue;
-     const {bytes,d}=decodedPhoto;if(typeof d!=='string'||!d)throw err('INVALID_DIGEST');
-     if(!groups.has(d)){
-      const found=await candidates(scope,d);counters.attachmentReads++;
-      const group=await Promise.all(found.map(async a=>{if(!(a.blob instanceof Blob)||a.blob.type!=='image/jpeg'||a.blob.size!==a.size)throw err('INVALID_ATTACHMENT');return {record:a,bytes:new Uint8Array(await a.blob.arrayBuffer())};}));
-      groups.set(d,group);
-     }
-     const group=groups.get(d);let item=group.find(x=>same(x.bytes,bytes));
-     if(!item){const slot=group.reduce((m,x)=>Math.max(m,x.record.slot),-1)+1;const record={scope,digest:d,slot,size:bytes.length,blob:new Blob([bytes],{type:'image/jpeg'})};item={record,bytes};group.push(item);newRecords.push(record);}
-     photo={digest:d,slot:item.record.slot,size:bytes.length};resolved.set(p,photo);
-    }
-    refs.push({rowIndex,photoIndex,...photo});row.photos[photoIndex]=null;
+    if(typeof p!=='string'||!p.startsWith('data:image/jpeg;base64,'))continue;
+    locations.push({rowIndex,photoIndex,p});
+    if(!resolved.has(p))resolved.set(p,decodePhoto(p));
    }
   }
-  return {raw,refs,newRecords};
+  const decodedPhotos=await Promise.all([...resolved].map(async ([p,v])=>[p,await v]));
+  const digests=[...new Set(decodedPhotos.filter(([,v])=>v).map(([,v])=>v.d))];
+  if(digests.some(d=>typeof d!=='string'||!d))throw err('INVALID_DIGEST');
+  if(digests.length){
+   counters.prepareTransactions++;
+   const buckets=await run(db,['attachments'],'readonly',(t,set)=>{
+    const idx=t.objectStore('attachments').index('byDigest'),found=new Map();
+    let pending=digests.length;for(const d of digests){counters.attachmentReads++;const q=idx.getAll(IDBKeyRange.only([scope,d]));q.onsuccess=()=>{found.set(d,q.result);if(--pending===0)set(found);};}
+   });
+   await Promise.all([...buckets].map(async ([d,found])=>{
+    const group=await Promise.all(found.map(async a=>{if(!(a.blob instanceof Blob)||a.blob.type!=='image/jpeg'||a.blob.size!==a.size)throw err('INVALID_ATTACHMENT');return {record:a,bytes:new Uint8Array(await a.blob.arrayBuffer())};}));
+    groups.set(d,group);
+   }));
+  }
+  resolved.clear();
+  const expected=new Map();
+  for(const [p,v] of decodedPhotos){
+   if(!v)continue;
+   const {bytes,d}=v,group=groups.get(d);
+   let item=group.find(x=>same(x.bytes,bytes));
+   if(!item){const slot=group.reduce((m,x)=>Math.max(m,x.record.slot),-1)+1;const record={scope,digest:d,slot,size:bytes.length,blob:new Blob([bytes],{type:'image/jpeg'})};item={record,bytes};group.push(item);newRecords.push(record);}
+   const ref={digest:d,slot:item.record.slot,size:bytes.length};resolved.set(p,ref);expected.set(refKey(ref),{bytes,url:p});
+  }
+  for(const {rowIndex,photoIndex,p} of locations){const ref=resolved.get(p);if(!ref)continue;refs.push({rowIndex,photoIndex,...ref});raw.logRows[rowIndex].photos[photoIndex]=null;}
+  return {raw,refs,newRecords,expected};
  }
- async function restore(scope,draftId){
-  const key=scopeKey(scope);
-  const read=await run(db,['drafts','attachments'],'readonly',(t,set,fail)=>{
-   const q=t.objectStore('drafts').get([key,draftId]);
+ // Read the committed draft, all unique blobs and the head in one consistent
+ // transaction. Write readback compares exact bytes to the immutable input;
+ // standalone restore still hashes bytes from storage, without trusting cache.
+ async function readVerified(scope,draftId,{headId=null,expected=null}={}){
+  const key=scopeKey(scope);counters.readbackTransactions++;
+  const read=await run(db,headId?['drafts','attachments','heads']:['drafts','attachments'],'readonly',(t,set,fail)=>{
+   const q=t.objectStore('drafts').get([key,draftId]);let record=null,h=null,headReady=!headId,draftReady=false,blobs=new Map();
+   const done=()=>{if(headReady&&draftReady)set(record?{record,blobs,head:h}:null);};
+   if(headId){const hr=t.objectStore('heads').get(headId);hr.onsuccess=()=>{h=hr.result||null;headReady=true;done();};}
    q.onsuccess=()=>{
-    const record=q.result;if(!record){set(null);return;}
-    const unique=new Map(),blobs=new Map();
+    record=q.result;if(!record){draftReady=true;done();return;}
+    const unique=new Map();
     for(const ref of record.refs){const k=refKey(ref),previous=unique.get(k);if(previous&&previous.size!==ref.size){fail(err('INVALID_REFERENCE'));return;}unique.set(k,ref);}
-    let pending=unique.size;if(!pending){set({record,blobs});return;}
+    let pending=unique.size;if(!pending){draftReady=true;done();return;}
     for(const [k,ref] of unique){
      counters.attachmentReads++;
      const a=t.objectStore('attachments').get([key,ref.digest,ref.slot]);
-     a.onsuccess=()=>{if(!a.result||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size||a.result.size!==ref.size){fail(err('MISSING_ATTACHMENT'));return;}blobs.set(k,{blob:a.result.blob,digest:ref.digest});if(--pending===0)set({record,blobs});};
+     a.onsuccess=()=>{if(!a.result||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size||a.result.size!==ref.size){fail(err('MISSING_ATTACHMENT'));return;}blobs.set(k,{blob:a.result.blob,digest:ref.digest});if(--pending===0){draftReady=true;done();}};
     }
    };
   });
   if(!read)return null;
   const {record,blobs}=read,state=record.state,urls=new Map();
-  // One read, hash and encoding per unique reference, never per occurrence.
   await Promise.all([...blobs].map(async ([k,{blob,digest:d}])=>{
-   const bytes=new Uint8Array(await blob.arrayBuffer());counters.hash++;counters.restoreUnique++;
-   if(await hash(bytes)!==d)throw err('ATTACHMENT_DIGEST_MISMATCH');urls.set(k,toDataURL(bytes));
+   const bytes=new Uint8Array(await blob.arrayBuffer());counters.restoreUnique++;
+   if(expected){
+    const source=expected.get(k);
+    if(!source||!same(bytes,source.bytes))throw err('ATTACHMENT_READBACK_MISMATCH');
+    counters.exactReadbackBytes+=bytes.length;urls.set(k,source.url);
+   }else{
+    counters.hash++;if(await hash(bytes)!==d)throw err('ATTACHMENT_DIGEST_MISMATCH');urls.set(k,toDataURL(bytes));
+   }
   }));
   for(const ref of record.refs){
    const row=state.logRows?.[ref.rowIndex],url=urls.get(refKey(ref));if(!Array.isArray(row?.photos)||row.photos[ref.photoIndex]!==null||!url)throw err('INVALID_REFERENCE');row.photos[ref.photoIndex]=url;
   }
-  validateState(scope,state);return {draftId,revision:record.revision,generation:record.generation,state};
+  validateState(scope,state);return {draftId,revision:record.revision,generation:record.generation,state,head:read.head};
  }
+ async function restore(scope,draftId){const saved=await readVerified(scope,draftId);if(!saved)return null;const {head,...result}=saved;return result;}
  async function save({scope,draftId,expectedRevision,generation,state,head=null}){
   if(typeof draftId!=='string'||!draftId||!Number.isSafeInteger(expectedRevision)||expectedRevision<0||!Number.isSafeInteger(generation)||generation<0)throw err('INVALID_WRITE');
   const key=scopeKey(scope);validateState(scope,state);const input=structuredClone(state);
@@ -121,7 +145,10 @@ async function create(name=DB,{hash=digest}={}){
    try{
     await run(db,head?['drafts','attachments','heads']:['drafts','attachments'],'readwrite',(t,set,fail)=>{
      const drafts=t.objectStore('drafts'),attachments=t.objectStore('attachments'),q=drafts.get([key,draftId]);
+     let priorReady=false,headReady=!head,priorHead=null;
      const commit=()=>{
+      if(!priorReady||!headReady)return;
+      if(head&&(priorHead?.generation??0)!==head.expectedGeneration){fail(err('HEAD_CONFLICT'));return;}
       const prior=q.result;if((prior?.revision??0)!==expectedRevision||prior&&generation<=prior.generation){fail(err('DRAFT_CONFLICT'));return;}
       for(const a of p.newRecords)attachments.add(a);
       const unique=new Map(p.refs.map(ref=>[refKey(ref),ref]));
@@ -130,13 +157,14 @@ async function create(name=DB,{hash=digest}={}){
       if(head)t.objectStore('heads').put({headId:head.headId,scope:key,draftId,revision:expectedRevision+1,generation:head.generation,updatedAt:input._savedAtIso||new Date().toISOString(),base:head.base||null});
       set(true);
      };
-     q.onsuccess=()=>{if(!head){commit();return;}const h=t.objectStore('heads').get(head.headId);h.onsuccess=()=>{if((h.result?.generation??0)!==head.expectedGeneration){fail(err('HEAD_CONFLICT'));return;}commit();};};
+     q.onsuccess=()=>{priorReady=true;commit();};
+     if(head){const h=t.objectStore('heads').get(head.headId);h.onsuccess=()=>{priorHead=h.result;headReady=true;commit();};}
     });
    }catch(e){if(e?.name==='ConstraintError'&&attempt<2)continue;throw e;}
    counters.txMs+=performance.now()-txAt;const readAt=performance.now();
-   const saved=await restore(scope,draftId);
+   const saved=await readVerified(scope,draftId,{headId:head?.headId||null,expected:p.expected});
    if(!saved||saved.revision!==expectedRevision+1||saved.generation!==generation||JSON.stringify(saved.state)!==JSON.stringify(input))throw err('DURABILITY_READBACK_MISMATCH');
-   if(head){const h=await readHead(head.headId);if(!h||h.generation!==head.generation||h.draftId!==draftId||h.revision!==saved.revision)throw err('HEAD_READBACK_MISMATCH');}
+   if(head){const h=saved.head;if(!h||h.generation!==head.generation||h.draftId!==draftId||h.scope!==key||h.revision!==saved.revision||JSON.stringify(h.base)!==JSON.stringify(head.base||null))throw err('HEAD_READBACK_MISMATCH');}
    counters.readbackMs+=performance.now()-readAt;counters.saves++;
    return {...saved,status:'DURABLE'};
   }

@@ -19,7 +19,10 @@ const result=await p.evaluate(async()=>{
  const after=db.performanceStats();
  equal(after.decode-before.decode,0,'unchanged images not decoded again');
  equal(after.restoreUnique-before.restoreUnique,2,'readback once per unique attachment, not per reference');
- equal(after.hash-before.hash,2,'persisted bytes still verified despite exact-content cache');
+ equal(after.hash-before.hash,0,'no redundant hash after exact-byte readback');
+ equal(after.exactReadbackBytes-before.exactReadbackBytes,38,'persisted bytes exactly verified despite cache');
+ equal(after.prepareTransactions-before.prepareTransactions,1,'one transaction for all digest buckets');
+ equal(after.readbackTransactions-before.readbackTransactions,1,'one transaction for committed draft and all references');
  equal((await db.stats()).attachments,2,'dedup across drafts');
  await fail(db.save({scope:b,draftId:'bad',expectedRevision:0,generation:1,state}),'STATE_SCOPE_MISMATCH');
  const other={...state,directorate:b.directorate};await db.save({scope:b,draftId:'draft-a',expectedRevision:0,generation:1,state:other});equal((await db.stats()).attachments,4,'scope separation');
@@ -40,7 +43,7 @@ const result=await p.evaluate(async()=>{
  await new Promise((resolve,reject)=>{const t=raw.transaction('attachments','readwrite'),c=t.objectStore('attachments').openCursor();c.onsuccess=()=>{const x=c.result;if(x){const v=x.value;v.blob=new Blob([new Uint8Array(v.size)],{type:'image/jpeg'});x.update(v);}};t.oncomplete=resolve;t.onabort=()=>reject(t.error);});
  await fail(safe.restore(a,'safe'),'ATTACHMENT_DIGEST_MISMATCH');
  raw.close();safe.close();
- db.close();peer.close();return {revision:edited.revision,checks:16,cacheStats:after};
+ db.close();peer.close();return {revision:edited.revision,checks:19,cacheStats:after};
  });
  await p.reload();const restored=await p.evaluate(async()=>{const db=await MoitV3DraftCore.create('V3-test',{hash:async()=> 'forced-collision'});const s=await db.restore({directorate:'المعلا',date:'2026-12-14',shift:'صباحي'},'draft-b');const stats=await db.stats();db.close();return {photos:s.state.logRows[0].photos,stats};});assert.equal(restored.photos.length,2);assert.equal(restored.photos[0],restored.photos[1]);assert.equal(restored.stats.drafts,3);fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({result,restored},null,2));console.log('PASS '+name+' actual IndexedDB CAS, scoped blobs, forced digest collision, reload');await ctx.close();
 }finally{await browser.close();}}}finally{await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1});
