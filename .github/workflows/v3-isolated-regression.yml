@@ -99,7 +99,9 @@ jobs:
         if: always()
         with:
           name: district-transport-acceptance
-          path: district-transport-acceptance/
+          path: |
+            district-transport-acceptance/
+            smart-entry-acceptance/
   v3-browser-core:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

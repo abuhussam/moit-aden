@@ -925,10 +925,10 @@
         "S08"
       ],
       "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "environment": "Chromium and Firefox local HTTP real service worker",
+      "command": "node tests/silent-update-browser.cjs",
       "expected": "gate يرفض حتى الأمان؛ handoff حقيقي بعد ذلك",
-      "observed": null,
+      "observed": "Added real primary-enabled application SW delayed deployment with newer input injected on verified release event; asserts actual update gate refusal until durable, new generation and exact restored draft/photo/tab after automatic navigation. Only one subcase of S08; migration/image/outbox overlap still requires evidence.",
       "evidence": [],
       "status": "NOT_RUN",
       "blocker": null,
@@ -939,16 +939,16 @@
       "subcases": [
         "S08"
       ],
-      "commitSha": "ac286c709c39fffab90185ce6e6ece9b69890c3a",
+      "commitSha": "27f0a40e01e5b6c7bd4e11b02b51081a8e4031f2",
       "environment": "Chromium/Firefox isolated actual browser, no production write",
       "command": "node tests/silent-update-browser.cjs",
       "expected": "أحدث إصدار موثق أو fallback موثق؛ لا فقد مسودة",
-      "observed": "Chromium second actual slow update: v4 controller after earlier v6 handshake; WORKER_PROTOCOL repeatedly 35–145s, canonical sw.js requests returned, no v6 asset generation request. Exact source of regression not instrumented in old run; recovery uses stable protocol URL and independent retry clock, with deterministic actual stale-canonical-worker fixture and response SHA trace. Firefox prior pass not enough.",
+      "observed": "Chromium recovered v4 and passed second delayed real deployment. Firefox passed first 9.5s delayed deployment and exact draft, then reached modern controller handshake but failed combined server request trace assertion. Existing fixture did not record the individual assertion operands or failure artifact; cannot attribute absence to browser caching as proven. Revised fixture requires actual old protocol 4 and new protocol 6 handshakes, exact known served script hashes, actual automatic register call, unchanged document, second slow deployment; logs post-fault requests independently and always preserves trace.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49396999914/job/152036197239"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49399317671/job/152044458331"
       ],
       "status": "FAIL",
-      "blocker": "Chromium second actual slow update: v4 controller after earlier v6 handshake; WORKER_PROTOCOL repeatedly 35–145s, canonical sw.js requests returned, no v6 asset generation request. Exact source of regression not instrumented in old run; recovery uses stable protocol URL and independent retry clock, with deterministic actual stale-canonical-worker fixture and response SHA trace. Firefox prior pass not enough.",
+      "blocker": "Firefox full recovery evidence and second delayed deployment must pass.",
       "scenario": "تحديث بطيء/Offline/عودة الاتصال وrollback SW"
     },
     {
@@ -989,9 +989,10 @@
       "environment": "Chromium/Firefox isolated actual browser, no production write",
       "command": "node tests/v3-final-performance.cjs",
       "expected": "بوابات الأداء أدناه مع بيانات خام وتكرار قابل للإعادة",
-      "observed": "Latest benchmark passed all six pairs, CPU4x P95 355.7/319.2/318.2ms and CPU6x 456.6/444.1/472.0ms; zero digest lookup transactions on warm edits; 72.94% logical storage reduction. Repeatability on final unchanged source and full qualification remain open.",
+      "observed": "Latest benchmark passed all six pairs, CPU4x P95 355.7/319.2/318.2ms and CPU6x 456.6/444.1/472.0ms; zero digest lookup transactions on warm edits; 72.94% logical storage reduction. Repeatability on final unchanged source and full qualification remain open. Second complete benchmark job passed on 27f0a40 (same IndexedDB source, changed updater); final repeatability and other A60 subcases still open.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49396999914/job/152036197237"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49396999914/job/152036197237",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49399317671/job/152044458274"
       ],
       "status": "NOT_RUN",
       "blocker": null,
@@ -1258,8 +1259,8 @@
     }
   ],
   "currentCandidate": {
-    "sha": "ac286c709c39fffab90185ce6e6ece9b69890c3a",
-    "run": 49396999914,
+    "sha": "27f0a40e01e5b6c7bd4e11b02b51081a8e4031f2",
+    "run": 49399317671,
     "status": "FAIL",
     "productionCutover": false,
     "hideLegacyButtons": false

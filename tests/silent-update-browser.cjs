@@ -60,7 +60,7 @@ const server=http.createServer((req,res)=>{
  const original=legacyScript?Buffer.from(deployedWorker):state.files[p];
  const data=state.corrupt===p?Buffer.concat([original,Buffer.from('CORRUPT')]):original;
  if(p==='sw.js'){
-  state.workerTrace??=[];state.workerTrace.push({at:Date.now(),url:req.url,sha256:hash(data),revision:legacyScript?'silent-v4':data.includes(Buffer.from("WORKER_REV='silent-v6'"))?'silent-v6':'historical',legacyScript});
+  state.workerTrace??=[];const row={at:Date.now(),url:req.url,sha256:hash(data),revision:data.includes(Buffer.from("WORKER_REV='silent-v6'"))?'silent-v6':data.includes(Buffer.from("WORKER_REV='silent-v4'"))?'silent-v4':'historical',legacyScript,finished:false};state.workerTrace.push(row);res.on('finish',()=>{row.finished=true;row.status=res.statusCode;});res.on('close',()=>{if(!res.writableFinished)row.aborted=true;});
  }
  if(state.slowTrace&&['moit-build.json','index.html','sw.js'].includes(p)){
   const trace=state.slowTrace,tag={path:p,worker:requestUrl.searchParams.get('moit_verify_worker'),generation:requestUrl.searchParams.get('moit_verify_generation')},started=Date.now();
@@ -248,30 +248,128 @@ async function actualUpgrade(name,engine,origin){
     check(!state.slowTrace.some(x=>x.event==='aborted'&&x.path==='index.html'&&x.worker==='silent-v6'&&x.generation===slow&&x.elapsedMs<120000),'no premature cancellation of revision-six asset');
     await page.waitForFunction(()=>document.getElementById('notesTextarea')?.value==='مسودة ميدانية غير مرسلة — تحديث تلقائي',null,{timeout:30000});
     check(JSON.stringify(await page.evaluate(()=>collectFullFormState()))===JSON.stringify(before),'slow update preserves full real draft again');
-    // Deterministic old-controller regression: a legacy registration of the
-    // canonical URL receives stale v4 bytes, while the protocol URL receives
-    // current v6 bytes. The modern page must recover by itself even BEFORE
-    // a new release exists. Never manually trigger its recovery.
+    // Prove execution of the stale controller BEFORE allowing automatic
+    // recovery. Browser engines may reuse previously downloaded worker script
+    // resources; a second HTTP request is not the same as controller recovery.
+    // The test gate only delays calls to the real register(), never substitutes
+    // a worker, calls the production recovery API, or changes the app's gate.
     state.delayAsset=null;state.legacyCanonical=true;
-    const traceStart=Date.now();
-    await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});});
-    await page.waitForFunction(at=>JSON.parse(sessionStorage.getItem('MOIT_TEST_CONTROLLER_TRACE')||'[]').some(x=>x.at>=at&&x.url?.endsWith('/sw.js')),traceStart,{timeout:60000,polling:250});
-    await page.waitForFunction(async()=>{
-     const w=navigator.serviceWorker.controller;if(!w?.scriptURL.includes('moit_worker=silent-v6'))return false;
-     return new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(false)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data?.protocol===6&&e.data?.worker==='silent-v6'&&w===navigator.serviceWorker.controller);};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2]);});
-    },null,{timeout:60000,polling:250});
-    check(state.workerTrace.some(x=>x.at>=traceStart&&x.legacyScript&&x.revision==='silent-v4')&&state.workerTrace.some(x=>x.at>=traceStart&&x.url.includes('moit_worker=silent-v6')&&x.revision==='silent-v6'),'actual stale canonical worker recovered via stable protocol URL');
-    check(JSON.stringify(await page.evaluate(()=>collectFullFormState()))===JSON.stringify(before),'worker recovery preserves exact current draft without navigation');
-    const third='c3c3c3c3c3c3c3c3';state.files=actualBuild(third);state.delayAsset='index.html';state.slowTrace=[];
-    await page.waitForFunction(id=>document.querySelector('meta[name="moit-build-id"]')?.content===id,third,{timeout:150000,polling:1000});
-    check(state.slowTrace.some(x=>x.event==='finish'&&x.path==='index.html'&&x.worker==='silent-v6'&&x.generation===third&&x.elapsedMs>=9000),'recovered controller verifies a second delayed deployment');
-    await page.waitForFunction(()=>document.getElementById('notesTextarea')?.value==='مسودة ميدانية غير مرسلة — تحديث تلقائي',null,{timeout:30000});
-    check(JSON.stringify(await page.evaluate(()=>collectFullFormState()))===JSON.stringify(before),'second slow deployment preserves exact draft after stale-controller recovery');
-    state.legacyCanonical=false;state.delayAsset=null;
-    fs.writeFileSync('smart-entry-acceptance/'+name+'-worker-recovery.json',JSON.stringify({workerTrace:state.workerTrace,network:state.slowTrace,controllerTrace:await page.evaluate(()=>JSON.parse(sessionStorage.getItem('MOIT_TEST_CONTROLLER_TRACE')||'[]'))},null,2));
+    const traceStart=Date.now(),traceIndex=(state.workerTrace||[]).length,expectedModernHash=hash(Buffer.from(newWorker)),expectedOldHash=hash(Buffer.from(deployedWorker));
+    let oldIdentity=null,modernIdentity=null,proof=null,recoveryError=null;
+    const probe=()=>page.evaluate(()=>({status:window.MoitUpdate54?.status(),calls:window.__moitWorkerTest?.calls||[],nonce:window.__moitWorkerTest?.nonce||null,trace:JSON.parse(sessionStorage.getItem('MOIT_TEST_CONTROLLER_TRACE')||'[]')}));
+    const identify=async(expected,protocol)=>page.waitForFunction(async({expected,protocol})=>{
+      const sw=navigator.serviceWorker,w=sw.controller;if(!w)return false;
+      const url=new URL(w.scriptURL),match=expected==='legacy'?!url.search&&url.pathname.endsWith('/sw.js'):url.searchParams.get('moit_worker')==='silent-v6';
+      if(!match||w.state!=='activated')return false;
+      const reg=await sw.getRegistration();if(reg?.active?.scriptURL!==w.scriptURL)return false;
+      const answer=await new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(null)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data);};try{w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2]);}catch(_){clearTimeout(t);resolve(null);}});
+      if(w!==sw.controller||answer?.protocol!==protocol||answer.worker!=='silent-v'+protocol||protocol===6&&answer.assetTimeoutMs!==120000)return false;
+      return {url:w.scriptURL,activeURL:reg.active.scriptURL,state:w.state,...answer};
+    },{expected,protocol},{timeout:60000,polling:250}).then(async h=>{try{return await h.jsonValue()}finally{await h.dispose()}});
+    try{
+      const nonce=await page.evaluate(()=>{
+        const sw=navigator.serviceWorker,native=sw.register.bind(sw),calls=[];
+        let release,held=true;const barrier=new Promise(r=>release=r);
+        const nonce=crypto.randomUUID();
+        window.__moitWorkerTest={nonce,calls,release:()=>{held=false;release();}};
+        sw.register=async(url,options)=>{
+          const absolute=new URL(url,location.href),target=absolute.searchParams.get('moit_worker')==='silent-v6';
+          const call={url:absolute.href,target,at:Date.now(),held:target&&held};calls.push(call);
+          if(call.held)await barrier;
+          try{const result=await native(url,options);call.resolved=true;return result;}catch(e){call.error=e.name;throw e;}
+        };
+        return nonce;
+      });
+      // This is the sole injected legacy registration. All modern calls come
+      // from the application's ordinary lifecycle recovery.
+      await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});});
+      oldIdentity=await identify('legacy',4);
+      check(oldIdentity.protocol===4&&oldIdentity.worker==='silent-v4','actual legacy controller identity observed before recovery');
+      await page.waitForFunction(()=>window.__moitWorkerTest.calls.some(x=>x.target&&x.held),null,{timeout:60000,polling:250});
+      await page.evaluate(()=>window.__moitWorkerTest.release());
+      modernIdentity=await identify('modern',6);
+      await page.waitForFunction(()=>window.__moitWorkerTest.calls.some(x=>x.target&&x.held&&x.resolved),null,{timeout:60000,polling:250});
+      const live=await probe(),requests=state.workerTrace||[],postFault=requests.slice(traceIndex);
+      const oldResponses=requests.filter(x=>x.finished&&x.status===200&&new URL(x.url,origin).pathname==='/sw.js'&&!new URL(x.url,origin).search&&x.sha256===expectedOldHash&&x.revision==='silent-v4');
+      const modernResponses=requests.filter(x=>x.finished&&x.status===200&&new URL(x.url,origin).searchParams.get('moit_worker')==='silent-v6');
+      const freshModern=postFault.filter(x=>new URL(x.url,origin).searchParams.get('moit_worker')==='silent-v6');
+      proof={traceStart,traceIndex,expectedOldHash,expectedModernHash,oldIdentity,modernIdentity,oldResponses:oldResponses.length,modernResponses:modernResponses.length,freshModernRequests:freshModern.length,modernRegistrationCalls:live.calls.filter(x=>x.target),sameDocument:live.nonce===nonce,controllerTrace:live.trace,workerStatus:live.status};
+      // Mandatory proof: known exact source bytes served on both script
+      // identities in this isolated context, actual v4 and v6 runtime
+      // handshakes, automatic real registration, and unchanged document.
+      // A new network fetch after the fault is diagnostic, not a browser API
+      // contract. Do not substitute a cached URL string for runtime proof.
+      check(oldResponses.length>0&&modernResponses.length>0&&modernResponses.every(x=>x.sha256===expectedModernHash&&x.revision==='silent-v6'),'served worker bytes match exact historical and current SHA-256');
+      check(proof.sameDocument&&proof.modernRegistrationCalls.some(x=>x.held&&x.resolved)&&modernIdentity.protocol===6&&modernIdentity.state==='activated','actual stale canonical worker recovered via stable protocol URL');
+      console.log('WORKER_RECOVERY_PROOF '+name+' '+JSON.stringify(proof));
+      check(await meta(page)===slow&&JSON.stringify(await page.evaluate(()=>collectFullFormState()))===JSON.stringify(before),'worker recovery preserves exact current draft without navigation');
+      const third='c3c3c3c3c3c3c3c3';state.files=actualBuild(third);state.delayAsset='index.html';state.slowTrace=[];
+      await page.waitForFunction(id=>document.querySelector('meta[name="moit-build-id"]')?.content===id,third,{timeout:150000,polling:1000});
+      check(state.slowTrace.some(x=>x.event==='finish'&&x.path==='index.html'&&x.worker==='silent-v6'&&x.generation===third&&x.elapsedMs>=9000),'recovered controller verifies a second delayed deployment');
+      check(!state.slowTrace.some(x=>x.event==='aborted'&&x.path==='index.html'&&x.worker==='silent-v6'&&x.generation===third&&x.elapsedMs<120000),'second delayed deployment has no premature cancellation');
+      await page.waitForFunction(()=>document.getElementById('notesTextarea')?.value==='مسودة ميدانية غير مرسلة — تحديث تلقائي',null,{timeout:30000});
+      check(JSON.stringify(await page.evaluate(()=>collectFullFormState()))===JSON.stringify(before),'second slow deployment preserves exact draft after stale-controller recovery');
+    }catch(e){recoveryError=String(e);console.error('WORKER_RECOVERY_FAILURE '+name+' '+JSON.stringify({error:recoveryError,oldIdentity,modernIdentity,proof,probe:await probe().catch(()=>null),workerTrace:state.workerTrace}));throw e;}
+    finally{
+      await page.evaluate(()=>window.__moitWorkerTest?.release()).catch(()=>{});
+      fs.mkdirSync('smart-entry-acceptance',{recursive:true});
+      fs.writeFileSync('smart-entry-acceptance/'+name+'-worker-recovery.json',JSON.stringify({proof,error:recoveryError,oldIdentity,modernIdentity,workerTrace:state.workerTrace,network:state.slowTrace,probe:await probe().catch(()=>null)},null,2));
+      state.legacyCanonical=false;state.delayAsset=null;
+    }
    }
   }finally{await c.close();}
  }
  }catch(e){failures.push({browser:name+' real UI',error:String(e).slice(0,1500)});console.error(name+' real UI',e)}finally{if(browser)await browser.close();}
 }
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){await run(name,engine,origin);await actualUpgrade(name,engine,origin)}}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
+// Real primary cutover + SW handoff while a newer input is accepted during
+// the release-ready event. This is a partial S08 subcase, not S08 certification.
+async function primaryUpdate(name,engine,origin){
+ let browser,c,page,initial=null,after=null,error=null;const check=(v,label)=>{assert.ok(v,name+': '+label);checks.push(name+': '+label);console.log('PASS '+name+' '+label)};
+ const first='e1e1e1e1e1e1e1e1',next='e2e2e2e2e2e2e2e2',latest='تعديل أحدث عند التحديث التلقائي';
+ try{
+  state={files:actualBuild(first),corrupt:null,posts:0,workerTrace:[]};
+  browser=await engine.launch({headless:true});c=await browser.newContext({viewport:{width:390,height:844}});
+  await c.addInitScript(()=>{
+   try{Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'4g',downlink:10,saveData:false}})}catch(_){}
+   navigator.serviceWorker.addEventListener('message',e=>{
+    const armed=window.__moitPrimaryUpdateFixture;
+    if(!armed||e.source!==navigator.serviceWorker.controller||e.data?.type!=='MOIT_RELEASE_READY'||e.data.id!==armed.id)return;
+    window.__moitPrimaryUpdateFixture=null;
+    const notes=document.getElementById('notesTextarea');notes.value=armed.notes;notes.dispatchEvent(new Event('input',{bubbles:true}));
+    const status=MoitV3Primary.info(),allowed=window.moitPrepareMandatoryUpdate(armed.id);
+    sessionStorage.setItem('MOIT_TEST_PRIMARY_UPDATE',JSON.stringify({status,allowed,notes:notes.value}));
+   });
+  });
+  await c.route('**/*',route=>{const q=route.request(),u=new URL(q.url());return q.method()==='GET'&&u.origin===origin?route.continue():route.abort();});
+  page=await c.newPage();await page.goto(origin+'/index.html?v3Primary=1',{waitUntil:'load',timeout:60000});
+  await page.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&typeof districtReportReviewSave==='function'&&!!navigator.serviceWorker.controller&&navigator.serviceWorker.controller.scriptURL.includes('moit_worker=silent-v6')&&moitQueueLoaded&&!window.__moitOutboxCorrupt&&!moitQueueLockPending&&!moitQueueLease,null,{timeout:60000});
+  await page.bringToFront();
+  initial=await page.evaluate(async()=>{
+   const dir=document.getElementById('directorateSelect'),date=document.getElementById('visitDateInput');dir.value='المعلا';date.value='2026-12-14';dir._moitPreviousScope=dir.value;date._moitPreviousScope=date.value;dir.dispatchEvent(new Event('change',{bubbles:true}));
+   document.getElementById('notesTextarea').value='مسودة IndexedDB قبل التحديث';document.querySelector('.price-input').value='1234.50';
+   const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;const g=canvas.getContext('2d');g.fillStyle='#087f79';g.fillRect(0,0,64,64);
+   const row=document.querySelector('#logTbody tr');row._evidenceOwner=MoitReportIntegrity.scope(dir.value,date.value);row.querySelector('.log-firm').value='منشأة اصطناعية';row.querySelector('.log-type').value='مخالفة اصطناعية';row._photos=[canvas.toDataURL('image/jpeg',.65)];
+   if(!await districtReportReviewSave())throw Error('PRIMARY_UPDATE_INITIAL_SAVE');const st=collectFullFormState(),head=MoitV3Primary.head();
+   if(!MoitV3Primary.isCurrentDurable(st)||!head)throw Error('PRIMARY_UPDATE_INITIAL_NOT_DURABLE');
+   return {state:st,head,tab:MoitV3Primary.info().tabId};
+  });
+  await page.waitForFunction(()=>window.MoitUpdate54?.status().reason==='CURRENT',null,{timeout:60000});
+  await page.evaluate(({next,latest})=>{window.__moitPrimaryUpdateFixture={id:next,notes:latest};},{next,latest});
+  state.files=actualBuild(next);state.delayAsset='index.html';state.slowTrace=[];
+  await page.waitForFunction(id=>document.querySelector('meta[name="moit-build-id"]')?.content===id,next,{timeout:150000,polling:1000});
+  await page.waitForFunction(notes=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.getElementById('notesTextarea')?.value===notes&&MoitV3Primary.isCurrentDurable(collectFullFormState()),latest,{timeout:30000});
+  after=await page.evaluate(()=>({state:collectFullFormState(),head:MoitV3Primary.head(),tab:MoitV3Primary.info().tabId,gate:JSON.parse(sessionStorage.getItem('MOIT_TEST_PRIMARY_UPDATE')||'null'),handoff:JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')||'null'),legacy:MoitV3Primary.legacySources(),query:location.search}));
+  check(after.gate?.allowed===false&&after.gate.status?.dirty===true&&after.gate.status.confirmed===false,'primary real update gate refuses newer unconfirmed input');
+  check(after.handoff?.from===first&&after.handoff.to===next&&after.query.includes('v3Primary=1'),'primary real SW navigation occurred automatically');
+  check(after.tab===initial.tab&&after.head.generation>initial.head.generation&&JSON.stringify(after.state)===JSON.stringify({...initial.state,notes:latest}),'primary real SW update restores newest exact report, photo and stable tab');
+  check(after.legacy.length===0,'primary real SW update does not recreate legacy report snapshots');
+  check(state.slowTrace.some(x=>x.event==='finish'&&x.path==='index.html'&&x.worker==='silent-v6'&&x.generation===next&&x.elapsedMs>=9000),'primary update used actual delayed verified body');
+ }catch(e){error=String(e);failures.push({browser:name+' primary real update',error:error.slice(0,1500)});console.error('PRIMARY_REAL_UPDATE_FAILURE '+name+' '+JSON.stringify({error,status:await page?.evaluate(()=>({primary:window.MoitV3Primary?.info(),update:window.MoitUpdate54?.status(),build:document.querySelector('meta[name="moit-build-id"]')?.content,gate:sessionStorage.getItem('MOIT_TEST_PRIMARY_UPDATE')})).catch(()=>null),network:state?.slowTrace}));}
+ finally{
+  fs.mkdirSync('smart-entry-acceptance',{recursive:true});
+  // Synthetic-only test data; retain exact evidence for failures too.
+  fs.writeFileSync('smart-entry-acceptance/'+name+'-primary-real-update.json',JSON.stringify({error,initial,after,network:state?.slowTrace,workerTrace:state?.workerTrace},null,2));
+  if(c)await c.close();if(browser)await browser.close();
+ }
+}
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){await run(name,engine,origin);await actualUpgrade(name,engine,origin);await primaryUpdate(name,engine,origin)}}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
