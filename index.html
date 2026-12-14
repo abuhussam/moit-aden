@@ -924,6 +924,7 @@ function moitClearDirSession(d,tok){
   if(window.__moitDirSessions[d]!==tok)return;
   delete window.__moitDirSessions[d];delete moitSessionExpiry[d];
   if(window.__dirSessionToken===tok)window.__dirSessionToken='';
+  window.dispatchEvent(new CustomEvent('moit-session-cleared',{detail:{directorate:d}}));
 }
 function moitRememberDirSession(d,j){
   if(!j||j.status!=='success'||j.valid!==true||typeof j.sessionToken!=='string'||!j.sessionToken||j.directorate&&j.directorate!==d)throw Error('INVALID_SESSION');
@@ -3519,19 +3520,72 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
 
     const OFFICIAL_GAS_AGENTS_DB = {"صيرة (كريتر)": [], "خور مكسر": [], "المعلا": [], "التواهي": [], "الشيخ عثمان": [], "المنصورة": [], "دار سعد": [], "البريقة": []};
     const CUSTOM_GAS_AGENTS_KEY = 'moit_aden_custom_gas_agents_v1';
-    let v54DirRegistry=null, v54DirRegistrySeq=0;
+    // V3 partial: authenticated RAM-only registry read; report date is not an identity.
+    let v54DirRegistry=null, v54DirRegistrySeq=0, v3RegistryFlight=null;
+    let v3RegistryState='NO_SCOPE';
+    function v3InvalidateRegistry(){
+      ++v54DirRegistrySeq;
+      const previous=v3RegistryFlight;
+      v3RegistryFlight=null;
+      if(previous)previous.controller.abort();
+      v54DirRegistry=null;
+      v3RegistryState='NO_SCOPE';
+      if(typeof closeGasAgentDropdown==='function')closeGasAgentDropdown();
+    }
+    function v3RegistryCurrent(dir,token,seq){
+      return seq===v54DirRegistrySeq&&dir===document.getElementById('directorateSelect')?.value&&!!token&&token===moitDirSession(dir);
+    }
+    async function v3ReadCentralGasAgents(dir,token){
+      const seq=v54DirRegistrySeq;
+      if(!v3RegistryCurrent(dir,token,seq))throw Error('AUTH_REQUIRED');
+      if(!navigator.onLine)throw Error('OFFLINE');
+      if(v3RegistryFlight?.dir===dir&&v3RegistryFlight.token===token&&v3RegistryFlight.seq===seq)return v3RegistryFlight.promise;
+      const url=document.querySelector('meta[name=moit-v54-production-endpoint]')?.content||'';
+      if(!url)throw Error('REGISTRY_ENDPOINT_MISSING');
+      const controller=new AbortController(),ticket={dir,token,seq,controller,promise:null};
+      v3RegistryFlight=ticket;
+      v3RegistryState='LOADING';
+      const timer=setTimeout(()=>controller.abort(),30000);
+      ticket.promise=(async()=>{
+        try{
+          const res=await fetch(url,{method:'POST',signal:controller.signal,body:JSON.stringify({action:'agent_registry_read',directorate:dir,sessionToken:token})});
+          const j=await res.json();
+          if(!v3RegistryCurrent(dir,token,seq)||controller.signal.aborted)throw Error('REGISTRY_SCOPE_CHANGED');
+          if(!res.ok||j.status!=='success'){
+            if(['UNAUTHORIZED','AUTH_REQUIRED','SESSION_EXPIRED','INVALID_SESSION','FORBIDDEN'].includes(j.code)||res.status===401||res.status===403)moitClearDirSession(dir,token);
+            const error=Error(j.error||'تعذر قراءة سجل الوكلاء');error.code=j.code||'';throw error;
+          }
+          if(!Array.isArray(j.rows)||j.rows.some(a=>!a||a.directorate!==dir))throw Error('REGISTRY_INVALID_SCOPE');
+          if(j.centralWriteContract==='gas-agent-v2'&&(j.rows.some(a=>!a.agentId||!Number.isSafeInteger(a.revision))||new Set(j.rows.map(a=>a.agentId)).size!==j.rows.length))throw Error('REGISTRY_INVALID_IDENTITY');
+          v54DirRegistry={dir,token,enabled:j.enabled===true,rows:j.rows,contract:j.centralWriteContract||''};
+          v3RegistryState=j.enabled===true?(j.rows.length?'FRESH':'EMPTY_CONFIRMED'):'ERROR';
+          refreshGasAgentsDatalist();
+          return j;
+        }catch(e){
+          if(v3RegistryCurrent(dir,token,seq)){
+            v3RegistryState=v54DirRegistry?.dir===dir&&v54DirRegistry.token===token?'STALE_AUTHORIZED':'ERROR';
+            refreshGasAgentsDatalist();
+          }
+          throw e;
+        }finally{
+          clearTimeout(timer);
+          if(v3RegistryFlight===ticket)v3RegistryFlight=null;
+        }
+      })();
+      return ticket.promise;
+    }
     async function refreshCentralGasAgents(authenticate=false) {
       const dir=document.getElementById('directorateSelect')?.value||'';
-      const url=document.querySelector('meta[name=moit-v54-production-endpoint]')?.content||'';
-      if(!dir||!url)return;
+      if(!dir)return;
       if(!moitDirSession(dir)&&authenticate)await window.promptCloudPinBeforeSubmit(dir,'التحقق لقراءة سجل الوكلاء المركزي');
-      const token=moitDirSession(dir);if(!token||dir!==document.getElementById('directorateSelect')?.value)return;
-      const seq=++v54DirRegistrySeq;if(v54DirRegistry?.dir!==dir||v54DirRegistry?.token!==token){v54DirRegistry=null;refreshGasAgentsDatalist();}
-      try{const res=await fetch(url,{method:'POST',body:JSON.stringify({action:'agent_registry_read',directorate:dir})});const j=await res.json();
-        if(seq!==v54DirRegistrySeq||token!==moitDirSession(dir)||dir!==document.getElementById('directorateSelect')?.value)return;
-        if(!res.ok||j.status!=='success'||!Array.isArray(j.rows)||j.rows.some(a=>a.directorate!==dir))throw Error('تعذر قراءة سجل الوكلاء');
-        v54DirRegistry={dir,token,enabled:j.enabled===true,rows:j.rows,contract:j.centralWriteContract||''};refreshGasAgentsDatalist();
-      }catch(e){if(seq===v54DirRegistrySeq){if(v54DirRegistry?.dir!==dir||v54DirRegistry?.token!==token)v54DirRegistry=null;refreshGasAgentsDatalist();showToast('تعذر تحديث السجل المركزي؛ البيانات السابقة ليست تحديثاً مؤكداً','⚠️');}}
+      const token=moitDirSession(dir);
+      if(!token||dir!==document.getElementById('directorateSelect')?.value){
+        if(dir===document.getElementById('directorateSelect')?.value){v3RegistryState='AUTH_REQUIRED';refreshGasAgentsDatalist();}
+        return;
+      }
+      if(!navigator.onLine){v3RegistryState='OFFLINE';refreshGasAgentsDatalist();return;}
+      try{await v3ReadCentralGasAgents(dir,token);}
+      catch(e){if(authenticate&&dir===document.getElementById('directorateSelect')?.value&&token===moitDirSession(dir))showToast('تعذر تحديث السجل المركزي؛ البيانات السابقة ليست تحديثاً مؤكداً','⚠️');}
     }
 
     function getCustomGasAgentsMap() {
@@ -3564,7 +3618,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         dl.replaceChildren(...agents.map(a=>{const o=document.createElement('option');o.value=a.name;o.textContent=[a.addr,a.phone,a.source==='central'?'مركزي':'محلي غير معتمد'].filter(Boolean).join(' | ');return o;}));
       }
       const badge = document.getElementById('gasDirAgentsCountBadge');
-      if (badge) badge.textContent = `${agents.filter(a=>a.source==='central').length} مركزي | ${agents.filter(a=>a.source==='local').length} محلي غير معتمد`;
+      if (badge) badge.textContent = `${v3RegistryState==='FRESH'||v3RegistryState==='EMPTY_CONFIRMED'?agents.filter(a=>a.source==='central').length+' مركزي':v3RegistryState==='LOADING'?'جاري قراءة السجل':v3RegistryState==='STALE_AUTHORIZED'?'السجل بحاجة تحديث':'السجل المركزي غير متاح'} | ${agents.filter(a=>a.source==='local').length} محلي غير معتمد`;
       updateGasStatusSummaries();
     }
     // Read-only summary: identities use only this directorate's authenticated registry.
@@ -10362,7 +10416,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       document.getElementById('visitAreasCustom')?.addEventListener('input', updateVisitAreasCountBadge);
       document.getElementById('v54RefreshAgents')?.addEventListener('click',()=>refreshCentralGasAgents(true));
       document.getElementById('v54GasZeroConfirmed')?.addEventListener('change',recalculateKPIs);
-      for(const id of ['directorateSelect','visitDateInput'])document.getElementById(id)?.addEventListener('change',()=>{v54DirRegistry=null;v54DirRegistrySeq++;document.getElementById('v54GasZeroConfirmed').checked=false;refreshGasAgentsDatalist();recalculateKPIs();});
+      const v3ResetGasReportZero=()=>{document.getElementById('v54GasZeroConfirmed').checked=false;refreshGasAgentsDatalist();recalculateKPIs();};
+      document.getElementById('visitDateInput')?.addEventListener('change',v3ResetGasReportZero);
+      document.getElementById('directorateSelect')?.addEventListener('change',()=>{v3InvalidateRegistry();v3ResetGasReportZero();void refreshCentralGasAgents(false);});
+      window.addEventListener('moit-session-ready',e=>{if(e.detail?.directorate===document.getElementById('directorateSelect')?.value){const dir=e.detail.directorate,token=moitDirSession(dir);if((v54DirRegistry&&v54DirRegistry.token!==token)||(v3RegistryFlight&&v3RegistryFlight.token!==token))v3InvalidateRegistry();void refreshCentralGasAgents(false);}});
+      window.addEventListener('moit-session-cleared',e=>{if(e.detail?.directorate===document.getElementById('directorateSelect')?.value){v3InvalidateRegistry();v3RegistryState='AUTH_REQUIRED';refreshGasAgentsDatalist();}});
+      window.addEventListener('online',()=>{void refreshCentralGasAgents(false);});
+      void refreshCentralGasAgents(false);
       // New Gas Agent Modal & Showroom Quick Add
       const ngModal = document.getElementById('newGasAgentModal');
       const closeNgModal = () => { ngModal?.classList.add('hidden'); ngModal?.classList.remove('flex'); };
@@ -14336,10 +14396,10 @@ async function run(dir,force=false){
  lastTick=Date.now();
  flight=navigator.locks.request('moit-gas-agent-v2:'+dir,{ifAvailable:true},async lock=>{
  if(!lock)return;try{
- const r=await req(dir,token,'agent_registry_read');if(r.centralWriteContract!=='gas-agent-v2'||!r.enabled)throw Error('عقد الحفظ المركزي الجديد غير مفعل');
+ const r=await v3ReadCentralGasAgents(dir,token);if(r.centralWriteContract!=='gas-agent-v2'||!r.enabled)throw Error('عقد الحفظ المركزي الجديد غير مفعل');
  if(r.rows.some(a=>a.directorate!==dir))throw Error('استجابة نطاق غير صالحة');
  // Registry refresh is scoped and never modifies gas report form values.
- if(dir===dirNow()&&token===moitDirSession(dir)){v54DirRegistry={dir,token,enabled:true,rows:r.rows,contract:r.centralWriteContract};refreshGasAgentsDatalist();}
+ // The shared read has already validated and published the scoped registry.
  const jobs=(await getJobs()).filter(j=>j.directorate===dir&&j.state==='pending').slice(0,5);let changed=false;
  for(const job of jobs){if(dir!==dirNow()||token!==moitDirSession(dir))break;try{
  const p=job.payload,st=await req(dir,token,'gas_agent_v2_status',{operationId:p.operationId});
@@ -14347,7 +14407,7 @@ async function run(dir,force=false){
  const a=receipt(j,p);job.state='done';job.receipt={agentId:a.agentId,revision:a.revision,operationId:a.operationId};delete job.payload;await saveJob(job);changed=true;
  }catch(e){if(['VALIDATION_ERROR','REVISION_CONFLICT','DUPLICATE_AGENT','OPERATION_CONFLICT','PENDING_AGENT_OPERATION','FORBIDDEN'].includes(e.code)){job.state='conflict';job.error=e.message;await saveJob(job);}else throw e;}}
  await offerLegacy(dir,token);
- if(changed)await refreshCentralGasAgents(false);
+ if(changed&&dir===dirNow()&&token===moitDirSession(dir)){v3InvalidateRegistry();await refreshCentralGasAgents(false);}
  const left=(await getJobs()).filter(j=>j.directorate===dir);badge('مركزي '+(v54DirRegistry?.rows?.length??r.rows.length)+' | معلق '+left.filter(j=>j.state==='pending').length+' | مراجعة '+left.filter(j=>j.state==='conflict').length);
  waitUntil=0;
  }catch(e){waitUntil=Date.now()+60000;badge('تعذر تأكيد المزامنة؛ الطلبات المحلية محفوظة — '+(e.message||'أعد الاتصال'));}
@@ -14410,7 +14470,7 @@ function render(){const q=normalize(by('darSearch').value),list=by('darRows');li
 }
 async function request(action,extra={},ms=30000){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);try{const url=document.querySelector('meta[name=moit-v54-production-endpoint]')?.content||'';if(!url||!valid())throw Error('يلزم توثيق المديرية');const res=await fetch(url,{method:'POST',signal:controller.signal,body:JSON.stringify({action,directorate:scope,sessionToken:token,...extra})});const j=await res.json();if(!res.ok||j.status!=='success'){const err=Error(j.error||'تعذر تأكيد العملية');err.code=j.code||'';throw err;}return j;}finally{clearTimeout(timer);}}
 async function load(){if(busy||!valid())return;const seq=++serial;busy=true;writeEnabled=false;buttons();render();message('جاري قراءة السجل المركزي...');
- try{const j=await request('agent_registry_read');if(!valid()||seq!==serial)return;
+ try{const j=await v3ReadCentralGasAgents(scope,token);if(!valid()||seq!==serial)return;
  if(j.enabled!==true||!Array.isArray(j.rows)||j.rows.some(a=>a.directorate!==scope||!a.agentId||!Number.isSafeInteger(a.revision)))throw Error('السجل المركزي غير مهيأ أو بياناته غير صالحة');
  rows=j.rows;v2Enabled=j.centralWriteContract==='gas-agent-v2';writeEnabled=v2Enabled||j.districtWriteContract==='district-agent-v1';message(writeEnabled?'عدد الوكلاء: '+rows.length:'السجل للقراءة فقط؛ يلزم تفعيل إصدار الخادم المتوافق.');}
  catch(e){if(valid()&&seq===serial){rows=[];message(e.message||'تعذر قراءة السجل');}}
@@ -14431,7 +14491,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(busy||!valid()||!
  busy=true;buttons();render();message('جاري تأكيد الحفظ المركزي...');
  try{let j;if(v2Enabled){for(const f of ['phone','phone2'])pending.agent[f]=pending.agent[f].replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776));pending.directorate=scope;const job=await window.queueGasAgentV2(pending);if(job.state==='conflict'){const err=Error(job.error||'تعارض يحتاج مراجعة');err.code='REVISION_CONFLICT';throw err;}if(job.state!=='done'){pending=null;form.hidden=true;message('تم حفظ طلب معلق؛ سيُستأنف تلقائياً بعد الاتصال، ولم يُعتمد مركزياً بعد.');return;}j={agent:{...job.receipt,directorate:scope}};}else j=await request('district_agent_upsert_v1',pending);if(!valid())throw Error('تغيرت جلسة المديرية');const a=j.agent;
  if(!a||a.directorate!==scope||a.operationId!==pending.operationId||a.revision!==pending.baseRevision+1||(pending.agentId&&a.agentId!==pending.agentId)||!a.agentId)throw Error('لم يتأكد الحفظ من الخادم؛ أعد نفس المحاولة');
- pending=null;form.hidden=true;busy=false;await load();if(valid()){await refreshCentralGasAgents(false);message('تم تأكيد حفظ الوكيل في السجل المركزي.');}}
+ pending=null;form.hidden=true;busy=false;await load();if(valid()){message('تم تأكيد حفظ الوكيل في السجل المركزي.');}}
  catch(e){if(valid()){if(['REVISION_CONFLICT','DUPLICATE_AGENT','VALIDATION_ERROR','FORBIDDEN','AGENT_SETUP_REQUIRED','FEATURE_DISABLED'].includes(e.code)){pending=null;form.hidden=true;busy=false;await load();message(e.message+'؛ راجع أحدث البيانات ثم أعد التعديل.');}else message('لم يتأكد الحفظ: '+e.message+'؛ اضغط حفظ لإعادة نفس العملية دون تكرار.');}}
  finally{busy=false;if(!valid()){modal.close();clear();}else{buttons();render();}}});
 })();
