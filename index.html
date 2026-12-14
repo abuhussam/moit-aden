@@ -3869,6 +3869,81 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
     }
     // END MOIT_EVIDENCE_TURBOCORE
 
+    // BEGIN MOIT_EVIDENCE_RECOVERY
+    // Write-ahead journal for pending evidence only. Existing scoped draft
+    // remains authoritative; no migration or deletion of historical drafts.
+    const moitEvidenceDbName='MOIT_Evidence_Pending_v1';
+    let moitEvidenceScanRevision=0,moitEvidenceScanning=false;
+    function moitEvidenceRowKey(tr){
+      return JSON.stringify([document.getElementById('directorateSelect')?.value||'',document.getElementById('visitDateInput')?.value||'',document.getElementById('shiftSelect')?.value||'',tr._violationId,tr._evidenceOwner||'',tr._ownerReportId||'',window.__loadedCloudReportId||'',window.__loadedCloudRevision||0]);
+    }
+    function moitEvidenceCanJournal(){return !!window.indexedDB&&typeof navigator.locks?.request==='function';}
+    function moitEvidenceJournal(op,key,value){
+      return new Promise((resolve,reject)=>{
+        let db,tx,finished=false;
+        const finish=(err,result)=>{if(finished)return;finished=true;clearTimeout(timer);if(db)db.close();err?reject(err):resolve(result);};
+        const timer=setTimeout(()=>{try{tx?.abort();}catch(_){}finish(Error('EVIDENCE_IDB_TIMEOUT'));},8000);
+        try{
+          const open=indexedDB.open(moitEvidenceDbName,1);
+          open.onupgradeneeded=()=>{if(!open.result.objectStoreNames.contains('pending'))open.result.createObjectStore('pending',{keyPath:'key'});};
+          open.onerror=()=>finish(open.error||Error('EVIDENCE_IDB_OPEN'));
+          open.onblocked=()=>finish(Error('EVIDENCE_IDB_BLOCKED'));
+          open.onsuccess=()=>{
+            db=open.result;if(finished){db.close();return;}
+            try{
+              tx=db.transaction('pending',['get','keys'].includes(op)?'readonly':'readwrite');
+              const store=tx.objectStore('pending');
+              let req;
+              if(op==='get')req=store.get(key);else if(op==='keys')req=store.getAllKeys();
+              else if(op==='add')req=store.add(value);else if(op==='put')req=store.put(value);
+              else if(op==='delete')req=store.delete(key);else throw Error('EVIDENCE_IDB_OP');
+              tx.oncomplete=()=>finish(null,req.result);
+              tx.onerror=tx.onabort=()=>finish(tx.error||req.error||Error('EVIDENCE_IDB_TX'));
+            }catch(e){finish(e);}
+          };
+        }catch(e){finish(e);}
+      });
+    }
+    function moitEvidenceSamePhotos(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((p,i)=>p===b[i]);}
+    function moitEvidenceDurableRow(tr,photos){
+      // Verify against this tab's own snapshot, not another tab's pointer.
+      try{
+        const key=sessionStorage.getItem('moit_v567_current_draft');
+        if(!key?.startsWith('moit_v567_scoped_draft_v1_'))return false;
+        const s=JSON.parse(localStorage.getItem(key)||'null'),k=JSON.parse(moitEvidenceRowKey(tr));
+        if(!s||s.directorate!==k[0]||s.visitDate!==k[1]||(s.shift||'')!==k[2]||(s.cloudReportId||'')!==k[6]||(s.cloudRevision||0)!==k[7])return false;
+        const row=s.logRows?.find(x=>x.violationId===k[3]&&(x.evidenceOwner||'')===k[4]&&(x.ownerReportId||'')===k[5]);
+        return !!row&&moitEvidenceSamePhotos(row.photos||[],photos);
+      }catch(_){return false;}
+    }
+    function moitEvidenceSaveRow(tr){
+      let ok=false;try{ok=typeof districtReportReviewSave==='function'&&districtReportReviewSave()===true;}catch(_){}
+      return ok&&moitEvidenceDurableRow(tr,tr._photos||[]);
+    }
+    function moitEvidenceValidRecord(record,key){
+      return record?.version===1&&record.key===key&&Array.isArray(record.base)&&Array.isArray(record.entries)&&record.entries.length>0&&record.base.length+record.entries.length<=2&&record.entries.every(e=>e&&typeof e.id==='string'&&((e.source instanceof Blob&&e.source.size>0&&!e.output&&!e.skipped)||(typeof e.output==='string'&&/^data:image\/jpeg;base64,/.test(e.output)&&!e.source&&!e.skipped)||(e.skipped===true&&!e.source&&!e.output)));
+    }
+    function moitEvidenceOutstanding(){return moitEvidenceScanning||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork||tr._photoPending);}
+    function moitEvidenceScheduleRecovery(){
+      const generation=++moitEvidenceScanRevision;
+      if(!moitEvidenceCanJournal()){moitEvidenceScanning=false;return;}
+      moitEvidenceScanning=true;
+      queueMicrotask(async()=>{
+        try{
+          const keys=new Set(await moitEvidenceJournal('keys'));
+          if(generation!==moitEvidenceScanRevision)return;
+          for(const tr of document.querySelectorAll('#logTbody tr')){
+            if(!tr._photoWork&&keys.has(moitEvidenceRowKey(tr))&&!(tr._cloudPhotoRefs||[]).some(Boolean)){
+              tr._photoPending=true;tr._resumeEvidence?.();
+            }
+          }
+        }catch(_){if(generation===moitEvidenceScanRevision)showToast('تعذر فحص استرداد الصور المحلية؛ تحقق من تخزين المتصفح','⚠️');}
+        finally{if(generation===moitEvidenceScanRevision)moitEvidenceScanning=false;}
+      });
+    }
+    document.addEventListener('moit567-form-restored',moitEvidenceScheduleRecovery);
+    // END MOIT_EVIDENCE_RECOVERY
+
     function appendLogRow(idxNum) {
       const tbody = document.getElementById('logTbody');
       const idx = idxNum || (tbody.children.length + 1);
@@ -3893,7 +3968,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           <div class="moit-evidence-control flex flex-col items-center gap-1">
             <input type="file" accept="image/*" multiple class="hidden log-photo-input" />
             <button type="button" class="log-photo-btn rounded-lg bg-sky-100 hover:bg-sky-600 hover:text-white text-sky-900 px-2.5 py-1 text-[11px] font-extrabold transition" title="إضافة صورة للمخالفة (حد أقصى صورتان مع ضغط تلقائي)">📷 إضافة صورة (0/2)</button>
-            <div class="moit-evidence-status" role="status" aria-live="polite" hidden></div><div class="moit-evidence-meter" aria-hidden="true" hidden><i></i></div><div class="log-thumbs-wrap hidden flex items-center justify-center gap-1.5 flex-wrap"></div>
+            <div class="moit-evidence-status" role="status" aria-live="polite" hidden></div><div class="moit-evidence-meter" aria-hidden="true" hidden><i></i></div><div class="log-thumbs-wrap hidden flex items-center justify-center gap-1.5 flex-wrap"></div><button type="button" class="moit-photo-retry text-xs text-teal-700 underline" hidden>استئناف تجهيز الصور</button><button type="button" class="moit-photo-cancel text-xs text-rose-700 underline" hidden>إلغاء الصور المتبقية</button>
           </div>
         </td>
       `;
@@ -3905,6 +3980,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       const photoBtn = tr.querySelector('.log-photo-btn');
       const thumbsWrap = tr.querySelector('.log-thumbs-wrap');
       const photoStatus=tr.querySelector('.moit-evidence-status'),photoMeter=tr.querySelector('.moit-evidence-meter');
+      const photoRetry=tr.querySelector('.moit-photo-retry'),photoCancel=tr.querySelector('.moit-photo-cancel');
       function photoPhase(state,message=''){
         photoBtn.dataset.photoPhase=state;photoBtn.setAttribute('aria-busy',String(state==='processing'));photoMeter.hidden=state!=='processing';photoStatus.dataset.state=state;photoStatus.textContent=message;photoStatus.hidden=!message;
       }
@@ -3943,10 +4019,11 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               <button type="button" class="remove-one-photo text-[10px] font-black text-rose-700 hover:text-rose-900 px-1" title="حذف هذه الصورة">✕</button>
             `;
             item.querySelector('.remove-one-photo').addEventListener('click', () => {
-              if(tr._photoWork)return;
+              if(tr._photoWork||tr._photoPending)return;
               tr._photos.splice(pIdx, 1);
               refreshEvidenceUI();
-              document.querySelector('main').dispatchEvent(new Event('change'));
+              tr._photoSaveUnconfirmed=!moitEvidenceSaveRow(tr);
+              if(tr._photoSaveUnconfirmed)photoPhase('error','لم يؤكد الحفظ المحلي بعد الحذف؛ أعد الحفظ.');
             });
             thumbsWrap.appendChild(item);
           });
@@ -3957,7 +4034,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       tr._refreshEvidenceUI = refreshEvidenceUI;
 
       photoBtn.addEventListener('click', () => {
-        if (tr._photoWork||window.__moitDirectSubmitBusy||(tr._cloudPhotoRefs||[]).some(Boolean))return;
+        if (moitEvidenceScanning||tr._photoWork||tr._photoPending||window.__moitDirectSubmitBusy||(tr._cloudPhotoRefs||[]).some(Boolean))return;
         if ((tr._photos || []).length >= 2) {
           showToast('الحد الأقصى هو صورتان فقط لكل مخالفة', '⚠️');
           return;
@@ -3965,52 +4042,148 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         photoInput.click();
       });
 
-      // File picker events carry no report data until a compressed image exists.
+      function showEvidencePending(message){
+        tr._photoPending=true;photoBtn.disabled=true;photoRetry.hidden=false;photoCancel.hidden=false;
+        thumbsWrap.querySelectorAll('button').forEach(b=>b.disabled=true);photoPhase('error',message);
+      }
+      function runEvidence(files,discard=false){
+        if(tr._photoWork||window.__moitDirectSubmitBusy||(tr._cloudPhotoRefs||[]).some(Boolean))return;
+        const key=moitEvidenceRowKey(tr),revision=window.__moit567RestoreRevision;
+        const work={key,cancelled:false};tr._photoWork=work;
+        const sameRow=()=>tr.isConnected&&tr._photoWork===work&&moitEvidenceRowKey(tr)===key&&window.__moit567RestoreRevision===revision&&!(tr._cloudPhotoRefs||[]).some(Boolean);
+        const current=()=>sameRow()&&!work.cancelled&&!window.__moitDirectSubmitBusy;
+        let record=null,journaled=false,added=0,failed=0,orig=0,comp=0,problem='',cancelled=false;
+        const process=async()=>{
+          if(!sameRow())return;
+          if(moitEvidenceCanJournal()){
+            record=await moitEvidenceJournal('get',key);
+            if(record){journaled=true;if(files)throw Error('EVIDENCE_PENDING');}
+          }
+          if(discard){
+            if(!journaled)throw Error('EVIDENCE_MISSING');
+            if(tr._photoSaveUnconfirmed&&!moitEvidenceSaveRow(tr))throw Error('EVIDENCE_SAVE');
+            await moitEvidenceJournal('delete',key);journaled=false;cancelled=true;return;
+          }
+          if(!record){
+            if(!files)throw Error('EVIDENCE_MISSING');
+            record={version:1,key,base:(tr._photos||[]).slice(),entries:files.map(source=>({id:moitUUID(),source}))};
+            if(moitEvidenceCanJournal()&&moitEvidenceValidRecord(record,key)){
+              // Persist the identity-bearing report before accepting the originals.
+              if(!moitEvidenceDurableRow(tr,record.base)&&!moitEvidenceSaveRow(tr)){
+                showToast('تعذر تثبيت المسودة قبل التجهيز؛ لا تغلق الصفحة حتى يكتمل الحفظ','⚠️');
+              }else if(current()){
+                try{await moitEvidenceJournal('add',key,record);journaled=true;}
+                catch(_){showToast('تعذر حفظ الصور قيد التجهيز؛ لا تغلق الصفحة حتى يكتمل الحفظ','⚠️');}
+              }
+            }else showToast('استرداد الصور قيد التجهيز غير متاح على هذا المتصفح؛ لا تغلق الصفحة حتى يكتمل الحفظ','⚠️');
+          }
+          if(!moitEvidenceValidRecord(record,key)){
+            // A zero-byte file is invalid; let the ordinary decoder report it
+            // without writing a malformed recovery record.
+            if(!journaled&&files&&record.entries.some(e=>!e.source?.size)){
+              record.entries=record.entries.map(e=>e.source?.size?e:{id:e.id,skipped:true}); 
+            }
+            if(!moitEvidenceValidRecord(record,key))throw Error('EVIDENCE_RECORD');
+          }
+          // A completed output may already be in the report if the browser
+          // closed between the verified draft write and journal cleanup.
+          const possible=record.base.concat(record.entries.filter(e=>e.output).map(e=>e.output));
+          const existing=(tr._photos||[]).slice();
+          if(existing.length<record.base.length||existing.length>possible.length||!moitEvidenceSamePhotos(existing,possible.slice(0,existing.length)))throw Error('EVIDENCE_CONFLICT');
+          let expected=record.base.slice();
+          for(let i=0;i<record.entries.length;i++){
+            if(!current())break;
+            let entry=record.entries[i];
+            if(entry.skipped){failed++;continue;}
+            photoPhase('processing','جارٍ ضغط وتجهيز '+(i+1)+' من '+record.entries.length+'…');
+            if(!entry.output){
+              let result;
+              try{result=await new Promise((resolve,reject)=>compressImageFileToDataUrl(entry.source,800,.65,resolve,reject,current));}
+              catch(e){
+                if(!current())break;
+                if(!['IMAGE_EMPTY','IMAGE_DECODE'].includes(e?.message))throw e;
+                record.entries[i]={id:entry.id,skipped:true};
+                if(journaled)await moitEvidenceJournal('put',key,record);
+                failed++;continue;
+              }
+              if(!current())break;
+              if(!/^data:image\/jpeg;base64,/.test(result.dataUrl||''))throw Error('EVIDENCE_ENCODE');
+              // Atomically replace the temporary original with its final JPEG;
+              // replay never needs to encode a finished attachment twice.
+              entry=record.entries[i]={id:entry.id,output:result.dataUrl};
+              if(journaled)await moitEvidenceJournal('put',key,record);
+              orig+=result.origKB;comp+=result.compKB;
+            }
+            if(!current())break;
+            expected.push(entry.output);
+            if(tr._photos.length<expected.length){tr._photos.push(entry.output);added++;}
+            else if(tr._photos[expected.length-1]!==entry.output)throw Error('EVIDENCE_CONFLICT');
+            refreshEvidenceUI();photoBtn.disabled=true;thumbsWrap.querySelectorAll('button').forEach(b=>b.disabled=true);
+            photoPhase('processing','جارٍ ضغط وتجهيز '+(i+1)+' من '+record.entries.length+'…');photoBtn.textContent='⏳ جارٍ تجهيز الصور';
+            tr._photoSaveUnconfirmed=true;
+            if(!moitEvidenceSaveRow(tr))throw Error('EVIDENCE_SAVE');
+            tr._photoSaveUnconfirmed=false;
+          }
+          if(!sameRow())return; // keep original report journal, never attach to another row
+          if(work.cancelled){
+            if(tr._photoSaveUnconfirmed&&!moitEvidenceSaveRow(tr))throw Error('EVIDENCE_SAVE');
+            if(journaled)await moitEvidenceJournal('delete',key);
+            journaled=false;cancelled=true;return;
+          }
+          if(journaled){await moitEvidenceJournal('delete',key);journaled=false;}
+        };
+        photoBtn.disabled=true;photoBtn.textContent='⏳ جارٍ تجهيز الصور';photoRetry.hidden=true;photoCancel.hidden=false;
+        thumbsWrap.querySelectorAll('button').forEach(b=>b.disabled=true);
+        const pending=document.createElement('span');pending.className='text-xs text-slate-600';pending.textContent='جارٍ تجهيز المعاينة…';thumbsWrap.appendChild(pending);thumbsWrap.classList.remove('hidden');
+        photoPhase('processing','جارٍ ضغط وتجهيز الصور…');
+        void (async()=>{
+          try{
+            if(moitEvidenceCanJournal()){
+              await navigator.locks.request('moit-evidence:'+key,{ifAvailable:true},async lock=>{
+                if(!lock){journaled=true;throw Error('EVIDENCE_LOCKED');}
+                await process();
+              });
+            }else if(files&&!discard)await process();
+            else throw Error('EVIDENCE_UNAVAILABLE');
+          }catch(e){problem=e?.message||'EVIDENCE_ERROR';}
+          finally{
+            const live=sameRow();
+            if(tr._photoWork===work)tr._photoWork=null;
+            if(!live)return;
+            tr._photoPending=journaled;photoRetry.hidden=true;photoCancel.hidden=true;refreshEvidenceUI();
+            if(journaled){
+              const msg=problem==='EVIDENCE_SAVE'?'لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ. الصور محفوظة للاسترداد.':problem==='EVIDENCE_LOCKED'?'الصور قيد التجهيز في تبويب آخر؛ استأنف بعد إغلاقه.':problem==='EVIDENCE_CONFLICT'?'تعارض في نسخة التقرير؛ استعد المسودة الصحيحة قبل الاستئناف.':'تعذر استكمال الصور؛ النسخة المحلية محفوظة للاستئناف.';
+              showEvidencePending(msg);
+            }else if(problem==='EVIDENCE_SAVE')photoPhase('error','لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ.');
+            else if(problem)photoPhase('error','تعذر تجهيز الصورة؛ اختر ملف صورة صالحاً أو أعد المحاولة.');
+            else if(cancelled)photoPhase('ready','تم إلغاء الصور المتبقية؛ الصور المكتملة لم تتغير.');
+            else if(failed)photoPhase('error',added?'أضيفت '+added+' محلياً؛ تعذر تجهيز '+failed+'.':'تعذر تجهيز الصورة؛ اختر ملف صورة صالحاً.');
+            else if(added||tr._photos.length){
+              photoPhase(tr._photos.length>=2?'complete':'ready','✓ تم إرفاق '+tr._photos.length+' محلياً · '+tr._photos.length+'/2');
+              if(typeof thumbsWrap.animate==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)thumbsWrap.animate([{opacity:.65,transform:'translateY(2px)'},{opacity:1,transform:'none'}],{duration:140,easing:'ease-out'});
+              if(added)showToast('تم تجهيز وإرفاق '+added+' محلياً'+(orig?' ('+orig+'KB ← '+comp+'KB)':''),'📷');
+            }
+          }
+        })();
+      }
+      tr._resumeEvidence=()=>runEvidence(null);
+      photoRetry.addEventListener('click',()=>runEvidence(null));
+      photoCancel.addEventListener('click',()=>{
+        if(!confirm('هل تريد إلغاء الصور التي لم يكتمل تجهيزها؟ ستبقى الصور المكتملة في التقرير.'))return;
+        if(tr._photoWork){tr._photoWork.cancelled=true;photoCancel.hidden=true;}
+        else if(tr._photoPending)runEvidence(null,true);
+      });
       photoInput.addEventListener('input',e=>e.stopPropagation());
-      photoInput.addEventListener('change', async (e) => {
+      photoInput.addEventListener('change',e=>{
         e.stopPropagation();tr._autoViolationName='';
         const selected=Array.from(e.target.files||[]);e.target.value='';
-        if(!selected.length||tr._photoWork||window.__moitDirectSubmitBusy||(tr._cloudPhotoRefs||[]).some(Boolean))return;
+        if(!selected.length||moitEvidenceScanning||tr._photoWork||tr._photoPending||window.__moitDirectSubmitBusy||(tr._cloudPhotoRefs||[]).some(Boolean))return;
         if(!Array.isArray(tr._photos))tr._photos=[];
         const remaining=2-tr._photos.length;
         if(remaining<=0){showToast('الحد الأقصى هو صورتان فقط لكل مخالفة','⚠️');return;}
         if(tr._freshEvidence&&!/^[^|]+\|\d{4}-\d{2}-\d{2}$/.test(tr._evidenceOwner||''))tr._evidenceOwner=MoitReportIntegrity.scope(document.getElementById('directorateSelect')?.value,document.getElementById('visitDateInput')?.value);
-        const files=selected.slice(0,remaining),scope=()=>JSON.stringify([document.getElementById('directorateSelect')?.value,document.getElementById('visitDateInput')?.value,document.getElementById('shiftSelect')?.value,tr._violationId,tr._evidenceOwner,tr._ownerReportId,window.__moit567RestoreRevision]);
-        const work={scope:scope()};tr._photoWork=work;
-        const current=()=>tr.isConnected&&tr._photoWork===work&&scope()===work.scope&&!window.__moitDirectSubmitBusy&&!(tr._cloudPhotoRefs||[]).some(Boolean);
-        let added=0,failed=0,orig=0,comp=0,stale=false,persistFailed=false;
-        photoBtn.disabled=true;thumbsWrap.querySelectorAll('button').forEach(btn=>btn.disabled=true);
-        const pending=document.createElement('span');pending.className='text-xs text-slate-600';pending.textContent='جارٍ تجهيز المعاينة…';thumbsWrap.appendChild(pending);thumbsWrap.classList.remove('hidden');
-        try{
-          for(let i=0;i<files.length;i++){
-            if(!current()){stale=true;break;}
-            photoPhase('processing','جارٍ ضغط وتجهيز '+(i+1)+' من '+files.length+'…');photoBtn.textContent='⏳ جارٍ تجهيز الصور';
-            try{
-              const file=files[i];
-              const result=await new Promise((resolve,reject)=>{
-                compressImageFileToDataUrl(file,800,.65,resolve,reject,current);
-              });
-              if(!current()){stale=true;break;}
-              if(!/^data:image\/jpeg;base64,/.test(result.dataUrl||'')||tr._photos.length>=2){failed++;continue;}
-              tr._photos.push(result.dataUrl);added++;orig+=result.origKB;comp+=result.compKB;
-              refreshEvidenceUI();photoBtn.disabled=true;thumbsWrap.querySelectorAll('button').forEach(btn=>btn.disabled=true);
-              photoPhase('processing','جارٍ ضغط وتجهيز '+(i+1)+' من '+files.length+'…');photoBtn.textContent='⏳ جارٍ تجهيز الصور';
-              tr._photoSaveUnconfirmed=true;
-              try{persistFailed=typeof districtReportReviewSave!=='function'||districtReportReviewSave()!==true;}catch(_){persistFailed=true;}
-              if(!persistFailed)tr._photoSaveUnconfirmed=false;
-            }catch(_){failed++;}
-          }
-        }finally{
-          if(tr._photoWork===work)tr._photoWork=null;
-          if(tr.isConnected){
-            refreshEvidenceUI();
-            if(stale||!current()&&scope()!==work.scope){photoPhase('error','تغير التقرير؛ أعد اختيار الصورة.');}
-            else if(persistFailed){photoPhase('error','لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ.');}
-            else if(failed){photoPhase('error',added?'أضيفت '+added+' محلياً؛ تعذر تجهيز '+failed+'.':'تعذر تجهيز الصورة؛ اختر ملف صورة صالحاً.');}
-            else if(added){photoPhase(tr._photos.length>=2?'complete':'ready','✓ تم إرفاق '+added+' محلياً · '+tr._photos.length+'/2');if(typeof thumbsWrap.animate==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)thumbsWrap.animate([{opacity:.65,transform:'translateY(2px)'},{opacity:1,transform:'none'}],{duration:140,easing:'ease-out'});}
-            if(added&&!persistFailed&&!stale){showToast('تم تجهيز وإرفاق '+added+' محلياً ('+orig+'KB ← '+comp+'KB)'+(selected.length>remaining?'؛ تم بلوغ الحد المسموح':''),'📷');}
-          }
-        }
+        if(selected.length>remaining)showToast('سيتم إرفاق الصور ضمن الحد الأقصى (صورتان لكل مخالفة)','⚠️');
+        runEvidence(selected.slice(0,remaining));
       });
     }
 
@@ -4270,6 +4443,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         el.addEventListener('focus',()=>{el._moitPreviousScope=el.value;});
         el.addEventListener('change',e=>{
           const before=el._moitPreviousScope;
+          if(e.isTrusted&&before!==undefined&&before!==el.value&&moitEvidenceOutstanding()){el.value=before;e.stopImmediatePropagation();showToast('انتظر تجهيز الصور أو استئنافها قبل تغيير التقرير','⚠️');return;}
           if(e.isTrusted&&before&&before!==el.value&&hasDistrictObservations()){
             const next=el.value;
             const currentDir=document.getElementById('directorateSelect').value,carry=id==='visitDateInput'?getRecallMeta(currentDir,before):null;
@@ -4512,7 +4686,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       // it is unsaved work owned by this document. Automatic navigation must
       // not destroy it. Warn only while such a recovery snapshot is pending.
       window.addEventListener('beforeunload',e=>{
-        if(pendingLegacyDrafts.size||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork||tr._photoSaveUnconfirmed)){e.preventDefault();e.returnValue='';}
+        if(pendingLegacyDrafts.size||moitEvidenceOutstanding()||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoSaveUnconfirmed)){e.preventDefault();e.returnValue='';}
       });
       window.addEventListener('storage',e=>{
         if(!e.newValue||(!e.key?.startsWith(draftPrefix)&&e.key!==LS_LAST_REPORT_KEY))return;
@@ -4693,7 +4867,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       const updateDraftKey='MOIT_MANDATORY_DISTRICT_DRAFT_V1';
       window.moitPrepareMandatoryUpdate=()=>{
         try{
-          if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||window.__moitPriceRecallBusy||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork)||pdfExportInFlight||previewBuilding)return false;
+          if(!moitQueueLoaded||window.__moitOutboxCorrupt||moitQueueLockPending||moitQueueLease||_outboxSyncRunning||window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||window.__moitPriceRecallBusy||moitEvidenceOutstanding()||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoSaveUnconfirmed)||pdfExportInFlight||previewBuilding)return false;
           // Pending conflict snapshots are memory-only until archived; the
           // per-tab handoff below carries the current form, not those copies.
           // Fail closed while storage is full rather than losing another draft.
@@ -5146,6 +5320,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         loadBaselinePrices(false);
       }
 
+
+      moitEvidenceScheduleRecovery();
 
       // Filter tabs
       document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -5603,11 +5779,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }
 
       document.getElementById('sendToGsBtn').addEventListener('click', async () => {
-        if([...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork)){showToast('انتظر اكتمال تجهيز صور المخالفات قبل الإرسال','⚠️');return;}
+        if(moitEvidenceOutstanding()){showToast('انتظر اكتمال تجهيز أو استرداد صور المخالفات قبل الإرسال','⚠️');return;}
         if(moitQueueInit)await moitQueueInit;
         return moitWithOutboxLock(async () => {
         if(window.__moitDirectSubmitBusy||_outboxSyncRunning||window.__moitOutboxCancelling)return;
-        if([...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork)){showToast('انتظر اكتمال تجهيز صور المخالفات قبل الإرسال','⚠️');return;}
+        if(moitEvidenceOutstanding()){showToast('انتظر اكتمال تجهيز أو استرداد صور المخالفات قبل الإرسال','⚠️');return;}
         if([...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoSaveUnconfirmed)&&!saveReportInternally(false,false)){showToast('أعد الحفظ المحلي للصور قبل الإرسال','⚠️');return;}
         window.__moitDirectSubmitBusy=true;
         try {

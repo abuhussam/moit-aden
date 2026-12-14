@@ -59,7 +59,7 @@ try{
 }finally{await p.evaluate(()=>{Storage.prototype.setItem=window.__evidenceSet;delete window.__evidenceSet;});}
 assert.equal(await p.evaluate(()=>districtReportReviewSave()),true);
 assert.equal(await p.evaluate(()=>document.querySelector('#logTbody tr')._photoSaveUnconfirmed),false);
-await p.reload({waitUntil:'load'});await p.waitForFunction(()=>document.querySelector('#logTbody tr')?._photos?.length===2);
+await p.reload({waitUntil:'load'});await p.waitForFunction(()=>{const tr=document.querySelector('#logTbody tr');return tr?._photos?.length===2&&!moitEvidenceOutstanding()&&!tr._photoSaveUnconfirmed;});
 assert(posts.every(x=>['verify_dir_pin','read_data','agent_registry_read'].includes(x)),'no production writes or AI: '+JSON.stringify(posts));assert.deepEqual(errors,[]);
 console.log('PASS progressive preview, immediate draft save, submit gate, quota failure, recovery after reload '+name+' '+width);
 console.log('PASS premium controls '+name+' '+width+' actual image processing, error recovery, two-photo cap, recall success');
