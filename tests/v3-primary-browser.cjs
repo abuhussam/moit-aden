@@ -40,6 +40,19 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
   return {times,ls,primary,historyCount,estimate:await navigator.storage.estimate(),state:collectFullFormState()};
  },mode);
  assert.equal(metrics.historyCount,25,'preserve equivalent distinct versions');
+ if(mode==='legacy'){
+  const legacy=await p.evaluate(()=>{const keys=Object.keys(localStorage).filter(k=>['moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1','moit_aden_saved_history_v1','moit_aden_saved_reports_v1','MOIT_DIR_AUTODRAFT_V40'].includes(k)||k.startsWith('moit_v567_scoped_draft_v1_')||k.startsWith('moit_v548_recovery_'));return {raw:Object.fromEntries(keys.sort().map(k=>[k,localStorage.getItem(k)])),state:collectFullFormState()};});
+  await p.goto(origin+'/index.html?v3Primary=1',{waitUntil:'load'});
+  await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&['READY','DURABLE'].includes(MoitV3Primary.info().phase));
+  assert.deepEqual(await p.evaluate(()=>collectFullFormState()),legacy.state,'actual legacy origin opens identical latest draft');
+  const migrated=await p.evaluate(async()=>{const exp=await MoitV3Primary.exportRecovery();return {raw:Object.fromEntries(MoitV3Primary.legacySources().map(k=>[k,localStorage.getItem(k)])),sources:exp.durable.sources.map(x=>({key:x.key,status:x.status})),drafts:exp.durable.drafts.length};});
+  assert.deepEqual(migrated.raw,legacy.raw,'original raw sources retained byte for byte');
+  assert(migrated.sources.every(x=>x.status==='VERIFIED')&&migrated.drafts>=25,'all migrated sources verified, distinct histories retained');
+  await p.evaluate(async()=>{document.getElementById('notesTextarea').value='migrated primary edit';if(!await districtReportReviewSave())throw Error('MIGRATED_SAVE_FAILED');});
+  await p.reload({waitUntil:'load'});await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='migrated primary edit');
+  assert.deepEqual(await p.evaluate(()=>Object.fromEntries(MoitV3Primary.legacySources().map(k=>[k,localStorage.getItem(k)]))),legacy.raw,'migration never deletes or updates legacy source bytes');
+  console.log('PRIMARY_MIGRATION_PASS '+name+' sources='+migrated.sources.length+' drafts='+migrated.drafts);
+ }
  if(mode==='primary'){
  assert.deepEqual(await p.evaluate(()=>MoitV3Primary.legacySources()),[],'no duplicate legacy report writer');
  assert.equal(metrics.primary.attachments.count,1,'same JPEG stored once for every checkpoint');
