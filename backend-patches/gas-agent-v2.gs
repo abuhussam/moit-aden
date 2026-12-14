@@ -65,16 +65,17 @@ function gasAgentV2MakePlan_(ss,d,s){
  check_(['historical','excel','manual'].includes(source),'VALIDATION_ERROR','مصدر غير صالح');
  if(source==='historical'){ext=gasAgentV2Extract_(ss);candidates=ext.candidates;}
  else {check_(Array.isArray(d.candidates)&&d.candidates.length<=1000,'LIMIT','حد المعاينة 1000 صف');candidates=d.candidates.map(function(x){check_(dict_(x),'VALIDATION_ERROR','صف غير صالح');var y={directorate:x.directorate,agentId:x.agentId,issues:Array.isArray(x.issues)?x.issues.slice(0,20).map(String):[]};GasAgentRecoveryV2.FIELDS.forEach(function(k){y[k]=x[k];});return y;});}
- var registry=districtAgentRowsV1_(ss,s).rows,p=GasAgentRecoveryV2.plan(candidates,registry,source==='manual'?'excel':source);
+ var registry=districtAgentRowsV1_(ss,s).rows,p=source==='historical'?GasAgentRecoveryV2.planHistoricalIdentity(candidates,registry):GasAgentRecoveryV2.plan(candidates,registry,source==='manual'?'excel':source);
  var issued=Date.now();
  p.rows.forEach(function(r){
  var refs=source==='historical'?(r.candidate.evidence||[]).map(function(e){var fields=[],x=e.raw||{},E=GasAgentRecoveryV2,v=r.desired||{};if(E.strict(x.agent)===E.strict(v.name))fields.push('name');if(v.addr&&E.strict(x.loc)===E.strict(v.addr))fields.push('addr');var phones=E.phoneParts(x.phone).values;['phone','phone2'].forEach(function(k){if(v[k]&&phones.indexOf(v[k])>=0)fields.push(k);});if(v.type==='showroom'&&x.status==='معرض الشركة')fields.push('type');return {reportId:e.reportId,revision:e.revision,date:e.date,row:e.row,sourcePage:e.sourcePage,sourceRow:e.sourceRow,fields:fields};}):[];
+ if(source==='historical'&&refs.length&&r.deferredIssues&&r.deferredIssues.length){refs[0].deferredIssues=r.deferredIssues;refs[0].deferredFields=r.deferredFields;refs[0].policy=p.policy;}
  if(['ADD','UPDATE','ENRICH_MISSING'].includes(r.kind)){
  var ticket={source:source,directorate:r.directorate,kind:r.kind,agentId:r.agentId,baseRevision:r.baseRevision,desired:r.desired,operationId:newId_('AGV2'),issued:issued,sourceRefs:refs};
  r.ticket=ticket;r.signature=gasAgentV2Sign_(ticket);
  }
  });
- return {status:'success',contract:'gas-agent-v2',counts:p.counts,rows:p.rows,extraction:ext?ext.stats:null,rejected:ext?ext.rejected:[],providerCalls:0};
+ return {status:'success',contract:'gas-agent-v2',counts:p.counts,rows:p.rows,policy:p.policy||'strict-v22',deferredRows:p.deferredRows||0,incompleteAdds:p.incompleteAdds||0,extraction:ext?ext.stats:null,rejected:ext?ext.rejected:[],providerCalls:0};
 }
 function gasAgentV2Apply_(ss,d,s){
  gasAgentV2Require_(ss,s,true);
@@ -335,4 +336,21 @@ function gasAgentV2RecoverBatch_(ss,d,s){
   return item;
  });
  return gasAgentV2BatchApply_(ss,{items:items},s);
+}
+
+/* Editor-only diagnostic: read current registry and historical plan without issuing write tickets. */
+function preflightGasAgentV23(){
+ var lock=LockService.getScriptLock();lock.waitLock(30000);
+ try{
+  var ss=getSS_(),base=preflightGasAgentV2();
+  check_(base.enabled===true,'FEATURE_DISABLED','سجل الوكلاء غير مفعل');
+  var registry=districtAgentRowsV1_(ss,{role:'admin'}).rows,ext=gasAgentV2Extract_(ss),p=GasAgentRecoveryV2.planHistoricalIdentity(ext.candidates,registry);
+  var byDirectorate={};
+  GasAgentRecoveryV2.DIRS.forEach(function(d){byDirectorate[d]={central:0,add:0,enrich:0,unchanged:0,review:0};});
+  registry.forEach(function(a){byDirectorate[GasAgentRecoveryV2.dir(a.directorate)].central++;});
+  var keys={ADD:'add',ENRICH_MISSING:'enrich',UNCHANGED:'unchanged',REVIEW_CONFLICT:'review'};
+  p.rows.forEach(function(r){if(byDirectorate[r.directorate]&&keys[r.kind])byDirectorate[r.directorate][keys[r.kind]]++;});
+  var result=Object.assign({},base,{policy:p.policy,counts:p.counts,deferredRows:p.deferredRows,incompleteAdds:p.incompleteAdds,sourceRejected:ext.rejected.length,byDirectorate:byDirectorate});
+  Logger.log(JSON.stringify(result,null,2));return result;
+ }finally{lock.releaseLock();}
 }

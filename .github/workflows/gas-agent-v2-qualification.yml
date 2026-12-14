@@ -5,6 +5,7 @@ on:
       - feature/central-gas-agent-registry-turbocore
       - fix/gas-agent-v21-root-cause
       - feature/gas-agent-v22-batch-certification
+      - feature/gas-agent-v23-identity-first
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +25,8 @@ jobs:
           cat gas-agent-v21-root-tests.json
           node tests/gas-agent-v22-batch.test.cjs > gas-agent-v22-batch-tests.json
           cat gas-agent-v22-batch-tests.json
+          node tests/gas-agent-v23-identity.test.cjs > gas-agent-v23-tests.json
+          cat gas-agent-v23-tests.json
           bash prepare-hosting.sh
       - name: Native XLSX binary roundtrip
         run: |
@@ -43,3 +46,5 @@ jobs:
             gas-agent-v2-tests.json
             gas-agent-v21-root-tests.json
             gas-agent-v22-batch-tests.json
+            gas-agent-v23-tests.json
+            tools/MOIT_Aden_Gas_V23_Private_Updater.html

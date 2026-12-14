@@ -130,6 +130,65 @@ function plan(candidates,registry,source){
  for(const rs of finalNames.values())if(rs.length>1)for(const r of rs){r.kind='REVIEW_CONFLICT';r.issues.push('FINAL_NAME_COLLISION');}
  return {rows,counts:counts(rows.map(r=>r.kind))};
 }
-return {DIRS,FIELDS,str,strict,loose,compact,dir,key,phoneParts,personName,nearName,reportDate,extract,plan};
+
+// V2.3: historical identity-first policy. Strict Excel/manual planner remains unchanged.
+// Only explicitly enumerated secondary-field issues may be deferred; unknown/identity issues fail closed.
+const SECONDARY_ISSUES_V23=Object.freeze({
+ MULTIPLE_ADDRESSES:['addr'],INVALID_ADDRESS:['addr'],INVALID_ADDRESS_TYPE:['addr'],INVALID_ADDR:['addr'],HISTORICAL_CONFLICT_ADDR:['addr'],
+ MULTIPLE_PHONES:['phone','phone2'],INVALID_PHONE:['phone','phone2'],SHARED_PHONE_REVIEW:['phone','phone2'],AMBIGUOUS_PHONE_COLUMNS:['phone','phone2'],HISTORICAL_CONFLICT_PHONE:['phone','phone2'],HISTORICAL_CONFLICT_PHONE2:['phone','phone2'],
+ INVALID_NOTES:['notes'],HISTORICAL_CONFLICT_NOTES:['notes'],INVALID_COVERAGE:['coverage'],HISTORICAL_CONFLICT_COVERAGE:['coverage'],COVERAGE_REVIEW:['coverage']
+});
+function historicalGenericName(v){
+ const n=loose(v).replace(/[()（）]/g,'').trim();
+ if(dir(v)||DIRS.some(d=>loose(d)===n))return true;
+ return /^(?:غير\s*مسم[ىي]|بدون\s*(?:اسم|وكيل)|مجهول|غير\s*معلوم|غير\s*محدد|لا\s*يوجد|معرض(?:\s+الشركه)?|محطه(?:\s+الغاز)?|شركه(?:\s+الغاز)?|وكيل|مسوق|صرف\s*طبيعي|موقوف|تغطيه\s*مربع(?:\s*وكيل)?)$/u.test(n)
+ ||/^(?:مخصص|مخصصات|حصة|حصه|اجمالي|مجموع|تم\s+توزيع|توزيع\s+الكميه|تغطيه\s+مربع|بدون\s+اسم)(?:\s|$)/u.test(n);
+}
+function planHistoricalIdentity(candidates,registry){
+ const p=plan(candidates,registry,'historical');
+ const owner=new Map(),byId=new Map(registry.map(a=>[a.agentId,a]));
+ const put=(phone,k)=>{if(!owner.has(phone))owner.set(phone,new Set());owner.get(phone).add(k);};
+ for(const a of registry)for(const f of ['phone','phone2'])for(const v of phoneParts(a[f]).values)put(v,key(a.directorate,a.name));
+ for(const r of p.rows){
+  if(!r.directorate||!personName(r.candidate?.name)||r.kind==='INVALID'||r.kind==='EXCLUDED')continue;
+  const c=r.candidate,k=key(r.directorate,c.name);
+  for(const v of [c.phone,c.phone2,...(Array.isArray(c.observedPhones)?c.observedPhones:[])])for(const ph of phoneParts(v).values)put(ph,k);
+ }
+ for(const r of p.rows){
+  if(!r.desired||['INVALID','EXCLUDED'].includes(r.kind))continue;
+  const old=r.agentId?byId.get(r.agentId):null,k=key(r.directorate,r.name),issues=new Set(r.issues);
+  if(historicalGenericName(r.name))issues.add('GENERIC_HISTORICAL_NAME');
+  // A phone appearing in another identity's evidence must not be allocated merely because its main field was blanked.
+  const priorPhones=old?new Set(['phone','phone2'].flatMap(f=>phoneParts(old[f]).values)):new Set();
+  const c=r.candidate;
+  for(const v of [c.phone,c.phone2,...(Array.isArray(c.observedPhones)?c.observedPhones:[])]){
+   for(const ph of phoneParts(v).values)if(!priorPhones.has(ph)&&[...(owner.get(ph)||[])].some(x=>x!==k))issues.add('SHARED_PHONE_REVIEW');
+  }
+  const hard=[],deferred=[],fields=new Set();
+  for(const code of issues){
+   if(Object.prototype.hasOwnProperty.call(SECONDARY_ISSUES_V23,code)){deferred.push(code);for(const f of SECONDARY_ISSUES_V23[code])fields.add(f);}
+   else hard.push(code);
+  }
+  // A known historical source does not authorize changing an existing identity, type or current status.
+  if(old&&r.desired.name!==old.name)hard.push('IDENTITY_CHANGE_REVIEW');
+  if(old&&r.desired.type!==str(old.type))hard.push('TYPE_CHANGE_REVIEW');
+  if(old&&r.desired.status!==str(old.status))hard.push('STATUS_CHANGE_REVIEW');
+  r.issues=[...new Set(hard)];
+  r.deferredIssues=deferred;r.deferredFields=[...fields];
+  for(const f of fields)r.desired[f]=old?str(old[f]):'';
+  r.missingFields=['phone','addr'].filter(f=>absent(r.desired[f]));
+  r.changes=FIELDS.filter(f=>old?str(old[f])!==r.desired[f]:!!r.desired[f]);
+  if(r.issues.length){r.kind='REVIEW_CONFLICT';continue;}
+  if(!old){r.desired.status='';r.changes=r.changes.filter(f=>f!=='status');r.kind='ADD';r.requiresStatus=true;continue;}
+  r.kind=!r.changes.length?'UNCHANGED':r.changes.every(f=>absent(old[f]))?'ENRICH_MISSING':'UPDATE';
+ }
+ p.counts=counts(p.rows.map(r=>r.kind));
+ p.policy='identity-first-v23';
+ p.deferredRows=p.rows.filter(r=>['ADD','ENRICH_MISSING','UNCHANGED'].includes(r.kind)&&r.deferredIssues?.length).length;
+ p.incompleteAdds=p.rows.filter(r=>r.kind==='ADD'&&r.missingFields?.length).length;
+ return p;
+}
+
+return {DIRS,FIELDS,str,strict,loose,compact,dir,key,phoneParts,personName,nearName,reportDate,extract,plan,planHistoricalIdentity};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=GasAgentRecoveryV2;

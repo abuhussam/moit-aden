@@ -15,6 +15,7 @@ node tests/ai-client-v54.7.test.cjs
 node tests/gas-agent-v2.test.cjs
 node tests/gas-agent-v21-root.test.cjs
 node tests/gas-agent-v22-batch.test.cjs
+node tests/gas-agent-v23-identity.test.cjs
 rm -rf hosting-dist
 mkdir -p hosting-dist
 cp index.html ops.html \

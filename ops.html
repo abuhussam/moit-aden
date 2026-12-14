@@ -3750,7 +3750,66 @@ function plan(candidates,registry,source){
  for(const rs of finalNames.values())if(rs.length>1)for(const r of rs){r.kind='REVIEW_CONFLICT';r.issues.push('FINAL_NAME_COLLISION');}
  return {rows,counts:counts(rows.map(r=>r.kind))};
 }
-return {DIRS,FIELDS,str,strict,loose,compact,dir,key,phoneParts,personName,nearName,reportDate,extract,plan};
+
+// V2.3: historical identity-first policy. Strict Excel/manual planner remains unchanged.
+// Only explicitly enumerated secondary-field issues may be deferred; unknown/identity issues fail closed.
+const SECONDARY_ISSUES_V23=Object.freeze({
+ MULTIPLE_ADDRESSES:['addr'],INVALID_ADDRESS:['addr'],INVALID_ADDRESS_TYPE:['addr'],INVALID_ADDR:['addr'],HISTORICAL_CONFLICT_ADDR:['addr'],
+ MULTIPLE_PHONES:['phone','phone2'],INVALID_PHONE:['phone','phone2'],SHARED_PHONE_REVIEW:['phone','phone2'],AMBIGUOUS_PHONE_COLUMNS:['phone','phone2'],HISTORICAL_CONFLICT_PHONE:['phone','phone2'],HISTORICAL_CONFLICT_PHONE2:['phone','phone2'],
+ INVALID_NOTES:['notes'],HISTORICAL_CONFLICT_NOTES:['notes'],INVALID_COVERAGE:['coverage'],HISTORICAL_CONFLICT_COVERAGE:['coverage'],COVERAGE_REVIEW:['coverage']
+});
+function historicalGenericName(v){
+ const n=loose(v).replace(/[()（）]/g,'').trim();
+ if(dir(v)||DIRS.some(d=>loose(d)===n))return true;
+ return /^(?:غير\s*مسم[ىي]|بدون\s*(?:اسم|وكيل)|مجهول|غير\s*معلوم|غير\s*محدد|لا\s*يوجد|معرض(?:\s+الشركه)?|محطه(?:\s+الغاز)?|شركه(?:\s+الغاز)?|وكيل|مسوق|صرف\s*طبيعي|موقوف|تغطيه\s*مربع(?:\s*وكيل)?)$/u.test(n)
+ ||/^(?:مخصص|مخصصات|حصة|حصه|اجمالي|مجموع|تم\s+توزيع|توزيع\s+الكميه|تغطيه\s+مربع|بدون\s+اسم)(?:\s|$)/u.test(n);
+}
+function planHistoricalIdentity(candidates,registry){
+ const p=plan(candidates,registry,'historical');
+ const owner=new Map(),byId=new Map(registry.map(a=>[a.agentId,a]));
+ const put=(phone,k)=>{if(!owner.has(phone))owner.set(phone,new Set());owner.get(phone).add(k);};
+ for(const a of registry)for(const f of ['phone','phone2'])for(const v of phoneParts(a[f]).values)put(v,key(a.directorate,a.name));
+ for(const r of p.rows){
+  if(!r.directorate||!personName(r.candidate?.name)||r.kind==='INVALID'||r.kind==='EXCLUDED')continue;
+  const c=r.candidate,k=key(r.directorate,c.name);
+  for(const v of [c.phone,c.phone2,...(Array.isArray(c.observedPhones)?c.observedPhones:[])])for(const ph of phoneParts(v).values)put(ph,k);
+ }
+ for(const r of p.rows){
+  if(!r.desired||['INVALID','EXCLUDED'].includes(r.kind))continue;
+  const old=r.agentId?byId.get(r.agentId):null,k=key(r.directorate,r.name),issues=new Set(r.issues);
+  if(historicalGenericName(r.name))issues.add('GENERIC_HISTORICAL_NAME');
+  // A phone appearing in another identity's evidence must not be allocated merely because its main field was blanked.
+  const priorPhones=old?new Set(['phone','phone2'].flatMap(f=>phoneParts(old[f]).values)):new Set();
+  const c=r.candidate;
+  for(const v of [c.phone,c.phone2,...(Array.isArray(c.observedPhones)?c.observedPhones:[])]){
+   for(const ph of phoneParts(v).values)if(!priorPhones.has(ph)&&[...(owner.get(ph)||[])].some(x=>x!==k))issues.add('SHARED_PHONE_REVIEW');
+  }
+  const hard=[],deferred=[],fields=new Set();
+  for(const code of issues){
+   if(Object.prototype.hasOwnProperty.call(SECONDARY_ISSUES_V23,code)){deferred.push(code);for(const f of SECONDARY_ISSUES_V23[code])fields.add(f);}
+   else hard.push(code);
+  }
+  // A known historical source does not authorize changing an existing identity, type or current status.
+  if(old&&r.desired.name!==old.name)hard.push('IDENTITY_CHANGE_REVIEW');
+  if(old&&r.desired.type!==str(old.type))hard.push('TYPE_CHANGE_REVIEW');
+  if(old&&r.desired.status!==str(old.status))hard.push('STATUS_CHANGE_REVIEW');
+  r.issues=[...new Set(hard)];
+  r.deferredIssues=deferred;r.deferredFields=[...fields];
+  for(const f of fields)r.desired[f]=old?str(old[f]):'';
+  r.missingFields=['phone','addr'].filter(f=>absent(r.desired[f]));
+  r.changes=FIELDS.filter(f=>old?str(old[f])!==r.desired[f]:!!r.desired[f]);
+  if(r.issues.length){r.kind='REVIEW_CONFLICT';continue;}
+  if(!old){r.desired.status='';r.changes=r.changes.filter(f=>f!=='status');r.kind='ADD';r.requiresStatus=true;continue;}
+  r.kind=!r.changes.length?'UNCHANGED':r.changes.every(f=>absent(old[f]))?'ENRICH_MISSING':'UPDATE';
+ }
+ p.counts=counts(p.rows.map(r=>r.kind));
+ p.policy='identity-first-v23';
+ p.deferredRows=p.rows.filter(r=>['ADD','ENRICH_MISSING','UNCHANGED'].includes(r.kind)&&r.deferredIssues?.length).length;
+ p.incompleteAdds=p.rows.filter(r=>r.kind==='ADD'&&r.missingFields?.length).length;
+ return p;
+}
+
+return {DIRS,FIELDS,str,strict,loose,compact,dir,key,phoneParts,personName,nearName,reportDate,extract,plan,planHistoricalIdentity};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=GasAgentRecoveryV2;
 
@@ -3858,17 +3917,17 @@ async function load(){const r=await req('agent_registry_read');if(r.centralWrite
 function planView(p,keep=false){
  if(!keep){plan=p;approved.clear();}
  show('plan');const di=by('ga2Filter').value,q=E.strict(by('ga2Search').value);
- by('ga2Summary').textContent=Object.entries(p.counts||{}).map(([k,v])=>(kinds[k]||k)+': '+v).join(' | ')+' | مستبعدات المصدر: '+(p.rejected?.length||0);
+ by('ga2Summary').textContent=Object.entries(p.counts||{}).map(([k,v])=>(kinds[k]||k)+': '+v).join(' | ')+' | مستبعدات المصدر: '+(p.rejected?.length||0)+(p.policy==='identity-first-v23'?' | بيانات مؤجلة للمراجعة: '+p.deferredRows+' | إضافات ناقصة الجوال أو العنوان: '+p.incompleteAdds:'');
  const body=table(['اختيار','المديرية / الاسم','النتيجة','قبل ← بعد / الدليل','اعتماد الجديد']);
  for(const r of p.rows||[]){if(di&&r.directorate!==di||q&&!E.strict(r.name).includes(q))continue;
  const tr=node('tr');const td=node('td'),ch=node('input');ch.type='checkbox';ch.disabled=!r.ticket;ch.checked=!!approved.get(r.index)?.selected;
  ch.addEventListener('change',()=>approved.set(r.index,{...approved.get(r.index),selected:ch.checked}));td.append(ch);tr.append(td);
  cell(tr,r.directorate+' / '+r.name);cell(tr,(kinds[r.kind]||r.kind)+(r.issues?.length?' — '+r.issues.join(', '):''));
- const d=node('td',null,'p-2 border align-top');for(const f of r.changes||[]){d.append(node('div',labels[f]+': '+(r.before?.[f]||'غير مرصود')+' ← '+(r.desired?.[f]||'غير مرصود')));}
+ const d=node('td',null,'p-2 border align-top');if(r.deferredFields?.length)d.append(node('div','بيانات مؤجلة (القائم محفوظ، والجديد يترك فارغاً): '+r.deferredFields.map(f=>labels[f]||f).join('، '),'font-bold text-amber-800'));if(r.kind==='ADD'&&r.missingFields?.length)d.append(node('div','يستكملها موظف المديرية: '+r.missingFields.map(f=>labels[f]||f).join('، '),'text-teal-800'));for(const f of r.changes||[]){d.append(node('div',labels[f]+': '+(r.before?.[f]||'غير مرصود')+' ← '+(r.desired?.[f]||'غير مرصود')));}
  if(r.candidate?.observedPhones?.length)d.append(node('div','الهواتف المرصودة: '+r.candidate.observedPhones.join(' / ')));
  if(r.candidate?.observedAddresses?.length)d.append(node('div','العناوين المرصودة: '+r.candidate.observedAddresses.join(' / ')));
  if(r.candidate?.evidence?.length){const det=node('details');det.append(node('summary','أدلة التقارير: '+r.candidate.evidence.length));for(const e of r.candidate.evidence){det.append(node('div',[e.date,e.reportId,'صف '+e.row,e.raw?.status,e.raw?.notes].filter(Boolean).join(' | ')));}d.append(det);}
- if(r.kind==='REVIEW_CONFLICT'){const a=registry.find(x=>x.agentId===r.agentId);const b=node('button',a?'مراجعة السجل القائم':'مراجعة وإضافة يدوية','rounded bg-amber-100 px-2 py-1');b.type='button';b.addEventListener('click',()=>{if(a)editAgent(a);else {editAgent(null,r.directorate);by('ga2Edit_name').value=r.name;by('ga2Edit_addr').value=r.candidate?.addr||'';by('ga2Edit_phone').value=r.candidate?.phone||'';by('ga2Edit_phone2').value=r.candidate?.phone2||'';by('ga2Edit_type').value=r.candidate?.type||'agent';}});d.append(b);}
+ if(r.kind==='REVIEW_CONFLICT'&&!r.issues?.includes('GENERIC_HISTORICAL_NAME')){const a=registry.find(x=>x.agentId===r.agentId);const b=node('button',a?'مراجعة السجل القائم':'مراجعة وإضافة يدوية','rounded bg-amber-100 px-2 py-1');b.type='button';b.addEventListener('click',()=>{if(a)editAgent(a);else {editAgent(null,r.directorate);by('ga2Edit_name').value=r.name;by('ga2Edit_addr').value=r.deferredFields?.includes('addr')?'':r.candidate?.addr||'';by('ga2Edit_phone').value=r.deferredFields?.includes('phone')?'':r.candidate?.phone||'';by('ga2Edit_phone2').value=r.deferredFields?.includes('phone2')?'':r.candidate?.phone2||'';by('ga2Edit_type').value=r.candidate?.type||'agent';}});d.append(b);}
  tr.append(d);
  const st=node('td');if(r.kind==='ADD'&&!r.desired?.status){const sel=node('select');selectOptions(sel,[['','حدد الاعتماد'],['ACTIVE','نشط'],['INACTIVE','غير نشط']]);sel.value=approved.get(r.index)?.status||'';sel.addEventListener('change',()=>approved.set(r.index,{...approved.get(r.index),status:sel.value}));st.append(sel);}else st.textContent=r.desired?.status||'—';tr.append(st);body.append(tr);
  }
@@ -3931,7 +3990,7 @@ by('ga2Filter').addEventListener('change',()=>{if(!busy){if(view==='registry')re
 by('ga2New').addEventListener('click',()=>editAgent(null,by('ga2Filter').value));
 by('ga2Legacy').addEventListener('click',()=>run(async()=>{show('legacy');const j=await req('gas_agent_v2_legacy_review');by('ga2Summary').textContent='مرشحات الأجهزة: '+j.total+' | أول '+j.rows.length;const b=table(['المديرية','الاسم / المصدر','البيانات المرصودة','النتيجة','المراجعة']);for(const r of j.rows){const tr=node('tr');cell(tr,r.directorate);cell(tr,r.candidate.name+' | '+r.actor);cell(tr,[r.candidate.phone,r.candidate.phone2,r.candidate.addr].filter(Boolean).join(' | '));cell(tr,[r.kind,...r.issues].join(' | '));const td=node('td');const edit=node('button','مراجعة البيانات','rounded bg-amber-100 p-1');edit.type='button';edit.addEventListener('click',()=>{const a=registry.find(a=>a.directorate===r.directorate&&E.strict(a.name)===E.strict(r.candidate.name));editAgent(a||null,r.directorate);if(!a){for(const f of ['name','addr','phone','phone2','notes','coverage'])by('ga2Edit_'+f).value=r.candidate[f]||'';}});const resolve=node('button','إغلاق بعد المراجعة','rounded bg-slate-100 p-1');resolve.type='button';resolve.addEventListener('click',()=>run(async()=>{const reason=prompt('سبب إغلاق المراجعة بعد التأكد من السجل المركزي');if(!reason)return;await req('gas_agent_v2_legacy_resolve',{offerId:r.offerId,reason});tr.remove();msg('تم توثيق قرار المراجعة؛ لم يُحذف أي وكيل');}));td.append(edit,resolve);tr.append(td);b.append(tr);}}));
 by('ga2History').addEventListener('click',()=>run(async()=>{show('history');const j=await req('gas_agent_v2_history');by('ga2Summary').textContent='آخر '+j.rows.length+' عملية من '+j.total;const body=table(['الوقت','المنفذ / المصدر','المديرية','الحالة','قبل / بعد','الاستعادة']);for(const r of j.rows){const tr=node('tr');cell(tr,r.createdAt);cell(tr,[r.actor,r.source,r.reason].filter(Boolean).join(' / '));cell(tr,r.directorate);cell(tr,r.state);cell(tr,JSON.stringify(r.before)+' ← '+JSON.stringify(r.after));const td=node('td');if(r.before&&r.state==='COMMITTED'){const restore=node('button','معاينة الاستعادة','rounded bg-amber-100 p-1');restore.type='button';restore.addEventListener('click',()=>run(async()=>{const p=await req('gas_agent_v2_restore_plan',{operationId:r.operationId});if(!confirm('استعادة القيم السابقة للوكيل '+p.current.name+'؟ ستسجل مراجعة جديدة ولن يحذف التاريخ.'))return;await startBatch([{ticket:p.ticket,signature:p.signature,approvedStatus:'',state:'pending'}]);}));td.append(restore);}tr.append(td);body.append(tr);}}));
-by('ga2Historical').addEventListener('click',()=>run(async()=>{msg('معاينة التقارير للقراءة فقط...');const j=await req('gas_agent_v2_plan',{source:'historical'},90000);planView(j);msg('لم يُحفظ أي سجل. اختر الصفوف وحدد اعتماد الجديد.');}));
+by('ga2Historical').addEventListener('click',()=>run(async()=>{msg('معاينة التقارير للقراءة فقط...');const j=await req('gas_agent_v2_plan',{source:'historical'},90000);planView(j);msg(j.policy==='identity-first-v23'?'لم يُحفظ أي سجل. الاسم والمديرية أساس الاعتماد؛ الحقول الثانوية المتعارضة مؤجلة للاستكمال. اختر الصفوف وحدد اعتماد الجديد.':'لم يُحفظ أي سجل. اختر الصفوف وحدد اعتماد الجديد.');}));
 by('ga2Template').addEventListener('click',()=>run(async()=>{XLSX.writeFile(X.exportBook(XLSX,[]),'نموذج_سجل_الوكلاء.xlsx');}));
 by('ga2Export').addEventListener('click',()=>run(async()=>{await load();XLSX.writeFile(X.exportBook(XLSX,registry),'سجل_الوكلاء_المركزي.xlsx');}));
 by('ga2File').addEventListener('change',()=>run(async()=>{const f=by('ga2File').files?.[0];if(!f)return;if(!/\.xlsx$/i.test(f.name)||f.size>5*1024*1024)throw Error('ملف xlsx بحد أقصى 5 MB');wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellFormula:true,cellNF:true});choices=X.inspect(wb,XLSX);show('excel');selectOptions(by('ga2Sheet'),choices.filter(c=>c.headers.length).map(c=>[c.name,c.name]));if(!by('ga2Sheet').options.length)throw Error('لا توجد ترويسة معروفة');renderMapping();msg('اختر الورقة والمديرية عند الحاجة وراجع تعيين الأعمدة');}));
