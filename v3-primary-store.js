@@ -21,7 +21,15 @@ function collect(){const t=performance.now(),s=adapter.collect();perf.collectCal
 function setCommitted(state){committed=state;committedContent=comparable(state);}
 function compareContent(snapshot){const t=performance.now(),content=comparable(snapshot);perf.compareCalls++;perf.compareMs+=performance.now()-t;return content;}
 const rememberPrice=(id,scope,state)=>priceRefs.set(JSON.stringify([id,scope]),{draftId:id,scope,directorate:state.directorate,visitDate:state.visitDate,prices:structuredClone(state.prices||{}),reportExtra:{priceCatalogRevision:state.reportExtra?.priceCatalogRevision},source:'local'});
-const info=()=>({phase,error:lastError,pending,dirty,authoritative:phase==='BLOCKED'?'NONE':'INDEXEDDB_CANDIDATE',tabId,headGeneration:head?.generation||0,cutoverQualified:false,mismatchFields:[...mismatchFields]});
+// Single public state invariant: no durable indication while any current
+// work is dirty, queued, pending, failed, or fenced off. Keep snapshot-level
+// isDurable separate: it is needed for exact pinned submission verification.
+const info=()=>{
+ const blocked=foreign||phase==='BLOCKED',busy=!!(dirty||queued||pending);
+ const confirmed=!blocked&&!busy&&!lastError&&phase==='DURABLE'&&!!committed&&!!head;
+ const visible=blocked?'BLOCKED':phase==='OPENING'?'OPENING':lastError?'ERROR':pending?'SAVING':busy?'DIRTY':confirmed?'DURABLE':'READY';
+ return {phase:visible,error:lastError,pending,dirty:busy,confirmed,authoritative:blocked?'NONE':'INDEXEDDB_CANDIDATE',tabId,headGeneration:head?.generation||0,cutoverQualified:false,mismatchFields:[...mismatchFields]};
+};
 function emit(){global.dispatchEvent(new CustomEvent('moit-v3-primary-state',{detail:info()}));}
 function status(p,e=''){phase=p;lastError=e;emit();}
 function checkFence(){
@@ -98,9 +106,10 @@ async function init(){
 }
 function start(form){if(activation)return activation;adapter=form;
  activation=(async()=>{
-  const main=document.querySelector('main');if(main)main.inert=true;
+  const main=document.querySelector('main');if(main)main.inert=true;status('OPENING');
   try{const saved=await init();if(saved){form.apply(saved);if(initialBase)form.restoreBase?.(initialBase);if(comparable(form.collect())!==comparable(saved)){const actual=form.collect(),expected=JSON.parse(comparable(saved));mismatchFields=[...new Set([...Object.keys(actual),...Object.keys(expected)])].filter(k=>JSON.stringify(actual[k])!==JSON.stringify(expected[k]));throw fail('STARTUP_ROUNDTRIP_MISMATCH');}
    if(!head&&!await commit(form.collect()))throw fail('STARTUP_SAVE_FAILED');}
+   if(head&&committed&&!pending&&!queued&&!lastError&&isDurable(form.collect())){dirty=false;status('DURABLE');}
    if(main)main.inert=false;form.onReady?.();return true;
   }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');form.onError?.(lastError);return false;}
  })();return activation;
@@ -108,8 +117,11 @@ function start(form){if(activation)return activation;adapter=form;
 function isDurable(snapshot){return !!committed&&!foreign&&phase!=='BLOCKED'&&committedContent===compareContent(snapshot);}
 function snapshotWithStamp(s){const copy=structuredClone(s);copy._savedAt=copy.visitDate+' ('+new Date().toLocaleTimeString('ar-YE',{hour:'2-digit',minute:'2-digit'})+')';copy._savedAtIso=now();return copy;}
 function commit(snapshot){
+ if(foreign||phase==='BLOCKED'||!db||!tabId)return Promise.resolve(false);
  const started=performance.now();perf.commitCalls++;
- const data=structuredClone(snapshot),rawBase=adapter?.cloudBase?.(),base=rawBase&&rawBase.reportId===data.cloudReportId&&Number(rawBase.revision)===Number(data.cloudRevision)?structuredClone(rawBase):null;pending++;dirty=true;emit();
+ const data=structuredClone(snapshot),rawBase=adapter?.cloudBase?.(),base=rawBase&&rawBase.reportId===data.cloudReportId&&Number(rawBase.revision)===Number(data.cloudRevision)?structuredClone(rawBase):null;
+ // Change the phase before emitting, not only after the IDB promise settles.
+ pending++;dirty=true;phase='SAVING';emit();
  const job=chain.then(async()=>{
   if(phase==='BLOCKED'||!db||!tabId)throw fail('PRIMARY_NOT_READY');
   checkFence();
@@ -124,8 +136,13 @@ function commit(snapshot){
   checkFence();return true;
  });
  chain=job.catch(()=>{});
- return job.then(ok=>{lastError='';return ok;},e=>{lastError=e.code||e.name||'SAVE_FAILED';if(['HEAD_CONFLICT','DRAFT_CONFLICT','LEGACY_SOURCE_CHANGED','LEGACY_WRITER_DETECTED'].includes(lastError)){foreign=true;phase='BLOCKED';}else phase='ERROR';return false;}).finally(()=>{
-  perf.commitMs+=performance.now()-started;pending--;dirty=!!queued||pending>0||!!lastError||!adapter||!isDurable(collect());if(phase!=='BLOCKED'&&!lastError)phase=dirty?'DIRTY':'DURABLE';emit();
+ return job.then(ok=>{if(foreign||phase==='BLOCKED')return false;lastError='';return ok;},e=>{if(foreign||phase==='BLOCKED'){phase='BLOCKED';lastError=lastError||e.code||e.name||'LEGACY_WRITER_DETECTED';return false;}lastError=e.code||e.name||'SAVE_FAILED';if(['HEAD_CONFLICT','DRAFT_CONFLICT','LEGACY_SOURCE_CHANGED','LEGACY_WRITER_DETECTED'].includes(lastError)){foreign=true;phase='BLOCKED';}else phase='ERROR';return false;}).finally(()=>{
+  perf.commitMs+=performance.now()-started;pending--;
+  // A newer event or queued write stays dirty even if the older job succeeded.
+  if(foreign||phase==='BLOCKED'){phase='BLOCKED';dirty=true;emit();return;}
+  try{dirty=!!queued||pending>0||!!lastError||!adapter||!isDurable(collect());}
+  catch(e){dirty=true;lastError=e.code||e.name||'FORM_VERIFY_FAILED';}
+  phase=lastError?'ERROR':pending?'SAVING':dirty?'DIRTY':'DURABLE';emit();
  });
 }
 const CURRENT=Symbol('collect-on-flush');
@@ -138,7 +155,7 @@ function schedule(snapshot){
 }
 function queue(value){
  queued=value;dirty=true;if(!first)first=Date.now();status('DIRTY');
- if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;perf.queueDelayMs+=Date.now()-first;first=0;const next=queued;queued=null;if(next){const snapshot=next===CURRENT?collect():next;void commit(snapshot);}},Math.max(0,Math.min(45,120-(Date.now()-first))));
+ if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;perf.queueDelayMs+=Date.now()-first;first=0;const next=queued;queued=null;if(next){const snapshot=next===CURRENT?collect():next;void commit(snapshot);}},Math.max(0,Math.min(16,80-(Date.now()-first))));
  return false;
 }
 async function flush(snapshot){
@@ -147,7 +164,8 @@ async function flush(snapshot){
  const ok=await commit(snapshot);
  return ok&&isDurable(snapshot);
 }
-async function flushCurrent(){if(!adapter)return false;const s=collect();return await flush(s)&&isDurable(collect());}
+function isCurrentDurable(snapshot){return info().confirmed&&isDurable(snapshot);}
+async function flushCurrent(){if(!adapter)return false;const s=collect();return await flush(s)&&isCurrentDurable(collect());}
 function checkpointReady(snapshot){return !!checkpoint&&checkpoint.content===comparable(snapshot)&&!foreign;}
 async function saveCheckpoint(snapshot,reason){
  if(checkpointReady(snapshot))return true;
@@ -282,10 +300,10 @@ async function retireLegacy(){
 async function recoverableHeads(){if(!db)return [];return (await db.listHeads()).map(h=>({headId:h.headId,scope:JSON.parse(h.scope),updatedAt:h.updatedAt}));}
 function chooseHead(id){if(!/^tab:[a-f0-9-]{36}$/.test(id))throw fail('INVALID_HEAD');sessionStorage.setItem(TAB,id);location.reload();}
 function updateGate(snapshot){
- if(phase==='OPENING'||phase==='BLOCKED'||foreign||pending||queued||checkpointFlight||!isDurable(snapshot)){if(!foreign&&phase!=='OPENING'&&phase!=='BLOCKED')void flush(snapshot);return false;}
+ if(phase==='OPENING'||phase==='BLOCKED'||foreign||pending||queued||checkpointFlight||!isCurrentDurable(snapshot)){if(!foreign&&phase!=='OPENING'&&phase!=='BLOCKED'&&!pending&&!queued&&!checkpointFlight)void flush(snapshot);return false;}
  // The durable head itself is the handoff. No image data goes into sessionStorage.
  return !!head;
 }
 global.addEventListener('beforeunload',e=>{if(phase==='BLOCKED'||dirty||pending||queued){e.preventDefault();e.returnValue='';}});
-global.MoitV3Primary=Object.freeze({start,schedule,scheduleCurrent,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,pinSubmission,recordReceipt,listReceipts:async()=>db.listReceipts(),canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),performanceStats:()=>({primary:{...perf},core:db?.performanceStats()||null}),exportRecovery,legacySources,retireLegacy});
+global.MoitV3Primary=Object.freeze({start,schedule,scheduleCurrent,flush,flushCurrent,isDurable,isCurrentDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,pinSubmission,recordReceipt,listReceipts:async()=>db.listReceipts(),canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),performanceStats:()=>({primary:{...perf},core:db?.performanceStats()||null}),exportRecovery,legacySources,retireLegacy});
 })(globalThis);

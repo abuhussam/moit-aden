@@ -4794,6 +4794,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       const currentDraftScope=()=>draftScope({directorate:document.getElementById('directorateSelect').value,visitDate:document.getElementById('visitDateInput').value});
       const pendingDraftConflict=()=>draftConflicts.has(currentDraftScope());
       function setDraftStatus(saved){
+        if(window.MoitV3Primary)return; // authoritative state renderer owns the indicator
         const status=document.getElementById('moit567SaveStatus');
         if(status)status.textContent=saved?(pendingDraftConflict()?'محفوظ محلياً — راجع النسخ المتعارضة':'محفوظ محلياً'):'لم يؤكد الحفظ — أعد المحاولة';
       }
@@ -5112,7 +5113,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         const current=collectFullFormState();
         if(!current.directorate||!current.visitDate)return false;
         const ok=showSuccessToast?await primary.saveCheckpoint(current,'manual-history'):await primary.flush(current);
-        if(!ok||!primary.isDurable(collectFullFormState())){showToast('لم يؤكد الحفظ في IndexedDB؛ لا تغلق الصفحة وأعد المحاولة','⚠️');return false;}
+        if(!ok||!primary.isCurrentDurable(collectFullFormState())){showToast('لم يؤكد الحفظ في IndexedDB؛ لا تغلق الصفحة وأعد المحاولة','⚠️');return false;}
         document.querySelectorAll('#logTbody tr').forEach(tr=>{tr._photoSaveUnconfirmed=false;});
         if(showSuccessToast)showToast('تم تأكيد حفظ المسودة ونسخة الاسترداد في IndexedDB','✅');
         return true;
@@ -5121,8 +5122,14 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       window.moitV3SaveConfirmed=()=>window.MoitV3Primary?saveReportDurable(false):saveReportInternally(false,false);
       window.addEventListener('moit-v3-primary-state',e=>{
         const x=e.detail,status=document.getElementById('moit567SaveStatus'),hdr=document.getElementById('headerSaveStatus');
-        const label=x.phase==='DURABLE'?'محفوظ محلياً في IndexedDB':x.phase==='BLOCKED'?'الحفظ موقوف — '+x.error:x.phase==='ERROR'?'تعذر تأكيد الحفظ — '+x.error:x.phase==='OPENING'?'جارٍ استعادة المسودة':x.phase==='READY'?'محرك الحفظ جاهز':'جارٍ الحفظ المحلي';
-        if(status)status.textContent=label;if(hdr)hdr.textContent='💾 '+label;
+        const confirmed=x.confirmed===true&&x.phase==='DURABLE'&&!x.dirty&&!x.pending;
+        const failed=x.phase==='ERROR'||x.phase==='BLOCKED';
+        const label=confirmed?'محفوظ محلياً في IndexedDB':x.phase==='BLOCKED'?'الحفظ موقوف — '+x.error:x.phase==='ERROR'?'تعذر تأكيد الحفظ — '+x.error:x.phase==='OPENING'?'جارٍ استعادة المسودة':x.phase==='READY'?'محرك الحفظ جاهز':'جارٍ الحفظ المحلي';
+        if(status){status.textContent=label;status.dataset.v3SaveState=confirmed?'DURABLE':x.phase;status.setAttribute('aria-busy',String(!confirmed&&!failed&&x.phase!=='READY'));}
+        if(hdr){hdr.textContent='💾 '+label;hdr.dataset.v3SaveState=confirmed?'DURABLE':x.phase;
+          for(const c of ['bg-emerald-500/20','border-emerald-400/40','text-emerald-300','bg-amber-500/20','border-amber-400/40','text-amber-200','bg-red-500/20','border-red-400/40','text-red-200'])hdr.classList.remove(c);
+          hdr.classList.add(...(confirmed?['bg-emerald-500/20','border-emerald-400/40','text-emerald-300']:failed?['bg-red-500/20','border-red-400/40','text-red-200']:['bg-amber-500/20','border-amber-400/40','text-amber-200']));
+        }
       });
       window.MoitV3StoragePreview?.registerForm({
         collect:()=>collectFullFormState(),
@@ -6105,7 +6112,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         });
 
         const fullState = collectFullFormState();
-        if(window.MoitV3Primary&&(!await window.MoitV3Primary.flush(fullState)||!window.MoitV3Primary.isDurable(collectFullFormState()))){showToast('لم يؤكد حفظ التقرير المطابق في IndexedDB؛ لم يبدأ الإرسال','⚠️');return;}
+        if(window.MoitV3Primary&&(!await window.MoitV3Primary.flush(fullState)||!window.MoitV3Primary.isCurrentDurable(collectFullFormState()))){showToast('لم يؤكد حفظ التقرير المطابق في IndexedDB؛ لم يبدأ الإرسال','⚠️');return;}
         if(window.MoitV3Primary&&!await window.MoitV3Primary.canSubmit(fullState)){void showPrimaryDrafts();showToast('توجد مسودات مستقلة متعارضة لهذا التقرير؛ راجع مركز المسودات وأكد النسخة قبل الإرسال','⚠️');return;}
         // Empty rows created before choosing a scope can acquire it only before
         // use; existing populated evidence never receives a new identity implicitly.

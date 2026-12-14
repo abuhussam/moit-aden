@@ -134,7 +134,7 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
  const race=await p.evaluate(async()=>{
   const put=IDBObjectStore.prototype.put,n=document.getElementById('notesTextarea'),states=[];
   let injected=false;
-  const observe=e=>states.push({phase:e.detail.phase,dirty:e.detail.dirty,pending:e.detail.pending,exact:MoitV3Primary.isDurable(collectFullFormState())});
+  const observe=e=>{const hdr=document.getElementById('headerSaveStatus'),bar=document.getElementById('moit567SaveStatus');states.push({phase:e.detail.phase,confirmed:e.detail.confirmed,dirty:e.detail.dirty,pending:e.detail.pending,exact:MoitV3Primary.isDurable(collectFullFormState()),headerGreen:hdr.classList.contains('text-emerald-300'),headerState:hdr.dataset.v3SaveState,barState:bar.dataset.v3SaveState});};
   window.addEventListener('moit-v3-primary-state',observe);
   IDBObjectStore.prototype.put=function(...args){const q=put.apply(this,args);if(this.name==='heads'&&!injected){injected=true;n.value='newer generation during commit';n.dispatchEvent(new Event('input',{bubbles:true}));}return q;};
   n.value='older generation';let first;
@@ -142,7 +142,7 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
   const until=Date.now()+15000;
   while(!MoitV3Primary.isDurable(collectFullFormState())||MoitV3Primary.info().dirty||MoitV3Primary.info().pending){if(Date.now()>until)throw Error('NEWER_GENERATION_NOT_DURABLE');await new Promise(r=>setTimeout(r,25));}
   window.removeEventListener('moit-v3-primary-state',observe);
-  return {injected,first,latest:MoitV3Primary.committed().notes,falseGreen:states.some(x=>x.phase==='DURABLE'&&(!x.exact||x.dirty||x.pending))};
+  return {injected,first,latest:MoitV3Primary.committed().notes,falseGreen:states.some(x=>(x.phase==='DURABLE'||x.confirmed||x.headerGreen||x.headerState==='DURABLE'||x.barState==='DURABLE')&&(!x.exact||x.dirty||x.pending||!x.confirmed))};
  });
  assert.deepEqual(race,{injected:true,first:false,latest:'newer generation during commit',falseGreen:false},'older commit cannot confirm a newer edit');
  await p.reload({waitUntil:'load'});await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='newer generation during commit');

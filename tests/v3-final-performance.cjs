@@ -27,7 +27,7 @@ try{for(const cpu of [4,6])for(let cycle=0;cycle<3;cycle++)for(const mode of (cy
  const stageBefore=mode==='primary'?await p.evaluate(()=>MoitV3Primary.performanceStats()):null;
  const times=[],visual=[],eventTimes=[];
  for(let i=0;i<20;i++){const m=await p.evaluate(async({mode,i})=>{const n=document.getElementById('notesTextarea'),start=performance.now();let eventMs=null;const listener=e=>{if(e.detail.phase==='DURABLE'&&!e.detail.pending&&!e.detail.dirty&&MoitV3Primary.isDurable(collectFullFormState()))eventMs??=performance.now()-start;};if(mode==='primary')window.addEventListener('moit-v3-primary-state',listener);n.value='edit '+i;n.dispatchEvent(new Event('input',{bubbles:true}));const frame=await new Promise(r=>requestAnimationFrame(()=>r(performance.now()-start)));
- if(mode==='primary'){const until=performance.now()+15000;while(!MoitV3Primary.isDurable(collectFullFormState())){if(performance.now()>until)throw Error('AUTOSAVE_NOT_DURABLE');await new Promise(r=>setTimeout(r,10));}}
+ if(mode==='primary'){const until=performance.now()+15000;while(!MoitV3Primary.isCurrentDurable(collectFullFormState())){if(performance.now()>until)throw Error('AUTOSAVE_NOT_DURABLE');await new Promise(r=>setTimeout(r,10));}}
  else if(!districtReportReviewSave())throw Error('LEGACY_SAVE_NOT_DURABLE');
  if(mode==='primary')window.removeEventListener('moit-v3-primary-state',listener);
  return {ms:performance.now()-start,frame,eventMs};},{mode,i});times.push(m.ms);visual.push(m.frame);eventTimes.push(m.eventMs);}

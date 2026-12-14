@@ -63,7 +63,7 @@ async function create(name=DB,{hash=digest}={}){
  const refKey=r=>JSON.stringify([r.digest,r.slot]);
  // Read all unique digest buckets in one transaction, not one round-trip per JPEG.
  async function prepare(scope,state){
-  const raw=structuredClone(state),refs=[],newRecords=[],groups=new Map(),resolved=new Map(),locations=[];
+  const raw={...state, ...(Array.isArray(state.logRows)?{logRows:state.logRows.map(row=>Array.isArray(row?.photos)?{...row,photos:row.photos.slice()}:row)}:{})},refs=[],newRecords=[],groups=new Map(),resolved=new Map(),locations=[];
   for(const [rowIndex,row] of (Array.isArray(raw.logRows)?raw.logRows:[]).entries()){
    if(!Array.isArray(row?.photos))continue;
    for(const [photoIndex,p] of row.photos.entries()){
@@ -104,19 +104,26 @@ async function create(name=DB,{hash=digest}={}){
  async function readVerified(scope,draftId,{headId=null,expected=null}={}){
   const key=scopeKey(scope);counters.readbackTransactions++;
   const read=await run(db,headId?['drafts','attachments','heads']:['drafts','attachments'],'readonly',(t,set,fail)=>{
-   const q=t.objectStore('drafts').get([key,draftId]);let record=null,h=null,headReady=!headId,draftReady=false,blobs=new Map();
-   const done=()=>{if(headReady&&draftReady)set(record?{record,blobs,head:h}:null);};
+   const q=t.objectStore('drafts').get([key,draftId]);let record=null,h=null,headReady=!headId,draftReady=false,blobs=new Map(),pending=0;
+   const done=()=>{if(headReady&&draftReady&&pending===0)set(record?{record,blobs,head:h}:null);};
+   const load=(k,ref)=>{
+    counters.attachmentReads++;pending++;
+    const a=t.objectStore('attachments').get([key,ref.digest,ref.slot]);
+    a.onsuccess=()=>{if(!a.result||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size||a.result.size!==ref.size){fail(err('MISSING_ATTACHMENT'));return;}blobs.set(k,{blob:a.result.blob,digest:ref.digest});pending--;done();};
+   };
    if(headId){const hr=t.objectStore('heads').get(headId);hr.onsuccess=()=>{h=hr.result||null;headReady=true;done();};}
+   // For write verification the exact expected slot set is already known.
+   // Issue reads immediately; validate actual persisted refs against that set
+   // when the draft result arrives. No cached persistence/existence assumption.
+   if(expected)for(const [k,source] of expected){const [digest,slot]=JSON.parse(k);load(k,{digest,slot,size:source.bytes.length});}
    q.onsuccess=()=>{
     record=q.result;if(!record){draftReady=true;done();return;}
     const unique=new Map();
     for(const ref of record.refs){const k=refKey(ref),previous=unique.get(k);if(previous&&previous.size!==ref.size){fail(err('INVALID_REFERENCE'));return;}unique.set(k,ref);}
-    let pending=unique.size;if(!pending){draftReady=true;done();return;}
-    for(const [k,ref] of unique){
-     counters.attachmentReads++;
-     const a=t.objectStore('attachments').get([key,ref.digest,ref.slot]);
-     a.onsuccess=()=>{if(!a.result||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size||a.result.size!==ref.size){fail(err('MISSING_ATTACHMENT'));return;}blobs.set(k,{blob:a.result.blob,digest:ref.digest});if(--pending===0){draftReady=true;done();}};
-    }
+    if(expected){
+     if(unique.size!==expected.size||[...unique].some(([k,ref])=>!expected.has(k)||expected.get(k).bytes.length!==ref.size)){fail(err('ATTACHMENT_REFERENCE_MISMATCH'));return;}
+    }else for(const [k,ref] of unique)load(k,ref);
+    draftReady=true;done();
    };
   });
   if(!read)return null;
@@ -148,13 +155,15 @@ async function create(name=DB,{hash=digest}={}){
     await run(db,head?['drafts','attachments','heads']:['drafts','attachments'],'readwrite',(t,set,fail)=>{
      const drafts=t.objectStore('drafts'),attachments=t.objectStore('attachments'),q=drafts.get([key,draftId]);
      let priorReady=false,headReady=!head,priorHead=null;
+     const added=new Set(p.newRecords.map(refKey)),unique=new Map(p.refs.map(ref=>[refKey(ref),ref]));
+     // Existing references are checked concurrently with CAS reads. New ones
+     // are protected by atomic add (constraint failure retries preparation).
+     for(const [k,ref] of unique)if(!added.has(k)){counters.attachmentReads++;const a=attachments.get([key,ref.digest,ref.slot]);a.onsuccess=()=>{if(!a.result||a.result.size!==ref.size||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size)fail(err('MISSING_ATTACHMENT'));};}
      const commit=()=>{
       if(!priorReady||!headReady)return;
       if(head&&(priorHead?.generation??0)!==head.expectedGeneration){fail(err('HEAD_CONFLICT'));return;}
       const prior=q.result;if((prior?.revision??0)!==expectedRevision||prior&&generation<=prior.generation){fail(err('DRAFT_CONFLICT'));return;}
       for(const a of p.newRecords)attachments.add(a);
-      const unique=new Map(p.refs.map(ref=>[refKey(ref),ref]));
-      for(const ref of unique.values()){counters.attachmentReads++;const a=attachments.get([key,ref.digest,ref.slot]);a.onsuccess=()=>{if(!a.result||a.result.size!==ref.size||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size)fail(err('MISSING_ATTACHMENT'));};}
       drafts.put({scope:key,draftId,revision:expectedRevision+1,generation,state:p.raw,refs:p.refs});
       if(head)t.objectStore('heads').put({headId:head.headId,scope:key,draftId,revision:expectedRevision+1,generation:head.generation,updatedAt:input._savedAtIso||new Date().toISOString(),base:head.base||null});
       set(true);
