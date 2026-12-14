@@ -25,7 +25,7 @@ function preflightGasAgentV2(){
  var all=reg.rows,history=h?rows_(h,7):[];
  return {status:'success',readOnly:true,providerCalls:0,enabled:gasAgentV2Enabled_(ss),agents:all.length,uniqueIds:new Set(all.map(function(a){return a.agentId;})).size,history:history.length,committed:history.filter(function(r){return r[5]==='COMMITTED';}).length,pending:history.filter(function(r){return r[5]==='PREPARED';}).length,registryFingerprint:computePayloadHash_(all)};
 }
-function disableGasAgentV2(){props_().deleteProperty('GAS_AGENT_V2_ENABLED');return {status:'success',enabled:false};}
+function disableGasAgentV2(){var lock=LockService.getScriptLock();lock.waitLock(30000);try{var ss=getSS_();check_(!rows_(districtAgentHistoryV1_(ss),7).some(function(r){return r[5]==='PREPARED';}),'PENDING_AGENT_OPERATION','استأنف العمليات المعلقة قبل تعطيل الميزة');props_().deleteProperty('GAS_AGENT_V2_ENABLED');return {status:'success',enabled:false};}finally{lock.releaseLock();}}
 function gasAgentV2Require_(ss,s,admin){
  check_(s&&(s.role==='admin'||s.role==='directorate')&&(!admin||s.role==='admin'),'FORBIDDEN','صلاحية غير كافية');
  check_(gasAgentV2Enabled_(ss),'FEATURE_DISABLED','عقد الوكلاء الجديد غير مفعل');
@@ -96,6 +96,8 @@ function gasAgentV2Manual_(ss,d,s){
  var scope=dir_(d.agent.directorate);
  check_(s.role==='admin'||s.dir===scope,'FORBIDDEN','مديرية غير مصرح بها');
  check_(GasAgentRecoveryV2.personName(d.agent.name),'VALIDATION_ERROR','اسم وكيل غير صالح');
+ var prior=d.agentId?districtAgentRowsV1_(ss,s).rows.find(function(a){return a.agentId===d.agentId;}):null;
+ ['phone','phone2'].forEach(function(k){if(!prior||text_(prior[k]).trim()!==text_(d.agent[k]).trim()){var p=GasAgentRecoveryV2.phoneParts(d.agent[k]);check_(p.valid&&p.values.length<=1,'VALIDATION_ERROR','رقم الجوال يحتاج مراجعة');d.agent[k]=p.values[0]||'';}});
  return districtAgentUpsertCoreV1_(ss,d,s,{source:'manual',reason:'MANUAL_EDIT',sourceRefs:[]});
 }
 function gasAgentV2LegacyAdmin_(ss,d,s){
