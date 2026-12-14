@@ -23,6 +23,12 @@ function phoneParts(v){
 }
 const uniq=xs=>Array.from(new Set(xs.filter(x=>!absent(x))));
 const counts=xs=>xs.reduce((m,x)=>(m[x]=(m[x]||0)+1,m),{});
+function tokenClose(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1||Math.min(a.length,b.length)<4)return false;
+ let i=0,j=0,edits=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;}if(++edits>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}}return edits+(i<a.length||j<b.length?1:0)<=1;}
+function nearName(a,b){const x=loose(a).split(' '),y=loose(b).split(' ');if(x.length<3||y.length<3||Math.abs(x.length-y.length)>1)return false;
+ if(x.length===y.length){let exact=0,near=0;for(let i=0;i<x.length;i++){if(x[i]===y[i])exact++;else if(tokenClose(x[i],y[i]))near++;}return exact>=2&&exact+near===x.length&&near===1;}
+ const shorter=x.length<y.length?x:y,longer=x.length<y.length?y:x;return shorter.length>=3&&shorter[0]===longer[0]&&shorter[shorter.length-1]===longer[longer.length-1]&&shorter.every(t=>longer.includes(t));}
+
 function extract(grid){
  if(!Array.isArray(grid)||!grid.length)throw Error('REPORT_HEADERS_MISSING');
  const h=grid[0],col=n=>{const i=h.indexOf(n);if(i<0||h.lastIndexOf(n)!==i)throw Error('REPORT_HEADER:'+n);return i;};
@@ -77,6 +83,7 @@ function plan(candidates,registry,source){
   if(old&&matches.some(a=>a.agentId!==old.agentId))issues.push('NAME_COLLISION');
   const variants=(looseMap.get(d+'|'+compact(c.name))||[]).filter(a=>a.agentId!==old?.agentId);
   if(!old&&(variants.length||(candidateVariants.get(d+'|'+compact(c.name))||[]).some(j=>key(candidates[j].directorate,candidates[j].name)!==k)))issues.push('POSSIBLE_NAME_VARIANT');
+  if(!old&&registry.some(a=>dir(a.directorate)===d&&nearName(a.name,c.name)))issues.push('POSSIBLE_NAME_TYPO');
   const p1=phoneParts(c.phone),p2=phoneParts(c.phone2),ps=uniq([...p1.values,...p2.values]);
   if(!p1.valid||!p2.valid||ps.length>2)issues.push('INVALID_PHONE');
   if(!old&&ps.some(p=>(phoneMap.get(d+'|'+p)||[]).length||(candidatePhones.get(d+'|'+p)||[]).some(j=>key(candidates[j].directorate,candidates[j].name)!==k)))issues.push('SHARED_PHONE_REVIEW');
@@ -104,6 +111,6 @@ function plan(candidates,registry,source){
  for(const rs of targets.values())if(rs.length>1)for(const r of rs){r.kind='REVIEW_CONFLICT';r.issues.push('DUPLICATE_TARGET');}
  return {rows,counts:counts(rows.map(r=>r.kind))};
 }
-return {DIRS,FIELDS,str,strict,loose,compact,dir,key,phoneParts,personName,extract,plan};
+return {DIRS,FIELDS,str,strict,loose,compact,dir,key,phoneParts,personName,nearName,extract,plan};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=GasAgentRecoveryV2;
