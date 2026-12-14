@@ -1,6 +1,6 @@
 {
   "classification": "RC_WITH_BLOCKERS",
-  "qualification": "not qualified",
+  "qualification": "Partial only; no complete A case certified; browser UI, storage integration, migration and field qualification pending.",
   "counts": {
     "PASS": 0,
     "FAIL": 0,
@@ -11,13 +11,14 @@
     {
       "id": "A01",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Partial synthetic read evidence only, full browser/contract case not run",
+      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs"
+        "tests/v3-shared-registry-unit.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -25,13 +26,14 @@
     {
       "id": "A02",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Partial synthetic read evidence only, full browser/contract case not run",
+      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs"
+        "tests/v3-shared-registry-unit.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -51,13 +53,14 @@
     {
       "id": "A04",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Partial synthetic read evidence only, full browser/contract case not run",
+      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs"
+        "tests/v3-shared-registry-unit.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -77,13 +80,14 @@
     {
       "id": "A06",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Partial synthetic read evidence only, full browser/contract case not run",
+      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs"
+        "tests/v3-shared-registry-unit.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -91,13 +95,14 @@
     {
       "id": "A07",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Partial synthetic read evidence only, full browser/contract case not run",
+      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs"
+        "tests/v3-shared-registry-unit.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -105,36 +110,48 @@
     {
       "id": "A08",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Normalized search unit PASS; original district page integration in progress",
+      "evidence": [
+        "tests/v3-agent-search-unit.cjs",
+        "tests/v3-agent-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A09",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Normalized search unit PASS; original district page integration in progress",
+      "evidence": [
+        "tests/v3-agent-search-unit.cjs",
+        "tests/v3-agent-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A10",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Normalized search unit PASS; original district page integration in progress",
+      "evidence": [
+        "tests/v3-agent-search-unit.cjs",
+        "tests/v3-agent-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -189,25 +206,30 @@
     {
       "id": "A15",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Normalized search unit PASS; original district page integration in progress",
+      "evidence": [
+        "tests/v3-agent-search-unit.cjs",
+        "tests/v3-agent-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A16",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Partial synthetic read evidence only, full browser/contract case not run",
+      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs"
+        "tests/v3-shared-registry-unit.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -215,24 +237,30 @@
     {
       "id": "A17",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "evidence": [
+        "tests/v3-draft-core-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A18",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "evidence": [
+        "tests/v3-draft-core-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -263,12 +291,15 @@
     {
       "id": "A21",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "evidence": [
+        "tests/v3-draft-core-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -287,24 +318,30 @@
     {
       "id": "A23",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "evidence": [
+        "tests/v3-draft-core-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A24",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "evidence": [
+        "tests/v3-draft-core-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -323,12 +360,15 @@
     {
       "id": "A26",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "evidence": [
+        "tests/v3-draft-core-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -347,48 +387,60 @@
     {
       "id": "A28",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "evidence": [
+        "tests/v3-draft-core-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A29",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "evidence": [
+        "tests/v3-draft-core-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A30",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "evidence": [
+        "tests/v3-draft-core-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A31",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "evidence": [
+        "tests/v3-draft-core-browser.cjs",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },

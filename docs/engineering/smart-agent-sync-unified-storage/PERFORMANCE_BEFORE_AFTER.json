@@ -1,0 +1,26 @@
+{
+  "baseSha": "c0432ca9cf03e66c24a0e3446e87c84309e9dce9",
+  "candidateSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+  "run": 49371028947,
+  "status": "PENDING_MEASUREMENT",
+  "fixture": {
+    "imageCounts": [
+      0,
+      2,
+      10,
+      20
+    ],
+    "manualHistoryCount": 25,
+    "cycles": 3,
+    "samplesPerFixture": 20,
+    "cpuThrottle": 4
+  },
+  "metrics": {
+    "openingMs": null,
+    "saveP50": null,
+    "saveP95": null,
+    "localStorageUtf16Bytes": null,
+    "originUsage": null
+  },
+  "scope": "Actual original-page baseline/HEAD synchronous save; no claim of full G7 or space savings. Raw CI artifact pending."
+}
