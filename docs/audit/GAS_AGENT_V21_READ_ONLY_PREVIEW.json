@@ -1,0 +1,54 @@
+{
+  "readOnly": true,
+  "registry": 147,
+  "uniqueIds": 147,
+  "extraction": {
+    "reports": 72,
+    "gasReports": 39,
+    "gasRows": 491,
+    "invalidReports": 0,
+    "duplicateReportScopes": 0,
+    "duplicateReportIds": 0,
+    "invalidReportSources": 0,
+    "candidates": 354,
+    "rejected": 94
+  },
+  "plan": {
+    "REVIEW_CONFLICT": 142,
+    "ADD": 212
+  },
+  "byDirectorate": {
+    "المعلا": {
+      "REVIEW_CONFLICT": 25,
+      "ADD": 16
+    },
+    "خور مكسر": {
+      "ADD": 21,
+      "REVIEW_CONFLICT": 9
+    },
+    "التواهي": {
+      "ADD": 12,
+      "REVIEW_CONFLICT": 18
+    },
+    "البريقة": {
+      "ADD": 53,
+      "REVIEW_CONFLICT": 6
+    },
+    "صيرة (كريتر)": {
+      "REVIEW_CONFLICT": 27,
+      "ADD": 1
+    },
+    "دار سعد": {
+      "ADD": 53,
+      "REVIEW_CONFLICT": 2
+    },
+    "المنصورة": {
+      "REVIEW_CONFLICT": 52,
+      "ADD": 3
+    },
+    "الشيخ عثمان": {
+      "ADD": 53,
+      "REVIEW_CONFLICT": 3
+    }
+  }
+}
