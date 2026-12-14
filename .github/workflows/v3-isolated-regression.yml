@@ -1,0 +1,101 @@
+name: V3 isolated regression qualification
+on:
+  push:
+    branches: [feature/smart-agent-sync-unified-storage-20261214]
+permissions:
+  contents: read
+jobs:
+  shared-read-unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/v3-shared-registry-unit.cjs
+  image-benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/district-evidence-turbocore.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: district-evidence-measurements
+          path: district-evidence-acceptance/
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash prepare-hosting.sh
+      - name: Create explicitly isolated local preview
+        run: node tests/package-district-evidence-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: district-evidence-preview-RC
+          path: district-evidence-preview/
+      - run: |
+          node tests/smart-entry-v56.7.test.cjs
+          node tests/report-integrity-v54.8.test.cjs
+          node tests/report-rendering-v56.4.1.test.cjs
+          node tests/executive-analytics-v56.8.test.cjs
+          node tests/smart-outbox-recovery.test.cjs
+          node tests/session-sync-v54.8.test.cjs
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium firefox
+      - run: node tests/district-evidence-recovery.cjs
+      - run: node tests/district-premium-controls-v56.8.2.cjs
+      - run: node tests/last-price-recall-browser-v56.7.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: district-evidence-regression
+          path: |
+            district-evidence-recovery/
+            district-premium-acceptance/
+            smart-entry-acceptance/
+  transport-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash prepare-hosting.sh
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium firefox
+      - name: Isolated transport and recovery regressions
+        run: |
+          set -o pipefail
+          mkdir -p district-transport-acceptance
+          result=0
+          for test in storage-resilience-browser-v54.8 session-sync-browser-v54.8 report-integrity-browser-v54.8 silent-update-browser; do
+            node "tests/$test.cjs" 2>&1 | tee "district-transport-acceptance/$test.log" || result=1
+          done
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: district-transport-acceptance
+          path: district-transport-acceptance/
