@@ -66,7 +66,7 @@ function plan(candidates,registry,source){
  const push=(m,k,v)=>m.set(k,[...(m.get(k)||[]),v]);
  registry.forEach(a=>{if(!a.agentId||!dir(a.directorate)||!personName(a.name)||byId.has(a.agentId)||!Number.isSafeInteger(a.revision)||a.revision<1)throw Error('INVALID_REGISTRY');byId.set(a.agentId,a);push(byKey,key(a.directorate,a.name),a);push(looseMap,dir(a.directorate)+'|'+compact(a.name),a);[...phoneParts(a.phone).values,...phoneParts(a.phone2).values].forEach(p=>push(phoneMap,dir(a.directorate)+'|'+p,a));});
  if([...byKey.values()].some(x=>x.length!==1))throw Error('DUPLICATE_REGISTRY');
- const groups=new Map();candidates.forEach((c,i)=>push(groups,c.agentId?'id|'+c.agentId:key(c.directorate,c.name),i));
+ const groups=new Map(), candidateVariants=new Map(), candidatePhones=new Map();candidates.forEach((c,i)=>{push(groups,c.agentId?'id|'+c.agentId:key(c.directorate,c.name),i);push(candidateVariants,dir(c.directorate)+'|'+compact(c.name),i);for(const p of uniq([...phoneParts(c.phone).values,...phoneParts(c.phone2).values]))push(candidatePhones,dir(c.directorate)+'|'+p,i);});
  const rows=candidates.map((c,i)=>{
   const d=dir(c.directorate),k=key(d,c.name),issues=[...(c.issues||[])],mode=source||c.source||'excel';
   const result=(kind,extra={})=>({index:i,kind,directorate:d,name:str(c.name),source:mode,issues:[...new Set(issues)],candidate:c,...extra});
@@ -76,10 +76,10 @@ function plan(candidates,registry,source){
   if(c.agentId&&(!old||old.directorate!==d)){issues.push('UNKNOWN_OR_CROSS_SCOPE_ID');return result('REVIEW_CONFLICT');}
   if(old&&matches.some(a=>a.agentId!==old.agentId))issues.push('NAME_COLLISION');
   const variants=(looseMap.get(d+'|'+compact(c.name))||[]).filter(a=>a.agentId!==old?.agentId);
-  if(!old&&variants.length)issues.push('POSSIBLE_NAME_VARIANT');
+  if(!old&&(variants.length||(candidateVariants.get(d+'|'+compact(c.name))||[]).some(j=>key(candidates[j].directorate,candidates[j].name)!==k)))issues.push('POSSIBLE_NAME_VARIANT');
   const p1=phoneParts(c.phone),p2=phoneParts(c.phone2),ps=uniq([...p1.values,...p2.values]);
   if(!p1.valid||!p2.valid||ps.length>2)issues.push('INVALID_PHONE');
-  if(!old&&ps.some(p=>(phoneMap.get(d+'|'+p)||[]).length))issues.push('SHARED_PHONE_REVIEW');
+  if(!old&&ps.some(p=>(phoneMap.get(d+'|'+p)||[]).length||(candidatePhones.get(d+'|'+p)||[]).some(j=>key(candidates[j].directorate,candidates[j].name)!==k)))issues.push('SHARED_PHONE_REVIEW');
   for(const f of ['addr','notes','coverage'])if(!absent(c[f])&&(!safe(c[f])||str(c[f]).length>({addr:300,notes:1000,coverage:500}[f])))issues.push('INVALID_'+f.toUpperCase());
   if(c.type&&!['agent','showroom'].includes(c.type))issues.push('INVALID_TYPE');
   if(c.status&&!['ACTIVE','INACTIVE'].includes(c.status))issues.push('INVALID_STATUS');
@@ -88,10 +88,10 @@ function plan(candidates,registry,source){
   if(dup.length>1){if(dup.some(j=>signature(candidates[j])!==signature(c)))issues.push('DUPLICATE_INPUT_CONFLICT');else if(i!==dup[0])return result('EXCLUDED',{reason:'DUPLICATE_INPUT_IDENTICAL'});}
   const desired=old?Object.fromEntries(FIELDS.map(f=>[f,str(old[f])])):{name:str(c.name),addr:'',phone:'',phone2:'',notes:'',coverage:'',type:'agent',status:''};
   const before=old?{...desired}:null;
-  const incoming={...c,phone:ps[0]||'',phone2:ps[1]||''};
-  for(const f of FIELDS){if(absent(incoming[f]))continue;if(f==='status'&&mode!=='excel'&&old)continue;
-    if(old&&mode!=='excel'&&!absent(old[f])&&strict(old[f])!==strict(incoming[f])){issues.push('HISTORICAL_CONFLICT_'+f.toUpperCase());continue;}
-    desired[f]=str(incoming[f]);
+  const incoming={...c,phone:p1.values[0]||'',phone2:p2.values[0]||p1.values[1]||''};if(p2.values.length>1||p1.values.length===2&&p2.values.length&&p1.values[1]!==p2.values[0])issues.push('AMBIGUOUS_PHONE_COLUMNS');
+  for(const f of FIELDS){if(absent(incoming[f]))continue;if(old&&mode!=='excel'&&(f==='status'||f==='name'))continue;
+    if(old&&mode!=='excel'&&!absent(old[f])&&(f==='phone'||f==='phone2'?phoneParts(old[f]).values.join('|')!==phoneParts(incoming[f]).values.join('|'):strict(old[f])!==strict(incoming[f]))){issues.push('HISTORICAL_CONFLICT_'+f.toUpperCase());continue;}
+    if(old&&mode!=='excel'&&!absent(old[f]))continue;desired[f]=str(incoming[f]);
   }
   if(old&&old.status!==desired.status)issues.push('STATUS_CHANGE_REVIEW');
   const changes=FIELDS.filter(f=>!old?!!desired[f]:str(old[f])!==desired[f]);
