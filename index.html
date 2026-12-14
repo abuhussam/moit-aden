@@ -3618,8 +3618,6 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
     // V3_SEARCH_END
     let v3ChoiceRegistry=null,v3ChoiceList=null,v3ChoiceIndex=null;
     function getGasAgentsForDirectorate(dir) {
-      const base = (dir && OFFICIAL_GAS_AGENTS_DB[dir]) ? OFFICIAL_GAS_AGENTS_DB[dir] : [];
-      const custom = (dir && getCustomGasAgentsMap()[dir]) ? getCustomGasAgentsMap()[dir] : [];
       const registry=v54DirRegistry?.dir===dir&&v54DirRegistry.token===moitDirSession(dir)?v54DirRegistry:null;
       if(registry?.enabled&&registry.contract==='gas-agent-v2'){
         if(v3ChoiceRegistry!==registry){
@@ -3630,6 +3628,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         return v3ChoiceList;
       }
       v3ChoiceRegistry=v3ChoiceList=v3ChoiceIndex=null;
+      const base=(dir&&OFFICIAL_GAS_AGENTS_DB[dir])||[],custom=getCustomGasAgentsMap()[dir]||[];
       return MoitClosure.agentChoices(dir,registry,registry?.contract==='gas-agent-v2'?[]:[...base,...custom]);
     }
     function findGasAgentRecord(dir, name) {
@@ -3772,8 +3771,8 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       toggleBtn?.addEventListener('mousedown', (e) => { e.preventDefault(); agInp.focus(); openMenu(true); });
       agInp.addEventListener('change', syncFromAgentName);
       agInp.addEventListener('input', () => {
+        if(tr._gasSnapshot?.agentId&&String(tr._gasSnapshot.agent||'').trim()!==agInp.value.trim()){delete tr._gasSnapshot.agentId;delete tr._gasSnapshot.agentRevision;}
         openMenu(false);
-        const dir = document.getElementById('directorateSelect')?.value || '';
         // Search while typing; only exact change/explicit selection may fill metadata.
         updateGasStatusSummaries();
       });
