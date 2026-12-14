@@ -1,0 +1,38 @@
+name: Gas agent V2 isolated qualification
+on:
+  push:
+    branches:
+      - feature/central-gas-agent-registry-turbocore
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: New contract and existing regression gates (no deployment)
+        run: |
+          node tests/gas-agent-v2.test.cjs > gas-agent-v2-tests.json
+          cat gas-agent-v2-tests.json
+          bash prepare-hosting.sh
+      - name: Native XLSX binary roundtrip
+        run: |
+          t=$(mktemp -d)
+          npm pack --ignore-scripts --silent --pack-destination "$t" xlsx-js-style@1.2.0
+          tar -xOf "$t/xlsx-js-style-1.2.0.tgz" package/dist/xlsx.bundle.js > "$t/xlsx.bundle.cjs"
+          node tests/gas-agent-v2.xlsx.test.cjs "$t/xlsx.bundle.cjs"
+      - name: Upload isolated candidate (no Firebase or GAS publish)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gas-agent-v2-rc
+          path: |
+            hosting-dist/
+            backend-patches/gas-agent-*
+            tools/apply-gas-agent-v2.cjs
+            tests/gas-agent-v2*
+            docs/audit/GAS_AGENT_V2*
+            gas-agent-v2-tests.json
