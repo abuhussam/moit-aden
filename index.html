@@ -5040,6 +5040,14 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       }
 
       districtReportReviewSave=()=>saveReportInternally(false,false);
+      window.MoitV3StoragePreview?.registerForm({
+        collect:()=>collectFullFormState(),
+        save:()=>saveReportInternally(false,false),
+        backup:()=>backupDistrictSnapshot('v3-preview-restore'),
+        apply:state=>applyFullFormState(state),
+        blocked:()=>!!(window.__moitDirectSubmitBusy||window.__moitOutboxCancelling||window.__moitPriceRecallBusy||moitEvidenceOutstanding()||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoSaveUnconfirmed))
+      });
+
 
       const updateDraftKey='MOIT_MANDATORY_DISTRICT_DRAFT_V1';
       window.moitPrepareMandatoryUpdate=()=>{

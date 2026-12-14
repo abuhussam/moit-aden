@@ -42,6 +42,15 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
   await db.archiveLegacy(historyKey,rawHistory);const after=await db.stats();equal(after,before,'idempotent replay');
   const restored=await db.restore(h.drafts[0].scope,h.drafts[0].draftId);equal(restored.state,JSON.parse(rawHistory)[0].state,'original complete legacy state');
   db.close();
+  const groups=await MoitV3StoragePreview.listWork(scopeDir);
+  const day=groups.find(x=>x.scope.date==='2026-12-13');
+  equal(day?.status,'CONFLICT','independent versions grouped under their actual scope');
+  equal(day.branches.length,26,'25 distinct history versions and V40 retained');
+  const current=groups.find(x=>x.scope.date==='2026-12-14');
+  if(!current||!current.branches.some(b=>b.copies>1))throw Error('exact duplicate draft copies not grouped');
+  await MoitV3StoragePreview.restoreWork(current.branches.find(b=>b.active)||current.branches[0]);
+  equal(document.getElementById('notesTextarea').value,'fixture latest','real form roundtrip restore');
+  try{await MoitV3StoragePreview.listWork('التواهي');throw Error('other district allowed');}catch(e){equal(e.code,'SCOPE_CHANGED','other district not exposed');}
   const dry=await MoitV3StoragePreview.dryRun();equal(dry.eligibleBytes,0,'unproven data not eligible');equal(dry.deletedBytes,0,'nothing deleted');
   return {draftCount:copy.drafts.length,sourceCount:copy.sources.length,historyCount:h.drafts.length,dryRun:dry.status,sourceStatus:first.status,before,after};
  });
