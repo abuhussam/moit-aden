@@ -132,22 +132,43 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
  console.log('PRIMARY_FAULT_RECEIPT_PASS '+name);
  // A newer input during the older head write must not be marked durable.
  const race=await p.evaluate(async()=>{
-  const put=IDBObjectStore.prototype.put,n=document.getElementById('notesTextarea'),states=[];
+  const put=IDBObjectStore.prototype.put,n=document.getElementById('notesTextarea'),states=[],beforeGeneration=MoitV3Primary.info().headGeneration;
   let injected=false;
   const observe=e=>{const hdr=document.getElementById('headerSaveStatus'),bar=document.getElementById('moit567SaveStatus');states.push({phase:e.detail.phase,confirmed:e.detail.confirmed,dirty:e.detail.dirty,pending:e.detail.pending,exact:MoitV3Primary.isDurable(collectFullFormState()),headerGreen:hdr.classList.contains('text-emerald-300'),headerState:hdr.dataset.v3SaveState,barState:bar.dataset.v3SaveState});};
   window.addEventListener('moit-v3-primary-state',observe);
-  IDBObjectStore.prototype.put=function(...args){const q=put.apply(this,args);if(this.name==='heads'&&!injected){injected=true;n.value='newer generation during commit';n.dispatchEvent(new Event('input',{bubbles:true}));}return q;};
+  IDBObjectStore.prototype.put=function(...args){const q=put.apply(this,args);if(this.name==='heads'&&!injected){injected=true;for(let i=0;i<20;i++){n.value=i===19?'newer generation during commit':'burst '+i;n.dispatchEvent(new Event('input',{bubbles:true}));}}return q;};
   n.value='older generation';let first;
   try{first=await districtReportReviewSave();}finally{IDBObjectStore.prototype.put=put;}
   const until=Date.now()+15000;
   while(!MoitV3Primary.isDurable(collectFullFormState())||MoitV3Primary.info().dirty||MoitV3Primary.info().pending){if(Date.now()>until)throw Error('NEWER_GENERATION_NOT_DURABLE');await new Promise(r=>setTimeout(r,25));}
   window.removeEventListener('moit-v3-primary-state',observe);
-  return {injected,first,latest:MoitV3Primary.committed().notes,falseGreen:states.some(x=>(x.phase==='DURABLE'||x.confirmed||x.headerGreen||x.headerState==='DURABLE'||x.barState==='DURABLE')&&(!x.exact||x.dirty||x.pending||!x.confirmed))};
+  return {injected,first,latest:MoitV3Primary.committed().notes,generations:MoitV3Primary.info().headGeneration-beforeGeneration,falseGreen:states.some(x=>(x.phase==='DURABLE'||x.confirmed||x.headerGreen||x.headerState==='DURABLE'||x.barState==='DURABLE')&&(!x.exact||x.dirty||x.pending||!x.confirmed))};
  });
- assert.deepEqual(race,{injected:true,first:false,latest:'newer generation during commit',falseGreen:false},'older commit cannot confirm a newer edit');
+ assert.deepEqual(race,{injected:true,first:false,latest:'newer generation during commit',generations:2,falseGreen:false},'older commit cannot confirm a newer edit');
  await p.reload({waitUntil:'load'});await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='newer generation during commit');
  await p.evaluate(async()=>{document.getElementById('notesTextarea').value='update exact handoff';if(!await districtReportReviewSave())throw Error('RESET_RACE_FAILED');});
  console.log('PRIMARY_GENERATION_RACE_PASS '+name);
+ // Real full report, not merely a single notes field. Preserve raw displayed
+ // values, including an empty price, zero and decimal, on reload and no-op saves.
+ const beforeFull=await p.evaluate(()=>collectFullFormState());
+ const full=await p.evaluate(async()=>{
+  [...document.querySelectorAll('.price-input')].forEach((el,i)=>el.value=i===0?'':i===1?'0':String(1000+i)+'.25');
+  for(const [id,value] of Object.entries({usdSell:'1234.50',usdBuy:'1230',sarSell:'321.25',sarBuy:'320',notesTextarea:'تقرير قبول شامل',supplyDetailsTextarea:'ملاحظات تموينية',inspectorName:'مفتش اختبار',directorName:'مدير اختبار',visitIntroTextarea:'زيارة ميدانية تجريبية'})){const e=document.getElementById(id);if(e)e.value=value;}
+  const gas=document.querySelector('#gasTbody tr');for(const [cls,value] of Object.entries({'gas-agent':'وكيل اختبار','gas-phone':'770000000','gas-loc':'عنوان اختبار','gas-qty':'0','gas-notes':'صفر مؤكد'}))gas.querySelector('.'+cls).value=value;
+  const seiz=document.querySelector('#seizTbody tr');for(const [cls,value] of Object.entries({'seiz-item':'صنف اختبار','seiz-size':'1 لتر','seiz-qty':'2','seiz-firm':'منشأة اختبار','seiz-date':'2026-12-14'}))seiz.querySelector('.'+cls).value=value;
+  const first=document.querySelector('.viol-input'),act=document.querySelector('.act-input');if(first)first.value='2';if(act)act.value='1';
+  recalculateKPIs();if(!await districtReportReviewSave())throw Error('FULL_FORM_SAVE_FAILED');
+  const state=collectFullFormState(),generation=MoitV3Primary.info().headGeneration;
+  for(let i=0;i<5;i++)if(!await districtReportReviewSave())throw Error('NOOP_SAVE_FAILED');
+  return {state,generation,after:MoitV3Primary.info().headGeneration,tab:MoitV3Primary.info().tabId};
+ });
+ assert.equal(Object.keys(full.state.prices).length,89);assert.equal(Object.values(full.state.prices).filter(v=>v==='').length,1);
+ assert(Object.values(full.state.prices).includes('0'));assert.equal(full.generation,full.after,'identical saves do not create new revisions');
+ await p.reload({waitUntil:'load'});await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='تقرير قبول شامل');
+ assert.deepEqual(await p.evaluate(()=>collectFullFormState()),full.state,'full form exact reload');
+ assert.equal(await p.evaluate(()=>MoitV3Primary.info().tabId),full.tab);assert.equal(await p.evaluate(()=>MoitV3Primary.info().headGeneration),full.generation);
+ await p.evaluate(async s=>{applyFullFormState(s,{updateHandoff:true,primaryLocal:true});if(!await districtReportReviewSave())throw Error('FULL_FORM_FIXTURE_RESET');},beforeFull);
+ console.log('PRIMARY_FULL_FORM_NOOP_PASS '+name);
  const other=await ctx.newPage();
  await other.goto(origin+'/index.html?v3Primary=1');await other.waitForFunction(()=>typeof MoitV3Primary==='object'&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='update exact handoff');
  assert.notEqual(await other.evaluate(()=>MoitV3Primary.info().tabId),tab,'concurrent tab receives independent writer');

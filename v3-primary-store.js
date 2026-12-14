@@ -143,6 +143,7 @@ function commit(snapshot){
   try{dirty=!!queued||pending>0||!!lastError||!adapter||!isDurable(collect());}
   catch(e){dirty=true;lastError=e.code||e.name||'FORM_VERIFY_FAILED';}
   phase=lastError?'ERROR':pending?'SAVING':dirty?'DIRTY':'DURABLE';emit();
+  if(!pending&&queued)armAutosave();
  });
 }
 const CURRENT=Symbol('collect-on-flush');
@@ -150,13 +151,23 @@ function scheduleCurrent(){if(!adapter||phase==='OPENING'||phase==='BLOCKED')ret
 function schedule(snapshot){
  if(phase==='OPENING'||phase==='BLOCKED')return false;
  if(!snapshot?.directorate||!snapshot?.visitDate)return false;
- if(isDurable(snapshot)&&!pending&&!queued)return true;
+ if(isCurrentDurable(snapshot))return true;
  return queue(structuredClone(snapshot));
 }
+function armAutosave(){
+ if(timer)clearTimeout(timer);timer=0;
+ // A single in-flight autosave; retain only the newest pending form. Explicit
+ // scope-transition/checkpoint writes still use the serialized commit chain.
+ if(pending||!queued||foreign||phase==='BLOCKED')return;
+ timer=setTimeout(()=>{
+  timer=0;if(pending||!queued||foreign||phase==='BLOCKED')return;
+  perf.queueDelayMs+=Date.now()-first;first=0;const next=queued;queued=null;
+  try{const snapshot=next===CURRENT?collect():next;void commit(snapshot);}
+  catch(e){queued=next;dirty=true;status('ERROR',e.code||e.name||'FORM_COLLECT_FAILED');}
+ },Math.max(0,Math.min(16,80-(Date.now()-first))));
+}
 function queue(value){
- queued=value;dirty=true;if(!first)first=Date.now();status('DIRTY');
- if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;perf.queueDelayMs+=Date.now()-first;first=0;const next=queued;queued=null;if(next){const snapshot=next===CURRENT?collect():next;void commit(snapshot);}},Math.max(0,Math.min(16,80-(Date.now()-first))));
- return false;
+ queued=value;dirty=true;if(!first)first=Date.now();status('DIRTY');armAutosave();return false;
 }
 async function flush(snapshot){
  if(phase==='OPENING'||phase==='BLOCKED')return false;
