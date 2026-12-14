@@ -3806,6 +3806,9 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         const [w,h]=moitEvidenceDimensions(img.width,img.height,maxDim);
         c=new OffscreenCanvas(w,h);const ctx=c.getContext('2d');
         if(!ctx)throw Error('IMAGE_CONTEXT');
+        // Low-quality bitmap resampling aliases high-frequency detail and can
+        // triple JPEG bytes. Match legacy downsampling with an antialias filter.
+        if(w<img.width||h<img.height){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';}
         ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
         img.close();img=null;
         const blob=await moitEvidenceEncode(c,q,(c,q)=>c.convertToBlob({type:'image/jpeg',quality:q}));
