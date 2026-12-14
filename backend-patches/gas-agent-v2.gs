@@ -1,8 +1,9 @@
 /* Additive server routes, installed by the guarded V2 source transformer. No auto-setup. */
 var GAS_AGENT_V2_META_=['actor','source','reason','sourceRefsJson'];
+function gasAgentV2Requested_(){return props_().getProperty('GAS_AGENT_V2_ENABLED')==='YES';}
 function gasAgentV2Enabled_(ss){
  var h=districtAgentHistoryV1_(ss);
- return props_().getProperty('GAS_AGENT_V2_ENABLED')==='YES'&&!!props_().getProperty('GAS_AGENT_V2_SIGNING_SECRET')&&!!h&&h.getMaxColumns()>=11&&stable_(h.getRange(1,8,1,4).getDisplayValues()[0])===stable_(GAS_AGENT_V2_META_)&&districtAgentDetailsReadyV1_(v54AgentSheet_(ss));
+ return gasAgentV2Requested_()&&!!props_().getProperty('GAS_AGENT_V2_SIGNING_SECRET')&&!!h&&h.getMaxColumns()>=11&&stable_(h.getRange(1,8,1,4).getDisplayValues()[0])===stable_(GAS_AGENT_V2_META_)&&districtAgentDetailsReadyV1_(v54AgentSheet_(ss))&&!!gasAgentV2LegacySheet_(ss);
 }
 function setupGasAgentV2(){
  var lock=LockService.getScriptLock();lock.waitLock(30000);
@@ -55,7 +56,7 @@ function gasAgentV2Extract_(ss){
  var pending=rows_(sheet_(ss,SHEET_OPS_JOURNAL),10).some(function(r){return ['PREPARED','PARTIAL_COMMIT'].includes(r[8]);});
  check_(!pending,'PENDING_OPERATION','توجد تقارير غير مكتملة؛ أعد المعاينة بعد استئنافها');
  var grid=sh.getRange(1,1,n,w).getValues(),header=grid[0],dt=header.indexOf('تاريخ النزول');
- if(dt>=0)for(var i=1;i<grid.length;i++)if(grid[i][dt])grid[i][dt]=date_(grid[i][dt]);
+ if(dt>=0)for(var i=1;i<grid.length;i++)if(Object.prototype.toString.call(grid[i][dt])==='[object Date]')grid[i][dt]=normDateStr_(grid[i][dt]);
  return GasAgentRecoveryV2.extract(grid);
 }
 function gasAgentV2MakePlan_(ss,d,s){
@@ -97,13 +98,18 @@ function gasAgentV2Apply_(ss,d,s){
  }
  return districtAgentUpsertCoreV1_(ss,{directorate:agent.directorate,agent:agent,agentId:t.agentId,baseRevision:t.baseRevision,operationId:t.operationId},s,{source:t.source,reason:t.kind,sourceRefs:t.sourceRefs});
 }
+function gasAgentV2ValidateFresh_(a,prior){
+ check_(GasAgentRecoveryV2.personName(a.name),'VALIDATION_ERROR','اسم وكيل غير صالح');
+ GasAgentRecoveryV2.FIELDS.forEach(function(k){check_(a[k]==null||typeof a[k]==='string','VALIDATION_ERROR','قيمة حقل الوكيل ليست نصاً');});
+ ['phone','phone2'].forEach(function(k){var next=digits_(a[k]).trim(),old=prior?digits_(prior[k]).trim():null;if(prior&&next===old)return;var p=GasAgentRecoveryV2.phoneParts(next);check_(p.valid&&p.values.length<=1,'VALIDATION_ERROR','رقم الجوال يحتاج مراجعة');});
+}
 function gasAgentV2Manual_(ss,d,s){
  gasAgentV2Require_(ss,s,false);
  check_(dict_(d.agent),'VALIDATION_ERROR','بيانات الوكيل مطلوبة');
  var scope=dir_(d.agent.directorate);
  check_(s.role==='admin'||s.dir===scope,'FORBIDDEN','مديرية غير مصرح بها');
  check_(GasAgentRecoveryV2.personName(d.agent.name),'VALIDATION_ERROR','اسم وكيل غير صالح');
- GasAgentRecoveryV2.FIELDS.forEach(function(k){check_(Object.prototype.hasOwnProperty.call(d.agent,k),'VALIDATION_ERROR','حقول التعديل الصريح غير مكتملة');});
+ GasAgentRecoveryV2.FIELDS.forEach(function(k){check_(Object.prototype.hasOwnProperty.call(d.agent,k)&&typeof d.agent[k]==='string','VALIDATION_ERROR','حقول التعديل الصريح غير مكتملة أو غير نصية');});
  var previousEntry=gasAgentV2HistoryRows_(ss).find(function(r){return r[0]===d.operationId;});
  var prior=previousEntry?(check_(previousEntry[1]===scope,'FORBIDDEN','نطاق العملية غير صالح'),JSON.parse(previousEntry[3])):d.agentId?districtAgentRowsV1_(ss,s).rows.find(function(a){return a.agentId===d.agentId;}):null;
  ['phone','phone2'].forEach(function(k){if(!prior||text_(prior[k]).trim()!==text_(d.agent[k]).trim()){var p=GasAgentRecoveryV2.phoneParts(d.agent[k]);check_(p.valid&&p.values.length<=1,'VALIDATION_ERROR','رقم الجوال يحتاج مراجعة');d.agent[k]=p.values[0]||'';}});
@@ -112,7 +118,7 @@ function gasAgentV2Manual_(ss,d,s){
 function gasAgentV2LegacyAdmin_(ss,d,s){
  gasAgentV2Require_(ss,s,true);
  check_(dict_(d.agent),'VALIDATION_ERROR','بيانات الوكيل مطلوبة');
- var a=d.agent,di=dir_(a.directorate),all=districtAgentRowsV1_(ss,s).rows;
+ var a=d.agent;check_(GasAgentRecoveryV2.personName(a.name),'VALIDATION_ERROR','اسم وكيل غير صالح');var di=dir_(a.directorate),all=districtAgentRowsV1_(ss,s).rows;
  var prior=all.find(function(o){return v54AgentKey_(o.directorate,o.name)===v54AgentKey_(di,a.name);});
  var entry=gasAgentV2HistoryRows_(ss).find(function(r){return r[0]===d.operationId;});
  var previous=entry?JSON.parse(entry[3]):prior;
