@@ -1,11 +1,11 @@
 {
   "classification": "RC_WITH_BLOCKERS",
-  "qualification": "Partial only; no complete A case certified; browser UI, storage integration, migration and field qualification pending.",
+  "qualification": "Partial: one failed browser case under investigation, no complete acceptance case certified.",
   "counts": {
     "PASS": 0,
-    "FAIL": 0,
+    "FAIL": 1,
     "BLOCKED": 2,
-    "NOT_RUN": 74
+    "NOT_RUN": 73
   },
   "results": [
     {
@@ -111,17 +111,15 @@
       "id": "A08",
       "subcases": [],
       "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "environment": "GitHub Actions original built district page / Chromium",
+      "command": "node tests/v3-agent-browser.cjs",
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Normalized search unit PASS; original district page integration in progress",
+      "observed": "Timed out waiting for 2 choices after releasing registry response (line 23); implementation vs focus/scroll test interaction not yet proven.",
       "evidence": [
-        "tests/v3-agent-search-unit.cjs",
-        "tests/v3-agent-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559878"
       ],
-      "status": "NOT_RUN",
-      "blocker": null
+      "status": "FAIL",
+      "blocker": "Requalification with visible-menu precondition and diagnostics in commit 1fbf7a5437e4239b7d49fbcf59174503b0bf4feb"
     },
     {
       "id": "A09",

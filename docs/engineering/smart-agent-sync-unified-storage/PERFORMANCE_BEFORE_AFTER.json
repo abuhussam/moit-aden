@@ -2,25 +2,74 @@
   "baseSha": "c0432ca9cf03e66c24a0e3446e87c84309e9dce9",
   "candidateSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
   "run": 49371028947,
-  "status": "PENDING_MEASUREMENT",
-  "fixture": {
-    "imageCounts": [
-      0,
-      2,
-      10,
-      20
-    ],
-    "manualHistoryCount": 25,
-    "cycles": 3,
-    "samplesPerFixture": 20,
-    "cpuThrottle": 4
-  },
-  "metrics": {
-    "openingMs": null,
-    "saveP50": null,
-    "saveP95": null,
-    "localStorageUtf16Bytes": null,
-    "originUsage": null
-  },
-  "scope": "Actual original-page baseline/HEAD synchronous save; no claim of full G7 or space savings. Raw CI artifact pending."
+  "status": "MEASURED_PARTIAL_BASELINE",
+  "method": "Original built page, synthetic reports, 25 manual histories, 3 independent alternating cycles, Chromium 4x CPU, 20 synchronous save calls per fixture per cycle. UTF-16 key/value estimates; not physical disk. G3 not integrated.",
+  "rows": [
+    {
+      "images": 0,
+      "baseP95": [
+        6.8,
+        6.5,
+        6.9
+      ],
+      "candidateP95": [
+        7.4,
+        7.7,
+        6.8
+      ],
+      "baseBytes": 223176,
+      "candidateBytes": 223176
+    },
+    {
+      "images": 2,
+      "baseP95": [
+        6.4,
+        6.9,
+        9.2
+      ],
+      "candidateP95": [
+        9.2,
+        7.4,
+        7.7
+      ],
+      "baseBytes": 344298,
+      "candidateBytes": 344298
+    },
+    {
+      "images": 10,
+      "baseP95": [
+        9.1,
+        8.5,
+        9.1
+      ],
+      "candidateP95": [
+        8.9,
+        7.8,
+        8.9
+      ],
+      "baseBytes": 828786,
+      "candidateBytes": 828786
+    },
+    {
+      "images": 20,
+      "baseP95": [
+        10.6,
+        9.6,
+        9.4
+      ],
+      "candidateP95": [
+        10.7,
+        9.6,
+        11.3
+      ],
+      "baseBytes": 1477596,
+      "candidateBytes": 1477596
+    }
+  ],
+  "rawArtifactId": 16801215000,
+  "limitations": [
+    "No cutover; zero storage reduction expected and measured",
+    "Not full input-to-commit latency or complete G7 performance gate",
+    "Raw opening time and origin estimates in CI artifact, not transcribed"
+  ]
 }
