@@ -4522,7 +4522,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       function loadBaselinePrices(showNotification) {
         if(!showNotification)return;
         const dir=document.getElementById('directorateSelect').value,date=document.getElementById('visitDateInput').value;
-        const records=[];
+        const records=globalThis.MoitV3Primary?.priceReferences(dir)||[];
         for(const key of ['moit_aden_saved_history_v1','moit_aden_saved_reports_v1','moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1','moit_aden_radar_reference_v1_'+dir]){
           try{const raw=JSON.parse(localStorage.getItem(key)||'null');for(const x of Array.isArray(raw)?raw:[raw]){const st=x?.state||x;if(st)records.push({...st,source:'local'});}}catch(_){}
         }
@@ -5996,12 +5996,13 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }
 
       document.getElementById('sendToGsBtn').addEventListener('click', async () => {
+        if(window.__moitV3TransitionBusy)return;
         if(moitEvidenceOutstanding()){showToast('انتظر اكتمال تجهيز أو استرداد صور المخالفات قبل الإرسال','⚠️');return;}
         if(moitQueueInit)await moitQueueInit;
         return moitWithOutboxLock(async () => {
         if(window.__moitDirectSubmitBusy||_outboxSyncRunning||window.__moitOutboxCancelling)return;
         if(moitEvidenceOutstanding()){showToast('انتظر اكتمال تجهيز أو استرداد صور المخالفات قبل الإرسال','⚠️');return;}
-        if([...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoSaveUnconfirmed)&&!saveReportInternally(false,false)){showToast('أعد الحفظ المحلي للصور قبل الإرسال','⚠️');return;}
+        if([...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoSaveUnconfirmed)&&!await saveReportDurable(false)){showToast('أعد الحفظ المحلي للصور قبل الإرسال','⚠️');return;}
         window.__moitDirectSubmitBusy=true;
         try {
         const webhookUrl = gsUrlInput.value.trim();
@@ -6029,6 +6030,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         });
 
         const fullState = collectFullFormState();
+        if(window.MoitV3Primary&&(!await window.MoitV3Primary.flush(fullState)||!window.MoitV3Primary.isDurable(collectFullFormState()))){showToast('لم يؤكد حفظ التقرير المطابق في IndexedDB؛ لم يبدأ الإرسال','⚠️');return;}
         // Empty rows created before choosing a scope can acquire it only before
         // use; existing populated evidence never receives a new identity implicitly.
         try{MoitReportIntegrity.checkEvidence(fullState);}catch(e){showToast('تعارض هوية المخالفة أو صورها — راجع السجل قبل الإرسال','⚠️');return;}
@@ -6913,14 +6915,16 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           try {
             if (file.name.endsWith('.json')) {
               const parsed = JSON.parse(evt.target.result);
+              if(window.MoitV3Primary&&!await window.moitBackupDistrictSnapshotDurable('import-json'))return;
               applyFullFormState(parsed);
-              if(!saveReportInternally(false,false))return;
+              if(!await saveReportDurable(false))return;
               showToast('تم استيراد البيانات من ملف JSON وتعبئة النموذج للتعديل', '📂');
               return;
             }
             if(typeof XLSX==='undefined'&&!await window.moitOptionalLoad('xlsx'))throw Error('XLSX_UNAVAILABLE');
             const data = new Uint8Array(evt.target.result);
             const wb = XLSX.read(data, { type: 'array' });
+            if(window.MoitV3Primary&&!await window.moitBackupDistrictSnapshotDurable('import-excel'))return;
 
             // Check if it contains full state JSON in Sheet 3
             let restoredFromJson = false;
@@ -6984,7 +6988,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             }
 
             // FileReader completes after the input change event; persist the imported state itself.
-            if(!saveReportInternally(false,false))return;
+            if(!await saveReportDurable(false))return;
             showToast(`تم استيراد الملف (${file.name}) وتعبئة كافة الحقول للتعديل!`, '✅');
           } catch (err) {
             showToast('تعذر قراءة الملف، تأكد من اختيار ملف Excel أو CSV صحيح', '⚠️');
@@ -9012,6 +9016,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const st = value?.state || value;
         if (st?.directorate === dir && /^\d{4}-\d{2}-\d{2}$/.test(st.visitDate || '') && st.visitDate < date && st.prices) candidates.push(st);
       };
+      for(const r of window.MoitV3Primary?.priceReferences(dir)||[])add(r);
       for (const key of ['moit_aden_saved_history_v1','moit_aden_saved_reports_v1','moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1','moit_aden_radar_reference_v1_'+dir]) {
         try { const v=JSON.parse(localStorage.getItem(key)||'null'); if(Array.isArray(v))v.forEach(add);else add(v); } catch (_) {}
       }
@@ -9829,14 +9834,15 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         });
       }
 
-      function applyCloudRecordToForm(rec) {
+      async function applyCloudRecordToForm(rec) {
         try{
           if(!rec||!cachedHistoryScope||cachedHistoryScope.directorate!==rec.directorate||rec.directorate!==document.getElementById('directorateSelect')?.value||cachedHistoryScope.token!==moitDirSession(rec.directorate))throw Error('AUTH_REQUIRED');
           const snapshot=MoitReportIntegrity.cloud(rec,cachedHistoryEvidence);
           if(hasDistrictObservationsForHistory()&&!confirm('سيتم استبدال النموذج الحالي بنسخة السجل المحفوظ. هل تتابع؟'))return false;
-          if(!window.moitBackupDistrictSnapshot('history-restore'))throw Error('STORAGE_BACKUP_FAILED');
+          if(!await window.moitBackupDistrictSnapshotDurable('history-restore'))throw Error('STORAGE_BACKUP_FAILED');
           applyFullFormState(snapshot);
           window.__loadedCloudBase=rec;
+          if(window.MoitV3Primary&&!await window.MoitV3Primary.flushCurrent())throw Error('RESTORE_SAVE_FAILED');
           document.getElementById('dirCloudHistoryModal')?.classList.add('hidden');
           document.getElementById('dirCloudHistoryModal')?.classList.remove('flex');
           showToast(snapshot.restoreWarnings.length?'تمت تعبئة السجل؛ توجد تفاصيل تاريخية غير محفوظة، راجعها قبل الإرسال':'تمت تعبئة السجل بجميع تفاصيله المحفوظة','✅');
@@ -9918,7 +9924,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         wrap.querySelectorAll('[data-fill-cloud-idx]').forEach(btn => {
           btn.addEventListener('click', () => {
             const rec = cachedCloudReports[Number(btn.getAttribute('data-fill-cloud-idx'))];
-            applyCloudRecordToForm(rec);
+            void applyCloudRecordToForm(rec);
           });
         });
       }
@@ -10981,6 +10987,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       for(const tr of document.querySelectorAll('#logTbody tr'))if(payload.logRows?.some(r=>r.violationId===tr._violationId))tr._ownerReportId=receipt.reportId;
       const fresh=window.collectFullFormState();
       // Persist revision with the exact accepted snapshot; do not overwrite a different locally saved report.
+      if(window.MoitV3Primary){if(!await window.MoitV3Primary.flush(fresh))showToast('تم الحفظ سحابياً؛ تعذر تثبيت الإصدار المحلي في IndexedDB','⚠️');return true;}
       try{const key='moit_aden_last_saved_report_v2',old=JSON.parse(localStorage.getItem(key)||'null');
         if(typeof window.moit567PersistReceiptDraft==='function')window.moit567PersistReceiptDraft(fresh);
         if(!old||getReportSyncKey(old.directorate,old.visitDate)===window.__loadedCloudKey&&moitFormComparable(old)===moitFormComparable(current)){localStorage.setItem(key,JSON.stringify({...fresh,_savedAt:old?._savedAt||new Date().toISOString(),_savedAtIso:new Date().toISOString()}));}
@@ -11058,8 +11065,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         const snapshot=MoitReportIntegrity.pending(entry.payload,head,authoritative);
         if(entry.directorate!==document.getElementById('directorateSelect')?.value||!getOfflineOutbox().some(x=>JSON.stringify(x)===JSON.stringify(entry)))throw Error('OUTBOX_CHANGED');
         if(!confirm('استعادة التقرير المعلق للمراجعة؟ تبقى النسخة الأصلية محفوظة. راجع المخالفات المعزولة، وأكد الواقعة المستقلة التي تخص هذا التقرير أو افصل الصف غير التابع له.'))return;
-        if(!window.moitBackupDistrictSnapshot('pending-restore'))return;
+        if(!await window.moitBackupDistrictSnapshotDurable('pending-restore'))return;
         window.applyFullFormState(snapshot);window.__loadedCloudBase=rec;
+        if(window.MoitV3Primary&&!await window.MoitV3Primary.flushCurrent())throw Error('RESTORE_SAVE_FAILED');
         showToast('تمت استعادة نسخة المعلق للمراجعة؛ لم يرسل التقرير ولم تحذف النسخة الأصلية','⚠️');
       }catch(_){showToast('تعذر استعادة المعلق بأمان؛ احتفظ بالنسخة الأصلية وراجع السجل السحابي','⚠️');}
     }
