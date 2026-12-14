@@ -102,27 +102,27 @@ function gasRegistryV24Snapshot(input){
  const generic=v=>{const n=loose(v).replace(/[()（）]/g,'').trim();return !!dir(v)||dirs.some(d=>loose(d)===n)||/^(?:غير\s*مسم[ىي]|بدون\s*(?:اسم|وكيل)|مجهول|غير\s*معلوم|غير\s*محدد|لا\s*يوجد|معرض(?:\s+الشركه)?|محطه(?:\s+الغاز)?|شركه(?:\s+الغاز)?|وكيل|مسوق|صرف\s*طبيعي|موقوف|تغطيه\s*مربع(?:\s*وكيل)?)$/u.test(n)||/^(?:مخصص|مخصصات|حصة|حصه|اجمالي|مجموع|تم\s+توزيع|توزيع\s+الكميه|تغطيه\s+مربع|بدون\s+اسم|اسم الوكيل|الاسم|الوكيل)(?:\s|$)/u.test(n);};
  const validName=v=>typeof v==='string'&&strict(v).length<=160&&/\p{L}/u.test(strict(v))&&!/^[=+@-]|[\u0000-\u001f\u007f]/.test(str(v))&&!generic(v);
  const phones=v=>str(v).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).split(/[,،;؛\/\n]/).map(x=>x.replace(/[ ()-]/g,'').replace(/^(?:\+967|00967)(?=7\d{8}$)/,'')).filter(x=>/^7\d{8}$/.test(x));
- const byId=new Map(),byName=new Map(),byPhone=new Map(),issues=[],rows=[];
+ const byId=new Map(),byName=new Map(),byLoose=new Map(),byPhone=new Map(),issues=[],rows=[];
  const push=(map,k,v)=>{if(!map.has(k))map.set(k,[]);map.get(k).push(v);};
  const available=input?.enabled===true&&Array.isArray(input.rows);
  if(available)for(const a of input.rows){
   const id=str(a?.agentId),d=dir(a?.directorate),type=a?.type;
   if(!id||!d||!validName(a?.name)||!['agent','showroom'].includes(type)||!['ACTIVE','INACTIVE'].includes(a.status)||byId.has(id)){issues.push('INVALID_OR_DUPLICATE_REGISTRY_ID');continue;}
   const row={...a,agentId:id,dir:d,directorate:d,name:str(a.name),addr:str(a.addr),phone:str(a.phone),phone2:str(a.phone2),source:'central'};
-  rows.push(row);byId.set(id,row);push(byName,JSON.stringify([d,strict(row.name)]),row);for(const p of new Set([...phones(row.phone),...phones(row.phone2)]))push(byPhone,p,row);
+  rows.push(row);byId.set(id,row);push(byName,JSON.stringify([d,strict(row.name)]),row);push(byLoose,JSON.stringify([d,loose(row.name).replace(/\s/g,'')]),row);for(const p of new Set([...phones(row.phone),...phones(row.phone2)]))push(byPhone,p,row);
  }
  const ready=available&&!issues.length;
  function resolve(d,g){
-  const scope=dir(d),id=str(g.agentId),name=str(g.agent),type=g.type|| (str(g.status)==='معرض الشركة'?'showroom':null);
+  const scope=dir(d),id=str(g.agentId),name=str(g.agent),showroom=str(g.status)==='معرض الشركة',type=g.type|| (showroom?'showroom':null);
   const result=(kind,reason,agent=null)=>({kind,reason,agent});
-  if(!scope)return result('IDENTITY_CONFLICT','UNKNOWN_SCOPE');
+  if(!scope)return result('IDENTITY_CONFLICT','UNKNOWN_SCOPE');if(type&&!['agent','showroom'].includes(type)||showroom&&type!=='showroom')return result('IDENTITY_CONFLICT','CONTRADICTORY_TYPE');
   if(!ready)return result('UNIDENTIFIED','REGISTRY_UNAVAILABLE');
   const named=validName(name),matches=named?(byName.get(JSON.stringify([scope,strict(name)]))||[]):[];
   const evidence=[...phones(g.phone),...phones(g.phone2)];
   const phoneConflict=a=>evidence.some(p=>{const owners=byPhone.get(p)||[];return owners.length&&!owners.some(x=>x.agentId===a.agentId);});
   if(id){const a=byId.get(id);if(!a||a.dir!==scope||(type&&a.type!==type)||matches.some(x=>x.agentId!==a.agentId)||phoneConflict(a))return result('IDENTITY_CONFLICT','ID_SCOPE_TYPE_OR_EVIDENCE');return result('MATCH_ID','EXPLICIT_ID',a);}
   if(!named)return result('UNIDENTIFIED','MISSING_OR_GENERIC_NAME');
-  if(matches.length!==1){if(matches.length)return result('IDENTITY_CONFLICT','AMBIGUOUS_NAME');return result('UNAPPROVED_CANDIDATE','NAME_NOT_CENTRAL');}
+  if(matches.length!==1){if(matches.length)return result('IDENTITY_CONFLICT','AMBIGUOUS_NAME');return (byLoose.get(JSON.stringify([scope,loose(name).replace(/\s/g,'')]))||[]).length?result('IDENTITY_CONFLICT','POSSIBLE_NAME_VARIANT'):result('UNAPPROVED_CANDIDATE','NAME_NOT_CENTRAL');}
   const a=matches[0];if((type&&a.type!==type)||phoneConflict(a))return result('IDENTITY_CONFLICT','TYPE_OR_PHONE_EVIDENCE');
   return result('MATCH_UNIQUE_NAME','EXACT_NAME_SCOPE',a);
  }
@@ -139,20 +139,20 @@ function gasRegistryV24Analytics(reports,snapshot,filters={}){
  for(const d of snapshot.dirs)dirMap.set(d,{dir:d,reports:0,summary:empty(),reps:[]});
  for(const r of reps){
   const d=dir(r.directorate),dr=dirMap.get(d);if(dr){dr.reports++;dr.reps.push(r);}
-  let rawTotal=null,missing=0;const amounts={matched:null,unresolved:null,nonAgent:null};
+  let rawTotal=null,missing=0,unprovenZeros=0,placeholderRows=0;const amounts={matched:null,unresolved:null,nonAgent:null};
   const rr=Array.isArray(r.gasRows)?r.gasRows:[];
   rr.forEach((raw,index)=>{
    const g=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{},z=number(g.qty,{integer:true}),qty=z.value,status=str(g.status)|| (str(g.notes).includes('موقف')?'موقف':'غير مرصود');
-   const name=str(g.agent),loc=str(g.loc),phone=str(g.phone),notes=str(g.notes),hasEvidence=!!(str(g.agentId)||name||loc||phone||str(g.phone2)||notes||!['صرف طبيعي','غير مرصود'].includes(status));
+   const name=str(g.agent),loc=str(g.loc),phone=str(g.phone),notes=str(g.notes),hasEvidence=!!(str(g.agentId)||name||loc||phone||str(g.phone2)||notes||g.type==='showroom'||!['صرف طبيعي','غير مرصود'].includes(status));
    const explicitZero=g.qtyObserved===true||g.quantityState==='observedZero';
    const placeholder=!hasEvidence&&(qty===null&&z.state==='missing'||qty===0&&!explicitZero&&g.qtyDefault===true);
    const ambiguousZero=!hasEvidence&&qty===0&&!explicitZero&&!placeholder;
    const result=placeholder?{kind:'PLACEHOLDER',reason:'EMPTY_DEFAULT_ROW',agent:null}:ambiguousZero?{kind:'UNIDENTIFIED',reason:'UNPROVEN_ZERO',agent:null}:resolve(d,g);
    const a=result.agent;
-   const nonAgent=!a&&!str(g.agentId)&&(status==='تغطية مربع وكيل'||(snapshot.generic(name)&&/^(?:مخصص|مخصصات|حصة|حصه|تغطيه|تغطية)/u.test(strict(name))));
+   const nonAgent=!a&&!str(g.agentId)&&!snapshot.validName(name)&&(status==='تغطية مربع وكيل'||(snapshot.generic(name)&&/^(?:مخصص|مخصصات|حصة|حصه|تغطيه|تغطية)/u.test(strict(name))));
    if(nonAgent){result.kind='NON_AGENT_ACTIVITY';result.reason='COVERAGE_OR_ALLOCATION';}
    const bucket=a?'matched':nonAgent?'nonAgent':'unresolved';
-   if(qty!==null){rawTotal=(rawTotal??0)+qty;if(!placeholder||qty!==0)add(amounts,bucket,qty);}else if(!placeholder)missing++;
+   if(placeholder)placeholderRows++;else if(qty!==null){add(amounts,bucket,qty);if(ambiguousZero)unprovenZeros++;else rawTotal=(rawTotal??0)+qty;}else missing++;
    const accepted=(!stF||status===stF)&&matchesQuery(name,loc,phone,g.phone2,notes,d,a?.name,a?.addr,a?.phone,a?.phone2);
    if(!accepted)return;
    const stats=[overall,...(dr?[dr.summary]:[])];
@@ -181,12 +181,15 @@ function gasRegistryV24Analytics(reports,snapshot,filters={}){
    if(event.date>=rec.lastDate){rec.lastDate=event.date;rec.lastStatus=status;rec.lastNotes=notes;}
   });
   const declared=metric(r,'gasTotal').value,classified=Object.values(amounts).reduce((s,v)=>s+(v??0),0);
-  reportReconciliation.push({reportId:r.reportId??null,revision:r.revision??null,date:r.visitDate,dir:d,declared,rawTotal,amounts,missing,balanced:rawTotal===null||classified===rawTotal,declaredDifference:declared===null||rawTotal===null?null:declared-rawTotal});
+  reportReconciliation.push({reportId:r.reportId??null,revision:r.revision??null,date:r.visitDate,dir:d,declared,rawTotal,amounts,missing,unprovenZeros,placeholderRows,balanced:rawTotal===null?(classified===0?null:false):classified===rawTotal,declaredDifference:declared===null||rawTotal===null?null:declared-rawTotal});
  }
  const allDb=snapshot.rows,filteredDb=allDb.filter(a=>(!filters.directorate||a.dir===dirF)&&matchesQuery(a.name,a.addr,a.phone,a.phone2,a.dir));
  const gasDetails=summarize(overall);
+ const reconcile=rs=>{const out={declared:null,rawTotal:null,amounts:{matched:null,unresolved:null,nonAgent:null},missing:0,unprovenZeros:0,placeholderRows:0,balanced:null,declaredDifference:null};for(const x of rs){add(out,'declared',x.declared);add(out,'rawTotal',x.rawTotal);for(const k of Object.keys(out.amounts))add(out.amounts,k,x.amounts[k]);out.missing+=x.missing;out.unprovenZeros+=x.unprovenZeros;out.placeholderRows+=x.placeholderRows;}out.balanced=out.rawTotal===null?null:out.rawTotal===Object.values(out.amounts).reduce((n,v)=>n+(v??0),0);out.declaredDifference=out.declared===null||out.rawTotal===null?null:out.declared-out.rawTotal;return out;};
+ const byDirReconciliation=new Map(snapshot.dirs.map(d=>[d,[]]));for(const x of reportReconciliation){if(!byDirReconciliation.has(x.dir))byDirReconciliation.set(x.dir,[]);byDirReconciliation.get(x.dir).push(x);}
+ const reconciliation={period:reconcile(reportReconciliation),directorates:[...byDirReconciliation].map(([dir,rs])=>({dir,...reconcile(rs)}))};
  const dirSummary=[...dirMap.values()].map(x=>{const z=summarize(x.summary);return {dir:x.dir,reports:x.reports,totalCyl:aggregate(x.reps,'gasTotal').value,activeAgents:z.active,stoppedAgents:z.stopped,coverCnt:z.coverCnt,showroomCyl:z.showroomCyl,details:z};});
- return {reps,allDb,filteredDb,registryCount:snapshot.count,filteredRegistryCount:snapshot.ready?filteredDb.length:null,registryIssues:snapshot.issues,agentLedger:[...ledger.values()].sort((a,b)=>(b.totalCyl??-1)-(a.totalCyl??-1)||b.stopCount-a.stopCount),stoppedEvents,diagnostics,events,reportReconciliation,dirSummary,totCyl:aggregate(reps,'gasTotal').value,totDispatches:gasDetails.dispatches,gasDetails};
+ return {reps,allDb,filteredDb,registryCount:snapshot.count,filteredRegistryCount:snapshot.ready?filteredDb.length:null,registryIssues:snapshot.issues,agentLedger:[...ledger.values()].sort((a,b)=>(b.totalCyl??-1)-(a.totalCyl??-1)||b.stopCount-a.stopCount),stoppedEvents,diagnostics,events,reportReconciliation,reconciliation,dirSummary,totCyl:aggregate(reps,'gasTotal').value,totDispatches:gasDetails.dispatches,gasDetails};
 }
 function basket(prices){const map=new Map(prices.map(x=>[x.id,x]));const components=BASKET.items.map(x=>({id:x.id,quantity:x.quantity,avg:map.get(x.id)?.avg??null}));const covered=components.filter(c=>c.avg!==null);const partial=covered.length?covered.reduce((s,c)=>s+c.avg*c.quantity,0):null;return {definition:BASKET,components,coveredCount:covered.length,complete:covered.length===components.length,cost:covered.length===components.length?partial:null,partial};}
 function validDate(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s;}
