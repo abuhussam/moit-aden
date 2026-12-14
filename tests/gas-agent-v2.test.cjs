@@ -1,0 +1,65 @@
+'use strict';
+function run({engine,excel,backend,index,ops,oldTest,oldPatch}){
+ const results=[];const ok=(v,m)=>{if(!v)throw Error(m||'assertion');};const eq=(a,b)=>ok(JSON.stringify(a)===JSON.stringify(b),JSON.stringify(a)+' != '+JSON.stringify(b));
+ const test=(id,fn)=>{try{fn();results.push({id,status:'PASS'});}catch(e){results.push({id,status:'FAIL',message:e.message});}};
+ const load=(s,more={})=>{const m={exports:{}};new Function('module','require',...Object.keys(more),s)(m,{},...Object.values(more));return m.exports;};
+ const E=load(engine),X=load(excel,{GasAgentRecoveryV2:E}),di=E.DIRS[0],other=E.DIRS[1];
+ const a={agentId:'AGT-fixture-01',directorate:di,name:'محمد علي سالم',addr:'حي اختبار',phone:'777123456',phone2:'',notes:'',coverage:'',type:'agent',status:'ACTIVE',revision:1},b={...a,agentId:'AGT-fixture-02',directorate:other,phone:'733123456'},fresh={directorate:di,name:'فهد حسن منصور',addr:'حي تجريبي',phone:'711123456'};
+ const plan=(cs,rs=[a,b],s='excel')=>E.plan(cs,rs,s),row=(cs,rs,s)=>plan(cs,rs,s).rows[0];
+ const headers=['revision','تفاصيل كشف الغاز (JSON)','تاريخ النزول','reportId','المديرية'],gas=(agent,phone='',status='صرف طبيعي',loc='حي اختبار')=>({agent,phone,status,loc,qty:5,notes:''});
+ const grid=[headers,[1,JSON.stringify([gas(a.name,a.phone),gas(fresh.name,fresh.phone),gas(''),gas('إجمالي'),gas('معرض تجريبي','','معرض الشركة')]),'2026-12-01','REP-fixture-01',di],[1,JSON.stringify([gas(fresh.name,fresh.phone),gas('وكيل تغطية','','تغطية مربع وكيل')]),'2026-12-02','REP-fixture-02',di],[1,'not json','2026-12-03','REP-fixture-03',di]];
+ test('A05/header-json',()=>{const x=E.extract(grid);eq(x.stats.reports,3);eq(x.stats.gasRows,7);eq(x.stats.invalidReports,1);eq(x.stats.candidates,4);});
+ test('A06/invalid-row',()=>eq(E.extract(grid).rejected.filter(x=>x.reason==='INVALID_AGENT_OR_SOURCE').length,2));
+ test('A07/type-coverage',()=>{const cs=E.extract(grid).candidates;eq(cs.find(c=>c.name==='معرض تجريبي').type,'showroom');ok(cs.find(c=>c.name==='وكيل تغطية').issues.includes('COVERAGE_REVIEW'));});
+ test('A08/evidence',()=>{const c=E.extract(grid).candidates.find(c=>c.name===fresh.name);eq(c.evidence.length,2);eq(c.evidence[0].reportId,'REP-fixture-01');eq(c.evidence[0].row,2);});
+ test('A05/duplicate-report-quarantine',()=>eq(E.extract([headers,grid[1],grid[1]]).stats.duplicateReportScopes,2));
+ test('A09/strict-identity',()=>{eq(row([{directorate:di,name:'مُحَمَّد  علي سالم'}],undefined,'historical').kind,'UNCHANGED');eq(row([{directorate:di,name:a.name}]).kind,'UNCHANGED');});
+ test('A10/loose-and-typo',()=>eq(row([{directorate:di,name:'محمد علي سالح'}]).kind,'REVIEW_CONFLICT'));
+ test('A11/scoped-name',()=>eq(row([{directorate:E.DIRS[2],name:a.name}]).kind,'ADD'));
+ test('A12/shared-phone',()=>{eq(row([{...fresh,phone:a.phone}]).kind,'REVIEW_CONFLICT');eq(plan([fresh,{...fresh,name:'وكيل آخر تجريبي'}]).counts.REVIEW_CONFLICT,2);});
+ test('A13/phone',()=>{ok(!E.phoneParts('77712345').valid);eq(E.phoneParts('٧٧٧١٢٣٤٥٦').values,['777123456']);eq(E.phoneParts('733299747-733846457').values.length,2);});
+ test('A14/enrich',()=>eq(row([{directorate:di,name:a.name,addr:'حي جديد'}],[{...a,addr:''}],'historical').kind,'ENRICH_MISSING'));
+ test('A15/conflict',()=>eq(row([{directorate:di,name:a.name,phone:'777123457'}],undefined,'historical').kind,'REVIEW_CONFLICT'));
+ test('A16/status',()=>{eq(row([{directorate:di,name:a.name,status:'ACTIVE'}],[{...a,status:'INACTIVE'}],'historical').desired.status,'INACTIVE');ok(row([fresh],undefined,'historical').requiresStatus);});
+ test('A17/rename-id',()=>{const r=row([{directorate:di,name:'محمد علي مختبر',agentId:a.agentId}]);eq(r.agentId,a.agentId);eq(r.baseRevision,1);});
+ test('A18/name-collision',()=>eq(row([{directorate:di,name:fresh.name,agentId:a.agentId}],[a,{...a,name:fresh.name,agentId:'AGT-fixture-03'}]).kind,'REVIEW_CONFLICT'));
+ test('A22/unknown-scope',()=>eq(row([{directorate:'غير معروف',name:a.name}]).kind,'INVALID'));
+ test('A23/blank-secondary',()=>{const r=row([{directorate:di,name:a.name,phone:'',phone2:'733111222'}]);eq(r.desired.phone,a.phone);eq(r.desired.phone2,'733111222');});
+ test('A24/partial-file',()=>{const reg=[a,b],before=JSON.stringify(reg);eq(plan([fresh],reg).rows.length,1);eq(JSON.stringify(reg),before);});
+ test('A25/reupload',()=>{const added={...row([fresh]).desired,directorate:di,agentId:'AGT-fixture-04',revision:1,status:'ACTIVE'};eq(row([fresh],[a,b,added]).kind,'UNCHANGED');});
+ test('A26/duplicates',()=>{eq(plan([fresh,fresh]).counts.EXCLUDED,1);eq(plan([fresh,{...fresh,addr:'حي مختلف'}]).counts.REVIEW_CONFLICT,2);});
+ test('A28/counts',()=>eq(plan([fresh,{directorate:di,name:a.name}]).counts,{ADD:1,UNCHANGED:1}));
+ test('A30/cross-scope-id',()=>eq(row([{directorate:other,name:a.name,agentId:a.agentId}]).kind,'REVIEW_CONFLICT'));
+ test('A33/formula-like-name',()=>eq(row([{directorate:di,name:'=1+1'}]).kind,'INVALID'));
+ const enc=({r,c})=>String.fromCharCode(65+c)+(r+1),XLSX={utils:{encode_cell:enc,decode_range:s=>{const [a,b]=s.split(':');const parse=x=>({r:Number(x.slice(1))-1,c:x.charCodeAt(0)-65});return {s:parse(a),e:parse(b)};},aoa_to_sheet:data=>{const s={'!ref':'A1:'+enc({r:data.length-1,c:data[0].length-1})};data.forEach((r,i)=>r.forEach((v,j)=>s[enc({r:i,c:j})]={t:typeof v==='number'?'n':'s',v}));return s;},book_new:()=>({SheetNames:[],Sheets:{}}),book_append_sheet:(w,s,n)=>{w.SheetNames.push(n);w.Sheets[n]=s;}}};
+ const workbook=data=>{const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet(data),'بيانات');return w;};
+ test('A19/sira-alias',()=>{const w=workbook([['رقم القيد الأصلي','اسم المسوّق','العنوان','رقم الجوال','الملاحظات'],[1,fresh.name,fresh.addr,fresh.phone,'']]);const h=X.inspect(w,XLSX)[0].headers[0];eq(X.parse(w,XLSX,'بيانات',h.header,h.cols,di).candidates[0].directorate,di);});
+ test('A20/mansoura-title',()=>{const w=workbook([['عنوان الكشف','','','','',''],['م','اسم المديرية','اسم الوكيل','رقم الجوال','اسم الحي','ملاحظة'],[1,'المنصورة',fresh.name,711123456,'حي تجريبي','']]);const h=X.inspect(w,XLSX)[0].headers[0];eq(h.header,1);eq(X.parse(w,XLSX,'بيانات',h.header,h.cols,'').candidates[0].phone,'711123456');});
+ test('A21/multidistrict',()=>{const w=workbook([['المديرية','اسم الوكيل','رقم الجوال'],[di,fresh.name,fresh.phone],[other,'وكيل تجريبي ثاني','733111222']]);const h=X.inspect(w,XLSX)[0].headers[0];eq(X.parse(w,XLSX,'بيانات',h.header,h.cols,'المعلا').candidates.map(c=>c.directorate),[di,other]);});
+ test('A27/text-export',()=>{const w=X.exportBook(XLSX,[a]);eq(w.Sheets[w.SheetNames[0]].E2.t,'s');eq(w.Sheets[w.SheetNames[0]].E2.v,a.phone);});
+ test('A33/formula-merge',()=>{const w=workbook([['اسم الوكيل','رقم الجوال'],[fresh.name,711123456]]),s=w.Sheets['بيانات'];s.B2.f='1+1';s['!merges']=[{s:{r:1,c:0},e:{r:1,c:1}}];const h=X.inspect(w,XLSX)[0].headers[0],c=X.parse(w,XLSX,'بيانات',h.header,h.cols,di).candidates[0];ok(c.issues.includes('UNTRUSTED_CELL_phone'));ok(c.issues.includes('MERGED_CELL_name'));eq(row([c]).kind,'REVIEW_CONFLICT');});
+ // Real V2 dispatcher handlers, mocked dependencies. Not native GAS or browser.
+ const props=new Map([['GAS_AGENT_V2_ENABLED','YES'],['GAS_AGENT_V2_SIGNING_SECRET','fixture-only-secret']]),history=[],calls=[],registry=[{...a},{...b}],check_=(ok,code,msg)=>{if(!ok){const e=Error(msg);e.code=code;throw e;}},hist={getMaxColumns:()=>11,getRange:()=>({getDisplayValues:()=>[['actor','source','reason','sourceRefsJson']]})};const ss={};let seq=0;
+ const deps={GasAgentRecoveryV2:E,props_:()=>({getProperty:k=>props.get(k)}),districtAgentHistoryV1_:()=>hist,districtAgentDetailsReadyV1_:()=>true,v54AgentSheet_:()=>({}),stable_:JSON.stringify,Utilities:{computeHmacSha256Signature:(v,k)=>k+'|'+v,base64EncodeWebSafe:x=>x},rows_:h=>h===hist?history:[],districtAgentRowsV1_:(_,s)=>({enabled:true,rows:registry.filter(x=>s.role==='admin'||x.directorate===s.dir)}),dict_:v=>v&&typeof v==='object'&&!Array.isArray(v),check_,id_:v=>v,dir_:v=>{check_(E.DIRS.includes(v),'UNKNOWN_DIRECTORATE','dir');return v;},newId_:p=>p+'-fixture-'+(++seq),text_:v=>v==null?'':String(v),districtAgentUpsertCoreV1_:(_,d,s,meta)=>{calls.push({d,s,meta});const prior=history.find(x=>x[0]===d.operationId);if(prior)return {status:'success',agent:JSON.parse(prior[4]),idempotentReplay:true};const agent={...d.agent,agentId:d.agentId||'AGT-created-'+seq,revision:d.baseRevision+1,operationId:d.operationId};registry.push(agent);history.push([d.operationId,d.directorate,'mock','null',JSON.stringify(agent),'COMMITTED','now','admin',meta.source,meta.reason,'[]']);return {status:'success',agent};}};
+ const api=new Function(...Object.keys(deps),backend+'\nreturn {plan:gasAgentV2MakePlan_,apply:gasAgentV2Apply_,status:gasAgentV2HistoryReceipt_,write:gasAgentV2Manual_};')(...Object.values(deps));
+ const admin={role:'admin',dir:'ADMIN'},user={role:'directorate',dir:di},foreign={role:'directorate',dir:other};
+ function rejects(code,fn){try{fn();}catch(e){eq(e.code,code);return;}throw Error('expected '+code);}
+ let r;test('A31/admin-plan',()=>{r=api.plan(ss,{source:'excel',candidates:[fresh]},admin).rows[0];ok(r.ticket&&r.signature);});
+ test('A30/deny-district-plan',()=>rejects('FORBIDDEN',()=>api.plan(ss,{source:'excel',candidates:[fresh]},user)));
+ test('A29/approval',()=>rejects('APPROVAL_REQUIRED',()=>api.apply(ss,{ticket:r.ticket,signature:r.signature,approvedStatus:'ACTIVE'},admin)));
+ test('A33/tampered-ticket',()=>rejects('INVALID_PLAN',()=>api.apply(ss,{ticket:{...r.ticket,baseRevision:10},signature:r.signature,approved:true,approvedStatus:'ACTIVE'},admin)));
+ test('A29/new-status',()=>rejects('VALIDATION_ERROR',()=>api.apply(ss,{ticket:r.ticket,signature:r.signature,approved:true},admin)));
+ test('A31/apply-admin',()=>{const j=api.apply(ss,{ticket:r.ticket,signature:r.signature,approved:true,approvedStatus:'ACTIVE'},admin);eq(j.agent.status,'ACTIVE');eq(calls[calls.length-1].meta.source,'excel');});
+ test('A30/scoped-status',()=>{ok(api.status(ss,{operationId:r.ticket.operationId},user).found);ok(!api.status(ss,{operationId:r.ticket.operationId},foreign).found);});
+ test('A32/feature-disabled',()=>{props.set('GAS_AGENT_V2_ENABLED','NO');rejects('FEATURE_DISABLED',()=>api.plan(ss,{source:'excel',candidates:[fresh]},admin));props.set('GAS_AGENT_V2_ENABLED','YES');});
+ test('A30/foreign-manual',()=>rejects('FORBIDDEN',()=>api.write(ss,{agent:{...fresh,directorate:other}},user)));
+ test('A40/local-write-removed',()=>{ok(!index.includes('saveCustomGasAgent(dir, { name, addr, phone, type });'));ok(index.includes('queueGasAgentV2(payload)'));ok(index.includes('لم يُعتمد مركزياً بعد'));});
+ test('A46/inline-syntax',()=>{for(const html of [index,ops])for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi))if(!/type=["'](?:application\/|text\/plain)/.test(m[1])&&m[2].trim())new Function(m[2]);});
+ test('A50/v1-regression',()=>eq(load(oldTest).run(oldPatch,index),15));
+ test('A52/no-provider',()=>ok(!/gemini\s*\(|UrlFetchApp\s*\./i.test(engine+excel+backend)));
+ test('A39/static-outbox',()=>{ok(index.includes("indexedDB.open('moit-gas-agent-district-v2'"));ok(ops.includes("indexedDB.open('moit-gas-agent-v2-outbox'"));ok(ops.includes('gas_agent_v2_status'));});
+ test('A49/plan1000',()=>{const cs=Array.from({length:1000},(_,i)=>({directorate:E.DIRS[i%8],name:'وكيل تجريبي رقم '+i,phone:''}));const t=Date.now();eq(E.plan(cs,[],'excel').counts.ADD,1000);results.push({id:'metric/plan1000',status:'MEASURED',ms:Date.now()-t});});
+ return results;
+}
+module.exports={run};
+if(typeof require!=='undefined'&&require.main===module){const fs=require('node:fs'),path=require('node:path'),root=path.join(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');const results=run({engine:read('backend-patches/gas-agent-recovery-v2.js'),excel:read('backend-patches/gas-agent-excel-v2.js'),backend:read('backend-patches/gas-agent-v2.gs'),index:read('index.html'),ops:read('ops.html'),oldTest:read('tests/district-agent-registry-v1.cjs'),oldPatch:read('backend-patches/district-agent-v1.gs')});console.log(JSON.stringify(results,null,2));if(results.some(r=>r.status==='FAIL'))process.exitCode=1;}
