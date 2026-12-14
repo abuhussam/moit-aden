@@ -1,9 +1,9 @@
 {
   "classification": "RC_WITH_BLOCKERS",
-  "qualification": "Partial: one failed browser case under investigation, no complete acceptance case certified.",
+  "qualification": "Partial; no production cutover. Only fully executed A items certified; existing successful regression suites are not all A/S gates.",
   "counts": {
-    "PASS": 0,
-    "FAIL": 1,
+    "PASS": 1,
+    "FAIL": 0,
     "BLOCKED": 2,
     "NOT_RUN": 73
   },
@@ -68,12 +68,15 @@
     {
       "id": "A05",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -110,29 +113,29 @@
     {
       "id": "A08",
       "subcases": [],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": "GitHub Actions original built district page / Chromium",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+      "environment": "Chromium and Firefox, original built district UI, isolated server fixture",
       "command": "node tests/v3-agent-browser.cjs",
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Timed out waiting for 2 choices after releasing registry response (line 23); implementation vs focus/scroll test interaction not yet proven.",
+      "observed": "PASS loading, late-response redraw, visible menu preserved on scroll, text, focus and caret preserved in both engines.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559878"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
       ],
-      "status": "FAIL",
-      "blocker": "Requalification with visible-menu precondition and diagnostics in commit 1fbf7a5437e4239b7d49fbcf59174503b0bf4feb"
+      "status": "PASS",
+      "blocker": null
     },
     {
       "id": "A09",
       "subcases": [],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Normalized search unit PASS; original district page integration in progress",
+      "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
       "evidence": [
-        "tests/v3-agent-search-unit.cjs",
-        "tests/v3-agent-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -140,15 +143,14 @@
     {
       "id": "A10",
       "subcases": [],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Normalized search unit PASS; original district page integration in progress",
+      "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
       "evidence": [
-        "tests/v3-agent-search-unit.cjs",
-        "tests/v3-agent-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -220,14 +222,14 @@
     {
       "id": "A16",
       "subcases": [],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+      "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -235,14 +237,14 @@
     {
       "id": "A17",
       "subcases": [],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
       "evidence": [
-        "tests/v3-draft-core-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -250,14 +252,14 @@
     {
       "id": "A18",
       "subcases": [],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
       "evidence": [
-        "tests/v3-draft-core-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -265,12 +267,15 @@
     {
       "id": "A19",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -316,14 +321,14 @@
     {
       "id": "A23",
       "subcases": [],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
       "evidence": [
-        "tests/v3-draft-core-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -331,14 +336,14 @@
     {
       "id": "A24",
       "subcases": [],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
       "evidence": [
-        "tests/v3-draft-core-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -373,26 +378,29 @@
     {
       "id": "A27",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A28",
       "subcases": [],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
       "evidence": [
-        "tests/v3-draft-core-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
       ],
       "status": "NOT_RUN",
       "blocker": null
@@ -457,48 +465,60 @@
     {
       "id": "A33",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A34",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A35",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A36",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -529,24 +549,30 @@
     {
       "id": "A39",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A40",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -565,12 +591,15 @@
     {
       "id": "A42",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -589,12 +618,15 @@
     {
       "id": "A44",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -637,12 +669,15 @@
     {
       "id": "A48",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
@@ -877,108 +912,135 @@
     {
       "id": "A68",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A69",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A70",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A71",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A72",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A73",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A74",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A75",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     },
     {
       "id": "A76",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
       "environment": null,
       "command": null,
       "expected": "Original V3 acceptance contract; full case evidence required",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+      ],
       "status": "NOT_RUN",
       "blocker": null
     }
