@@ -4631,7 +4631,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               if(!await core.flushCurrent())throw Error('NEW_SCOPE_SAVE_FAILED');
               el._moitPreviousScope=el.value;el.dispatchEvent(new Event('change',{bubbles:true}));
               showToast(carry?'تم نقل الأسعار فقط وحفظ المسودتين':'تم فتح تقرير مستقل؛ المسودة السابقة محفوظة','✅');
-            }catch(err){if(applied){applyFullFormState(previous,{updateHandoff:true});await window.MoitV3Primary.flushCurrent();}showToast(err.message==='TARGET_DATE_EXISTS'?'التاريخ موجود أو مصدر الرصد غير صالح؛ لم يتغير التقرير':'تعذر تأكيد الانتقال؛ النسخة السابقة محفوظة','⚠️');}
+            }catch(err){if(applied){applyFullFormState(previous,{updateHandoff:true,primaryLocal:true});await window.MoitV3Primary.flushCurrent();}showToast(err.message==='TARGET_DATE_EXISTS'?'التاريخ موجود أو مصدر الرصد غير صالح؛ لم يتغير التقرير':'تعذر تأكيد الانتقال؛ النسخة السابقة محفوظة','⚠️');}
             finally{window.__moitV3TransitionBusy=false;main.inert=false;}})();return;
           }
           if(e.isTrusted&&before!==undefined&&before!==el.value&&moitEvidenceOutstanding()){el.value=before;e.stopImmediatePropagation();showToast('انتظر تجهيز الصور أو استئنافها قبل تغيير التقرير','⚠️');return;}
@@ -4891,6 +4891,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         if(pendingLegacyDrafts.size||moitEvidenceVolatile()){e.preventDefault();e.returnValue='';}
       });
       window.addEventListener('storage',e=>{
+        if(window.MoitV3Primary)return; // authoritative candidate has its own immutable legacy fence
         if(!e.newValue||(!e.key?.startsWith(draftPrefix)&&e.key!==LS_LAST_REPORT_KEY))return;
         try{
           const changed=JSON.parse(e.newValue);
@@ -4931,7 +4932,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       }
       async function showPrimaryDrafts(){
         const core=window.MoitV3Primary,panel=document.getElementById('moit567DraftPanel'),list=document.getElementById('moit567DraftList'),dir=document.getElementById('directorateSelect').value;
-        panel.hidden=false;list.replaceChildren();document.getElementById('moit567DraftKeep').hidden=true;
+        panel.hidden=false;list.replaceChildren();const keep=document.getElementById('moit567DraftKeep');keep.hidden=false;
         try{
           const rows=(await core.listDrafts()).filter(x=>x.scope[0]===dir);
           if(dir!==document.getElementById('directorateSelect').value)return;
@@ -4946,17 +4947,18 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
                 if(!await core.saveCheckpoint(before,'restore-before')||!core.isDurable(collectFullFormState()))throw Error('SAVE_FAILED');
                 const [directorate,date,shift,cloudReportId,cloudRevision]=d.scope,found=await core.restoreDraft({directorate,date,shift,cloudReportId,cloudRevision},d.draftId);
                 if(!found||found.revision!==d.revision)throw Error('DRAFT_CHANGED');
-                applyFullFormState(found.state,{updateHandoff:true});
+                applyFullFormState(found.state,{updateHandoff:true,primaryLocal:true});
                 const actual=collectFullFormState(),{_savedAt,_savedAtIso,...expected}=found.state;
                 if(JSON.stringify(actual)!==JSON.stringify(expected)||!await core.flushCurrent())throw Error('RESTORE_FAILED');
                 panel.hidden=true;showToast('تم استعادة المسودة وتثبيتها في IndexedDB','✅');
-              }catch(e){applyFullFormState(before,{updateHandoff:true});await core.flushCurrent();showToast('تعذر الاستعادة الآمنة؛ النسخة السابقة محفوظة','⚠️');}finally{window.__moitV3TransitionBusy=false;main.inert=false;}
+              }catch(e){applyFullFormState(before,{updateHandoff:true,primaryLocal:true});await core.flushCurrent();showToast('تعذر الاستعادة الآمنة؛ النسخة السابقة محفوظة','⚠️');}finally{window.__moitV3TransitionBusy=false;main.inert=false;}
             };list.append(b);
           }
         }catch(e){list.textContent='تعذر قراءة مركز المسودات — '+(e.code||e.message);}
         panel.scrollIntoView({block:'center'});
       }
-      document.getElementById('moit567DraftKeep').addEventListener('click',()=>{
+      document.getElementById('moit567DraftKeep').addEventListener('click',async()=>{
+        if(window.MoitV3Primary){if(!confirm('هل راجعت النسخ المستقلة وتريد متابعة النسخة الحالية دون حذف النسخ الأخرى؟'))return;try{const snapshot=collectFullFormState();if(!await window.MoitV3Primary.flush(snapshot)||!window.MoitV3Primary.isDurable(collectFullFormState()))throw Error('SAVE');await window.MoitV3Primary.approveConflicts(snapshot);document.getElementById('moit567DraftPanel').hidden=true;showToast('تم تأكيد النسخة الحالية دون حذف أي نسخة','✅');}catch(_){showToast('تعذر تثبيت النسخة الحالية','⚠️');}return;}
         if(!pendingDraftConflict()||!confirm('راجعت النسخ المستقلة وأريد متابعة النسخة الحالية. تبقى النسخ الأخرى محفوظة دون دمج أو حذف. هل تؤكد؟'))return;
         if(!saveReportInternally(false,false))return;
         draftConflicts.delete(currentDraftScope());setDraftStatus(true);
@@ -5294,6 +5296,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         historyModal.classList.remove('flex');
       });
       document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+        if(window.MoitV3Primary){showToast('لا يُسمح بمسح نسخ الاسترداد قبل اعتماد سياسة التنظيف','⚠️');return;}
         try { localStorage.removeItem(LS_HISTORY_LIST_KEY); } catch (err) {}
         renderHistoryModalList();
         showToast('تم مسح سجل النسخ القديمة مع بقاء التقرير الحالي محفوظاً', '🗑️');
@@ -5584,9 +5587,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if(window.MoitV3Primary){
         void window.MoitV3Primary.start({
           collect:()=>collectFullFormState(),
-          apply:state=>applyFullFormState(state,{updateHandoff:true}),
+          apply:state=>applyFullFormState(state,{updateHandoff:true,primaryLocal:true}),
+          cloudBase:()=>window.__loadedCloudBase,
+          restoreBase:base=>{window.__loadedCloudBase=base;},
           onReady:()=>{moitEvidenceScheduleRecovery();if(typeof updatePriceChangeRadar==='function')updatePriceChangeRadar();},
-          onError:code=>{const b=document.createElement('div');b.className='fixed top-3 inset-x-3 z-[9999] bg-rose-900 text-white p-4 rounded-xl font-bold';b.setAttribute('role','alert');b.textContent='تعذر تفعيل محرك الحفظ التجريبي: '+code+' — لم تُحذف بيانات. استخدم النسخة القديمة أو نسخة استرداد مستقلة.';document.body.append(b);}
+          onError:async code=>{const b=document.createElement('div');b.className='fixed top-3 inset-x-3 z-[9999] bg-rose-900 text-white p-4 rounded-xl font-bold';b.setAttribute('role','alert');b.textContent='تعذر تفعيل محرك الحفظ التجريبي: '+code+' — لم تُحذف بيانات. استخدم النسخة القديمة أو نسخة استرداد مستقلة.';document.body.append(b);if(code==='MULTIPLE_HEADS_REQUIRE_EXPLICIT_RECOVERY'){for(const h of await window.MoitV3Primary.recoverableHeads()){const btn=document.createElement('button');btn.type='button';btn.className='block bg-white text-rose-900 p-2 m-1 rounded';btn.textContent=[h.scope[0],h.scope[1],h.scope[2],h.updatedAt].join(' · ');btn.onclick=()=>{if(confirm('استعادة هذه المسودة المحلية المستقلة؟'))window.MoitV3Primary.chooseHead(h.headId);};b.append(btn);}}}
         });
       }else moitEvidenceScheduleRecovery();
 
@@ -6081,6 +6086,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 
         const fullState = collectFullFormState();
         if(window.MoitV3Primary&&(!await window.MoitV3Primary.flush(fullState)||!window.MoitV3Primary.isDurable(collectFullFormState()))){showToast('لم يؤكد حفظ التقرير المطابق في IndexedDB؛ لم يبدأ الإرسال','⚠️');return;}
+        if(window.MoitV3Primary&&!await window.MoitV3Primary.canSubmit(fullState)){void showPrimaryDrafts();showToast('توجد مسودات مستقلة متعارضة لهذا التقرير؛ راجع مركز المسودات وأكد النسخة قبل الإرسال','⚠️');return;}
         // Empty rows created before choosing a scope can acquire it only before
         // use; existing populated evidence never receives a new identity implicitly.
         try{MoitReportIntegrity.checkEvidence(fullState);}catch(e){showToast('تعارض هوية المخالفة أو صورها — راجع السجل قبل الإرسال','⚠️');return;}
@@ -6461,10 +6467,10 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if (state.visitDate !== undefined) document.getElementById('visitDateInput').value = state.visitDate;
         for(const id of ['directorateSelect','visitDateInput']){const el=document.getElementById(id);el._moitPreviousScope=el.value;}
         if (state.shift !== undefined){const shift=document.getElementById('shiftSelect');shift.value=state.shift;shift._moitEvidencePrevious=shift.value;}
-        if (state.usdSell !== undefined) document.getElementById('usdSell').value = fmtNum(state.usdSell);
-        if (state.usdBuy !== undefined) document.getElementById('usdBuy').value = fmtNum(state.usdBuy);
-        if (state.sarSell !== undefined) document.getElementById('sarSell').value = fmtNum(state.sarSell);
-        if (state.sarBuy !== undefined) document.getElementById('sarBuy').value = fmtNum(state.sarBuy);
+        if (state.usdSell !== undefined) document.getElementById('usdSell').value = options.primaryLocal?String(state.usdSell??''):fmtNum(state.usdSell);
+        if (state.usdBuy !== undefined) document.getElementById('usdBuy').value = options.primaryLocal?String(state.usdBuy??''):fmtNum(state.usdBuy);
+        if (state.sarSell !== undefined) document.getElementById('sarSell').value = options.primaryLocal?String(state.sarSell??''):fmtNum(state.sarSell);
+        if (state.sarBuy !== undefined) document.getElementById('sarBuy').value = options.primaryLocal?String(state.sarBuy??''):fmtNum(state.sarBuy);
         if (state.violatingFirms !== undefined) document.getElementById('violatingFirmsInput').value = state.violatingFirms;
         if (state.firmsCovered !== undefined) document.getElementById('summaryFirmsCovered').value = state.firmsCovered;
         if (state.supplyStatus !== undefined) selectHistorical(document.getElementById('supplyStatusSelect'),state.supplyStatus);
@@ -6482,9 +6488,9 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         if (state.prices) {
           document.querySelectorAll('.price-input').forEach(el=>el.value='');
           const fields=fieldsById('data-price-id');
-          Object.entries(MoitAnalytics.catalogPriceMap(state.prices,state.reportExtra)).forEach(([id, val]) => {
+          Object.entries(options.primaryLocal?state.prices:MoitAnalytics.catalogPriceMap(state.prices,state.reportExtra)).forEach(([id, val]) => {
             const inp=fields.get(String(id));
-            if (inp && val !== undefined) inp.value = fmtNum(val);
+            if (inp && val !== undefined) inp.value = options.primaryLocal?String(val??''):fmtNum(val);
           });
         }
         if (state.poultryWeights) {
