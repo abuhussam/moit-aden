@@ -82,7 +82,7 @@ node <<'MOIT_V3_PREVIEW'
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const p='hosting-dist/index.html',html=fs.readFileSync(p,'utf8'),marker='<!-- MOIT_V3_STORAGE_PREVIEW_BUNDLE -->';
 assert.equal(html.split(marker).length,2,'preview bundle marker');
-const js=['v3-draft-store.js','v3-storage-preview.js'].map(n=>fs.readFileSync(n,'utf8')).join('\n;\n');
+const js=['v3-draft-store.js','v3-storage-preview.js','v3-primary-store.js'].map(n=>fs.readFileSync(n,'utf8')).join('\n;\n');
 assert(!/<\/script/i.test(js),'inline bundle must not terminate script');
 fs.writeFileSync(p,html.replace(marker,()=>'<script id="moit-v3-storage-preview-bundle">'+js+'</script>'));
 MOIT_V3_PREVIEW
