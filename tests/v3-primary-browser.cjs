@@ -52,6 +52,32 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
  assert.equal(await p.evaluate(()=>MoitV3Primary.info().tabId),tab,'stable writer identity through reload');
  assert.deepEqual(await p.evaluate(()=>collectFullFormState()),gate.state,'exact current form, all photos and identities restored from durable head');
  assert.deepEqual(await p.evaluate(()=>MoitV3Primary.legacySources()),[]);
+ // A failed head transaction must leave the prior head and all committed evidence intact.
+ const fault=await p.evaluate(async()=>{
+  const before=MoitV3Primary.head(),prior=MoitV3Primary.committed(),put=IDBObjectStore.prototype.put;
+  let injected=false;IDBObjectStore.prototype.put=function(...args){if(this.name==='heads'&&!injected){injected=true;this.transaction.abort();return undefined;}return put.apply(this,args);};
+  document.getElementById('notesTextarea').value='fault-retry-fixture';
+  let saved;try{saved=await districtReportReviewSave();}finally{IDBObjectStore.prototype.put=put;}
+  const stable=JSON.stringify(before)===JSON.stringify(MoitV3Primary.head())&&JSON.stringify(prior)===JSON.stringify(MoitV3Primary.committed());
+  const dirty=MoitV3Primary.info().dirty,exp=await MoitV3Primary.exportRecovery();
+  const retry=await districtReportReviewSave();
+  return {injected,saved,stable,dirty,unsaved:exp.unsaved?.state?.notes,retry};
+ });
+ assert.deepEqual(fault,{injected:true,saved:false,stable:true,dirty:true,unsaved:'fault-retry-fixture',retry:true},'transaction abort retains durable head and exports unconfirmed edit');
+ await p.evaluate(async()=>{document.getElementById('notesTextarea').value='update exact handoff';if(!await districtReportReviewSave())throw Error('RESET_FAILED');});
+ // Verified receipt references a pinned immutable snapshot, not a later edit.
+ const receipt=await p.evaluate(async()=>{
+  const state=collectFullFormState(),digest=await moitFormDigest(state);
+  const payload={directorate:state.directorate,visitDate:state.visitDate,baseRevision:state.cloudRevision||0,reportId:state.cloudReportId||'',extraData:{shift:state.shift||''}};
+  const pinned=await MoitV3Primary.pinSubmission(state,digest);
+  const r={operationId:'OP-FIXTURE-RECEIPT',reportId:'FIXTURE-REPORT',directorate:payload.directorate,visitDate:payload.visitDate,revision:payload.baseRevision+1,payloadHash:'a'.repeat(64),auditLogged:true,evidenceFailedCount:0};
+  const accepted=await MoitV3Primary.recordReceipt(r,payload,digest);
+  const repeated=await MoitV3Primary.recordReceipt(r,payload,digest);
+  const missing=await MoitV3Primary.recordReceipt({...r,operationId:'OP-MISSING'},payload,'b'.repeat(64));
+  return {pinned,accepted,repeated,missing,count:(await MoitV3Primary.listReceipts()).length};
+ });
+ assert.deepEqual(receipt,{pinned:true,accepted:true,repeated:true,missing:false,count:1},'local receipt ledger rejects missing source and records verified source idempotently');
+ console.log('PRIMARY_FAULT_RECEIPT_PASS '+name);
  const other=await ctx.newPage();
  await other.goto(origin+'/index.html?v3Primary=1');await other.waitForFunction(()=>typeof MoitV3Primary==='object'&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='update exact handoff');
  assert.notEqual(await other.evaluate(()=>MoitV3Primary.info().tabId),tab,'concurrent tab receives independent writer');
