@@ -17,10 +17,12 @@ await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url
 const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.dismiss());await p.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
 await p.evaluate(()=>{const d=document.getElementById('directorateSelect'),v=document.getElementById('visitDateInput');d.value='المعلا';v.value='2026-12-14';d._moitPreviousScope=d.value;v._moitPreviousScope=v.value;d.dispatchEvent(new Event('change',{bubbles:true}));moitRememberDirSession('المعلا',{status:'success',valid:true,sessionToken:'fixture',directorate:'المعلا',expiresAt:Date.now()+3600000});});
 await p.locator('[data-filter="gas"]').click();
-const input=p.locator('#gasTbody .gas-agent').first();await input.fill('احمد سالم');await input.focus();
-await p.waitForFunction(()=>document.getElementById('gasAgentFloatingMenu')?.textContent.includes('جارٍ قراءة'));
+const input=p.locator('#gasTbody .gas-agent').first();await input.scrollIntoViewIfNeeded();await input.click();await input.fill('احمد سالم');
+// Focus/scroll may legitimately close the floating menu. Wait for scrolling to settle, then open the real control.
+await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await input.click();
+await p.waitForFunction(()=>{const m=document.getElementById('gasAgentFloatingMenu');return m?.style.display==='block'&&m.textContent.includes('جارٍ قراءة');});
 await p.evaluate(()=>{const tr=document.querySelector('#gasTbody tr');tr.querySelector('.gas-phone').value='770009999';tr.querySelector('.gas-loc').value='عنوان محفوظ';});
-release();await p.waitForFunction(()=>document.querySelectorAll('#gasAgentFloatingMenu [data-ga-idx]').length===2);
+release();try{await p.waitForFunction(()=>document.getElementById('gasAgentFloatingMenu')?.style.display==='block'&&document.querySelectorAll('#gasAgentFloatingMenu [data-ga-idx]').length===2);}catch(e){const diagnostic=await p.evaluate(()=>({state:v3RegistryState,dir:document.getElementById('directorateSelect')?.value,authorized:!!moitDirSession(document.getElementById('directorateSelect')?.value),registryRows:v54DirRegistry?.rows?.length??null,choices:getGasAgentsForDirectorate(document.getElementById('directorateSelect')?.value).length,flight:!!v3RegistryFlight,menuOpen:!!v3GasMenuScope,display:document.getElementById('gasAgentFloatingMenu')?.style.display,menuText:document.getElementById('gasAgentFloatingMenu')?.textContent,focus:document.activeElement?.className}));console.log('V3_AGENT_DIAGNOSTIC '+JSON.stringify({diagnostic,posts,errors}));fs.writeFileSync(path.join(out,name+'-failure.json'),JSON.stringify({diagnostic,posts,errors},null,2));await p.screenshot({path:out+'/'+name+'-failure.png'});throw e;}
 assert.equal(await input.inputValue(),'احمد سالم');
 assert.equal(await p.locator('#gasAgentFloatingMenu [data-ga-idx]').count(),2);
 const countBefore=posts.filter(x=>x.action==='agent_registry_read').length;
