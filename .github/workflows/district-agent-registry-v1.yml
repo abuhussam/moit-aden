@@ -1,0 +1,22 @@
+name: District gas agent registry v1
+on:
+  push:
+    branches: ['feature/district-gas-agent-registry']
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'backend-patches/district-agent-v1.gs'
+      - 'tools/apply-district-agent-v1.cjs'
+      - 'tests/district-agent-registry-v1.cjs'
+      - '.github/workflows/district-agent-registry-v1.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/district-agent-registry-v1.cjs
