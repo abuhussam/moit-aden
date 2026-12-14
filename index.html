@@ -2087,7 +2087,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         .moit-evidence-meter{width:100%;max-width:135px;height:4px;background:#dbe7ec;border-radius:99px;overflow:hidden}
         .moit-evidence-meter i{display:block;height:100%;width:35%;background:linear-gradient(90deg,#c89d3c,#0d9488,#74e4bc);border-radius:99px;animation:moitRecallMeter .85s ease-in-out infinite alternate}
         .moit-evidence-control .log-thumbs-wrap img{width:35px;height:35px;object-fit:cover}
-        .moit-evidence-control .moit-photo-arrived{animation:moitPhotoArrive .45s ease-out both}
+        .moit-evidence-control .moit-photo-arrived{animation:moitPhotoArrive .14s ease-out both}
         @keyframes moitPhotoArrive{from{opacity:.55;transform:scale(.92)}to{opacity:1;transform:none}}
         .moit-evidence-control [hidden]{display:none!important}
         body.dark-mode .moit-evidence-control .log-photo-btn:not([data-photo-phase="processing"]){background:#18374b;color:#def5f4;border-color:#527b83}
@@ -3772,47 +3772,99 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
     }
 
     // Smart adaptive JPEG compression (~35-75 KB) for fast phone storage, PDF/Word embedding, and Google Drive upload
-    function compressImageFileToDataUrl(file, maxDim, initialQuality, callback, onError = () => {}) {
-      const origKB = Math.max(1, Math.round((file.size || 0) / 1024));
-      const reader = new FileReader();
-      reader.onerror = reader.onabort = () => onError(Error('IMAGE_READ'));
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onerror = () => onError(Error('IMAGE_DECODE'));
-        img.onload = () => {
-          try {
-          const canvas = document.createElement('canvas');
-          let w = img.width;
-          let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            if (w >= h) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
-            }
-          }
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0, w, h);
-          let dataUrl = canvas.toDataURL('image/jpeg', initialQuality);
-          let compKB = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
-          // Second-pass stronger compression if still above 85 KB
-          if (compKB > 85) {
-            dataUrl = canvas.toDataURL('image/jpeg', 0.48);
-            compKB = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
-          }
-          callback({ dataUrl, origKB, compKB });
-          } catch (err) { onError(err); }
-        };
-        img.src = e.target.result;
-      };
-      try { reader.readAsDataURL(file); } catch (err) { onError(err); }
+    // BEGIN MOIT_EVIDENCE_TURBOCORE
+    // Single global decode slot bounds peak decoded surfaces across all rows.
+    const moitEvidenceQueue=[];
+    let moitEvidenceActive=false;
+    function moitEvidenceDrain(){
+      if(moitEvidenceActive||!moitEvidenceQueue.length)return;
+      moitEvidenceActive=true;
+      const j=moitEvidenceQueue.shift();
+      Promise.resolve().then(j.run).then(j.resolve,j.reject).finally(()=>{moitEvidenceActive=false;moitEvidenceDrain();});
     }
+    function moitEvidenceEnqueue(run){
+      return new Promise((resolve,reject)=>{moitEvidenceQueue.push({run,resolve,reject});moitEvidenceDrain();});
+    }
+    function moitEvidenceDimensions(w,h,maxDim){
+      if(!w||!h||!Number.isFinite(w*h))throw Error('IMAGE_DIMENSIONS');
+      const scale=Math.min(1,maxDim/Math.max(w,h));
+      return [Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))];
+    }
+    function moitEvidenceKB(blob){return Math.max(1,Math.round((4*Math.ceil(blob.size/3)+23)*.75/1024));}
+    async function moitEvidenceEncode(canvas,q,encode){
+      let b=await encode(canvas,q);
+      if(!b||b.type!=='image/jpeg')throw Error('IMAGE_ENCODE');
+      if(moitEvidenceKB(b)>85)b=await encode(canvas,.48);
+      if(!b||b.type!=='image/jpeg')throw Error('IMAGE_ENCODE');
+      return b;
+    }
+    async function moitEvidenceWorkerEntry(e){
+      let img,c;
+      try{
+        const {file,maxDim,q}=e.data;
+        img=await createImageBitmap(file,{imageOrientation:'from-image'});
+        const [w,h]=moitEvidenceDimensions(img.width,img.height,maxDim);
+        c=new OffscreenCanvas(w,h);const ctx=c.getContext('2d');
+        if(!ctx)throw Error('IMAGE_CONTEXT');
+        ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+        img.close();img=null;
+        const blob=await moitEvidenceEncode(c,q,(c,q)=>c.convertToBlob({type:'image/jpeg',quality:q}));
+        self.postMessage({blob});
+      }catch(_){self.postMessage({error:'WORKER_IMAGE'});}
+      finally{if(img)img.close();if(c){c.width=1;c.height=1;}}
+    }
+    function moitEvidenceWorker(file,maxDim,q){
+      return new Promise((resolve,reject)=>{
+        let w,url,t,done=false;
+        const finish=(fn,v)=>{if(done)return;done=true;clearTimeout(t);if(w)w.terminate();if(url)URL.revokeObjectURL(url);fn(v);};
+        try{
+          const src=[moitEvidenceDimensions,moitEvidenceKB,moitEvidenceEncode,moitEvidenceWorkerEntry].map(fn=>fn.toString()).join('\n')+'\nself.onmessage=moitEvidenceWorkerEntry;';
+          url=URL.createObjectURL(new Blob([src],{type:'application/javascript'}));w=new Worker(url);
+          w.onmessage=e=>e.data?.blob instanceof Blob?finish(resolve,e.data.blob):finish(reject,Error('WORKER_IMAGE'));
+          w.onerror=e=>{e.preventDefault();finish(reject,Error('WORKER_IMAGE'));};
+          w.onmessageerror=()=>finish(reject,Error('WORKER_MESSAGE'));
+          t=setTimeout(()=>finish(reject,Error('IMAGE_TIMEOUT')),20000);w.postMessage({file,maxDim,q});
+        }catch(e){finish(reject,e);}
+      });
+    }
+    async function moitEvidenceFallback(file,maxDim,q){
+      const url=URL.createObjectURL(file),img=new Image();let c,t;
+      try{
+        await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('IMAGE_DECODE'));t=setTimeout(()=>reject(Error('IMAGE_TIMEOUT')),20000);img.src=url;});
+        clearTimeout(t);
+        const [w,h]=moitEvidenceDimensions(img.naturalWidth,img.naturalHeight,maxDim);
+        c=document.createElement('canvas');c.width=w;c.height=h;
+        const ctx=c.getContext('2d');if(!ctx)throw Error('IMAGE_CONTEXT');
+        ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+        img.removeAttribute('src');URL.revokeObjectURL(url);
+        return await moitEvidenceEncode(c,q,(c,q)=>new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>reject(Error('IMAGE_TIMEOUT')),20000);
+          try{c.toBlob(b=>{clearTimeout(timer);b?resolve(b):reject(Error('IMAGE_ENCODE'));},'image/jpeg',q);}
+          catch(e){clearTimeout(timer);reject(e);}
+        }));
+      }finally{clearTimeout(t);img.onload=img.onerror=null;img.removeAttribute('src');URL.revokeObjectURL(url);if(c){c.width=1;c.height=1;}}
+    }
+    function moitEvidenceDataURL(blob){
+      return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=r.onabort=()=>reject(Error('IMAGE_READ'));r.readAsDataURL(blob);});
+    }
+    function compressImageFileToDataUrl(file,maxDim,initialQuality,callback,onError=()=>{},isCurrent=()=>true){
+      moitEvidenceEnqueue(async()=>{
+        if(!isCurrent())throw Error('IMAGE_CANCELLED');
+        if(!(file instanceof Blob)||!file.size)throw Error('IMAGE_EMPTY');
+        let blob,path='fallback';
+        if(typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'){
+          try{blob=await moitEvidenceWorker(file,maxDim,initialQuality);path='worker';}
+          catch(e){if(e?.message==='IMAGE_TIMEOUT'||!isCurrent())throw e;}
+        }
+        if(!isCurrent())throw Error('IMAGE_CANCELLED');
+        if(!blob)blob=await moitEvidenceFallback(file,maxDim,initialQuality);
+        if(!isCurrent())throw Error('IMAGE_CANCELLED');
+        const dataUrl=await moitEvidenceDataURL(blob);
+        if(!isCurrent())throw Error('IMAGE_CANCELLED');
+        return {dataUrl,origKB:Math.max(1,Math.round(file.size/1024)),compKB:moitEvidenceKB(blob),path};
+      }).then(callback,onError);
+    }
+    // END MOIT_EVIDENCE_TURBOCORE
 
     function appendLogRow(idxNum) {
       const tbody = document.getElementById('logTbody');
@@ -3919,8 +3971,9 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         const files=selected.slice(0,remaining),scope=()=>JSON.stringify([document.getElementById('directorateSelect')?.value,document.getElementById('visitDateInput')?.value,document.getElementById('shiftSelect')?.value,tr._violationId,tr._evidenceOwner,tr._ownerReportId,window.__moit567RestoreRevision]);
         const work={scope:scope()};tr._photoWork=work;
         const current=()=>tr.isConnected&&tr._photoWork===work&&scope()===work.scope&&!window.__moitDirectSubmitBusy&&!(tr._cloudPhotoRefs||[]).some(Boolean);
-        let added=0,failed=0,orig=0,comp=0,stale=false;
+        let added=0,failed=0,orig=0,comp=0,stale=false,persistFailed=false;
         photoBtn.disabled=true;thumbsWrap.querySelectorAll('button').forEach(btn=>btn.disabled=true);
+        const pending=document.createElement('span');pending.className='text-xs text-slate-600';pending.textContent='جارٍ تجهيز المعاينة…';thumbsWrap.appendChild(pending);thumbsWrap.classList.remove('hidden');
         try{
           for(let i=0;i<files.length;i++){
             if(!current()){stale=true;break;}
@@ -3928,13 +3981,16 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             try{
               const file=files[i];
               const result=await new Promise((resolve,reject)=>{
-                const timer=setTimeout(()=>reject(Error('IMAGE_TIMEOUT')),20000);
-                const finish=fn=>value=>{clearTimeout(timer);fn(value);};
-                compressImageFileToDataUrl(file,800,.65,finish(resolve),finish(reject));
+                compressImageFileToDataUrl(file,800,.65,resolve,reject,current);
               });
               if(!current()){stale=true;break;}
               if(!/^data:image\/jpeg;base64,/.test(result.dataUrl||'')||tr._photos.length>=2){failed++;continue;}
               tr._photos.push(result.dataUrl);added++;orig+=result.origKB;comp+=result.compKB;
+              refreshEvidenceUI();photoBtn.disabled=true;thumbsWrap.querySelectorAll('button').forEach(btn=>btn.disabled=true);
+              photoPhase('processing','جارٍ ضغط وتجهيز '+(i+1)+' من '+files.length+'…');photoBtn.textContent='⏳ جارٍ تجهيز الصور';
+              tr._photoSaveUnconfirmed=true;
+              persistFailed=typeof districtReportReviewSave!=='function'||districtReportReviewSave()!==true;
+              if(!persistFailed)tr._photoSaveUnconfirmed=false;
             }catch(_){failed++;}
           }
         }finally{
@@ -3942,9 +3998,10 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           if(tr.isConnected){
             refreshEvidenceUI();
             if(stale||!current()&&scope()!==work.scope){photoPhase('error','تغير التقرير؛ أعد اختيار الصورة.');}
+            else if(persistFailed){photoPhase('error','لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ.');}
             else if(failed){photoPhase('error',added?'أضيفت '+added+' محلياً؛ تعذر تجهيز '+failed+'.':'تعذر تجهيز الصورة؛ اختر ملف صورة صالحاً.');}
-            else if(added){photoPhase(tr._photos.length>=2?'complete':'ready','✓ تم إرفاق '+added+' محلياً · '+tr._photos.length+'/2');thumbsWrap.classList.remove('moit-photo-arrived');void thumbsWrap.offsetWidth;thumbsWrap.classList.add('moit-photo-arrived');}
-            if(added){showToast('تم تجهيز وإرفاق '+added+' محلياً ('+orig+'KB ← '+comp+'KB)'+(selected.length>remaining?'؛ تم بلوغ الحد المسموح':''),'📷');document.querySelector('main').dispatchEvent(new Event('change'));}
+            else if(added){photoPhase(tr._photos.length>=2?'complete':'ready','✓ تم إرفاق '+added+' محلياً · '+tr._photos.length+'/2');if(typeof thumbsWrap.animate==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)thumbsWrap.animate([{opacity:.65,transform:'translateY(2px)'},{opacity:1,transform:'none'}],{duration:140,easing:'ease-out'});}
+            if(added&&!persistFailed&&!stale){showToast('تم تجهيز وإرفاق '+added+' محلياً ('+orig+'KB ← '+comp+'KB)'+(selected.length>remaining?'؛ تم بلوغ الحد المسموح':''),'📷');}
           }
         }
       });
@@ -4448,7 +4505,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       // it is unsaved work owned by this document. Automatic navigation must
       // not destroy it. Warn only while such a recovery snapshot is pending.
       window.addEventListener('beforeunload',e=>{
-        if(pendingLegacyDrafts.size){e.preventDefault();e.returnValue='';}
+        if(pendingLegacyDrafts.size||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork||tr._photoSaveUnconfirmed)){e.preventDefault();e.returnValue='';}
       });
       window.addEventListener('storage',e=>{
         if(!e.newValue||(!e.key?.startsWith(draftPrefix)&&e.key!==LS_LAST_REPORT_KEY))return;
@@ -4577,6 +4634,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
                 persistScopedDraft(previous);
                 saveCurrentPricesAsBaseline();
                 setDraftStatus(true);
+                document.querySelectorAll('#logTbody tr').forEach(tr=>{tr._photoSaveUnconfirmed=false;});
                 return true;
               }
             }
@@ -4616,6 +4674,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
 
         updateSavedBadgeAndHeader(stampLabel);
         setDraftStatus(true);
+        document.querySelectorAll('#logTbody tr').forEach(tr=>{tr._photoSaveUnconfirmed=false;});
         if (showSuccessToast) {
           showToast(`تم حفظ التقرير داخل الجوال (${dirName}) وتثبيته للتعبئة التلقائية والتعديل الجديد!`, '💾');
         }
@@ -5542,6 +5601,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         return moitWithOutboxLock(async () => {
         if(window.__moitDirectSubmitBusy||_outboxSyncRunning||window.__moitOutboxCancelling)return;
         if([...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork)){showToast('انتظر اكتمال تجهيز صور المخالفات قبل الإرسال','⚠️');return;}
+        if([...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoSaveUnconfirmed)&&!saveReportInternally(false,false)){showToast('أعد الحفظ المحلي للصور قبل الإرسال','⚠️');return;}
         window.__moitDirectSubmitBusy=true;
         try {
         const webhookUrl = gsUrlInput.value.trim();
