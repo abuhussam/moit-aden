@@ -54,6 +54,8 @@ async function create(name=DB,{hash=digest}={}){
   const v={bytes,d:await hash(bytes)},weight=photoWeight(p,v);
   if(weight<=MAX_CACHE_BYTES){
    while(decoded.size&&(decoded.size>=MAX_CACHE_ENTRIES||cachedBytes+weight>MAX_CACHE_BYTES)){const [k,x]=decoded.entries().next().value;cachedBytes-=photoWeight(k,x);decoded.delete(k);}
+   // A concurrent save may have populated the exact key while hashing.
+   if(decoded.has(p)){cachedBytes-=photoWeight(p,decoded.get(p));decoded.delete(p);}
    decoded.set(p,v);cachedBytes+=weight;
   }
   return v;

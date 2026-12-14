@@ -56,8 +56,21 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
   await p.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease&&!_outboxSyncRunning&&!moitEvidenceOutstanding()&&!moitEvidenceVolatile());
   await p.evaluate(()=>localStorage.setItem('moit_aden_prices_v2_cleanup_fixture','protected-price-reference'));
   const beforeRetire=await p.evaluate(()=>MoitV3Primary.exportRecovery());
+  const interrupted=await p.evaluate(async()=>{
+   const before=MoitV3Primary.legacySources(),remove=Storage.prototype.removeItem;
+   let calls=0,failed=false;
+   Storage.prototype.removeItem=function(key){if(this===localStorage&&before.includes(key)&&++calls===2)throw Error('TEST_INTERRUPTED_RETIREMENT');return remove.apply(this,arguments);};
+   try{await MoitV3Primary.retireLegacy();}catch(e){failed=e.message==='TEST_INTERRUPTED_RETIREMENT';}finally{Storage.prototype.removeItem=remove;}
+   const exp=await MoitV3Primary.exportRecovery();
+   return {failed,remaining:MoitV3Primary.legacySources().length,planned:exp.durable.legacyRetirement.entries.every(e=>e.state==='PLANNED')};
+  });
+  assert.deepEqual(interrupted,{failed:true,remaining:migrated.sources.length-1,planned:true},'interrupt after actual removal; durable intent remains');
+  await p.reload({waitUntil:'load'});await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='migrated primary edit');
+  await p.waitForFunction(()=>moitQueueLoaded&&!moitQueueLockPending&&!moitQueueLease&&!_outboxSyncRunning&&!moitEvidenceOutstanding()&&!moitEvidenceVolatile());
   const freed=await p.evaluate(()=>MoitV3Primary.retireLegacy());
-  assert.equal(freed.removed,migrated.sources.length);assert(freed.utf16Bytes>0);
+  assert.equal(freed.removed,migrated.sources.length-1);assert(freed.utf16Bytes>0);
+  const fullFreed=Object.entries(legacy.raw).reduce((n,[k,v])=>n+2*(k.length+v.length),0);
+  console.log('PRIMARY_RETIREMENT_INTERRUPTION_PASS '+name+' fullReclaimedUtf16Bytes='+fullFreed);
   assert.deepEqual(await p.evaluate(()=>MoitV3Primary.legacySources()),[]);
   assert.equal(await p.evaluate(()=>localStorage.getItem('moit_aden_prices_v2_cleanup_fixture')),'protected-price-reference');
   const afterRetire=await p.evaluate(()=>MoitV3Primary.exportRecovery());
@@ -117,6 +130,24 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
  });
  assert.deepEqual(receipt,{pinned:true,wrongOp:false,wrongHash:false,wrongRev:false,wrongState:false,wrongPayload:false,missing:false,injected:true,aborted:false,beforeRetry:0,accepted:true,repeated:true,count:1},'receipt must match immutable operation and exact payload; aborted ledger stays empty and retry is idempotent');
  console.log('PRIMARY_FAULT_RECEIPT_PASS '+name);
+ // A newer input during the older head write must not be marked durable.
+ const race=await p.evaluate(async()=>{
+  const put=IDBObjectStore.prototype.put,n=document.getElementById('notesTextarea'),states=[];
+  let injected=false;
+  const observe=e=>states.push({phase:e.detail.phase,dirty:e.detail.dirty,pending:e.detail.pending,exact:MoitV3Primary.isDurable(collectFullFormState())});
+  window.addEventListener('moit-v3-primary-state',observe);
+  IDBObjectStore.prototype.put=function(...args){const q=put.apply(this,args);if(this.name==='heads'&&!injected){injected=true;n.value='newer generation during commit';n.dispatchEvent(new Event('input',{bubbles:true}));}return q;};
+  n.value='older generation';let first;
+  try{first=await districtReportReviewSave();}finally{IDBObjectStore.prototype.put=put;}
+  const until=Date.now()+15000;
+  while(!MoitV3Primary.isDurable(collectFullFormState())||MoitV3Primary.info().dirty||MoitV3Primary.info().pending){if(Date.now()>until)throw Error('NEWER_GENERATION_NOT_DURABLE');await new Promise(r=>setTimeout(r,25));}
+  window.removeEventListener('moit-v3-primary-state',observe);
+  return {injected,first,latest:MoitV3Primary.committed().notes,falseGreen:states.some(x=>x.phase==='DURABLE'&&(!x.exact||x.dirty||x.pending))};
+ });
+ assert.deepEqual(race,{injected:true,first:false,latest:'newer generation during commit',falseGreen:false},'older commit cannot confirm a newer edit');
+ await p.reload({waitUntil:'load'});await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='newer generation during commit');
+ await p.evaluate(async()=>{document.getElementById('notesTextarea').value='update exact handoff';if(!await districtReportReviewSave())throw Error('RESET_RACE_FAILED');});
+ console.log('PRIMARY_GENERATION_RACE_PASS '+name);
  const other=await ctx.newPage();
  await other.goto(origin+'/index.html?v3Primary=1');await other.waitForFunction(()=>typeof MoitV3Primary==='object'&&!document.querySelector('main').inert&&document.getElementById('notesTextarea').value==='update exact handoff');
  assert.notEqual(await other.evaluate(()=>MoitV3Primary.info().tabId),tab,'concurrent tab receives independent writer');

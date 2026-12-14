@@ -2,10 +2,10 @@
   "classification": "RC_WITH_BLOCKERS",
   "qualification": "Evidence ledger: each status is scoped to its explicit commit and job. A prior PASS is not a certification of the current head; all required programmatic A cases and mandatory S scenarios must be certified before final cutover. Field A63/A64 remain separately blocked.",
   "counts": {
-    "PASS": 5,
-    "FAIL": 3,
+    "PASS": 6,
+    "FAIL": 1,
     "BLOCKED": 2,
-    "NOT_RUN": 66
+    "NOT_RUN": 67
   },
   "results": [
     {
@@ -673,16 +673,16 @@
       "subcases": [
         "S05"
       ],
-      "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
+      "commitSha": "5c0410b9e1e387701bc37d5232b4b1c01fdb699d",
+      "environment": "Chromium/Firefox isolated actual browser, no production write",
       "command": "node tests/v3-rollback-rehearsal.cjs",
       "expected": "بيانات قابلة للاسترجاع ومتوافقة دون فقد",
-      "observed": "Old-build display adds thousands separator 12,345 vs 12345; full rollback/re-upgrade not certified. Narrow exact-digit display comparison implemented in performance candidate; result pending.",
+      "observed": "Fresh-profile real prior build rollback and re-upgrade passed both browser engines; photos, exact raw prices, conflict and pending operation preserved. In-place rollback and complete mixed S05 not qualified.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966280"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49389325854/job/152008891116"
       ],
-      "status": "FAIL",
-      "blocker": "Old-build display adds thousands separator 12,345 vs 12345; full rollback/re-upgrade not certified. Narrow exact-digit display comparison implemented in performance candidate; result pending.",
+      "status": "PASS",
+      "blocker": null,
       "scenario": "تجربة rollback ثم re-upgrade"
     },
     {
@@ -940,16 +940,16 @@
       "subcases": [
         "S08"
       ],
-      "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
+      "commitSha": "5c0410b9e1e387701bc37d5232b4b1c01fdb699d",
+      "environment": "Chromium/Firefox isolated actual browser, no production write",
       "command": "node tests/silent-update-browser.cjs",
       "expected": "أحدث إصدار موثق أو fallback موثق؛ لا فقد مسودة",
-      "observed": "Chromium slow real upgrade timed out; legacy silent-v4 controller returned WORKER_PROTOCOL after initial upgrade. Firefox passed. Root cause not closed.",
+      "observed": "Latest transport passed Chromium and Firefox, including 9.5-second body delay; earlier identical-code run failed with legacy controller. Primary-cutover real SW combined S08 and stability remain unqualified.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966166"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49389325854/job/152008891194"
       ],
-      "status": "FAIL",
-      "blocker": "Chromium slow real upgrade timed out; legacy silent-v4 controller returned WORKER_PROTOCOL after initial upgrade. Firefox passed. Root cause not closed.",
+      "status": "NOT_RUN",
+      "blocker": null,
       "scenario": "تحديث بطيء/Offline/عودة الاتصال وrollback SW"
     },
     {
@@ -986,16 +986,16 @@
     {
       "id": "A60",
       "subcases": [],
-      "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
+      "commitSha": "5c0410b9e1e387701bc37d5232b4b1c01fdb699d",
+      "environment": "Chromium/Firefox isolated actual browser, no production write",
       "command": "node tests/v3-final-performance.cjs",
       "expected": "بوابات الأداء أدناه مع بيانات خام وتكرار قابل للإعادة",
-      "observed": "P95 durable autosave CPU 4x 1008.9–1150.3ms (target <=500ms); CPU 6x 1415.3–1732.7ms. Repeated-image data 20 refs/25 history/20 edits/3 cycles. New optimization pending measured results.",
+      "observed": "Latest P95 CPU4x 898.2–969.7ms, target <=500. Visual P95 20.3–22.2ms. 20 edits per cycle: 40 collect calls (~4.4 ms/save), 416–434 comparisons (~6.5 ms/save), 20 saves: prep 125–134 ms/save, tx 57–64 ms, readback 99–115 ms. No repeated decode. New batching and exact-byte readback implemented, not yet measured.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966263"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49389325854/job/152008891091"
       ],
       "status": "FAIL",
-      "blocker": "P95 durable autosave CPU 4x 1008.9–1150.3ms (target <=500ms); CPU 6x 1415.3–1732.7ms. Repeated-image data 20 refs/25 history/20 edits/3 cycles. New optimization pending measured results.",
+      "blocker": "Latest P95 CPU4x 898.2–969.7ms, target <=500. Visual P95 20.3–22.2ms. 20 edits per cycle: 40 collect calls (~4.4 ms/save), 416–434 comparisons (~6.5 ms/save), 20 saves: prep 125–134 ms/save, tx 57–64 ms, readback 99–115 ms. No repeated decode. New batching and exact-byte readback implemented, not yet measured.",
       "scenario": "أداء البحث والكتابة والحفظ وفتح الصفحة"
     },
     {
@@ -1260,8 +1260,8 @@
     }
   ],
   "currentCandidate": {
-    "sha": "9d8cbdad960be245130bff347d81a995784bc09f",
-    "run": 49388953132,
+    "sha": "8f64b24a20b3e109008562043d25ef1886fe91ba",
+    "run": 49391668100,
     "status": "IN_PROGRESS",
     "productionCutover": false,
     "hideLegacyButtons": false
