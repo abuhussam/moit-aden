@@ -3535,11 +3535,12 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
     function v3RegistryCurrent(dir,token,seq){
       return seq===v54DirRegistrySeq&&dir===document.getElementById('directorateSelect')?.value&&!!token&&token===moitDirSession(dir);
     }
-    async function v3ReadCentralGasAgents(dir,token){
+    async function v3ReadCentralGasAgents(dir,token,maxAge=0){
       const seq=v54DirRegistrySeq;
       if(!v3RegistryCurrent(dir,token,seq))throw Error('AUTH_REQUIRED');
       if(!navigator.onLine)throw Error('OFFLINE');
       if(v3RegistryFlight?.dir===dir&&v3RegistryFlight.token===token&&v3RegistryFlight.seq===seq)return v3RegistryFlight.promise;
+      if(maxAge>0&&v54DirRegistry?.dir===dir&&v54DirRegistry.token===token&&v54DirRegistry.enabled&&['FRESH','EMPTY_CONFIRMED'].includes(v3RegistryState)&&Date.now()-v54DirRegistry.readAt<maxAge)return v54DirRegistry.envelope;
       const url=document.querySelector('meta[name=moit-v54-production-endpoint]')?.content||'';
       if(!url)throw Error('REGISTRY_ENDPOINT_MISSING');
       const controller=new AbortController(),ticket={dir,token,seq,controller,promise:null};
@@ -3557,7 +3558,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
           }
           if(!Array.isArray(j.rows)||j.rows.some(a=>!a||a.directorate!==dir))throw Error('REGISTRY_INVALID_SCOPE');
           if(j.centralWriteContract==='gas-agent-v2'&&(j.rows.some(a=>!a.agentId||!Number.isSafeInteger(a.revision))||new Set(j.rows.map(a=>a.agentId)).size!==j.rows.length))throw Error('REGISTRY_INVALID_IDENTITY');
-          v54DirRegistry={dir,token,enabled:j.enabled===true,rows:j.rows,contract:j.centralWriteContract||''};
+          v54DirRegistry={dir,token,enabled:j.enabled===true,rows:j.rows,contract:j.centralWriteContract||'',readAt:Date.now(),envelope:j};
           v3RegistryState=j.enabled===true?(j.rows.length?'FRESH':'EMPTY_CONFIRMED'):'ERROR';
           refreshGasAgentsDatalist();
           return j;
@@ -3584,7 +3585,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         return;
       }
       if(!navigator.onLine){v3RegistryState='OFFLINE';refreshGasAgentsDatalist();return;}
-      try{await v3ReadCentralGasAgents(dir,token);}
+      try{await v3ReadCentralGasAgents(dir,token,authenticate?0:120000);}
       catch(e){if(authenticate&&dir===document.getElementById('directorateSelect')?.value&&token===moitDirSession(dir))showToast('تعذر تحديث السجل المركزي؛ البيانات السابقة ليست تحديثاً مؤكداً','⚠️');}
     }
 
@@ -10612,8 +10613,29 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
 
   
     // ==================== FLOATING SEARCHABLE GAS AGENT COMBOBOX (ALL BROWSERS) ====================
-    let _activeGasMenuInput = null, v3GasMenuScope=null;
+    let _activeGasMenuInput = null, v3GasMenuScope=null,v3GasMenuFrame=0;
     function v3RedrawOpenGasMenu(){const x=v3GasMenuScope;if(!x)return;if(!x.inp.isConnected||x.dir!==document.getElementById('directorateSelect')?.value){closeGasAgentDropdown();return;}openGasAgentDropdown(x.inp,x.tr,x.showAll);}
+    function v3PositionGasMenu(inp,menu){
+      if(!inp?.isConnected||!menu)return false;
+      const rect=inp.getBoundingClientRect();
+      const width=window.innerWidth,height=window.innerHeight;
+      if(!rect.width||!rect.height||rect.bottom<=0||rect.top>=height||rect.right<=0||rect.left>=width)return false;
+      const menuW=Math.max(0,Math.min(width-16,Math.max(rect.width+40,270)));
+      menu.style.width=menuW+'px';
+      menu.style.left=Math.max(8,Math.min(rect.right-menuW,width-menuW-8))+'px';
+      if(height-rect.bottom<220&&rect.top>240){menu.style.top='auto';menu.style.bottom=(height-rect.top+4)+'px';}
+      else{menu.style.bottom='auto';menu.style.top=(rect.bottom+4)+'px';}
+      return true;
+    }
+    function v3ScheduleGasMenuPosition(){
+      if(!v3GasMenuScope||v3GasMenuFrame)return;
+      v3GasMenuFrame=requestAnimationFrame(()=>{
+        v3GasMenuFrame=0;
+        const x=v3GasMenuScope,m=document.getElementById('gasAgentFloatingMenu');
+        if(!x||!m||m.style.display==='none')return;
+        if(x.dir!==document.getElementById('directorateSelect')?.value||!v3PositionGasMenu(x.inp,m))closeGasAgentDropdown();
+      });
+    }
     function getGasFloatingMenu() {
       let el = document.getElementById('gasAgentFloatingMenu');
       if (!el) {
@@ -10629,6 +10651,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       if (m) m.style.display = 'none';
       _activeGasMenuInput = null;
       v3GasMenuScope=null;
+      if(v3GasMenuFrame){cancelAnimationFrame(v3GasMenuFrame);v3GasMenuFrame=0;}
     }
     function openGasAgentDropdown(inp, tr, showAll) {
       const dir = document.getElementById('directorateSelect')?.value || '';
@@ -10662,23 +10685,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       }
       menu.innerHTML = html;
 
-      // Position menu right under the input using fixed coordinates (never clipped by table scroll!)
-      const rect = inp.getBoundingClientRect();
-      const menuW = Math.max(0,Math.min(window.innerWidth-16,Math.max(rect.width+40,270)));
-      menu.style.width = menuW + 'px';
-      let leftPos = rect.right - menuW;
-      if (leftPos < 8) leftPos = 8;
-      if (leftPos + menuW > window.innerWidth - 8) leftPos = Math.max(8, window.innerWidth - menuW - 8);
-      const spaceBelow = window.innerHeight - rect.bottom;
-      if (spaceBelow < 220 && rect.top > 240) {
-        menu.style.top = 'auto';
-        menu.style.bottom = (window.innerHeight - rect.top + 4) + 'px';
-      } else {
-        menu.style.bottom = 'auto';
-        menu.style.top = (rect.bottom + 4) + 'px';
-      }
-      menu.style.left = leftPos + 'px';
-      menu.style.display = 'block';
+      if(!v3PositionGasMenu(inp,menu)){closeGasAgentDropdown();return;}
+      menu.style.display='block';
 
       menu.querySelectorAll('[data-ga-idx]').forEach(item => {
         const select=e=>{
@@ -10733,8 +10741,11 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
       const m = document.getElementById('gasAgentFloatingMenu');
       if (!m || m.style.display === 'none') return;
       if (e.target === m || (e.target && e.target.closest && e.target.closest('#gasAgentFloatingMenu'))) return;
-      closeGasAgentDropdown();
+      v3ScheduleGasMenuPosition();
     }, true);
+    window.addEventListener('resize',v3ScheduleGasMenuPosition);
+    window.visualViewport?.addEventListener('resize',v3ScheduleGasMenuPosition);
+    window.visualViewport?.addEventListener('scroll',v3ScheduleGasMenuPosition);
 
   
     // ==================== SMART OFFLINE OUTBOX QUEUE & ANTI-DUPLICATE AUTO-SYNC ====================
@@ -14434,11 +14445,13 @@ async function run(dir,force=false){
  lastTick=Date.now();
  flight=navigator.locks.request('moit-gas-agent-v2:'+dir,{ifAvailable:true},async lock=>{
  if(!lock)return;try{
- const r=await v3ReadCentralGasAgents(dir,token);if(r.centralWriteContract!=='gas-agent-v2'||!r.enabled)throw Error('عقد الحفظ المركزي الجديد غير مفعل');
+ const jobs=(await getJobs()).filter(j=>j.directorate===dir&&j.state==='pending').slice(0,5);
+  const localOffers=getCustomGasAgentsMap()[dir];
+  const r=await v3ReadCentralGasAgents(dir,token,(!force&&!jobs.length&&!localOffers?.length)?120000:0);if(r.centralWriteContract!=='gas-agent-v2'||!r.enabled)throw Error('عقد الحفظ المركزي الجديد غير مفعل');
  if(r.rows.some(a=>a.directorate!==dir))throw Error('استجابة نطاق غير صالحة');
  // Registry refresh is scoped and never modifies gas report form values.
  // The shared read has already validated and published the scoped registry.
- const jobs=(await getJobs()).filter(j=>j.directorate===dir&&j.state==='pending').slice(0,5);let changed=false;
+ let changed=false;
  for(const job of jobs){if(dir!==dirNow()||token!==moitDirSession(dir))break;try{
  const p=job.payload,st=await req(dir,token,'gas_agent_v2_status',{operationId:p.operationId});
  const j=st.found&&st.state==='COMMITTED'?st:await req(dir,token,'gas_agent_v2_write',p);

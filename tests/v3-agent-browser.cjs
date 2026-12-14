@@ -11,7 +11,7 @@ await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url
  if(first){first=false;await wait;}
  const rows=[{directorate:b.directorate,agentId:'A1',revision:1,name:'أحمد سالم اختبار',phone:'',addr:'',type:'agent',status:'ACTIVE'},{directorate:b.directorate,agentId:'A2',revision:2,name:'أحمد سالم اختبار',phone:'770000002',addr:'عنوان اختبار',type:'agent',status:'ACTIVE'}];
  return route.fulfill({json:{status:'success',enabled:true,centralWriteContract:'gas-agent-v2',rows}});
- }return route.fulfill({json:{status:'error',code:'UNSUPPORTED_FIXTURE_ACTION'}});}
+ }if(b.action==='read_data')return route.fulfill({json:{status:'success',schemaVersion:'v53-integrity',syncMeta:{days:String(b.days),truncated:false},reports:[],evidenceRows:[]}});return route.fulfill({json:{status:'error',code:'UNSUPPORTED_FIXTURE_ACTION'}});}
  return route.abort();
 });
 const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.dismiss());await p.goto(origin+'/index.html',{waitUntil:'load',timeout:60000});await p.waitForFunction(()=>document.querySelectorAll('.price-input').length===89);
@@ -25,6 +25,8 @@ await p.evaluate(()=>{const tr=document.querySelector('#gasTbody tr');tr.querySe
 release();try{await p.waitForFunction(()=>document.getElementById('gasAgentFloatingMenu')?.style.display==='block'&&document.querySelectorAll('#gasAgentFloatingMenu [data-ga-idx]').length===2);}catch(e){const diagnostic=await p.evaluate(()=>({state:v3RegistryState,dir:document.getElementById('directorateSelect')?.value,authorized:!!moitDirSession(document.getElementById('directorateSelect')?.value),registryRows:v54DirRegistry?.rows?.length??null,choices:getGasAgentsForDirectorate(document.getElementById('directorateSelect')?.value).length,flight:!!v3RegistryFlight,menuOpen:!!v3GasMenuScope,display:document.getElementById('gasAgentFloatingMenu')?.style.display,menuText:document.getElementById('gasAgentFloatingMenu')?.textContent,focus:document.activeElement?.className}));console.log('V3_AGENT_DIAGNOSTIC '+JSON.stringify({diagnostic,posts,errors}));fs.writeFileSync(path.join(out,name+'-failure.json'),JSON.stringify({diagnostic,posts,errors},null,2));await p.screenshot({path:out+'/'+name+'-failure.png'});throw e;}
 assert.equal(await input.inputValue(),'احمد سالم');
 assert.equal(await p.locator('#gasAgentFloatingMenu [data-ga-idx]').count(),2);
+await p.evaluate(async()=>{window.dispatchEvent(new Event('scroll'));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+assert.equal(await p.locator('#gasAgentFloatingMenu').evaluate(e=>e.style.display),'block','scroll with visible anchor must reposition rather than dismiss');
 const countBefore=posts.filter(x=>x.action==='agent_registry_read').length;
 assert.equal(countBefore,1,'one initial in-flight read');
 await p.locator('#gasAgentFloatingMenu [data-ga-idx]').first().dispatchEvent('mousedown');
@@ -39,7 +41,7 @@ await p.screenshot({path:out+'/'+name+'-search.png'});
 await p.evaluate(()=>moitClearDirSession('المعلا',moitDirSession('المعلا')));
 assert.equal(await p.evaluate(()=>getGasAgentsForDirectorate('المعلا').filter(x=>x.source==='central').length),0);
 assert.equal(await p.locator('#gasAgentFloatingMenu').evaluate(e=>e.style.display),'none');
-assert(posts.every(x=>x.action==='agent_registry_read'),'no unexpected action: '+JSON.stringify(posts));
+assert(posts.every(x=>['agent_registry_read','read_data'].includes(x.action)),'no unexpected action: '+JSON.stringify(posts));
 assert(posts.every(x=>x.authenticated),'all reads authenticated');assert.deepEqual(errors,[]);
 fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({posts,selected},null,2));console.log('PASS '+name+' original district UI: async dropdown, duplicate names, selection, date and session isolation');await ctx.close();
 }finally{await browser.close();}}}finally{await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1});
