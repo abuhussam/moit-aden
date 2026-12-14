@@ -22,9 +22,8 @@ jobs:
       - name: Native XLSX binary roundtrip
         run: |
           t=$(mktemp -d)
-          npm pack --ignore-scripts --silent --pack-destination "$t" xlsx-js-style@1.2.0
-          tar -xOf "$t/xlsx-js-style-1.2.0.tgz" package/dist/xlsx.bundle.js > "$t/xlsx.bundle.cjs"
-          node tests/gas-agent-v2.xlsx.test.cjs "$t/xlsx.bundle.cjs"
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$t" xlsx-js-style@1.2.0
+          node tests/gas-agent-v2.xlsx.test.cjs "$t/node_modules/xlsx-js-style"
       - name: Upload isolated candidate (no Firebase or GAS publish)
         uses: actions/upload-artifact@v4
         with:
