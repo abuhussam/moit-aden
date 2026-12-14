@@ -44,7 +44,13 @@ await p.evaluate(()=>document.getElementById('sendToGsBtn').click());
 assert.equal(await p.evaluate(()=>document.querySelector('#logTbody tr')._photos.length),0);
 // Reload while the two original Blobs have committed, before either encoder completes.
 await p.reload({waitUntil:'load'});
-await p.waitForFunction(()=>{const tr=document.querySelector('#logTbody tr');return tr?._photos.length===2&&!moitEvidenceOutstanding();},null,{timeout:60000});
+try{await p.waitForFunction(()=>{const tr=document.querySelector('#logTbody tr');return tr?._photos.length===2&&!moitEvidenceOutstanding();},null,{timeout:60000});}catch(e){
+ console.log('RECOVERY_DIAGNOSTIC '+name+' '+JSON.stringify(await p.evaluate(async key=>{
+   const tr=document.querySelector('#logTbody tr'),record=await moitEvidenceJournal('get',key);
+   return {keyMatch:moitEvidenceRowKey(tr)===key,photos:tr._photos.length,scan:moitEvidenceScanning,work:!!tr._photoWork,pending:!!tr._photoPending,problem:tr._photoProblem||'',status:tr.querySelector('.moit-evidence-status').textContent,record:record?{sources:record.entries.filter(x=>x.source).length,outputs:record.entries.filter(x=>x.output).length}:null,locks:(await navigator.locks.query()).held.length};
+ },key)));
+ await p.screenshot({path:out+'/'+name+'-recovery-failure.png'});throw e;
+}
 await waitJournal(p,key,r=>r===null);
 const recovered=await p.evaluate(async()=>{
  const tr=document.querySelector('#logTbody tr'),out=[];

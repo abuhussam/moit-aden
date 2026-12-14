@@ -3924,6 +3924,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       return record?.version===1&&record.key===key&&Array.isArray(record.base)&&Array.isArray(record.entries)&&record.entries.length>0&&record.base.length+record.entries.length<=2&&record.entries.every(e=>e&&typeof e.id==='string'&&((e.source instanceof Blob&&e.source.size>0&&!e.output&&!e.skipped)||(typeof e.output==='string'&&/^data:image\/jpeg;base64,/.test(e.output)&&!e.source&&!e.skipped)||(e.skipped===true&&!e.source&&!e.output)));
     }
     function moitEvidenceOutstanding(){return moitEvidenceScanning||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoWork||tr._photoPending);}
+    function moitEvidenceVolatile(){return [...document.querySelectorAll('#logTbody tr')].some(tr=>(tr._photoWork&&!tr._photoWork.durable)||(tr._photoSaveUnconfirmed&&!tr._photoWork?.durable&&!tr._photoJournalConfirmed));}
     function moitEvidenceScheduleRecovery(){
       const generation=++moitEvidenceScanRevision;
       if(!moitEvidenceCanJournal()){moitEvidenceScanning=false;return;}
@@ -4050,15 +4051,19 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       function runEvidence(files,discard=false){
         if(tr._photoWork||window.__moitDirectSubmitBusy||(tr._cloudPhotoRefs||[]).some(Boolean))return;
         const key=moitEvidenceRowKey(tr),revision=window.__moit567RestoreRevision;
-        const work={key,cancelled:false};tr._photoWork=work;
-        const sameRow=()=>tr.isConnected&&tr._photoWork===work&&moitEvidenceRowKey(tr)===key&&window.__moit567RestoreRevision===revision&&!(tr._cloudPhotoRefs||[]).some(Boolean);
+        const work={key,cancelled:false,abandoned:false,durable:false};tr._photoWork=work;
+        let leave;const leaving=new Promise(resolve=>{leave=resolve;});
+        const onLeave=()=>{work.abandoned=true;leave();};
+        window.addEventListener('pagehide',onLeave,{once:true});
+        const sameRow=()=>!work.abandoned&&tr.isConnected&&tr._photoWork===work&&moitEvidenceRowKey(tr)===key&&window.__moit567RestoreRevision===revision&&!(tr._cloudPhotoRefs||[]).some(Boolean);
         const current=()=>sameRow()&&!work.cancelled&&!window.__moitDirectSubmitBusy;
         let record=null,journaled=false,added=0,failed=0,orig=0,comp=0,problem='',cancelled=false;
         const process=async()=>{
           if(!sameRow())return;
           if(moitEvidenceCanJournal()){
             record=await moitEvidenceJournal('get',key);
-            if(record){journaled=true;if(files)throw Error('EVIDENCE_PENDING');}
+            if(record){journaled=true;work.durable=true;if(files)throw Error('EVIDENCE_PENDING');}
+            if(!sameRow())return;
           }
           if(discard){
             if(!journaled){journaled=tr._photoPending===true;throw Error('EVIDENCE_MISSING');}
@@ -4073,12 +4078,12 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
               if(!moitEvidenceDurableRow(tr,record.base)&&!moitEvidenceSaveRow(tr)){
                 showToast('تعذر تثبيت المسودة قبل التجهيز؛ لا تغلق الصفحة حتى يكتمل الحفظ','⚠️');
               }else if(current()){
-                try{await moitEvidenceJournal('add',key,record);journaled=true;}
+                try{await moitEvidenceJournal('add',key,record);journaled=true;work.durable=true;}
                 catch(_){
                   // A timeout is not proof of rollback. Check the committed
                   // journal before falling back to session-only processing.
                   let actual;try{actual=await moitEvidenceJournal('get',key);}catch(_){journaled=true;throw Error('EVIDENCE_JOURNAL_UNCERTAIN');}
-                  if(actual){journaled=true;if(!moitEvidenceValidRecord(actual,key)||actual.entries.some((e,i)=>e.id!==record.entries[i]?.id))throw Error('EVIDENCE_CONFLICT');record=actual;}
+                  if(actual){journaled=true;if(!moitEvidenceValidRecord(actual,key)||actual.entries.some((e,i)=>e.id!==record.entries[i]?.id))throw Error('EVIDENCE_CONFLICT');record=actual;work.durable=true;}
                   else showToast('تعذر حفظ الصور قيد التجهيز؛ لا تغلق الصفحة حتى يكتمل الحفظ','⚠️');
                 }
               }
@@ -4105,7 +4110,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
             photoPhase('processing','جارٍ ضغط وتجهيز '+(i+1)+' من '+record.entries.length+'…');
             if(!entry.output){
               let result;
-              try{result=await new Promise((resolve,reject)=>compressImageFileToDataUrl(entry.source,800,.65,resolve,reject,current));}
+              try{result=await Promise.race([new Promise((resolve,reject)=>compressImageFileToDataUrl(entry.source,800,.65,resolve,reject,current)),leaving]);}
               catch(e){
                 if(!current())break;
                 if(!['IMAGE_EMPTY','IMAGE_DECODE'].includes(e?.message))throw e;
@@ -4146,17 +4151,26 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         void (async()=>{
           try{
             if(moitEvidenceCanJournal()){
-              await navigator.locks.request('moit-evidence:'+key,{ifAvailable:true},async lock=>{
-                if(!lock){journaled=true;throw Error('EVIDENCE_LOCKED');}
-                await process();
-              });
+              // On reload, briefly wait for the preceding document to release
+              // its lock. A live second tab must never be allowed to replay.
+              const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),2500);
+              try{
+                await navigator.locks.request('moit-evidence:'+key,files?{ifAvailable:true}:{signal:ctrl.signal},async lock=>{
+                  clearTimeout(timer);
+                  if(!lock){journaled=true;throw Error('EVIDENCE_LOCKED');}
+                  await process();
+                });
+              }catch(e){if(e?.name==='AbortError'){journaled=true;throw Error('EVIDENCE_LOCKED');}throw e;}
+              finally{clearTimeout(timer);}
             }else if(files&&!discard)await process();
             else throw Error('EVIDENCE_UNAVAILABLE');
           }catch(e){problem=e?.message||'EVIDENCE_ERROR';}
           finally{
             const live=sameRow();
+            window.removeEventListener('pagehide',onLeave);
             if(tr._photoWork===work)tr._photoWork=null;
             if(!live)return;
+            tr._photoProblem=problem;tr._photoJournalConfirmed=journaled&&work.durable;
             tr._photoPending=journaled;photoRetry.hidden=true;photoCancel.hidden=true;refreshEvidenceUI();
             if(journaled){
               const msg=problem==='EVIDENCE_SAVE'?'لم يؤكد الحفظ المحلي؛ لا تغلق الصفحة وأعد الحفظ. الصور محفوظة للاسترداد.':problem==='EVIDENCE_LOCKED'?'الصور قيد التجهيز في تبويب آخر؛ استأنف بعد إغلاقه.':problem==='EVIDENCE_CONFLICT'?'تعارض في نسخة التقرير؛ استعد المسودة الصحيحة قبل الاستئناف.':problem==='EVIDENCE_MISSING'?'قد تكون الصور اكتملت في تبويب آخر؛ أعد فتح المسودة المحفوظة للتحقق.':problem==='EVIDENCE_JOURNAL_UNCERTAIN'?'لم يتأكد حفظ سجل الاسترداد؛ استأنف للتحقق قبل الإرسال.':'تعذر استكمال الصور؛ النسخة المحلية محفوظة للاستئناف.';
@@ -4702,7 +4716,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       // it is unsaved work owned by this document. Automatic navigation must
       // not destroy it. Warn only while such a recovery snapshot is pending.
       window.addEventListener('beforeunload',e=>{
-        if(pendingLegacyDrafts.size||moitEvidenceOutstanding()||[...document.querySelectorAll('#logTbody tr')].some(tr=>tr._photoSaveUnconfirmed)){e.preventDefault();e.returnValue='';}
+        if(pendingLegacyDrafts.size||moitEvidenceVolatile()){e.preventDefault();e.returnValue='';}
       });
       window.addEventListener('storage',e=>{
         if(!e.newValue||(!e.key?.startsWith(draftPrefix)&&e.key!==LS_LAST_REPORT_KEY))return;
