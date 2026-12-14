@@ -29,7 +29,7 @@ const cells=(wb,n)=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,def
   if(req.method()==='POST'&&u.hostname==='script.google.com'){let body={};try{body=JSON.parse(req.postData()||'{}')}catch{}if(/gemini|provider|ai_generate/i.test(String(body.action||'')))providerCalls++;if(body.action==='agent_registry_read')return route.fulfill({json:{status:'success',...registry}});}
   return fixture(route);
  });
- const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.dismiss());
+ const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.type()==='confirm'&&d.message().includes('DOCX')?d.accept():d.dismiss());
  await p.goto(origin+'/ops.html',{waitUntil:'load'});await p.locator('#opsEntryPinInput').fill('2468');await p.locator('#opsEntryUnlockBtn').click();await p.waitForFunction(()=>window.__moitOpsToken==='navigation-fixture'&&!document.getElementById('btnCloudSync').disabled);
  const model=await p.evaluate(({registry,report})=>{
   allReports=[normalizeReport(report)];v54SetAgentRegistry(registry,++v54RegistryReadSeq);
