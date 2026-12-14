@@ -3606,7 +3606,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
 <button id="ga2Historical" type="button" class="rounded-lg bg-teal-700 text-white px-3 py-2">استعادة من التقارير</button>
 <label class="rounded-lg bg-teal-50 p-2">استيراد Excel <input id="ga2File" type="file" accept=".xlsx"></label>
 <button id="ga2Template" type="button" class="rounded-lg bg-slate-100 px-3 py-2">تحميل النموذج</button><button id="ga2Export" type="button" class="rounded-lg bg-slate-100 px-3 py-2">تصدير السجل</button>
-<button id="ga2New" type="button" class="rounded-lg bg-amber-400 px-3 py-2">إضافة وكيل</button><button id="ga2History" type="button" class="rounded-lg bg-slate-100 px-3 py-2">سجل التعديلات</button>
+<button id="ga2New" type="button" class="rounded-lg bg-amber-400 px-3 py-2">إضافة وكيل</button><button id="ga2Legacy" type="button" class="rounded-lg bg-amber-100 px-3 py-2">مراجعة وكلاء الأجهزة</button><button id="ga2History" type="button" class="rounded-lg bg-slate-100 px-3 py-2">سجل التعديلات</button>
 <button id="ga2Resume" type="button" class="rounded-lg bg-indigo-100 px-3 py-2">استئناف الدفعة</button><button id="ga2ResolveBatch" type="button" class="rounded-lg bg-slate-100 px-3 py-2">إغلاق التعارضات المحسومة</button>
 </div>
 <div class="flex gap-2 flex-wrap my-2"><input id="ga2Search" aria-label="بحث السجل والمعاينة" placeholder="بحث الاسم أو الهاتف"><select id="ga2Filter" aria-label="تصفية المديرية"></select></div>
@@ -3643,6 +3643,12 @@ function phoneParts(v){
 }
 const uniq=xs=>Array.from(new Set(xs.filter(x=>!absent(x))));
 const counts=xs=>xs.reduce((m,x)=>(m[x]=(m[x]||0)+1,m),{});
+function tokenClose(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1||Math.min(a.length,b.length)<4)return false;
+ let i=0,j=0,edits=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;}if(++edits>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}}return edits+(i<a.length||j<b.length?1:0)<=1;}
+function nearName(a,b){const x=loose(a).split(' '),y=loose(b).split(' ');if(x.length<3||y.length<3||Math.abs(x.length-y.length)>1)return false;
+ if(x.length===y.length){let exact=0,near=0;for(let i=0;i<x.length;i++){if(x[i]===y[i])exact++;else if(tokenClose(x[i],y[i]))near++;}return exact>=2&&exact+near===x.length&&near===1;}
+ const shorter=x.length<y.length?x:y,longer=x.length<y.length?y:x;return shorter.length>=3&&shorter[0]===longer[0]&&shorter[shorter.length-1]===longer[longer.length-1]&&shorter.every(t=>longer.includes(t));}
+
 function extract(grid){
  if(!Array.isArray(grid)||!grid.length)throw Error('REPORT_HEADERS_MISSING');
  const h=grid[0],col=n=>{const i=h.indexOf(n);if(i<0||h.lastIndexOf(n)!==i)throw Error('REPORT_HEADER:'+n);return i;};
@@ -3697,6 +3703,7 @@ function plan(candidates,registry,source){
   if(old&&matches.some(a=>a.agentId!==old.agentId))issues.push('NAME_COLLISION');
   const variants=(looseMap.get(d+'|'+compact(c.name))||[]).filter(a=>a.agentId!==old?.agentId);
   if(!old&&(variants.length||(candidateVariants.get(d+'|'+compact(c.name))||[]).some(j=>key(candidates[j].directorate,candidates[j].name)!==k)))issues.push('POSSIBLE_NAME_VARIANT');
+  if(!old&&registry.some(a=>dir(a.directorate)===d&&nearName(a.name,c.name)))issues.push('POSSIBLE_NAME_TYPO');
   const p1=phoneParts(c.phone),p2=phoneParts(c.phone2),ps=uniq([...p1.values,...p2.values]);
   if(!p1.valid||!p2.valid||ps.length>2)issues.push('INVALID_PHONE');
   if(!old&&ps.some(p=>(phoneMap.get(d+'|'+p)||[]).length||(candidatePhones.get(d+'|'+p)||[]).some(j=>key(candidates[j].directorate,candidates[j].name)!==k)))issues.push('SHARED_PHONE_REVIEW');
@@ -3724,7 +3731,7 @@ function plan(candidates,registry,source){
  for(const rs of targets.values())if(rs.length>1)for(const r of rs){r.kind='REVIEW_CONFLICT';r.issues.push('DUPLICATE_TARGET');}
  return {rows,counts:counts(rows.map(r=>r.kind))};
 }
-return {DIRS,FIELDS,str,strict,loose,compact,dir,key,phoneParts,personName,extract,plan};
+return {DIRS,FIELDS,str,strict,loose,compact,dir,key,phoneParts,personName,nearName,extract,plan};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=GasAgentRecoveryV2;
 
@@ -3866,7 +3873,7 @@ function verifyReceipt(j,item){const a=j.agent,t=item.ticket||item.payload;const
  if(!a||a.operationId!==t.operationId||a.revision!==t.baseRevision+1||!a.agentId||t.agentId&&a.agentId!==t.agentId||a.directorate!==(t.directorate||desired.directorate))throw Error('إيصال غير مطابق');
  for(const f of fields)if(E.str(a[f])!==E.str(desired[f])&&!(f==='name'&&E.strict(a[f])===E.strict(desired[f])))throw Error('محتوى الإيصال غير مطابق: '+f);
 }
-async function processBatch(){
+async function processBatch(alreadyLocked=false){
  if(!batch||!Array.isArray(batch.items))throw Error('لا توجد دفعة');
  const work=async()=>{for(const item of batch.items){if(!current())throw Error('تغيرت الجلسة؛ الدفعة محفوظة للاستئناف');if(item.state==='done'||item.state==='conflict')continue;
  let j;try{const t=item.ticket||item.payload;
@@ -3878,13 +3885,13 @@ async function processBatch(){
  }catch(e){if(['REVISION_CONFLICT','DUPLICATE_AGENT','PLAN_EXPIRED','INVALID_PLAN','VALIDATION_ERROR','PENDING_AGENT_OPERATION','FORBIDDEN','OPERATION_CONFLICT'].includes(e.code)){item.state='conflict';item.error=e.message;}else{item.state='pending';await store('put',batch);throw e;}}
  await store('put',batch);const done=batch.items.filter(x=>x.state==='done').length;msg('تم تأكيد '+done+' من '+batch.items.length+'؛ التعارضات '+batch.items.filter(x=>x.state==='conflict').length);
  }};
- if(navigator.locks)await navigator.locks.request('moit-gas-agent-v2-admin',{ifAvailable:true},async lock=>{if(!lock)throw Error('دفعة أخرى تعمل في تبويب آخر');const saved=await store('get');if(saved)batch=saved;await work();});else throw Error('هذا المتصفح لا يدعم حماية التزامن؛ استخدم متصفحاً حديثاً');
+ if(alreadyLocked)await work();else {if(!navigator.locks)throw Error('هذا المتصفح لا يدعم حماية التزامن؛ استخدم متصفحاً حديثاً');return navigator.locks.request('moit-gas-agent-v2-admin',{ifAvailable:true},async lock=>{if(!lock)throw Error('دفعة أخرى تعمل في تبويب آخر');batch=await store('get');if(!batch)throw Error('لا توجد دفعة');return processBatch(true);});}
  const conflicts=batch.items.filter(x=>x.state==='conflict');
  const done=batch.items.filter(x=>x.state==='done').length,total=batch.items.length;
  if(!conflicts.length){await store('delete');batch=null;}else{await store('put',batch);}
  await load();if(typeof syncFromCloud==='function')await syncFromCloud();msg('الحفظ المركزي المؤكد: '+done+'/'+total+' | يحتاج مراجعة: '+conflicts.length+(conflicts.length?' — '+conflicts.map(x=>x.error).join('؛ '):''));
 }
-async function startBatch(items){const old=await store('get');if(old)throw Error('توجد دفعة سابقة؛ استأنفها أو أغلق التعارضات أولاً');batch={items,createdAt:Date.now()};await store('put',batch);await processBatch();}
+async function startBatch(items){if(!navigator.locks)throw Error('يتطلب الاستيراد متصفحاً حديثاً يدعم قفل التبويبات');await navigator.locks.request('moit-gas-agent-v2-admin',{ifAvailable:true},async lock=>{if(!lock)throw Error('دفعة أخرى تعمل في تبويب آخر');const old=await store('get');if(old)throw Error('توجد دفعة سابقة؛ استأنفها أو أغلق التعارضات أولاً');batch={items,createdAt:Date.now()};await store('put',batch);await processBatch(true);});}
 by('ga2Open').addEventListener('click',async()=>{if(modal.open||!window.__moitOpsToken)return;token=window.__moitOpsToken;modal.showModal();msg('جاري التحقق من الخدمة...');await run(async()=>{await load();batch=await store('get');msg(batch?'توجد دفعة محفوظة؛ استخدم استئناف الدفعة':'السجل المركزي جاهز');});});
 by('ga2Close').addEventListener('click',()=>{if(!busy){modal.close();token='';registry=[];plan=null;wb=null;choices=[];approved.clear();by('ga2List').replaceChildren();by('ga2Mapping').replaceChildren();by('ga2File').value='';}});
 modal.addEventListener('cancel',e=>{e.preventDefault();by('ga2Close').click();});
@@ -3892,6 +3899,7 @@ by('ga2Registry').addEventListener('click',()=>run(load));
 by('ga2Search').addEventListener('input',()=>{if(!busy){if(view==='registry')registryView();else if(view==='plan')planView(plan,true);}});
 by('ga2Filter').addEventListener('change',()=>{if(!busy){if(view==='registry')registryView();else if(view==='plan')planView(plan,true);}});
 by('ga2New').addEventListener('click',()=>editAgent(null,by('ga2Filter').value));
+by('ga2Legacy').addEventListener('click',()=>run(async()=>{show('legacy');const j=await req('gas_agent_v2_legacy_review');by('ga2Summary').textContent='مرشحات الأجهزة: '+j.total+' | أول '+j.rows.length;const b=table(['المديرية','الاسم / المصدر','البيانات المرصودة','النتيجة','المراجعة']);for(const r of j.rows){const tr=node('tr');cell(tr,r.directorate);cell(tr,r.candidate.name+' | '+r.actor);cell(tr,[r.candidate.phone,r.candidate.phone2,r.candidate.addr].filter(Boolean).join(' | '));cell(tr,[r.kind,...r.issues].join(' | '));const td=node('td');const edit=node('button','مراجعة البيانات','rounded bg-amber-100 p-1');edit.type='button';edit.addEventListener('click',()=>{const a=registry.find(a=>a.directorate===r.directorate&&E.strict(a.name)===E.strict(r.candidate.name));editAgent(a||null,r.directorate);if(!a){for(const f of ['name','addr','phone','phone2','notes','coverage'])by('ga2Edit_'+f).value=r.candidate[f]||'';}});const resolve=node('button','إغلاق بعد المراجعة','rounded bg-slate-100 p-1');resolve.type='button';resolve.addEventListener('click',()=>run(async()=>{const reason=prompt('سبب إغلاق المراجعة بعد التأكد من السجل المركزي');if(!reason)return;await req('gas_agent_v2_legacy_resolve',{offerId:r.offerId,reason});tr.remove();msg('تم توثيق قرار المراجعة؛ لم يُحذف أي وكيل');}));td.append(edit,resolve);tr.append(td);b.append(tr);}}));
 by('ga2History').addEventListener('click',()=>run(async()=>{show('history');const j=await req('gas_agent_v2_history');by('ga2Summary').textContent='آخر '+j.rows.length+' عملية من '+j.total;const body=table(['الوقت','المنفذ / المصدر','المديرية','الحالة','قبل / بعد']);for(const r of j.rows){const tr=node('tr');cell(tr,r.createdAt);cell(tr,[r.actor,r.source,r.reason].filter(Boolean).join(' / '));cell(tr,r.directorate);cell(tr,r.state);cell(tr,JSON.stringify(r.before)+' ← '+JSON.stringify(r.after));body.append(tr);}}));
 by('ga2Historical').addEventListener('click',()=>run(async()=>{msg('معاينة التقارير للقراءة فقط...');const j=await req('gas_agent_v2_plan',{source:'historical'},90000);planView(j);msg('لم يُحفظ أي سجل. اختر الصفوف وحدد اعتماد الجديد.');}));
 by('ga2Template').addEventListener('click',()=>run(async()=>{XLSX.writeFile(X.exportBook(XLSX,[]),'نموذج_سجل_الوكلاء.xlsx');}));
@@ -3904,8 +3912,12 @@ by('ga2SelectSafe').addEventListener('click',()=>{if(!plan||busy)return;for(cons
 by('ga2ApproveActive').addEventListener('click',()=>{if(!plan||busy||!confirm('هل تعتمد الوكلاء الجدد المحددين كنشطين في السجل؟'))return;for(const r of plan.rows)if(r.kind==='ADD'&&approved.get(r.index)?.selected&&!r.desired?.status)approved.set(r.index,{selected:true,status:'ACTIVE'});planView(plan,true);});
 by('ga2Apply').addEventListener('click',()=>run(async()=>{const items=[];for(const r of plan?.rows||[]){const choice=approved.get(r.index);if(!r.ticket||!choice?.selected)continue;if(r.kind==='ADD'&&!r.desired.status&&!choice.status)throw Error('حدد اعتماد جميع الوكلاء الجدد المختارين');items.push({ticket:r.ticket,signature:r.signature,approvedStatus:choice.status||'',state:'pending'});}if(!items.length)throw Error('اختر سجلاً آمناً واحداً على الأقل');if(!confirm('اعتماد '+items.length+' عملية إضافة أو تحديث فقط؟ لن يتم حذف أي وكيل.'))return;await startBatch(items);}));
 by('ga2Resume').addEventListener('click',()=>run(async()=>{batch=await store('get');if(!batch)throw Error('لا توجد دفعة محفوظة');await processBatch();}));
-by('ga2ResolveBatch').addEventListener('click',()=>run(async()=>{batch=await store('get');if(!batch)return;if(batch.items.some(x=>x.state==='pending'))throw Error('استأنف العمليات المعلقة أولاً؛ لا يجوز إلغاء طلب غير محسوم');if(!confirm('إنهاء متابعة التعارضات بعد الاطلاع عليها؟ لن يُحذف أي سجل من الخادم.'))return;await store('delete');batch=null;msg('تم إغلاق الدفعة المحلية؛ يمكن إعادة المعاينة');}));
-by('ga2EditForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const agent={directorate:by('ga2EditDir').value};for(const f of fields)agent[f]=by('ga2Edit_'+f).value.trim();if(!E.personName(agent.name)||!E.dir(agent.directorate))throw Error('اسم أو مديرية غير صالحة');if(activeEdit&&fields.every(f=>E.str(activeEdit[f])===agent[f])){msg('لا توجد تغييرات');return;}if(!confirm('تأكيد حفظ بيانات الوكيل المركزي؟'))return;await startBatch([{payload:{directorate:agent.directorate,agent,agentId:activeEdit?.agentId||null,baseRevision:activeEdit?.revision||0,operationId:'AGV2-'+crypto.randomUUID()},state:'pending'}]);});});
+by('ga2ResolveBatch').addEventListener('click',()=>run(async()=>{if(!navigator.locks)throw Error('قفل التبويبات غير متاح');await navigator.locks.request('moit-gas-agent-v2-admin',{ifAvailable:true},async lock=>{if(!lock)throw Error('دفعة أخرى تعمل في تبويب آخر');batch=await store('get');if(!batch)return;if(batch.items.some(x=>x.state==='pending'))throw Error('استأنف العمليات المعلقة أولاً؛ لا يجوز إلغاء طلب غير محسوم');if(!confirm('إنهاء متابعة التعارضات بعد الاطلاع عليها؟ لن يُحذف أي سجل من الخادم.'))return;await store('delete');batch=null;msg('تم إغلاق الدفعة المحلية؛ يمكن إعادة المعاينة');});}));
+by('ga2EditForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const agent={directorate:by('ga2EditDir').value};for(const f of fields)agent[f]=by('ga2Edit_'+f).value.trim();for(const f of ['phone','phone2']){if(!activeEdit||E.str(activeEdit[f])!==agent[f]){const p=E.phoneParts(agent[f]);if(!p.valid||p.values.length>1)throw Error('راجع '+labels[f]);agent[f]=p.values[0]||'';}}if(!E.personName(agent.name)||!E.dir(agent.directorate))throw Error('اسم أو مديرية غير صالحة');if(activeEdit&&fields.every(f=>E.str(activeEdit[f])===agent[f])){msg('لا توجد تغييرات');return;}if(!confirm('تأكيد حفظ بيانات الوكيل المركزي؟'))return;await startBatch([{payload:{directorate:agent.directorate,agent,agentId:activeEdit?.agentId||null,baseRevision:activeEdit?.revision||0,operationId:'AGV2-'+crypto.randomUUID()},state:'pending'}]);});});
+// Refresh registry only; never overwrite report drafts or trigger providers.
+let opsRegistryFlight=false,opsRegistryAt=0,opsRegistryToken='';
+async function opsRegistryPoll(force=false){const t=window.__moitOpsToken;if(!t||!navigator.onLine||document.visibilityState!=='visible'||opsRegistryFlight||busy)return;if(!force&&t===opsRegistryToken&&Date.now()-opsRegistryAt<45000)return;opsRegistryFlight=true;opsRegistryAt=Date.now();opsRegistryToken=t;try{const post=async(action,data={})=>{if(t!==window.__moitOpsToken)throw Error('SESSION');const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),25000);try{const r=await fetch(getBakedUrl(),{method:'POST',signal:ctrl.signal,body:JSON.stringify({action,...data})});const j=await r.json();if(t!==window.__moitOpsToken||!r.ok||j.status!=='success')throw Error('SYNC');return j;}finally{clearTimeout(tm);}};const j=await post('agent_registry_read');if(j.centralWriteContract!=='gas-agent-v2'||!j.enabled)return;v54SetAgentRegistry(j);if(modal.open&&current()&&view==='registry'){registry=j.rows;registryView();}if(typeof renderGasAnalytics==='function')renderGasAnalytics();if(navigator.locks)await navigator.locks.request('moit-gas-ops-legacy',{ifAvailable:true},async lock=>{if(!lock)return;let sent=0;const map=getOpsCustomGasMap();for(const di of E.DIRS)for(const x of (Array.isArray(map[di])?map[di]:[])){if(sent>=4||t!==window.__moitOpsToken)return;if(!x?.name)continue;const a={directorate:di};for(const f of fields)a[f]=f==='status'?'':E.str(x[f]);const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(a)));const k='moit-gas-v2-ops-receipt:'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');if(localStorage.getItem(k))continue;const r=await post('gas_agent_v2_legacy_offer',{directorate:di,agent:a});if(r.offerId){localStorage.setItem(k,r.offerId);sent++;}}});}catch(_){}finally{opsRegistryFlight=false;}}
+setInterval(()=>{if(modal.open&&token!==window.__moitOpsToken&&!busy)by('ga2Close').click();opsRegistryPoll();},15000);window.addEventListener('online',()=>opsRegistryPoll(true));document.addEventListener('visibilitychange',()=>opsRegistryPoll(true));window.addEventListener('moit-gas-ops-session',()=>opsRegistryPoll(true));
 selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(d=>[d,d])]);selectOptions(by('ga2DefaultDir'),[['','اختر عند غياب العمود'],...E.DIRS.map(d=>[d,d])]);selectOptions(by('ga2EditDir'),E.DIRS.map(d=>[d,d]));
 })();
 
@@ -10556,7 +10568,7 @@ ${txt}`;
           if (!raw || raw.trim().startsWith('<')) throw new Error('NETWORK_FALLBACK');
           const j = JSON.parse(raw);
           if (j && j.status === 'success' && j.valid && j.sessionToken) {
-            window.__moitOpsToken=j.sessionToken; hideOpsLockOverlay(pin); if(typeof syncFromCloud==='function')syncFromCloud();
+            window.__moitOpsToken=j.sessionToken; hideOpsLockOverlay(pin);window.dispatchEvent(new Event('moit-gas-ops-session')); if(typeof syncFromCloud==='function')syncFromCloud();
             if(entryInp)entryInp.value='';
             showToast('مرحباً بك في غرفة العمليات المركزية', '🔓');
             return;
