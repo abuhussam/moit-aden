@@ -13843,11 +13843,11 @@ function plan(candidates,registry,source){
  if(!Array.isArray(candidates)||!Array.isArray(registry))throw Error('INVALID_PLAN_INPUT');
  const byKey=new Map(),byId=new Map(),looseMap=new Map(),phoneMap=new Map(),registryScopes=new Map();
  const push=(m,k,v)=>m.set(k,[...(m.get(k)||[]),v]);
- registry.forEach(a=>{if(!a.agentId||!dir(a.directorate)||!personName(a.name)||byId.has(a.agentId)||!Number.isSafeInteger(a.revision)||a.revision<1)throw Error('INVALID_REGISTRY');byId.set(a.agentId,a);push(registryScopes,dir(a.directorate),{agentId:a.agentId,tokens:loose(a.name).split(' ')});push(byKey,key(a.directorate,a.name),a);push(looseMap,dir(a.directorate)+'|'+compact(a.name),a);[...phoneParts(a.phone).values,...phoneParts(a.phone2).values].forEach(p=>push(phoneMap,dir(a.directorate)+'|'+p,a));});
+ registry.forEach(a=>{if(!a.agentId||!dir(a.directorate)||!personName(a.name)||byId.has(a.agentId)||!Number.isSafeInteger(a.revision)||a.revision<1)throw Error('INVALID_REGISTRY');byId.set(a.agentId,a);push(registryScopes,dir(a.directorate),{agentId:a.agentId,tokens:loose(a.name).split(' ')});push(byKey,key(a.directorate,a.name),a);push(looseMap,dir(a.directorate)+'|'+compact(a.name),a);[...phoneParts(a.phone).values,...phoneParts(a.phone2).values].forEach(p=>push(phoneMap,p,a));});
  if([...byKey.values()].some(x=>x.length!==1))throw Error('DUPLICATE_REGISTRY');
  const groups=new Map(), candidateVariants=new Map(), candidatePhones=new Map(), candidateScopes=new Map(), candidateTokens=new Map();
  candidates=candidates.map(c=>c&&typeof c==='object'&&!Array.isArray(c)?c:{name:null,issues:['INVALID_ROW_TYPE']});
- candidates.forEach((c,i)=>{push(groups,c.agentId?'id|'+c.agentId:key(c.directorate,c.name),i);if(!dir(c.directorate)||!personName(c.name))return;push(candidateScopes,dir(c.directorate),i);candidateTokens.set(i,{key:key(c.directorate,c.name),tokens:loose(c.name).split(' ')});push(candidateVariants,dir(c.directorate)+'|'+compact(c.name),i);for(const p of uniq([...phoneParts(c.phone).values,...phoneParts(c.phone2).values]))push(candidatePhones,dir(c.directorate)+'|'+p,i);});
+ candidates.forEach((c,i)=>{push(groups,c.agentId?'id|'+c.agentId:key(c.directorate,c.name),i);if(!dir(c.directorate)||!personName(c.name))return;push(candidateScopes,dir(c.directorate),i);candidateTokens.set(i,{key:key(c.directorate,c.name),tokens:loose(c.name).split(' ')});push(candidateVariants,dir(c.directorate)+'|'+compact(c.name),i);for(const p of uniq([...phoneParts(c.phone).values,...phoneParts(c.phone2).values]))push(candidatePhones,p,i);});
  const rows=candidates.map((c,i)=>{
   const d=dir(c.directorate),k=key(d,c.name),issues=Array.isArray(c.issues)?c.issues.slice():c.issues?['INVALID_ISSUES_TYPE']:[],mode=source||c.source||'excel';
   const result=(kind,extra={})=>({index:i,kind,directorate:d,name:str(c.name),source:mode,issues:[...new Set(issues)],candidate:c,...extra});
@@ -13864,7 +13864,7 @@ function plan(candidates,registry,source){
   const p1=phoneParts(c.phone),p2=phoneParts(c.phone2),ps=uniq([...p1.values,...p2.values]);
   if(!p1.valid||!p2.valid||ps.length>2)issues.push('INVALID_PHONE');
   const oldPhones=old?uniq([...phoneParts(old.phone).values,...phoneParts(old.phone2).values]):[];
-  if(ps.some(p=>!oldPhones.includes(p)&&((phoneMap.get(d+'|'+p)||[]).some(a=>a.agentId!==old?.agentId)||(candidatePhones.get(d+'|'+p)||[]).some(j=>j!==i&&key(candidates[j].directorate,candidates[j].name)!==k&&(!c.agentId||candidates[j].agentId!==c.agentId)))))issues.push('SHARED_PHONE_REVIEW');
+  if(ps.some(p=>!oldPhones.includes(p)&&((phoneMap.get(p)||[]).some(a=>a.agentId!==old?.agentId)||(candidatePhones.get(p)||[]).some(j=>j!==i&&key(candidates[j].directorate,candidates[j].name)!==k&&(!c.agentId||candidates[j].agentId!==c.agentId)))))issues.push('SHARED_PHONE_REVIEW');
   for(const f of ['addr','notes','coverage'])if(!absent(c[f])&&(typeof c[f]!=='string'||!safe(c[f])||!safe(strict(c[f]))||str(c[f]).length>({addr:300,notes:1000,coverage:500}[f])))issues.push('INVALID_'+f.toUpperCase());
   if(c.type&&!['agent','showroom'].includes(c.type))issues.push('INVALID_TYPE');
   if(c.status&&!['ACTIVE','INACTIVE'].includes(c.status))issues.push('INVALID_STATUS');

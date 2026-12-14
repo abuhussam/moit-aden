@@ -4,6 +4,7 @@ on:
     branches:
       - feature/central-gas-agent-registry-turbocore
       - fix/gas-agent-v21-root-cause
+      - feature/gas-agent-v22-batch-certification
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +22,8 @@ jobs:
           cat gas-agent-v2-tests.json
           node tests/gas-agent-v21-root.test.cjs > gas-agent-v21-root-tests.json
           cat gas-agent-v21-root-tests.json
+          node tests/gas-agent-v22-batch.test.cjs > gas-agent-v22-batch-tests.json
+          cat gas-agent-v22-batch-tests.json
           bash prepare-hosting.sh
       - name: Native XLSX binary roundtrip
         run: |
@@ -39,3 +42,4 @@ jobs:
             docs/audit/GAS_AGENT_V2*
             gas-agent-v2-tests.json
             gas-agent-v21-root-tests.json
+            gas-agent-v22-batch-tests.json

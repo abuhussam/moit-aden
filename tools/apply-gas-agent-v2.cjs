@@ -18,7 +18,9 @@ function apply(source,engine,patch){
  c("check_(!all.some(function(o){return o.operationId===op;}),'OPERATION_CONFLICT','معرف العملية مستخدم');",
  "check_(!all.some(function(o){return o.operationId===op;}),'OPERATION_CONFLICT','معرف العملية مستخدم');check_(!history.some(function(r){if(r[5]!=='PREPARED'||r[1]!==dir)return false;var x=JSON.parse(r[4]);return (agentId&&x.agentId===agentId)||v54AgentKey_(dir,x.name)===v54AgentKey_(dir,name); }),'PENDING_AGENT_OPERATION','توجد عملية وكيل معلقة؛ استأنفها أولاً');");
  c("previous=prior?{agentId:prior.agentId,revision:prior.revision,payloadHash:prior.payloadHash,name:prior.name,addr:prior.addr,phone:prior.phone,phone2:prior.phone2,notes:prior.notes,coverage:prior.coverage,type:prior.type,status:prior.status}:null;",
- "if(gasAgentV2Enabled_(ss))gasAgentV2ValidateFresh_(a,prior);previous=prior?{agentId:prior.agentId,revision:prior.revision,payloadHash:prior.payloadHash,name:prior.name,addr:prior.addr,phone:prior.phone,phone2:prior.phone2,notes:prior.notes,coverage:prior.coverage,type:prior.type,status:prior.status}:null;");
+ "if(gasAgentV2Enabled_(ss)){gasAgentV2ValidateFresh_(a,prior);gasAgentV2GuardIdentity_({agentId:agentId,directorate:dir,name:name,phone:phone,phone2:phone2},prior,all.concat(gasAgentV2PendingTargets_(history,op)));}previous=prior?{agentId:prior.agentId,revision:prior.revision,payloadHash:prior.payloadHash,name:prior.name,addr:prior.addr,phone:prior.phone,phone2:prior.phone2,notes:prior.notes,coverage:prior.coverage,type:prior.type,status:prior.status}:null;");
+ // Check fresh and resumed writes against other current and pending identities, not just the target revision.
+ c("var row=current?rows_(sh,11).findIndex", "if(gasAgentV2Enabled_(ss))gasAgentV2GuardIdentity_(desired,previous,all.concat(gasAgentV2PendingTargets_(history,op)));var row=current?rows_(sh,11).findIndex");
  source=source.slice(0,start)+core+source.slice(end);
  const dispatch="    if (a === 'agent_registry_read') {";
  const anchor=source.indexOf(dispatch),auth=source.lastIndexOf('var s = auth_(d);',anchor),lock=source.lastIndexOf('held = lock.tryLock(',auth);
@@ -26,6 +28,8 @@ function apply(source,engine,patch){
  once(dispatch,[
  "    if(a==='gas_agent_v2_plan')return out_(gasAgentV2MakePlan_(ss,d,s));",
  "    if(a==='gas_agent_v2_apply')return out_(gasAgentV2Apply_(ss,d,s));",
+ "    if(a==='gas_agent_v2_batch_apply')return out_(gasAgentV2BatchApply_(ss,d,s));",
+ "    if(a==='gas_agent_v2_restore_plan')return out_(gasAgentV2RestorePlan_(ss,d,s));",
  "    if(a==='gas_agent_v2_write')return out_(gasAgentV2Manual_(ss,d,s));",
  "    if(a==='gas_agent_v2_status')return out_(gasAgentV2HistoryReceipt_(ss,d,s));",
  "    if(a==='gas_agent_v2_history')return out_(gasAgentV2HistoryPage_(ss,d,s));",

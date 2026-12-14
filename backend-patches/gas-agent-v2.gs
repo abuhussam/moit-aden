@@ -68,7 +68,7 @@ function gasAgentV2MakePlan_(ss,d,s){
  var registry=districtAgentRowsV1_(ss,s).rows,p=GasAgentRecoveryV2.plan(candidates,registry,source==='manual'?'excel':source);
  var issued=Date.now();
  p.rows.forEach(function(r){
- var refs=source==='historical'?(r.candidate.evidence||[]).map(function(e){return {reportId:e.reportId,revision:e.revision,date:e.date,row:e.row,sourcePage:e.sourcePage,sourceRow:e.sourceRow};}):[];
+ var refs=source==='historical'?(r.candidate.evidence||[]).map(function(e){var fields=[],x=e.raw||{},E=GasAgentRecoveryV2,v=r.desired||{};if(E.strict(x.agent)===E.strict(v.name))fields.push('name');if(v.addr&&E.strict(x.loc)===E.strict(v.addr))fields.push('addr');var phones=E.phoneParts(x.phone).values;['phone','phone2'].forEach(function(k){if(v[k]&&phones.indexOf(v[k])>=0)fields.push(k);});if(v.type==='showroom'&&x.status==='معرض الشركة')fields.push('type');return {reportId:e.reportId,revision:e.revision,date:e.date,row:e.row,sourcePage:e.sourcePage,sourceRow:e.sourceRow,fields:fields};}):[];
  if(['ADD','UPDATE','ENRICH_MISSING'].includes(r.kind)){
  var ticket={source:source,directorate:r.directorate,kind:r.kind,agentId:r.agentId,baseRevision:r.baseRevision,desired:r.desired,operationId:newId_('AGV2'),issued:issued,sourceRefs:refs};
  r.ticket=ticket;r.signature=gasAgentV2Sign_(ticket);
@@ -170,4 +170,146 @@ function gasAgentV2LegacyResolve_(ss,d,s){
  sh.getRange(i+2,8,1,2).setValues([['RESOLVED',resolution]]);SpreadsheetApp.flush();
  check_(sh.getRange(i+2,8,1,2).getValues()[0][0]==='RESOLVED','READBACK_MISMATCH','لم تتأكد المراجعة');
  return {status:'success',offerId:prev[0],state:'RESOLVED'};
+}
+
+
+/* V2.2: bounded batch writes under the existing authenticated doPost script lock.
+ * The durable per-operation journal is the differential backup and redo log.
+ * No cross-sheet ACID claim. PREPARED is never reported as success. */
+var GAS_AGENT_BATCH_MAX_=20;
+function gasAgentV2GuardIdentity_(desired,prior,others){
+ var E=GasAgentRecoveryV2, di=E.dir(desired.directorate), id=desired.agentId||null;
+ var oldName=prior?E.key(di,prior.name):null, name=E.key(di,desired.name);
+ var oldPhones=prior?E.phoneParts(prior.phone).values.concat(E.phoneParts(prior.phone2).values):[];
+ var newPhones=E.phoneParts(desired.phone).values.concat(E.phoneParts(desired.phone2).values).filter(function(p){return oldPhones.indexOf(p)<0;});
+ others.forEach(function(o){
+  if(!o||(id&&o.agentId===id))return;
+  if(name!==oldName&&E.dir(o.directorate)===di){
+   check_(E.key(di,o.name)!==name,'DUPLICATE_AGENT','اسم وكيل مكرر');
+   check_(E.compact(o.name)!==E.compact(desired.name)&&!E.nearName(o.name,desired.name),'IDENTITY_REVIEW','تشابه اسم يحتاج مراجعة');
+  }
+  var ps=E.phoneParts(o.phone).values.concat(E.phoneParts(o.phone2).values);
+  check_(!newPhones.some(function(p){return ps.indexOf(p)>=0;}),'PHONE_CONFLICT','رقم جوال مرتبط بوكيل آخر؛ يلزم مراجعة');
+ });
+}
+function gasAgentV2PendingTargets_(history,op){
+ return history.filter(function(r){return r[5]==='PREPARED'&&r[0]!==op;}).map(function(r){return JSON.parse(r[4]);});
+}
+function gasAgentV2BatchPayload_(t,item){
+ check_(dict_(t)&&dict_(t.desired)&&['ADD','UPDATE','ENRICH_MISSING'].indexOf(t.kind)>=0&&['historical','excel','manual'].indexOf(t.source)>=0,'INVALID_PLAN','خطة غير صالحة');
+ check_(item.approved===true&&gasAgentV2Sign_(t)===item.signature,'APPROVAL_REQUIRED','توقيع أو اعتماد غير صالح');
+ var di=dir_(t.directorate),id=t.agentId==null?null:id_(t.agentId),op=id_(t.operationId),base=t.baseRevision;
+ check_(Number.isSafeInteger(base)&&((id&&base>0)||(!id&&base===0))&&(t.kind==='ADD')===!id,'INVALID_PLAN','هوية أو مراجعة غير صالحة');
+ var a=Object.assign({},t.desired,{directorate:di});
+ GasAgentRecoveryV2.FIELDS.forEach(function(k){check_(typeof a[k]==='string','VALIDATION_ERROR','حقل غير نصي');});
+ if(!a.status){check_(t.kind==='ADD'&&['ACTIVE','INACTIVE'].indexOf(item.approvedStatus)>=0,'VALIDATION_ERROR','حدد اعتماد الوكيل');a.status=item.approvedStatus;}
+ var name=a.name.normalize('NFKC').replace(/\s+/g,' ').trim(),addr=a.addr.trim(),phone=digits_(a.phone).trim(),phone2=digits_(a.phone2).trim(),notes=a.notes.trim(),coverage=a.coverage.trim(),type=a.type,status=a.status;
+ check_(GasAgentRecoveryV2.personName(name)&&addr.length<=300&&notes.length<=1000&&coverage.length<=500&&/^[0-9+ ()-]{0,30}$/.test(phone)&&/^[0-9+ ()-]{0,30}$/.test(phone2)&&['agent','showroom'].indexOf(type)>=0&&['ACTIVE','INACTIVE'].indexOf(status)>=0,'VALIDATION_ERROR','بيانات الوكيل غير صالحة');
+ [name,addr,notes,coverage].forEach(function(x){check_(!/[\u0000-\u001f\u007f]/.test(x)&&!/^\s*[=+@-]/.test(x),'VALIDATION_ERROR','نص غير آمن');});
+ var normalized={dir:di,agentId:id,name:name,addr:addr,phone:phone,phone2:phone2,notes:notes,coverage:coverage,type:type,status:status,base:base};
+ check_(Array.isArray(t.sourceRefs)&&JSON.stringify(t.sourceRefs).length<=40000,'LIMIT','مراجع المصدر تجاوزت الحد الآمن');
+ return {t:t,op:op,id:id,base:base,di:di,agent:Object.assign({},a,{name:name,addr:addr,phone:phone,phone2:phone2,notes:notes,coverage:coverage,type:type,status:status}),hash:computePayloadHash_(normalized)};
+}
+function gasAgentV2BatchSourceIndex_(ss){
+ var sh=sheet_(ss,SHEET_REPORTS),n=sh.getLastRow(),w=sh.getLastColumn();
+ check_(n>=1&&n<=20000&&w>=1&&w<=100,'LIMIT','حجم التقارير يتجاوز الحد');
+ var rows=sh.getRange(1,1,n,w).getValues(),h=rows[0],i=h.indexOf('reportId'),j=h.indexOf('revision'),k=h.indexOf('المديرية');
+ check_(i>=0&&j>=0&&k>=0&&h.lastIndexOf('reportId')===i&&h.lastIndexOf('revision')===j&&h.lastIndexOf('المديرية')===k,'AGENT_SCHEMA_ERROR','ترويسة مصدر غير صالحة');
+ check_(!rows_(sheet_(ss,SHEET_OPS_JOURNAL),10).some(function(r){return ['PREPARED','PARTIAL_COMMIT'].indexOf(r[8])>=0;}),'PENDING_OPERATION','تقارير معلقة؛ أعد المحاولة');
+ var m=new Map();rows.slice(1).forEach(function(r){var id=text_(r[i]);if(!id)return;check_(!m.has(id),'AGENT_SCHEMA_ERROR','معرف تقرير مكرر');m.set(id,{revision:Number(r[j]),directorate:GasAgentRecoveryV2.dir(r[k])});});return m;
+}
+function gasAgentV2BatchVerifySource_(p,source){
+ if(p.t.source!=='historical')return;
+ check_(p.t.sourceRefs.length>0&&p.t.sourceRefs.every(function(r){var x=r&&source.get(text_(r.reportId));return x&&x.revision===r.revision&&x.directorate===p.di&&Number.isSafeInteger(r.row)&&r.row>0;}),'REVISION_CONFLICT','تغير التقرير المصدر؛ أعد المعاينة');
+}
+function gasAgentV2BatchSame_(a,b){
+ return !!a&&['agentId','directorate','revision','operationId','payloadHash'].concat(GasAgentRecoveryV2.FIELDS).every(function(k){return a[k]===b[k];});
+}
+function gasAgentV2BatchBefore_(a,b){
+ return !!a&&!!b&&['agentId','directorate','revision','operationId','payloadHash'].concat(GasAgentRecoveryV2.FIELDS).every(function(k){return b[k]===undefined&&k==='operationId'||a[k]===b[k];});
+}
+function gasAgentV2BatchRuns_(rows,write){
+ rows.sort(function(a,b){return a.row-b.row;});
+ for(var i=0;i<rows.length;){var j=i+1;while(j<rows.length&&rows[j].row===rows[j-1].row+1)j++;write(rows[i].row,rows.slice(i,j).map(function(x){return x.values;}));i=j;}
+}
+function gasAgentV2BatchApply_(ss,d,s){
+ gasAgentV2Require_(ss,s,true);
+ check_(Array.isArray(d.items)&&d.items.length>0&&d.items.length<=GAS_AGENT_BATCH_MAX_,'LIMIT','حد الدفعة 20 عملية');
+ var hist=districtAgentHistoryV1_(ss),sh=v54AgentSheet_(ss),history=gasAgentV2HistoryRows_(ss),registry=districtAgentRowsV1_(ss,{role:'admin'}),all=registry.rows;
+ check_(registry.enabled&&Array.isArray(all),'AGENT_SCHEMA_ERROR','السجل المركزي غير جاهز');
+ var hm=new Map(),am=new Map(),ids=new Set(),targets=new Set(),ps=[],source=null,canReject=false;
+ try{
+ history.forEach(function(r,i){if(!r[0]){check_(r.every(function(v){return v==='';}),'AGENT_SCHEMA_ERROR','صف تاريخ ناقص');return;}check_(!hm.has(r[0]),'AGENT_SCHEMA_ERROR','معرف عملية مكرر');hm.set(r[0],{row:i+2,entry:r});});
+ all.forEach(function(a){check_(a.agentId&&!am.has(a.agentId),'AGENT_SCHEMA_ERROR','معرف وكيل مكرر');am.set(a.agentId,a);});
+ // Full preflight: no PREPARED or registry writes until every request in this chunk is validated.
+ d.items.forEach(function(item){check_(dict_(item),'INVALID_PLAN','صف طلب غير صالح');var p=gasAgentV2BatchPayload_(item.ticket,item);check_(!ids.has(p.op),'OPERATION_CONFLICT','عملية مكررة في الدفعة');ids.add(p.op);ps.push(p);});
+ canReject=!ps.some(function(p){return hm.has(p.op);});
+ check_(!history.some(function(r){return r[5]==='PREPARED'&&!ids.has(r[0]);}),'PENDING_AGENT_OPERATION','توجد عملية معلقة خارج الدفعة؛ استأنفها أولاً');
+ ps.forEach(function(p){
+  var e=hm.get(p.op),prior=p.id?am.get(p.id):null;
+  if(e){
+   var r=e.entry;check_(r[1]===p.di&&r[2]===p.hash&&['PREPARED','COMMITTED'].indexOf(r[5])>=0,'OPERATION_CONFLICT','معرف العملية مستخدم لمحتوى آخر');
+   p.before=JSON.parse(r[3]);p.after=JSON.parse(r[4]);p.hr=e.row;p.committed=r[5]==='COMMITTED';
+   check_(p.after.directorate===p.di&&p.after.operationId===p.op&&p.after.payloadHash===p.hash&&p.after.revision===p.base+1&&(!p.id||p.after.agentId===p.id)&&GasAgentRecoveryV2.FIELDS.every(function(k){return p.after[k]===p.agent[k];}),'AGENT_SCHEMA_ERROR','تاريخ العملية غير مطابق');
+  }else{
+   check_(Number.isSafeInteger(p.t.issued)&&p.t.issued<=Date.now()&&Date.now()-p.t.issued<86400000,'PLAN_EXPIRED','انتهت المعاينة');
+   check_(!all.some(function(a){return a.operationId===p.op;}),'OPERATION_CONFLICT','معرف العملية مستخدم دون سجل');
+   check_(p.id?prior&&prior.directorate===p.di&&prior.revision===p.base:!prior,'REVISION_CONFLICT','تغير سجل الوكيل');
+   if(p.t.source==='historical'){if(!source)source=gasAgentV2BatchSourceIndex_(ss);gasAgentV2BatchVerifySource_(p,source);}
+   gasAgentV2ValidateFresh_(p.agent,prior);
+   p.before=prior?Object.assign({},prior):null;p.after=Object.assign({},p.agent,{updatedAt:now_(),agentId:p.id||newId_('AGT'),directorate:p.di,revision:p.base+1,operationId:p.op,payloadHash:p.hash});
+   p.fresh=true;
+  }
+  check_(!targets.has(p.after.agentId),'OPERATION_CONFLICT','تكرار هدف في الدفعة');targets.add(p.after.agentId);
+  if(!p.committed){var current=am.get(p.after.agentId);p.written=gasAgentV2BatchSame_(current,p.after);check_(p.written||(p.before?gasAgentV2BatchBefore_(current,p.before):!current),'REVISION_CONFLICT','تغير الوكيل أثناء الاستئناف');}
+ });
+ // Compare final targets against live identities AND one another, never auto-merge.
+ ps.filter(function(p){return !p.committed;}).forEach(function(p){
+  var other=all.filter(function(a){return a.agentId!==p.after.agentId;}).concat(ps.filter(function(q){return q!==p&&!q.committed;}).map(function(q){return q.after;}));
+  gasAgentV2GuardIdentity_(p.after,p.before,other);
+ });
+ }catch(e){
+  if(canReject&&['REVISION_CONFLICT','DUPLICATE_AGENT','PLAN_EXPIRED','INVALID_PLAN','VALIDATION_ERROR','IDENTITY_REVIEW','PHONE_CONFLICT','OPERATION_CONFLICT'].indexOf(e.code)>=0)return {status:'success',contract:'gas-agent-batch-v22-rejected',errorCode:e.code,error:String(e.message||e),operationIds:ps.map(function(p){return p.op;})};
+  throw e;
+ }
+ var fresh=ps.filter(function(p){return p.fresh;}),first=hist.getLastRow()+1;
+ if(fresh.length){
+  var journal=fresh.map(function(p,i){p.hr=first+i;return [p.op,p.di,p.hash,JSON.stringify(p.before),JSON.stringify(p.after),'PREPARED',now_(),actor_(s),p.t.source,p.t.kind,JSON.stringify(p.t.sourceRefs)];});
+  ensureRow_(hist,first+fresh.length-1);hist.getRange(first,1,fresh.length,11).setValues(journal);SpreadsheetApp.flush();
+  var actual=hist.getRange(first,1,fresh.length,11).getValues();
+  check_(actual.length===journal.length&&actual.every(function(r,i){return r.every(function(v,j){return String(v)===String(journal[i][j]);});}),'READBACK_MISMATCH','لم يتأكد السجل الاحتياطي؛ استأنف الدفعة');
+ }
+ var rawLast=sh.getLastRow(),raw=rawLast>1?sh.getRange(2,1,rawLast-1,14).getValues():[],positions=new Map();
+ raw.forEach(function(r,i){if(r[1]){check_(!positions.has(r[1]),'AGENT_SCHEMA_ERROR','معرف صف مكرر');positions.set(r[1],i+2);}});
+ var writes=[],next=rawLast+1;
+ ps.filter(function(p){return !p.committed&&!p.written;}).forEach(function(p){
+  var row=positions.get(p.after.agentId);check_(p.before?!!row:!row,'AGENT_SCHEMA_ERROR','صف الوكيل غير مطابق');
+  writes.push({row:row||next++,values:V54_AGENT_HEADERS.concat(DISTRICT_AGENT_DETAILS_V1_).map(function(k){return p.after[k];})});
+ });
+ if(writes.length){
+  ensureRow_(sh,next-1);
+  gasAgentV2BatchRuns_(writes,function(row,values){sh.getRange(row,6,values.length,1).setNumberFormat('@');sh.getRange(row,12,values.length,1).setNumberFormat('@');sh.getRange(row,1,values.length,14).setValues(values);});
+  SpreadsheetApp.flush();
+ }
+ var verified=new Map();districtAgentRowsV1_(ss,{role:'admin'}).rows.forEach(function(a){check_(!verified.has(a.agentId),'AGENT_SCHEMA_ERROR','معرف مكرر بعد الكتابة');verified.set(a.agentId,a);});
+ ps.filter(function(p){return !p.committed;}).forEach(function(p){check_(gasAgentV2BatchSame_(verified.get(p.after.agentId),p.after),'READBACK_MISMATCH','لم تتأكد كتابة الوكيل؛ استأنف الدفعة');});
+ var marks=ps.filter(function(p){return !p.committed;}).map(function(p){return {row:p.hr,values:['COMMITTED']};});
+ if(marks.length){gasAgentV2BatchRuns_(marks,function(row,values){hist.getRange(row,6,values.length,1).setValues(values);});SpreadsheetApp.flush();}
+ var finalRows=gasAgentV2HistoryRows_(ss),final=new Map(finalRows.map(function(r){return [r[0],r];}));
+ ps.forEach(function(p){var r=final.get(p.op);check_(r&&r[5]==='COMMITTED'&&r[2]===p.hash&&gasAgentV2BatchSame_(JSON.parse(r[4]),p.after),'READBACK_MISMATCH','لم يتأكد إيصال الدفعة');});
+ return {status:'success',contract:'gas-agent-batch-v22',receipts:ps.map(function(p){return {status:'success',agent:p.after,idempotentReplay:!!p.committed};}),providerCalls:0};
+}
+
+/* Restore a previously updated agent by a NEW approved revision, never rewinding history or deleting additions. */
+function gasAgentV2RestorePlan_(ss,d,s){
+ gasAgentV2Require_(ss,s,true);
+ var op=id_(d.operationId),matches=gasAgentV2HistoryRows_(ss).filter(function(r){return r[0]===op;});
+ check_(matches.length===1&&matches[0][5]==='COMMITTED','NOT_FOUND','عملية معتمدة غير متاحة');
+ var r=matches[0],before=JSON.parse(r[3]),after=JSON.parse(r[4]);
+ check_(before&&before.agentId===after.agentId,'RESTORE_REVIEW','الإضافات لا تحذف؛ تحتاج قراراً إدارياً مستقلاً');
+ var current=districtAgentRowsV1_(ss,{role:'admin'}).rows.find(function(a){return a.agentId===after.agentId;});
+ check_(gasAgentV2BatchSame_(current,after),'REVISION_CONFLICT','توجد تعديلات لاحقة؛ الاستعادة تحتاج مراجعة');
+ var desired={};GasAgentRecoveryV2.FIELDS.forEach(function(k){check_(typeof before[k]==='string','AGENT_SCHEMA_ERROR','النسخة الاحتياطية غير مكتملة');desired[k]=before[k];});
+ var ticket={source:'manual',directorate:after.directorate,kind:'UPDATE',agentId:after.agentId,baseRevision:after.revision,desired:desired,operationId:newId_('AGV2'),issued:Date.now(),sourceRefs:[{restoreOf:op,backupHash:r[2]}]};
+ return {status:'success',ticket:ticket,signature:gasAgentV2Sign_(ticket),current:current,desired:desired};
 }
