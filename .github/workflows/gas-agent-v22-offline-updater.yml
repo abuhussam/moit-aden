@@ -1,0 +1,19 @@
+name: Gas V2.2 offline updater package
+on:
+  push:
+    branches: [handoff/gas-agent-v22-gas-update]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate offline updater syntax
+        run: |
+          node -e 'const s=require("fs").readFileSync("tools/MOIT_Aden_Gas_V22_Private_Updater.html","utf8"); const m=s.match(/<script>([\s\S]+)<\/script>/); if(!m)throw Error("Missing script"); new Function(m[1]); if(!s.includes("connect-src "+String.fromCharCode(39)+"none"+String.fromCharCode(39)))throw Error("Missing network isolation");'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MOIT_Aden_Gas_V22_Private_Updater
+          path: tools/MOIT_Aden_Gas_V22_Private_Updater.html
