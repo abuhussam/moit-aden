@@ -11,7 +11,7 @@ const legacySources=()=>Object.keys(localStorage).filter(reportKey).sort();
 const snapshotSources=()=>new Map(legacySources().map(key=>[key,localStorage.getItem(key)]));
 let frozenSources=null;
 const now=()=>new Date().toISOString();
-let db=null,tabId='',head=null,committed=null,adapter=null,phase='OPENING',lastError='',dirty=false,queued=null,timer=0,first=0,chain=Promise.resolve(),pending=0,checkpoint=null,checkpointFlight=null,activation=null,foreign=false;
+let db=null,tabId='',head=null,committed=null,adapter=null,initialBase=null,approvedBranches=null,phase='OPENING',lastError='',dirty=false,queued=null,timer=0,first=0,chain=Promise.resolve(),pending=0,checkpoint=null,checkpointFlight=null,activation=null,foreign=false;
 const revisions=new Map(),priceRefs=new Map();
 const rememberPrice=(id,scope,state)=>priceRefs.set(JSON.stringify([id,scope]),{draftId:id,scope,directorate:state.directorate,visitDate:state.visitDate,prices:structuredClone(state.prices||{}),reportExtra:{priceCatalogRevision:state.reportExtra?.priceCatalogRevision},source:'local'});
 const info=()=>({phase,error:lastError,pending,dirty,authoritative:phase==='BLOCKED'?'NONE':'INDEXEDDB_CANDIDATE',tabId,headGeneration:head?.generation||0,cutoverQualified:false});
@@ -78,13 +78,13 @@ async function init(){
   else head=source?.head||null;
   sessionStorage.setItem(TAB,tabId);if(sessionStorage.getItem(TAB)!==tabId)throw fail('TAB_ID_NOT_DURABLE');
   if(head&&source){committed=source.saved.state;revisions.set(head.scope,source.saved.revision);}
-  checkFence();status('READY');return source?.saved.state||migrated||null;
+  initialBase=source?.head?.base||null;checkFence();status('READY');return source?.saved.state||migrated||null;
  }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');throw e;}
 }
 function start(form){if(activation)return activation;adapter=form;
  activation=(async()=>{
   const main=document.querySelector('main');if(main)main.inert=true;
-  try{const saved=await init();if(saved){form.apply(saved);if(comparable(form.collect())!==comparable(saved))throw fail('STARTUP_ROUNDTRIP_MISMATCH');
+  try{const saved=await init();if(saved){form.apply(saved);if(initialBase)form.restoreBase?.(initialBase);if(comparable(form.collect())!==comparable(saved))throw fail('STARTUP_ROUNDTRIP_MISMATCH');
    if(!head&&!await commit(form.collect()))throw fail('STARTUP_SAVE_FAILED');}
    if(main)main.inert=false;form.onReady?.();return true;
   }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');form.onError?.(lastError);return false;}
@@ -93,7 +93,7 @@ function start(form){if(activation)return activation;adapter=form;
 function isDurable(snapshot){return !!committed&&!foreign&&phase!=='BLOCKED'&&comparable(committed)===comparable(snapshot);}
 function snapshotWithStamp(s){const copy=structuredClone(s);copy._savedAt=copy.visitDate+' ('+new Date().toLocaleTimeString('ar-YE',{hour:'2-digit',minute:'2-digit'})+')';copy._savedAtIso=now();return copy;}
 function commit(snapshot){
- const data=structuredClone(snapshot);pending++;dirty=true;emit();
+ const data=structuredClone(snapshot),rawBase=adapter?.cloudBase?.(),base=rawBase&&rawBase.reportId===data.cloudReportId&&Number(rawBase.revision)===Number(data.cloudRevision)?structuredClone(rawBase):null;pending++;dirty=true;emit();
  const job=chain.then(async()=>{
   if(phase==='BLOCKED'||!db||!tabId)throw fail('PRIMARY_NOT_READY');
   checkFence();
@@ -103,7 +103,7 @@ function commit(snapshot){
   let rev=revisions.get(key);
   if(rev===undefined){const old=await db.restore(scope,id);rev=old?.revision||0;revisions.set(key,rev);}
   const gen=(head?.generation||0)+1;
-  const saved=await db.save({scope,draftId:id,expectedRevision:rev,generation:gen,state:snapshotWithStamp(data),head:{headId:id,expectedGeneration:gen-1,generation:gen}});
+  const saved=await db.save({scope,draftId:id,expectedRevision:rev,generation:gen,state:snapshotWithStamp(data),head:{headId:id,expectedGeneration:gen-1,generation:gen,base}});
   head=await db.readHead(id);revisions.set(key,saved.revision);committed=saved.state;rememberPrice(id,key,committed);
   checkFence();return true;
  });
@@ -148,11 +148,24 @@ function evidenceDurable(key,photos){
  const row=s.logRows?.find(x=>x.violationId===k[3]&&(x.evidenceOwner||'')===k[4]&&(x.ownerReportId||'')===k[5]);
  return !!row&&JSON.stringify(row.photos||[])===JSON.stringify(photos);
 }
+async function conflictBranches(snapshot){
+ if(!db||phase==='BLOCKED')throw fail('PRIMARY_NOT_READY');checkFence();const result=[];
+ for(const h of await db.listHeads()){
+  if(h.headId===tabId)continue;const [dir,date]=JSON.parse(h.scope);
+  if(dir!==snapshot.directorate||date!==snapshot.visitDate)continue;
+  const x=await db.restoreHead(h.headId);if(x&&comparable(x.saved.state)!==comparable(snapshot))result.push({id:h.headId,generation:h.generation,scope:h.scope});
+ }
+ return result.sort((a,b)=>a.id.localeCompare(b.id));
+}
+async function canSubmit(snapshot){const branches=await conflictBranches(snapshot);return !branches.length||approvedBranches===JSON.stringify(branches);}
+async function approveConflicts(snapshot){approvedBranches=JSON.stringify(await conflictBranches(snapshot));return true;}
+async function recoverableHeads(){if(!db)return [];return (await db.listHeads()).map(h=>({headId:h.headId,scope:JSON.parse(h.scope),updatedAt:h.updatedAt}));}
+function chooseHead(id){if(!/^tab:[a-f0-9-]{36}$/.test(id))throw fail('INVALID_HEAD');sessionStorage.setItem(TAB,id);location.reload();}
 function updateGate(snapshot){
  if(phase==='OPENING'||phase==='BLOCKED'||foreign||pending||queued||checkpointFlight||!isDurable(snapshot)){if(!foreign&&phase!=='OPENING'&&phase!=='BLOCKED')void flush(snapshot);return false;}
  // The durable head itself is the handoff. No image data goes into sessionStorage.
  return !!head;
 }
 global.addEventListener('beforeunload',e=>{if(phase==='BLOCKED'||dirty||pending||queued){e.preventDefault();e.returnValue='';}});
-global.MoitV3Primary=Object.freeze({start,schedule,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,accounting:async()=>db.accounting(),exportRecovery:async()=>db.recoveryBundle(),legacySources});
+global.MoitV3Primary=Object.freeze({start,schedule,flush,flushCurrent,isDurable,evidenceDurable,updateGate,saveCheckpoint,requireCheckpoint,info,head:()=>head?structuredClone(head):null,committed:()=>committed?structuredClone(committed):null,listDrafts:async()=>db?db.listDrafts():[],restoreDraft:async(scope,id)=>{checkFence();return db.restore(scope,id);},priceReferences:dir=>[...priceRefs.values()].filter(x=>x.directorate===dir),archiveRecovery,canSubmit,approveConflicts,recoverableHeads,chooseHead,accounting:async()=>db.accounting(),exportRecovery:async()=>db.recoveryBundle(),legacySources});
 })(globalThis);

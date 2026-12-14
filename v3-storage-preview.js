@@ -2,7 +2,7 @@
 (function(global){
 'use strict';
 const enabled=()=>['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URL(location.href).searchParams.get('v3StoragePreview')==='1';
-if(!enabled())return;
+if(!enabled()||new URL(location.href).searchParams.get('v3Primary')==='1')return;
 const exactKeys=new Set(['MOIT_DIR_AUTODRAFT_V40','moit_aden_last_saved_report_v2','moit_aden_last_saved_report_v1','moit_aden_saved_history_v1','moit_aden_saved_reports_v1','moit_aden_custom_gas_agents_v1','moit_aden_offline_outbox_v1']);
 const prefixes=['moit_v567_scoped_draft_v1_','moit_v548_recovery_','moit_aden_radar_reference_v1_','moit_aden_prices_v2_'];
 const recognized=k=>exactKeys.has(k)||prefixes.some(p=>k.startsWith(p));

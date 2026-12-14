@@ -99,7 +99,7 @@ async function create(name=DB,{hash=digest}={}){
       for(const a of p.newRecords)attachments.add(a);
       for(const ref of p.refs){const a=attachments.get([key,ref.digest,ref.slot]);a.onsuccess=()=>{if(!a.result||a.result.size!==ref.size)fail(err('MISSING_ATTACHMENT'));};}
       drafts.put({scope:key,draftId,revision:expectedRevision+1,generation,state:p.raw,refs:p.refs});
-      if(head)t.objectStore('heads').put({headId:head.headId,scope:key,draftId,revision:expectedRevision+1,generation:head.generation,updatedAt:input._savedAtIso||new Date().toISOString()});
+      if(head)t.objectStore('heads').put({headId:head.headId,scope:key,draftId,revision:expectedRevision+1,generation:head.generation,updatedAt:input._savedAtIso||new Date().toISOString(),base:head.base||null});
       set(true);
      };
      q.onsuccess=()=>{if(!head){commit();return;}const h=t.objectStore('heads').get(head.headId);h.onsuccess=()=>{if((h.result?.generation??0)!==head.expectedGeneration){fail(err('HEAD_CONFLICT'));return;}commit();};};
