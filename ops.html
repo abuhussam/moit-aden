@@ -7181,7 +7181,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
       // Gas reports: a browser's font metrics can leave one final data row
       // and the QR footer on an almost empty extra page. Redistribute the
       // last two pages at measured safe boundaries, never discard content.
-      if(host.querySelector('.v24-gas-report')&&out.length>1){
+      if(host.querySelector?.('.v24-gas-report')&&out.length>1){
         const last=out.at(-1),previous=out.at(-2);
         const used=part=>part.end-part.start+(part.header?.height||0);
         if(used(last)<maxHeight*0.35){
