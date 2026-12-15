@@ -1,0 +1,1952 @@
+{
+  "status": "STATIC_SOURCE_INVENTORY_NOT_FINAL_SURFACE_ACCEPTANCE",
+  "sourceSha": "d18656d633a0a092b2f24e9d2cea8b572a796884",
+  "method": "Exact connector source; matching line identifiers grouped by nearest named declaration; not complete dynamic call graph; no production data.",
+  "files": [
+    {
+      "path": "index.html",
+      "gitBlob": "ed5114636ad326c6575618c185fec98af2df54cc",
+      "lines": 14974,
+      "groups": [
+        {
+          "scope": "warmNext",
+          "scopeLine": 76,
+          "referenceLines": [
+            572,
+            573,
+            578
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "cloud",
+          "scopeLine": 951,
+          "referenceLines": [
+            955,
+            958,
+            961,
+            965,
+            970
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "checkEvidence",
+          "scopeLine": 976,
+          "referenceLines": [
+            978
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "pending",
+          "scopeLine": 994,
+          "referenceLines": [
+            1002,
+            1003,
+            1009
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "independentEvidence",
+          "scopeLine": 1015,
+          "referenceLines": [
+            1017
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "moitCanonicalReportHash",
+          "scopeLine": 1029,
+          "referenceLines": [
+            1032,
+            1033,
+            1039,
+            1040
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "moitImportStep553",
+          "scopeLine": 1463,
+          "referenceLines": [
+            2371,
+            2380,
+            2381,
+            2580,
+            2581,
+            2629
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "fmtNum",
+          "scopeLine": 3146,
+          "referenceLines": [
+            3314
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "v3ReadCentralGasAgents",
+          "scopeLine": 3540,
+          "referenceLines": [
+            3554
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "updateGasStatusSummaries",
+          "scopeLine": 3656,
+          "referenceLines": [
+            3660,
+            3666
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderViolationsAndActions",
+          "scopeLine": 3827,
+          "referenceLines": [
+            3829,
+            3837
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "moitEvidenceDurableRow",
+          "scopeLine": 4011,
+          "referenceLines": [
+            4019
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "moitEvidenceOutstanding",
+          "scopeLine": 4056,
+          "referenceLines": [
+            4056
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "moitEvidenceVolatile",
+          "scopeLine": 4057,
+          "referenceLines": [
+            4057
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "moitEvidenceScheduleRecovery",
+          "scopeLine": 4058,
+          "referenceLines": [
+            4066
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "appendLogRow",
+          "scopeLine": 4078,
+          "referenceLines": [
+            4079
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "pruneViolationSuggestions",
+          "scopeLine": 4393,
+          "referenceLines": [
+            4394
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "recalculateKPIs",
+          "scopeLine": 4406,
+          "referenceLines": [
+            4413,
+            4414,
+            4420,
+            4424,
+            4427,
+            4438
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "initApp",
+          "scopeLine": 4472,
+          "referenceLines": [
+            4491,
+            4492,
+            4508,
+            4512,
+            4513
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "hasDistrictObservations",
+          "scopeLine": 4608,
+          "referenceLines": [
+            4610,
+            4611,
+            4629,
+            4656,
+            4657,
+            4667,
+            4674,
+            4676,
+            4680
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "autoLinkViolationToLog",
+          "scopeLine": 4705,
+          "referenceLines": [
+            4706,
+            4716,
+            4730,
+            4735,
+            4737,
+            4745
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "saveReportInternally",
+          "scopeLine": 5024,
+          "referenceLines": [
+            5063,
+            5087,
+            5088,
+            5103
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "saveReportDurable",
+          "scopeLine": 5110,
+          "referenceLines": [
+            5117,
+            5139,
+            5146
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "loadLastSavedReportOnStartup",
+          "scopeLine": 5166,
+          "referenceLines": [
+            5176,
+            5179
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderHistoryModalList",
+          "scopeLine": 5223,
+          "referenceLines": [
+            5243
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "smartScheduleRefresh",
+          "scopeLine": 5660,
+          "referenceLines": [
+            5693
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderAgentOptions",
+          "scopeLine": 5699,
+          "referenceLines": [
+            5716,
+            5722,
+            5724,
+            5727,
+            5741
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "stepGroup",
+          "scopeLine": 5949,
+          "referenceLines": [
+            5962
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "scheduleReview",
+          "scopeLine": 5975,
+          "referenceLines": [
+            6087,
+            6106,
+            6141,
+            6145,
+            6148,
+            6173,
+            6176,
+            6178,
+            6189,
+            6191,
+            6201,
+            6202,
+            6208
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "collectFullFormState",
+          "scopeLine": 6402,
+          "referenceLines": [
+            6413,
+            6428,
+            6445,
+            6454,
+            6458,
+            6459,
+            6465,
+            6467
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "applyFullFormState",
+          "scopeLine": 6494,
+          "referenceLines": [
+            6512,
+            6551,
+            6552,
+            6555,
+            6556,
+            6559,
+            6576,
+            6577,
+            6592,
+            6593,
+            6594,
+            6595,
+            6597,
+            6598,
+            6618,
+            6622
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildExcelWorkbook",
+          "scopeLine": 6659,
+          "referenceLines": [
+            6663,
+            6664
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "appendDualBlock",
+          "scopeLine": 6707,
+          "referenceLines": [
+            6794,
+            6800,
+            6801,
+            6810,
+            6823,
+            6824,
+            6825,
+            6837,
+            6869,
+            6896
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildWhatsappReportText",
+          "scopeLine": 7102,
+          "referenceLines": [
+            7105,
+            7106,
+            7109,
+            7117,
+            7143,
+            7149
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "districtPdfProjection",
+          "scopeLine": 7247,
+          "referenceLines": [
+            7249,
+            7251,
+            7253,
+            7255,
+            7257
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildFourA4PagesArray",
+          "scopeLine": 7263,
+          "referenceLines": [
+            7264,
+            7269
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildDualTableHtml",
+          "scopeLine": 7318,
+          "referenceLines": [
+            7478,
+            7479,
+            7480,
+            7507,
+            7508,
+            7517,
+            7541,
+            7542,
+            7564,
+            7572,
+            7614,
+            7647,
+            7651
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "generateFormattedWordHtml",
+          "scopeLine": 7687,
+          "referenceLines": [
+            7688,
+            7692
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "wDualTable",
+          "scopeLine": 7710,
+          "referenceLines": [
+            7770,
+            7771,
+            7772,
+            7935,
+            7936,
+            7948,
+            7977,
+            7978,
+            7997,
+            8008,
+            8056,
+            8087
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "validateDistrictPdfSource",
+          "scopeLine": 8368,
+          "referenceLines": [
+            8381,
+            8382,
+            8392
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildMeasuredDistrictPages",
+          "scopeLine": 8674,
+          "referenceLines": [
+            8678
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "structured",
+          "scopeLine": 8742,
+          "referenceLines": [
+            8750,
+            8752,
+            8754,
+            8755,
+            8757,
+            8758,
+            8760,
+            8769,
+            8770,
+            8775
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "committedPdfSnapshot",
+          "scopeLine": 8783,
+          "referenceLines": [
+            8789,
+            8792,
+            8793,
+            8795
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "executeDirectPrint",
+          "scopeLine": 8977,
+          "referenceLines": [
+            9036,
+            9067
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "computeReportSummary",
+          "scopeLine": 9214,
+          "referenceLines": [
+            9215,
+            9216,
+            9217,
+            9219,
+            9221,
+            9231,
+            9232
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderOpsDashboard",
+          "scopeLine": 9242,
+          "referenceLines": [
+            9283,
+            9284,
+            9308,
+            9309
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "addReportObject",
+          "scopeLine": 9367,
+          "referenceLines": [
+            9491,
+            9533,
+            9534
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderPendingCampaignTable",
+          "scopeLine": 9721,
+          "referenceLines": [
+            9900
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "hasDistrictObservationsForHistory",
+          "scopeLine": 9946,
+          "referenceLines": [
+            9947
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderCloudHistoryList",
+          "scopeLine": 9950,
+          "referenceLines": [
+            9984,
+            9985
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "restoreVisitAreasAndActivities",
+          "scopeLine": 10559,
+          "referenceLines": [
+            10653
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "moitPromoteMatchingReceipt",
+          "scopeLine": 11073,
+          "referenceLines": [
+            11080,
+            11081,
+            11089
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "updateDirHudTelemetry",
+          "scopeLine": 12977,
+          "referenceLines": [
+            13040
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "explainDirErrorSmart",
+          "scopeLine": 13115,
+          "referenceLines": [
+            13477
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "collectDirAutoDraftV40",
+          "scopeLine": 13928,
+          "referenceLines": [
+            13935,
+            13940,
+            13951,
+            13963,
+            13970,
+            13975
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "restoreDirAutoDraftV40",
+          "scopeLine": 13987,
+          "referenceLines": [
+            14009,
+            14021,
+            14022,
+            14025,
+            14026,
+            14032,
+            14040,
+            14092,
+            14125
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "extract",
+          "scopeLine": 14399,
+          "referenceLines": [
+            14403,
+            14414
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "run",
+          "scopeLine": 14587,
+          "referenceLines": [
+            14604
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "makeReportCore",
+          "scopeLine": 14699,
+          "referenceLines": [
+            14703,
+            14706,
+            14707
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "validate",
+          "scopeLine": 14717,
+          "referenceLines": [
+            14732
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "merge",
+          "scopeLine": 14763,
+          "referenceLines": [
+            14775,
+            14792
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildReview",
+          "scopeLine": 14822,
+          "referenceLines": [
+            14823
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderPages",
+          "scopeLine": 14850,
+          "referenceLines": [
+            14867
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "prompt",
+          "scopeLine": 14905,
+          "referenceLines": [
+            14944,
+            14958
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "path": "ops.html",
+      "gitBlob": "1fb2a62726a517241b6b14459cf2f7c3331907b0",
+      "lines": 12662,
+      "groups": [
+        {
+          "scope": "<top-level>",
+          "scopeLine": 1,
+          "referenceLines": [
+            513,
+            514,
+            519
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "moitUUID",
+          "scopeLine": 772,
+          "referenceLines": [
+            1105
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "reportError",
+          "scopeLine": 1182,
+          "referenceLines": [
+            2118,
+            3162,
+            3163,
+            3164,
+            3562,
+            3616
+          ],
+          "families": [
+            "gas",
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "extract",
+          "scopeLine": 3663,
+          "referenceLines": [
+            3667,
+            3678
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "load",
+          "scopeLine": 3918,
+          "referenceLines": [
+            3918
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "planView",
+          "scopeLine": 3919,
+          "referenceLines": [
+            3932
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "processBatch",
+          "scopeLine": 3956,
+          "referenceLines": [
+            3962,
+            3974
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "opsRegistryPoll",
+          "scopeLine": 4010,
+          "referenceLines": [
+            4010
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "normalizeReport",
+          "scopeLine": 4356,
+          "referenceLines": [
+            4360,
+            4361,
+            4362,
+            4364,
+            4365,
+            4366,
+            4367,
+            4377,
+            4378,
+            4384,
+            4385,
+            4394,
+            4395
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderOverview",
+          "scopeLine": 4694,
+          "referenceLines": [
+            4715,
+            4716
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderOverviewCharts",
+          "scopeLine": 4734,
+          "referenceLines": [
+            4743,
+            4756
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderAggregatorTab",
+          "scopeLine": 4914,
+          "referenceLines": [
+            4991,
+            4992,
+            4997,
+            5001,
+            5013,
+            5085,
+            5093,
+            5099,
+            5147,
+            5148
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildAggDocBody",
+          "scopeLine": 5192,
+          "referenceLines": [
+            5212
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "exportAggExcel",
+          "scopeLine": 5219,
+          "referenceLines": [
+            5223
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "computeDirectoratesPerformance",
+          "scopeLine": 5232,
+          "referenceLines": [
+            5237
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "computeTwoPeriodData",
+          "scopeLine": 5587,
+          "referenceLines": [
+            5597
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "computeMergedExecutiveData",
+          "scopeLine": 5610,
+          "referenceLines": [
+            5631,
+            5632,
+            5634
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "generateGeminiMergedNarrative",
+          "scopeLine": 5781,
+          "referenceLines": [
+            5808,
+            5810
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "v568Sections",
+          "scopeLine": 5900,
+          "referenceLines": [
+            5902,
+            5911,
+            5928,
+            5929,
+            5931
+          ],
+          "families": [
+            "violations",
+            "gas",
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "mergedPdfDayRegister",
+          "scopeLine": 6018,
+          "referenceLines": [
+            6018
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "refreshMergedPriceDateStatus",
+          "scopeLine": 6022,
+          "referenceLines": [
+            6027
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "mergedPdfOfficialPriceDoc",
+          "scopeLine": 6032,
+          "referenceLines": [
+            6032
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "mergedPdfGasDoc",
+          "scopeLine": 6048,
+          "referenceLines": [
+            6052,
+            6053,
+            6054,
+            6057
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildMergedExecutiveDocBody",
+          "scopeLine": 6135,
+          "referenceLines": [
+            6135,
+            6169,
+            6170
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderArchive",
+          "scopeLine": 6228,
+          "referenceLines": [
+            6270,
+            6271
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "openReportViewer",
+          "scopeLine": 6287,
+          "referenceLines": [
+            6300,
+            6301
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "mergedPdfParts",
+          "scopeLine": 6992,
+          "referenceLines": [
+            6992
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "openPdfPreview",
+          "scopeLine": 7066,
+          "referenceLines": [
+            7077
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "downloadCurrentPdf",
+          "scopeLine": 7207,
+          "referenceLines": [
+            7213
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "printCurrentHtmlViaIframe",
+          "scopeLine": 7270,
+          "referenceLines": [
+            7273
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildOverviewDocBody",
+          "scopeLine": 7298,
+          "referenceLines": [
+            7319
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "exportOverviewExcel",
+          "scopeLine": 7325,
+          "referenceLines": [
+            7328
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "exportSingleReportExcel",
+          "scopeLine": 7366,
+          "referenceLines": [
+            7370,
+            7372
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildSingleReportHtml",
+          "scopeLine": 7376,
+          "referenceLines": [
+            7379,
+            7380,
+            7381,
+            7386
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "exportArchiveBulkExcel",
+          "scopeLine": 7407,
+          "referenceLines": [
+            7411
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "exportArchiveBulkWord",
+          "scopeLine": 7417,
+          "referenceLines": [
+            7419,
+            7425
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "priceRegisterData",
+          "scopeLine": 7573,
+          "referenceLines": [
+            7573
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "priceRegisterMatrix",
+          "scopeLine": 7582,
+          "referenceLines": [
+            7582
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "priceRegisterDoc",
+          "scopeLine": 7602,
+          "referenceLines": [
+            7602,
+            7603
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderPriceRegister",
+          "scopeLine": 7605,
+          "referenceLines": [
+            7608,
+            7610,
+            7613
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "exportPriceRegister",
+          "scopeLine": 7620,
+          "referenceLines": [
+            7622,
+            7624,
+            7625
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "v562SectionRead",
+          "scopeLine": 7646,
+          "referenceLines": [
+            7648
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "v562Pending",
+          "scopeLine": 7654,
+          "referenceLines": [
+            7658
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "v562Hash",
+          "scopeLine": 7674,
+          "referenceLines": [
+            7675,
+            7676
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "write",
+          "scopeLine": 7730,
+          "referenceLines": [
+            7733
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "commit",
+          "scopeLine": 7965,
+          "referenceLines": [
+            7967
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "switchSubReport",
+          "scopeLine": 8021,
+          "referenceLines": [
+            8060,
+            8135,
+            8144
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderAiSessionHistory",
+          "scopeLine": 9058,
+          "referenceLines": [
+            9079
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "executeTrustedQuery",
+          "scopeLine": 9080,
+          "referenceLines": [
+            9094
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderGasApprovalRequests",
+          "scopeLine": 9532,
+          "referenceLines": [
+            9779,
+            9784,
+            9795,
+            9800,
+            9802
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "buildQrVerificationFooterHtml",
+          "scopeLine": 9812,
+          "referenceLines": [
+            9814,
+            9815
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderAdenInteractiveMap",
+          "scopeLine": 9857,
+          "referenceLines": [
+            9865,
+            9866
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "renderExecutiveDecisionRoom",
+          "scopeLine": 9984,
+          "referenceLines": [
+            10066,
+            10067,
+            10076
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "showOpsLockOverlay",
+          "scopeLine": 10574,
+          "referenceLines": [
+            10578
+          ],
+          "families": [
+            "pricesPdf"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "getBulletinDataForDate",
+          "scopeLine": 10711,
+          "referenceLines": [
+            10718
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "computeDirectorateExcellenceScores",
+          "scopeLine": 10862,
+          "referenceLines": [
+            10871,
+            10872
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "updateOpsHudTelemetry",
+          "scopeLine": 11223,
+          "referenceLines": [
+            11419,
+            11420,
+            11424,
+            11425,
+            11458,
+            11460,
+            11472,
+            11473,
+            11525
+          ],
+          "families": [
+            "gas",
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "path": "analytics-v54.js",
+      "gitBlob": "ae646a9b62544ae469512fa15128459c4c5d9164",
+      "lines": 277,
+      "groups": [
+        {
+          "scope": "number",
+          "scopeLine": 18,
+          "referenceLines": [
+            31
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "metric",
+          "scopeLine": 32,
+          "referenceLines": [
+            40
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "gasDetails",
+          "scopeLine": 94,
+          "referenceLines": [
+            94
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "gasRegistryV24Analytics",
+          "scopeLine": 139,
+          "referenceLines": [
+            151,
+            191,
+            199,
+            200
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "simulate",
+          "scopeLine": 210,
+          "referenceLines": [
+            212
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "auditSnapshot",
+          "scopeLine": 258,
+          "referenceLines": [
+            264
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "path": "closure-v54.js",
+      "gitBlob": "954d4fd1276b23e62348d126e4d5cb59d2a8e0fc",
+      "lines": 143,
+      "groups": [
+        {
+          "scope": "gasObservation",
+          "scopeLine": 6,
+          "referenceLines": [
+            6
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "observationStates",
+          "scopeLine": 19,
+          "referenceLines": [
+            19
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "reportGasProjection",
+          "scopeLine": 91,
+          "referenceLines": [
+            92,
+            95,
+            97,
+            98,
+            100,
+            102,
+            103,
+            108,
+            109,
+            111
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "reportTitle",
+          "scopeLine": 140,
+          "referenceLines": [
+            141
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "path": "hybrid-v54.js",
+      "gitBlob": "79abc9c3ef9a8bb38bd7980a692f401ebaa07820",
+      "lines": 396,
+      "groups": [
+        {
+          "scope": "advancedPlan",
+          "scopeLine": 132,
+          "referenceLines": [
+            156,
+            163
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "validateAdvanced",
+          "scopeLine": 171,
+          "referenceLines": [
+            176,
+            181
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "executeAdvanced",
+          "scopeLine": 191,
+          "referenceLines": [
+            213,
+            217
+          ],
+          "families": [
+            "violations",
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "localPlanCore",
+          "scopeLine": 254,
+          "referenceLines": [
+            264
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "path": "ai-client-v54.7.js",
+      "gitBlob": "8283f488aa339e8c4f75f1660f8e255047ba20b1",
+      "lines": 977,
+      "groups": [
+        {
+          "scope": "report",
+          "scopeLine": 882,
+          "referenceLines": [
+            886
+          ],
+          "families": [
+            "violations"
+          ],
+          "status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "path": "tools/build-v3-cloud-field.cjs",
+      "gitBlob": "6244605792f76eef918d4b6e34448dc70488524d",
+      "lines": 145,
+      "groups": [
+        {
+          "scope": "<top-level>",
+          "scopeLine": 1,
+          "referenceLines": [
+            4
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "v3ReadPublicGasAgents",
+          "scopeLine": 6,
+          "referenceLines": [
+            19
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "district",
+          "scopeLine": 72,
+          "referenceLines": [
+            74,
+            75
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "packageField",
+          "scopeLine": 106,
+          "referenceLines": [
+            119
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        },
+        {
+          "scope": "selfTest",
+          "scopeLine": 123,
+          "referenceLines": [
+            134
+          ],
+          "families": [
+            "gas"
+          ],
+          "status": "NOT_RUN"
+        }
+      ]
+    },
+    {
+      "path": "tools/v3-agent-sync-status.cjs",
+      "gitBlob": "2788069e70eb6d0b1e18c9e7ea34073633de04a7",
+      "lines": 126,
+      "groups": []
+    },
+    {
+      "path": "backend-patches/gas-agent-v2.gs",
+      "gitBlob": "a24d0ab86d87ef22568a95b8ea3057d44aba0167",
+      "lines": 357,
+      "groups": []
+    }
+  ],
+  "counts": {
+    "files": 9,
+    "groups": 141,
+    "byFamily": {
+      "violations": 87,
+      "gas": 91,
+      "pricesPdf": 20
+    }
+  }
+}

@@ -71,7 +71,49 @@ async function qualify(browserName,engine){
   await p.evaluate(()=>document.getElementById('addShowroomGasRowBtn').click());
   const afterRename=await form();record('rename-stable-id-no-duplicate',1,afterRename.length,true);assert.equal(afterRename.length,2);
   assert.equal(afterRename[0].qty,'123');assert.equal(afterRename[0].agentId,idA);
-  assert.deepEqual(evidence.pageErrors,[]);evidence.referenceReproduction='PASS';
+  // Measure the original actual DOM and handlers after availability of
+  // synthetic projected data. No network latency in these component numbers.
+  // No cold IDB baseline exists in this generation; the missing cache is
+  // explicitly measured by the reference defect tests above.
+  evidence.performance=await p.evaluate(()=>{
+   const scope=document.getElementById('directorateSelect').value;
+   const tbody=document.getElementById('gasTbody'),button=document.getElementById('addShowroomGasRowBtn');
+   const original=v54DirRegistry,originalState=v3RegistryState;
+   const stats=xs=>{const s=[...xs].sort((a,b)=>a-b);return {p50:s[Math.ceil(s.length*.5)-1],p95:s[Math.ceil(s.length*.95)-1],max:s[s.length-1],samples:s.length};};
+   const registry=(size,showrooms)=>({dir:scope,token:'',enabled:true,contract:'gas-agent-v2',readAt:Date.now(),rows:Array.from({length:size},(_,i)=>({directorate:scope,agentId:'PERF_'+i,revision:1,name:'وكيل اختبار '+i,addr:'عنوان اختبار',phone:'770000001',status:'ACTIVE',type:i<showrooms?'showroom':'agent'}))});
+   const result={scope:'baseline actual district UI; synthetic scoped registry; network excluded; one browser process',registry:[],showrooms:[],quantity:[],coldOffline:'NO_CACHE_BY_DESIGN'};
+   try{
+    tbody.replaceChildren();appendGasRow(null);
+    for(const size of [30,100,422,1000]){
+     const times=[];
+     for(let i=0;i<30;i++){
+      const r=registry(size,0),start=performance.now();v54DirRegistry=r;v3RegistryState='FRESH';refreshGasAgentsDatalist();
+      times.push(performance.now()-start);
+      if(document.getElementById('gasDirAgentsDatalist').options.length!==size)throw Error('BASELINE_REGISTRY_COUNT');
+     }
+     result.registry.push({size,renderMs:stats(times)});
+    }
+    for(const existing of [0,100,500])for(const count of [1,10,30]){
+     const times=[],observed=[];
+     for(let cycle=0;cycle<3;cycle++){
+      tbody.replaceChildren();for(let i=0;i<existing;i++)appendGasRow(null,{agent:'صف اصطناعي '+i,qty:'1'});
+      v54DirRegistry=registry(count,count);v3RegistryState='FRESH';refreshGasAgentsDatalist();
+      const start=performance.now();button.click();times.push(performance.now()-start);
+      observed.push({rows:tbody.children.length,exceedsServerLimit:tbody.children.length>500});
+     }
+     result.showrooms.push({existing,count,insertAndSummarizeMs:stats(times),observed});
+    }
+    for(const size of [30,100,500]){
+     tbody.replaceChildren();for(let i=0;i<size;i++)appendGasRow(null,{agent:'صف اصطناعي '+i,qty:'1'});
+     const q=tbody.querySelector('.gas-qty'),times=[];
+     for(let i=0;i<30;i++){const start=performance.now();q.value=String(i+1);q.dispatchEvent(new Event('input',{bubbles:true}));times.push(performance.now()-start);}
+     result.quantity.push({size,updateAndSummarizeMs:stats(times)});
+    }
+    return result;
+   }finally{tbody.replaceChildren();appendGasRow(null);v54DirRegistry=original;v3RegistryState=originalState;refreshGasAgentsDatalist();}
+  });
+  console.log('G0_REFERENCE_PERFORMANCE '+browserName+' '+JSON.stringify(evidence.performance));
+    assert.deepEqual(evidence.pageErrors,[]);evidence.referenceReproduction='PASS';
   console.log('G0_REFERENCE_REPRODUCED '+browserName+' '+JSON.stringify(evidence.cases));
  }catch(e){evidence.referenceReproduction='FAIL';evidence.error=String(e);throw e;}
  finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});fs.writeFileSync(path.join(out,browserName+'.json'),JSON.stringify(evidence,null,2));}

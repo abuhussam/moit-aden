@@ -53,19 +53,56 @@
       "appliesToNewRuntime": false
     },
     "exportTests": {
-      "status": "QUEUED_AFTER_CHECKPOINT",
+      "status": "PASS_REFERENCE",
       "tests": [
         "tests/directorate-price-register-browser.cjs",
         "tests/merged-executive-pdf-browser-v56.7.2.cjs",
         "tests/gas-agent-v24-browser.cjs"
       ],
-      "scope": "original real export regressions; test-process timing and file sizes not per-export p95"
+      "scope": "original real export regressions; test-process timing and file sizes not per-export p95",
+      "evidence": {
+        "sha": "914abd5727a8cba0bdca517c0538bb85c8648674",
+        "runId": 49613219213,
+        "jobId": 152787952022,
+        "artifactId": 16913194168,
+        "browsers": [
+          "chromium",
+          "firefox"
+        ],
+        "scope": "original price register/merged report/gas actual PDF and Word Excel; not classified PDF acceptance"
+      }
     },
     "referenceTree": {
       "sha": "205397f24f461c282a09e43557b3909466fb2e71",
       "entries": 346,
       "truncated": false
-    }
+    },
+    "sourceInventory": {
+      "status": "STATIC_SOURCE_INVENTORY_NOT_FINAL_SURFACE_ACCEPTANCE",
+      "path": "docs/engineering/v33/REFERENCE_SOURCE_INVENTORY.json",
+      "counts": {
+        "files": 9,
+        "groups": 141,
+        "byFamily": {
+          "violations": 87,
+          "gas": 91,
+          "pricesPdf": 20
+        }
+      },
+      "localReferenceAst": {
+        "units": 35,
+        "syntaxDiagnostics": 0,
+        "references": 981,
+        "groups": 295,
+        "byFamily": {
+          "violation": 160,
+          "gas": 171,
+          "pdf": 27
+        },
+        "scope": "verified connected ZIP and owner-attested GAS, includes embedded modules; discovery only"
+      }
+    },
+    "workloadBaseline": "Added actual district UI render, showroom insertion and quantity summary benchmark to baseline diagnostic; results pending."
   },
   "acceptance": {
     "required": 164,
@@ -77,22 +114,41 @@
     "scope": "OR01 reference evidence verified; final candidate must link same evidence; remaining not qualified"
   },
   "blockers": [
-    "G0 complete surface inventory and per-workload baseline metrics pending",
-    "G1 isolated browser gate queued; no integrated acceptance",
-    "Explicit persistent business-contact policy and field checks pending",
-    "No final V3.3 build or production approval"
+    "G0 reference workload evidence pending; source inventory requires complete manual surface coverage and dynamic test mapping",
+    "Hardened G1 variant not yet qualified, no runtime integration",
+    "Business contact permanent storage policy and actual field acceptance pending",
+    "No final V3.3 build or approval"
   ],
-  "next": "Inspect new CI and G0 real export regression results; fix any failed test at root cause, finish surface inventory and workload baselines; qualify G1 standalone module, then integrate only after G0 gate is closed. Preserve historical defect reproducer on pinned baseline, not as a test requiring fixed behavior to fail.",
+  "next": "Inspect hardened G1 job and extended G0 baseline benchmark. Fix actual failures on latest SHA. Complete manual inventory with evidence, then integrate G1/G2. Preserve pre-fix defect tests on pinned baseline when runtime starts changing.",
   "g1": {
-    "status": "IMPLEMENTED_STANDALONE_NOT_QUALIFIED",
+    "status": "BASE_STORE_56_OF_56_PASS_HARDENED_VARIANT_PENDING",
     "module": "v33-public-registry-store.js",
     "test": "tests/v33-public-registry-store-browser.cjs",
-    "testSha": "ef6c07e096e07e24abaacd1a712a3819a6313e87",
-    "runId": 49612649651,
-    "jobId": 152785900883,
-    "lastObserved": "queued",
+    "testSha": "d18656d633a0a092b2f24e9d2cea8b572a796884",
+    "runId": 49613903466,
+    "jobId": 152790407558,
+    "lastObserved": "in_progress",
     "productionWiring": false,
     "defaultBusinessPersistence": false,
-    "limits": "actual UI, cross-tab notification, IDB abort/quota, complete workload performance and policy confirmation still required"
+    "limits": "actual UI, cross-tab notification, IDB abort/quota, complete workload performance and policy confirmation still required",
+    "priorVerified": {
+      "sha": "914abd5727a8cba0bdca517c0538bb85c8648674",
+      "runId": 49613219213,
+      "jobId": 152787952563,
+      "artifactId": 16914058409,
+      "checks": 56,
+      "passes": 56,
+      "browsers": [
+        "chromium",
+        "firefox"
+      ]
+    },
+    "hardening": [
+      "metadata-only BroadcastChannel",
+      "durable epoch and snapshot identity recheck after async digest",
+      "reject unexpected envelope fields",
+      "actual two-tab revocation race test",
+      "8 scope IDB workload metrics"
+    ]
   }
 }
