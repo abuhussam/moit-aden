@@ -64,7 +64,7 @@ function v3ApplySelectedAgentContact(tr,a){
   const input=tr.querySelector(selector);if(!input)continue;
   const value=String(a[key]||'');
   // Replace old agent metadata on explicit identity change; same agent keeps manual edits.
-  if(changed||!input.value.trim()||prev&&input.value===prev[key])input.value=value;
+  if(changed||value&&(!input.value.trim()||prev&&input.value===prev[key]))input.value=value;
  }
  tr._v3ContactSelection={identity,addr:String(a.addr||''),phone:String(a.phone||'')};
  if(a.source==='central'&&a.agentId)tr._gasSnapshot={...(tr._gasSnapshot||{}),agent:a.name,agentId:a.agentId,agentRevision:a.revision};
@@ -82,6 +82,7 @@ function district(s){
  s=once(s,"          if(locInp&&a.addr)locInp.value=a.addr;\n          if(phInp&&a.phone)phInp.value=a.phone;","          v3ApplySelectedAgentContact(tr,a);");
  s=once(s,"          if (rec.addr) locInp.value = rec.addr;\n          if (rec.phone) phInp.value = rec.phone;","          v3ApplySelectedAgentContact(tr,rec);");
  s=once(s,'    function findGasAgentRecord(dir, name) {',v3ApplySelectedAgentContact.toString()+'\n    function findGasAgentRecord(dir, name) {');
+ s=once(s,"        if(prefill.agentId)tr._gasSnapshot={agent:prefill.agent,agentId:prefill.agentId,agentRevision:prefill.agentRevision};","        if(prefill.agentId)tr._gasSnapshot={agent:prefill.agent,agentId:prefill.agentId,agentRevision:prefill.agentRevision};\n        if(prefill.agent)tr._v3ContactSelection={identity:prefill.agentId||prefill.agent,addr:String(prefill.loc||''),phone:String(prefill.phone||'')};");
  return require('./v3-agent-sync-status.cjs').enhance(s);
 }
 // The field ZIP must boot even if an earlier Service Worker controls the
