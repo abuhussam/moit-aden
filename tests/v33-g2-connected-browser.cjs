@@ -24,7 +24,7 @@ async function qualify(name,engine){
     const revision=scope===A?revisionA:1;
     if(scope===A&&holdA){holdA=false;await new Promise(resolve=>releaseA=resolve);}
     successful++;
-    return route.fulfill({json:{status:'success',enabled:true,contract:mode==='business'?'agent-choices-v3-business':'agent-choices-v3',rows:[A,B].includes(scope)?[{directorate:scope,agentId:scope===A?'G2_A':'G2_B',name:scope===A?'وكيل اختبار أ':'وكيل اختبار ب',revision,status:'ACTIVE',type:'agent',...(mode==='business'?{addr:'عنوان اصطناعي',phone:'770000001'}:{})}]:[]}});
+    return route.fulfill({json:{status:'success',enabled:true,contract:mode==='business'?'agent-choices-v3-business':'agent-choices-v3',rows:[A,B].includes(scope)?[{directorate:scope,agentId:scope===A?'G2_A':'G2_B',name:scope===A?'وكيل اختبار أ':'وكيل اختبار ب',revision,status:'ACTIVE',type:'showroom',...(mode==='business'?{addr:'عنوان اصطناعي',phone:'770000001'}:{})}]:[]}});
    }
    if(body.action==='read_data')return route.fulfill({json:{status:'success',schemaVersion:'v53-integrity',syncMeta:{days:String(body.days),truncated:false},reports:[],evidenceRows:[]}});
    return route.fulfill({json:{status:'error',code:'FIXTURE_READ_ONLY'}});
@@ -59,6 +59,25 @@ async function qualify(name,engine){
   await ctx.close();ctx=null;await launch();await select(B);await wait('G2_B');
   add('browser-reopen-local-scope',(await choice()).length===1&&(await choice())[0].id==='G2_B'&&(await choice())[0].phone==='');
   add('offline-no-successful-network-read',successful===before);
+  const localShowroom=await p.evaluate(()=>{
+   const t=document.getElementById('gasTbody');t.replaceChildren();const protectedRow=appendGasRow(null,{qty:'0',notes:'ملاحظة محفوظة'});
+   const before=collectFullFormState().gasRows[0];const btn=document.getElementById('addShowroomGasRowBtn');btn.click();
+   const first=collectFullFormState().gasRows;btn.click();const second=collectFullFormState().gasRows;
+   return {label:btn.textContent,first,second,before,protectedNode:t.rows[0]===protectedRow};
+  });
+  add('showroom-label-replaced',localShowroom.label.includes('إدراج معارض الشركة')&&!localShowroom.label.includes('200'));
+  add('offline-showroom-identity-no-contact-leak',localShowroom.first.length===2&&localShowroom.first[1].agentId==='G2_B'&&localShowroom.first[1].agentRevision===1&&localShowroom.first[1].status==='معرض الشركة'&&localShowroom.first[1].qty===''&&localShowroom.first[1].loc===''&&localShowroom.first[1].phone==='');
+  add('protected-nameless-zero-row-exact',localShowroom.protectedNode&&JSON.stringify(localShowroom.first[0])===JSON.stringify(localShowroom.before));
+  add('repeat-showroom-insertion-idempotent',JSON.stringify(localShowroom.first)===JSON.stringify(localShowroom.second));
+  const capacity=await p.evaluate(()=>{
+   const t=document.getElementById('gasTbody');t.replaceChildren();
+   for(let i=0;i<500;i++)appendGasRow(null,{agent:'صف اصطناعي '+i,qty:'0'});
+   const before=JSON.stringify(collectFullFormState().gasRows);document.getElementById('addShowroomGasRowBtn').click();
+   const same=before===JSON.stringify(collectFullFormState().gasRows)&&t.rows.length===500;
+   t.replaceChildren();appendGasRow(null);return same;
+  });
+  add('showroom-capacity-no-partial-write',capacity);
+
   add('local-visible-stale-not-fresh',await p.locator('#v3GasAgentSync').evaluate(e=>e.dataset.state==='stale'));
   networkDown=false;await select(A);await wait('G2_A');
   mode='names';await select(B);await wait('G2_B');
