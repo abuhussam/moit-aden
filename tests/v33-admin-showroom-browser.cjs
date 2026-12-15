@@ -32,6 +32,21 @@ const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التوا
   await p.goto(origin+'/ops.html',{waitUntil:'domcontentloaded'});await p.locator('#opsEntryPinInput').fill('2468');await p.locator('#opsEntryUnlockBtn').click();await p.waitForFunction(()=>window.__moitOpsToken==='navigation-fixture'&&!document.getElementById('btnCloudSync').disabled);
   await p.locator('#ga2Open').evaluate(e=>e.click());await p.waitForFunction(()=>document.getElementById('ga2Message')?.textContent.includes('جاهز'));
   const add=(id,x)=>{assert(x,id);checks.push(id);};
+  // The message is identical for every single-record batch, so it can be
+  // left over from the previous operation. Await a *new* write, a receipt
+  // for its exact scope/identity, and completion of the actual editor.
+  async function saveAndConfirm(expected){
+   const count=writes.length,submit=p.locator('#ga2EditForm button[type=submit]');
+   const observed=p.waitForResponse(res=>{
+    const q=res.request();if(q.method()!=='POST')return false;
+    try{const b=q.postDataJSON();return b.action==='gas_agent_v2_write'&&b.agent.directorate===expected.directorate&&b.agent.name===expected.name&&b.agent.status===expected.status;}catch{return false;}
+   },{timeout:30000});
+   await submit.click();const response=await observed;const receipt=await response.json();
+   assert.equal(receipt.state,'COMMITTED');assert.equal(receipt.agent.directorate,expected.directorate);
+   assert.equal(receipt.agent.name,expected.name);assert.equal(receipt.agent.status,expected.status);
+   await p.waitForFunction(()=>document.getElementById('ga2EditBox').hidden===true&&!document.getElementById('ga2Close').disabled&&document.getElementById('ga2Message')?.textContent.includes('الحفظ المركزي المؤكد: 1/1'),null,{timeout:30000});
+   assert.equal(writes.length,count+1,'exactly one new central write');assert.equal(writes.at(-1).agentId,receipt.agent.agentId);assert.equal(writes.at(-1).revision,receipt.agent.revision);
+  }
   add('eight-admin-directorate-options',JSON.stringify(await p.locator('#ga2EditDir option').evaluateAll(es=>es.map(e=>e.value)))===JSON.stringify(dirs));
   await p.locator('#ga2TypeFilter').selectOption('showroom');
   add('registry-showroom-filter',await p.locator('#ga2List tbody tr').count()===1&&(await p.locator('#ga2List').innerText()).includes('معرض قديم'));
@@ -42,19 +57,16 @@ const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التوا
   for(const d of dirs){
    await p.locator('#ga2Filter').selectOption(d);
    await p.locator('#ga2NewShowroom').click();assert.equal(await p.locator('#ga2Edit_type').inputValue(),'showroom');assert.equal(await p.locator('#ga2EditDir').inputValue(),d);
-   await p.locator('#ga2Edit_name').fill('معرض الشركة اختبار '+d);await p.locator('#ga2EditForm button[type=submit]').click();
-   await p.waitForFunction(()=>document.getElementById('ga2Message')?.textContent.includes('الحفظ المركزي المؤكد: 1/1'),null,{timeout:30000});
+   const name='معرض الشركة اختبار '+d;await p.locator('#ga2Edit_name').fill(name);await saveAndConfirm({directorate:d,name,status:'ACTIVE'});
   }
   add('create-all-eight-using-existing-receipt',writes.length===8&&new Set(writes.map(x=>x.directorate)).size===8);
   await p.locator('#ga2Filter').selectOption(dirs[0]);await p.locator('#ga2StatusFilter').selectOption('INACTIVE');
   await p.locator('#ga2List tbody tr button').click();add('existing-identity-scope-locked',await p.locator('#ga2EditDir').isDisabled());
-  await p.locator('#ga2Edit_status').selectOption('ACTIVE');await p.locator('#ga2EditForm button[type=submit]').click();
-  await p.waitForFunction(()=>document.getElementById('ga2Message')?.textContent.includes('الحفظ المركزي المؤكد: 1/1'));
+  await p.locator('#ga2Edit_status').selectOption('ACTIVE');await saveAndConfirm({directorate:dirs[0],name:'معرض قديم اصطناعي',status:'ACTIVE'});
   add('reactivate-preserves-id-and-revision',writes.at(-1).agentId==='S_TEST'&&writes.at(-1).revision===2&&writes.at(-1).status==='ACTIVE');
   await p.locator('#ga2StatusFilter').selectOption('ACTIVE');
   await p.locator('#ga2List tbody tr').filter({hasText:'معرض قديم اصطناعي'}).locator('button').click();await p.locator('#ga2Edit_status').selectOption('INACTIVE');
-  await p.locator('#ga2EditForm button[type=submit]').click();
-  await p.waitForFunction(()=>document.getElementById('ga2Message')?.textContent.includes('الحفظ المركزي المؤكد: 1/1'));
+  await saveAndConfirm({directorate:dirs[0],name:'معرض قديم اصطناعي',status:'INACTIVE'});
   add('deactivate-preserves-id-and-revision',writes.at(-1).agentId==='S_TEST'&&writes.at(-1).revision===3&&writes.at(-1).status==='INACTIVE');
   add('no-district-pin-request',!actions.includes('verify_dir_pin')&&actions.filter(x=>x==='admin_verify_pin').length===1);
   assert.deepEqual(errors,[]);console.log('V33_ADMIN_SHOWROOM_PASS '+name+' '+checks.length+' checks; mocked central receipts');
