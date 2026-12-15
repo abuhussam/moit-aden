@@ -8,7 +8,7 @@ async function run(){
  for(const [browserName,engine] of [['chromium',chromium],['firefox',firefox]]){
   let saved=null,serial=0;const backend={props_:()=>({getProperty:()=>saved,setProperty:(k,v)=>saved=v}),check_:(v,c)=>{if(!v)throw Error(c);},fail_:c=>{throw Error(c);},dir_:v=>v,newId_:()=> 'ST-TEST-'+(++serial),Utilities:{newBlob:s=>({getBytes:()=>Buffer.from(s)})}};
   vm.createContext(backend);vm.runInContext(fs.readFileSync('backend-patches/gas-source-stations-v1.gs','utf8'),backend);
-  const browser=await engine.launch(),contexts=[],requests=[];
+  const browser=await engine.launch(),contexts=[],requests=[],pages=[];let stage='startup';
   async function page(){
    const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1366,height:900}});contexts.push(ctx);
    await ctx.route('**/*',async route=>{
@@ -29,7 +29,7 @@ async function run(){
      return reply({status:'error',code:'FIXTURE_READ_ONLY'});
     }catch(e){return reply({status:'error',code:e.message});}
    });
-   return ctx.newPage();
+   const p=await ctx.newPage();pages.push(p);p.on('pageerror',e=>console.error('STATION_PAGE_ERROR',browserName,String(e)));return p;
   }
   try{
    const p=await page(),other=await page();
@@ -48,12 +48,27 @@ async function run(){
    await other.locator('#gasStationSelect').selectOption('محطة اختبار مشتركة');
    const ops=await page();await ops.goto(origin+'/ops.html',{waitUntil:'load'});
    await ops.waitForFunction(()=>window.MoitStationRegistry?.names().length===9);
-   // Isolate station administration from unrelated dashboard auth/data setup;
-   // the real backend helper still enforces admin authority on every write.
-   await ops.evaluate(()=>{window.__moitOpsToken='ops-test';document.getElementById('opsFullLockOverlay').classList.add('hidden');for(let el=document.getElementById('moitStationPanel');el;el=el.parentElement){el.classList.remove('hidden');el.hidden=false;el.inert=false;}document.getElementById('moitStationPanel').open=true;});
+   stage='admin_login';
+   await ops.locator('#opsEntryPinInput').fill('2468');await ops.locator('#opsEntryUnlockBtn').click();
+   await ops.waitForFunction(()=>!!window.__moitOpsToken&&document.getElementById('opsFullLockOverlay').classList.contains('hidden'));
+   await ops.locator('[data-tab="reports"]').click();
+   await ops.locator('[data-subrep="gas_analytics"]').click();
+   await ops.locator('#moitStationPanel summary').click();
+   stage='rename_pointer_focus';
    const row=ops.locator('#moitStationList > div').filter({has:ops.locator('input[aria-label="اسم محطة اختبار مشتركة"]')});
-   await row.locator('input').fill('محطة اختبار معدلة');await row.locator('button').click();
+   await row.locator('input').fill('محطة اختبار معدلة');
+   const button=await row.locator('button').elementHandle();assert(button);
+   // Actual focus transition and background refresh must keep the same node AND draft.
+   await ops.evaluate(()=>window.MoitStationRegistry.refresh(true));
+   assert.equal(await row.locator('input').inputValue(),'محطة اختبار معدلة');
+   const bounds=await button.boundingBox();assert(bounds);
+   await ops.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+   await ops.mouse.down();
+   assert(await button.evaluate(el=>el.isConnected),'save button detached during pointerdown/blur');
+   await ops.mouse.up();
    await ops.waitForFunction(()=>window.MoitStationRegistry.names().includes('محطة اختبار معدلة'));
+   assert.equal(requests.filter(r=>r.action==='gas_station_rename_v1').length,1,'exactly one rename request');
+   stage='cross_district_historical';
    assert(requests.some(r=>r.action==='gas_station_rename_v1'&&r.token));
    assert.equal(await ops.locator('#moitStationList button').count(),9);
    await other.evaluate(()=>window.MoitStationRegistry.refresh(true));
@@ -63,6 +78,9 @@ async function run(){
    assert.equal(await other.locator('#gasStationSelect option[value="محطة اختبار معدلة"]').count(),1);
    assert(!requests.some(r=>r.action.includes('station_delete')));
    console.log('PASS '+browserName+' shared station addition, separate district read, central rename, original report value preserved, no delete');
+  }catch(e){
+   const details=[];for(const p of pages){try{details.push(await p.evaluate(()=>({path:location.pathname,online:navigator.onLine,hasAdminSession:!!window.__moitOpsToken,status:document.getElementById('moitStationStatus')?.textContent,diagnostics:window.MoitStationRegistry?.diagnostics?.(),active:document.activeElement?.tagName})));}catch(_){}}
+   console.error('STATION_ACCEPTANCE_FAILURE',JSON.stringify({browserName,stage,requests,details}));throw e;
   }finally{for(const ctx of contexts)await ctx.close();await browser.close();}
  }
 }
