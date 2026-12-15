@@ -89,6 +89,26 @@ async function qualify(name,engine){
   });
   add('showroom-capacity-no-partial-write',capacity);
 
+  const violation=await p.evaluate(()=>{
+   const label='عدم وجود سجل تجاري',original=collectFullFormState();
+   const historical={...original,violations:{v1:'2'},logRows:[]};
+   applyFullFormState(historical,{primaryLocal:true});
+   const historicalBlank=document.querySelector('[data-viol-id="v18"]').value==='';
+   const target={...original,violations:{v1:'2',v18:'3'},logRows:[{firm:'منشأة اختبار',type:label,proc:'',status:'قيد المتابعة',photos:[]}]};
+   applyFullFormState(target,{primaryLocal:true});
+   const after=collectFullFormState(),counter=document.querySelector('[data-viol-id="v18"]');
+   const select=document.getElementById('moit567QuickViolationType');
+   const options=[...document.getElementById('v33ViolationTypes').options];
+   const total=document.getElementById('kpiViolationsTotal').textContent;
+   const detail=after.logRows.some(r=>r.firm==='منشأة اختبار'&&r.type===label&&!r.proc);
+   counter.value='0';counter.dispatchEvent(new Event('input',{bubbles:true}));
+   const explicitZero=collectFullFormState().violations.v18==='0';
+   applyFullFormState(original,{primaryLocal:true});
+   return {historicalBlank,count:VIOLATIONS_LIST.length,old:after.violations.v1,newValue:after.violations.v18,quick:[...select.options].some(o=>o.value==='v18'&&o.textContent===label),detailed:options.some(o=>o.value===label),detail,total,explicitZero};
+  });
+  add('v18-historical-absence-not-zero',violation.historicalBlank&&violation.explicitZero);
+  add('v18-one-catalog-18-types-and-options',violation.count===18&&violation.quick&&violation.detailed);
+  add('v18-counter-and-detail-roundtrip',violation.old==='2'&&violation.newValue==='3'&&violation.detail&&violation.total==='5');
   add('local-visible-stale-not-fresh',await p.locator('#v3GasAgentSync').evaluate(e=>e.dataset.state==='stale'));
   networkDown=false;await select(A);await wait('G2_A');
   await p.evaluate(()=>{const t=document.getElementById('gasTbody');t.replaceChildren();appendGasRow(null);document.getElementById('addShowroomGasRowBtn').click();const row=t.rows[0];row.querySelector('.gas-qty').value='123';row.querySelector('.gas-notes').value='ملاحظة يدوية';row.querySelector('.gas-loc').value='عنوان يدوي';});

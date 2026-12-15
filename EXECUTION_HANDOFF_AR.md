@@ -16,3 +16,7 @@ Run 49619116057 successful; combined G2/district showroom 40/40 (20 each, artifa
 
 ## G3-C candidate
 Implemented PDF-only explicit classification, actual rowspan per measured slice, fail-closed geometry/data checks, direct print uses same renderer. Separate CI job with candidate PDF exports and existing Word/Excel checks. Real PDF artifacts and approved-reference visual comparison pending; no PASS claimed. No production change.
+
+
+## G3-D first candidate and guard evidence
+G2/showroom guards passed 44/44 at be9275b (job 152837362419). V18 added to existing catalog only in opt-in connected build; historical absence blank, named legacy backup key, detailed list and CSV label path. No server schema change: supplied extras_ accepts dynamic keys, actual full submission and all ops exports pending. CSP harness fixed separately at 8ae7092 without weakening CSP. No merge or deployment.

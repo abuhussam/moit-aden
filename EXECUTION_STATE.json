@@ -158,7 +158,7 @@
     "Explicit durable business contact authorization and field tests pending",
     "G3-C classified candidate needs actual export evidence and visual comparison"
   ],
-  "next": "Verify new PDF and showroom guard gates; fix failures. Continue remaining G3-B/D/S and field acceptance. No default cutover.",
+  "next": "Verify CSP, classified PDF and V18 candidate. Continue admin showroom, central gas scoped editor/server. Full acceptance remains blocked.",
   "g1": {
     "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
@@ -232,7 +232,7 @@
     }
   },
   "g3s": {
-    "status": "DISTRICT_CANDIDATE_PASSED_OLDER_SHA_GUARDS_PENDING",
+    "status": "DISTRICT_GUARDS_PASS_ON_BE9275B",
     "module": "tools/v33-showroom-insertion.cjs",
     "test": "tests/v33-g2-connected-browser.cjs",
     "scope": "District only; ops registry management and central gas editor insertion still pending",
@@ -256,9 +256,11 @@
       "central authority"
     ],
     "verified": {
-      "sha": "41c64230528b1852e86ee257ba57600f056b81d1",
-      "runId": 49619116057,
-      "jobId": 152809188947
+      "sha": "be9275bf6d8791a37eda41b7e9a01f7cf2f9c7a9",
+      "runId": 49626980152,
+      "jobId": 152837362419,
+      "checks": 44,
+      "scope": "combined 22 checks/browser including guards, not full admin scope"
     }
   },
   "lastVerifiedCI": {
@@ -279,5 +281,20 @@
       "tests/merged-executive-pdf-browser-v56.7.2.cjs"
     ],
     "remaining": "real exports and visual mask comparison against approved references pending; preview measures individual cells prior to raster merging"
+  },
+  "g3d": {
+    "status": "OPT_IN_DISTRICT_CANDIDATE_PENDING_CI",
+    "module": "tools/v33-violation-registration.cjs",
+    "id": "v18",
+    "name": "عدم وجود سجل تجاري",
+    "scope": "district counter / quick / detailed datalist / legacy and primary restore / CSV label; dynamic exporters use same catalog",
+    "remaining": "full tracked-source collision scan, cloud receipt and ops reports, OCR ambiguity, actual PDF/Word/Excel and all surface mapping; no final pass"
+  },
+  "ciFailure": {
+    "sha": "bf3580056237cb3a84c1748241d3662e036935d7",
+    "jobId": 152835798980,
+    "cause": "Chromium CSP script-src self refused Playwright waitForFunction eval; Firefox 41 checks passed",
+    "repair": "8ae70927012b08a4148982a6fa3cc217b711106d",
+    "status": "RECHECK_PENDING"
   }
 }
