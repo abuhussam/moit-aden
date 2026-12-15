@@ -377,33 +377,105 @@ async function actualUpgrade(name,engine,origin){
 // This isolated fault fixture suppresses ONLY the install-time skipWaiting;
 // the actual candidate message handler and page updater must recover it.
 // Existing exact-production browser scenarios remain separate and unchanged.
-async function waitingActivationFault(name,engine,origin){
- let browser,c;
+async function waitingActivationFault(name,engine,origin,iteration=1){
+ let browser,c,next,old,proof=null,error=null;const candidate='1212121212121212',negative=iteration===1;
+ const check=(v,label)=>{assert.ok(v,name+' waiting '+iteration+': '+label);checks.push(name+' waiting '+iteration+': '+label);console.log('PASS '+name+' waiting '+iteration+' '+label);};
+ const identity=page=>page.evaluate(()=>new Promise(resolve=>{
+  const w=navigator.serviceWorker.controller;if(!w)return resolve(null);
+  const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(null)},1000);
+  ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data)};
+  w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2]);
+ }));
  try{
-  state={files:build(OLD,true),corrupt:null,posts:0,activationTrace:[]};
+  // The original v54.4.1 worker is fixed to its own CACHE and cannot stage
+  // newer HTML on navigation. Use the exact deployed v56.5 protocol-4
+  // worker/updater for this handoff scenario, with synthetic forms only.
+  const incumbent=build(OLD);
+  incumbent['sw.js']=Buffer.from(deployedWorker);
+  incumbent['auto-update-v54.js']=Buffer.from(deployedUpdater);
+  incumbent['moit-build.json']=Buffer.from(JSON.stringify({id:OLD,files:Object.fromEntries(core.map(p=>[p,hash(incumbent[p])]))}));
+  state={files:incumbent,corrupt:null,posts:0,activationTrace:[],legacyCanonical:true};
   browser=await engine.launch({headless:true});c=await browser.newContext();
-  const old=await c.newPage();await old.goto(origin+'/index.html');await old.evaluate(()=>navigator.serviceWorker.ready);await old.reload();await old.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  await old.locator('#draft').fill('preserved waiting fixture');await old.evaluate(()=>sessionStorage.setItem('handoff-fixture','keep'));
-  const candidate='1212121212121212';state.files=build(candidate);
+  old=await c.newPage();await old.goto(origin+'/index.html');await old.evaluate(()=>navigator.serviceWorker.ready);await old.reload();
+  await pollResolved(()=>old.evaluate(async()=>{
+   const w=navigator.serviceWorker.controller,r=await navigator.serviceWorker.getRegistration();
+   return !!w&&w.state==='activated'&&r?.active===w&&!new URL(w.scriptURL).searchParams.has('moit_worker');
+  }),'incumbent canonical active',25000);
+  const before=await identity(old);
+  check(before?.worker==='silent-v4'&&before.protocol===4,'exact deployed protocol-4 incumbent controls old page');
+  assert.equal(await old.locator('meta[name="moit-build-id"]').getAttribute('content'),OLD);
+  await old.locator('#draft').fill('preserved waiting fixture');
+  await old.evaluate(()=>{sessionStorage.setItem('handoff-fixture','keep');window.__waitingDocumentSentinel='old-document';});
+  state.files=build(candidate);
   const source=state.files['sw.js'].toString(),needle=" await self.skipWaiting();\n})()));\nself.addEventListener('activate'";
   assert.equal(source.split(needle).length,2,'isolated install fault anchor');
   state.files['sw.js']=Buffer.from(source.replace(needle," /* fixture: suppress only initial activation request */\n})()));\nself.addEventListener('activate'"));
-  // Legacy controller stages the new HTML but remains active. The new page
-  // registers the desired worker and requests verified handoff automatically.
-  const next=await c.newPage();await next.goto(origin+'/ops.html',{waitUntil:'load'});
-  assert.equal(await next.locator('meta[name="moit-build-id"]').getAttribute('content'),candidate);
-  await pollResolved(()=>next.evaluate(async()=>{
-   const w=navigator.serviceWorker.controller,r=await navigator.serviceWorker.getRegistration(),d=window.MoitUpdate54?.status().worker;
-   if(!w||w.state!=='activated'||new URL(w.scriptURL).searchParams.get('moit_worker')!=='silent-v6'||r?.active?.scriptURL!==w.scriptURL||!(d?.activationAttempts>0))return false;
-   const identity=await new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(null)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2]);});
-   return w===navigator.serviceWorker.controller&&identity?.protocol===6&&identity.worker==='silent-v6'?{attempts:d.activationAttempts,identity}:false;
+  // Keep the canonical endpoint on exact v4. The incumbent stages the new
+  // document but cannot itself install the faulted target via canonical URL.
+  // The page alone registers the stable v6 URL and requests activation.
+  next=await c.newPage();
+  await next.addInitScript(({negative})=>{
+   const native=ServiceWorker.prototype.postMessage;
+   const trace=window.__moitWaitingTrace={blocked:negative,messages:[]};
+   ServiceWorker.prototype.postMessage=function(message,transfer){
+    if(message?.type==='MOIT_VERIFIED_ACTIVATION_V6'){
+     const entry={at:Date.now(),url:this.scriptURL,state:this.state,controller:navigator.serviceWorker.controller?.scriptURL||null,protocol:message.protocol,worker:message.worker,ports:Array.isArray(transfer)?transfer.length:0,blocked:trace.blocked};
+     trace.messages.push(entry);
+     if(trace.blocked)return;
+    }
+    return native.apply(this,arguments);
+   };
+  },{negative});
+  const response=await next.goto(origin+'/ops.html',{waitUntil:'load',timeout:25000});
+  check(response?.fromServiceWorker()&&await next.locator('meta[name="moit-build-id"]').getAttribute('content')===candidate,'incumbent served candidate HTML through native SW navigation');
+  // Negative control: suppress only handoff delivery, not the updater, native
+  // registration or controller. The target must remain installed and waiting.
+  if(negative){
+   await pollResolved(()=>next.evaluate(async()=>{
+    const r=await navigator.serviceWorker.getRegistration(),t=window.__moitWaitingTrace;
+    return t.messages.some(x=>x.blocked)&&r?.waiting?.state==='installed'&&new URL(r.waiting.scriptURL).searchParams.get('moit_worker')==='silent-v6'&&navigator.serviceWorker.controller===r.active&&!new URL(r.active.scriptURL).searchParams.has('moit_worker');
+   }),'negative handoff remains waiting',25000);
+   await pause(1000);
+   const stillWaiting=await next.evaluate(async()=>{
+    const r=await navigator.serviceWorker.getRegistration();
+    return r?.waiting?.state==='installed'&&navigator.serviceWorker.controller===r.active&&!new URL(r.active.scriptURL).searchParams.has('moit_worker');
+   });
+   check(stillWaiting,'disabled delivery cannot activate target or replace incumbent');
+   // Restore normal delivery only; no manual postMessage, skipWaiting, update
+   // or reload. The production updater must recover through its own retry.
+   await next.evaluate(()=>{window.__moitWaitingTrace.blocked=false;});
+  }
+  proof=await pollResolved(()=>next.evaluate(async()=>{
+   const w=navigator.serviceWorker.controller,r=await navigator.serviceWorker.getRegistration(),d=window.MoitUpdate54?.status().worker,t=window.__moitWaitingTrace;
+   if(!w||w.state!=='activated'||new URL(w.scriptURL).searchParams.get('moit_worker')!=='silent-v6'||r?.active!==w||!(d?.activationAttempts>0))return false;
+   const delivered=t.messages.filter(x=>!x.blocked);
+   if(!delivered.some(x=>x.state==='installed'&&new URL(x.url).searchParams.get('moit_worker')==='silent-v6'&&x.controller&&!new URL(x.controller).searchParams.has('moit_worker')&&x.protocol===6&&x.worker==='silent-v6'&&x.ports===1))return false;
+   const identity=await new Promise(resolve=>{const ch=new MessageChannel(),timer=setTimeout(()=>{ch.port1.close();resolve(null)},1000);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();resolve(e.data)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2]);});
+   return w===navigator.serviceWorker.controller&&identity?.protocol===6&&identity.worker==='silent-v6'&&identity.assetTimeoutMs===120000&&identity.manifestTimeoutMs===15000?{attempts:d.activationAttempts,identity,messages:t.messages,controller:w.scriptURL}:false;
   }),'forced waiting recovery',60000);
-  assert.equal(await old.locator('#draft').inputValue(),'preserved waiting fixture');assert.equal(await old.evaluate(()=>sessionStorage.getItem('handoff-fixture')),'keep');
+  check(!!proof,'real installed target recovered by updater handoff with active controller and strict identity');
+  const manifest=JSON.parse(state.files['moit-build.json'].toString());
+  const bytesVerified=await next.evaluate(async m=>{
+   const c=await caches.open('moit-aden-gh-'+m.id);
+   for(const [p,expected] of Object.entries(m.files)){
+    const response=await c.match(new URL(p,location.origin+'/').href);if(!response)return false;
+    const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await response.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+    if(actual!==expected)return false;
+   }return true;
+  },manifest);
+  check(bytesVerified,'all installed generation bytes match candidate manifest');
+  assert.equal(await old.locator('#draft').inputValue(),'preserved waiting fixture');
+  assert.equal(await old.evaluate(()=>sessionStorage.getItem('handoff-fixture')),'keep');
+  assert.equal(await old.evaluate(()=>window.__waitingDocumentSentinel),'old-document');
   assert.equal(await old.locator('meta[name="moit-build-id"]').getAttribute('content'),OLD);
-  checks.push(name+': forced installed waiting fault recovered via actual verified handoff without reload');
-  console.log('PASS '+name+' forced installed waiting fault recovered via actual verified handoff without reload');
- }catch(e){failures.push({browser:name+' waiting fault',error:String(e)});console.error('WAITING_FAULT_FAILURE',name,e);}
- finally{if(c)await c.close();if(browser)await browser.close();}
+  check(true,'old document, draft and session preserved without reload');
+ }catch(e){error=String(e);failures.push({browser:name+' waiting fault '+iteration,error});console.error('WAITING_FAULT_FAILURE',name,iteration,e);}
+ finally{
+  const pageTrace=next?await next.evaluate(()=>({trace:window.__moitWaitingTrace,status:window.MoitUpdate54?.status(),build:document.querySelector('meta[name="moit-build-id"]')?.content})).catch(()=>null):null;
+  fs.mkdirSync('district-transport-acceptance',{recursive:true});
+  fs.writeFileSync('district-transport-acceptance/'+name+'-waiting-'+iteration+'.json',JSON.stringify({sourceSha:process.env.GITHUB_SHA||null,iteration,negative,error,proof,pageTrace,workerTrace:state?.workerTrace,activationTrace:state?.activationTrace},null,2));
+  if(c)await c.close();if(browser)await browser.close();
+ }
 }
 
 // Real primary cutover + SW handoff while a newer input is accepted during
@@ -469,4 +541,4 @@ async function primaryUpdate(name,engine,origin){
   if(c)await c.close();if(browser)await browser.close();
  }
 }
-(async()=>{let probes=0;assert.deepEqual(await pollResolved(async()=>++probes<3?false:{ok:true},'negative polling proof',1000,1),{ok:true});assert.equal(probes,3);await assert.rejects(pollResolved(async()=>false,'persistent false',30,5),/POLL_TIMEOUT/);console.log('PASS resolved polling negative proof');await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){await run(name,engine,origin);await actualUpgrade(name,engine,origin);await waitingActivationFault(name,engine,origin);await primaryUpdate(name,engine,origin)}}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{let probes=0;assert.deepEqual(await pollResolved(async()=>++probes<3?false:{ok:true},'negative polling proof',1000,1),{ok:true});assert.equal(probes,3);await assert.rejects(pollResolved(async()=>false,'persistent false',30,5),/POLL_TIMEOUT/);console.log('PASS resolved polling negative proof');await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){await run(name,engine,origin);await actualUpgrade(name,engine,origin);for(let iteration=1;iteration<=3;iteration++)await waitingActivationFault(name,engine,origin,iteration);await primaryUpdate(name,engine,origin)}}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
