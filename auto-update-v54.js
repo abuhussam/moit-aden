@@ -12,6 +12,10 @@ const requiredProtocol=6,requiredWorker='silent-v6';
 const workerScript='./sw.js?moit_worker='+requiredWorker;
 const targetWorker=w=>{try{return !!w?.scriptURL&&new URL(w.scriptURL).searchParams.get('moit_worker')===requiredWorker;}catch(_){return false;}};
 const wrongScript=()=>!!sw.controller?.scriptURL&&!targetWorker(sw.controller);
+const liveTarget=w=>targetWorker(w)&&w.state!=='redundant';
+const targetInProgress=r=>liveTarget(r?.installing)||liveTarget(r?.waiting);
+// register() resolving is not proof of successful installation or activation.
+const abandonedRegistration=r=>!!r&&!sw.controller&&!targetInProgress(r)&&!liveTarget(r.active);
 let workerRecovery=false,workerDiagnostic={attempts:0,lastAttempt:null,lastError:null,controllerChanges:0,lastController:null};
 function workerIdentity(worker){
  return new Promise(resolve=>{
@@ -176,7 +180,7 @@ function tick(){
  renderStatus();
  // A cancelled or stalled navigation must not disable the scheduler forever.
  if(reloading&&Date.now()-reloadStarted>=30000){resetNavigation();mark('pending','RELOAD_COOLDOWN');}
- if(navigator.onLine!==false&&(workerRecovery||wrongScript()))void ensureWorkerUpgrade();
+ if(navigator.onLine!==false&&(workerRecovery||wrongScript()||abandonedRegistration(reg)))void ensureWorkerUpgrade();
  if(reloading||releaseFlight)return;
  if(navigator.onLine===false){mark('idle','OFFLINE');return;}
  if(pendingFresh()){applyVerified();return;}
@@ -188,7 +192,9 @@ let reg=null,checking=false,lastCheck=-Infinity;
 function pin(){if(!/^[a-f0-9]{16}$/.test(build||''))return;try{sw.controller?.postMessage({type:'MOIT_BUILD_PIN',build})}catch(_){}}
 async function check(){
  if(!reg||checking||starting||workerUpgradeFlight||navigator.onLine===false||postCount)return;
- if(wrongScript()||workerRecovery){void ensureWorkerUpgrade();return;}
+ if(wrongScript()||workerRecovery||abandonedRegistration(reg)){void ensureWorkerUpgrade();return;}
+ // Do not update a target already progressing through installation.
+ if(targetInProgress(reg))return;
  if(Date.now()-lastCheck<(typeof window.moitPrepareMandatoryUpdate==='function'?300000:5000))return;
  checking=true;lastCheck=Date.now();try{await reg.update()}catch(_){}finally{checking=false;pin()}
 }
@@ -196,7 +202,7 @@ let starting=null,workerUpgradeFlight=null,lastWorkerUpgrade=-Infinity;
 function ensureWorkerUpgrade(){
  if(workerUpgradeFlight||starting||checking||navigator.onLine===false||Date.now()-lastWorkerUpgrade<15000)return workerUpgradeFlight;
  // Do not replace a correct worker already progressing through installation.
- if(targetWorker(reg?.installing)||targetWorker(reg?.waiting))return null;
+ if(targetInProgress(reg))return null;
  lastWorkerUpgrade=Date.now();workerDiagnostic.attempts++;workerDiagnostic.lastAttempt=lastWorkerUpgrade;
  workerUpgradeFlight=(async()=>{
   try{
@@ -208,7 +214,7 @@ function ensureWorkerUpgrade(){
    // registration object to update its own URL. Same scope, no unregister.
    const r=await sw.register(workerScript,{scope:'./',updateViaCache:'none'});
    reg=r;
-   if(!targetWorker(r.installing)&&!targetWorker(r.waiting)&&!targetWorker(sw.controller))await r.update();
+   if(!targetInProgress(r)&&!liveTarget(sw.controller)&&!liveTarget(r.active))await r.update();
    workerDiagnostic.lastError=null;pin();
   }catch(e){workerDiagnostic.lastError=e?.name||'WORKER_REGISTER_FAILED';}
  })().finally(()=>{workerUpgradeFlight=null;});
@@ -243,7 +249,10 @@ window.addEventListener('online',()=>{retryAfter=0;releaseFailures=0;lastRelease
 window.addEventListener('focus',wake);
 window.addEventListener('pageshow',e=>{if(e?.persisted&&reloading)resetNavigation();wake();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){pin();wake()}});
-if(document.readyState==='complete')void start();else window.addEventListener('load',start,{once:true});
+// Registration must not wait for external assets or document load.
+// Existing single-flight guards coalesce load, focus and online events.
+if(document.readyState!=='complete')window.addEventListener('load',start,{once:true});
+if(navigator.onLine!==false)void start();
 setInterval(()=>{pin();if(reg)void check();else if(navigator.onLine!==false)void start()},60000);
 setInterval(tick,5000);
 })();
