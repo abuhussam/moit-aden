@@ -46,6 +46,11 @@ def send_upstream(endpoint, payload):
 class Handler(http.server.SimpleHTTPRequestHandler):
     endpoint = None
     transport = staticmethod(send_upstream)
+    def guess_type(self, path):
+        # Windows registry MIME mappings must not affect verified runtime.
+        ext=Path(urllib.parse.urlsplit(path).path).suffix.lower()
+        exact={".js":"application/javascript",".html":"text/html; charset=utf-8",".json":"application/json; charset=utf-8",".png":"image/png",".css":"text/css; charset=utf-8"}
+        return exact[ext] if ext in exact else super().guess_type(path)
     def log_message(self, fmt, *args):
         # Do not log request bodies, redirect URLs, credentials or query strings.
         pass
@@ -104,15 +109,16 @@ def verify_bundle(root):
         if not re.fullmatch(r"[a-f0-9]{64}",digest) or hashlib.sha256((root/name).read_bytes()).hexdigest()!=digest:
             raise ValueError("FIELD_ASSET_HASH_MISMATCH: "+name)
     for name in ("index.html","ops.html"):
-        html=(root/name).read_text(encoding="utf-8")
+        html=(root/name).read_bytes().decode("utf-8")
         # Prove each local script's generation and SRI digest, not just the outer ZIP.
-        tags=re.findall(r'<script\b[^>]*\bsrc="\./([a-zA-Z0-9.-]+\.js)\?moit_build=([a-f0-9]{16})"[^>]*\bintegrity="sha256-([^"]+)"[^>]*>',html)
-        scripts={n for n,_,_ in tags}
-        if not {"analytics-v54.js","closure-v54.js","auto-update-v54.js"}.issubset(scripts):
+        tags=re.findall(r'<script data-moit-field-module="([a-zA-Z0-9.-]+\.js)" data-moit-field-sha256="([a-f0-9]{64})">([\s\S]*?)</script>',html)
+        required={"analytics-v54.js","closure-v54.js","hybrid-v54.js","auto-update-v54.js","ai-client-v54.7.js"}
+        if len(tags)!=len(required) or {n for n,_,_ in tags}!=required:
             raise ValueError("FIELD_REQUIRED_SCRIPT_MISSING: "+name)
-        for asset,generation,sri in tags:
-            if asset not in CORE or generation!=m["id"] or sri!=base64.b64encode(bytes.fromhex(m["files"][asset])).decode("ascii"):
-                raise ValueError("FIELD_SCRIPT_INTEGRITY: "+asset)
+        for asset,digest,source in tags:
+            # read_text uses universal newline handling; preserve exact bytes.
+            if digest!=m["files"][asset] or hashlib.sha256(source.encode("utf-8")).hexdigest()!=digest:
+                raise ValueError("FIELD_EMBEDDED_SCRIPT_INTEGRITY: "+asset)
     if not (root/"sw.js").is_file():
         raise ValueError("FIELD_WORKER_MISSING")
     return m["id"]
