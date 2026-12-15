@@ -1,0 +1,47 @@
+{
+  "baselineSha": "dfbf83c21290ece44a557a4989e7a15b2ab49db5",
+  "backupRef": "backup/v3.3-before-integrated-20261215-dfbf83c",
+  "workRef": "feature/v3-integrated-operations-turbocore-20261215",
+  "sourceSha": "dfbf83c21290ece44a557a4989e7a15b2ab49db5",
+  "phase": "G0",
+  "gate": "BLOCKED",
+  "qualification": "RC_WITH_BLOCKERS",
+  "productionApproved": false,
+  "deploymentPerformed": false,
+  "baselineCI": {
+    "runId": 49574899710,
+    "groups": 13,
+    "success": 13,
+    "appliesToNewSource": false
+  },
+  "filesChanged": "documentation only; application remains at baseline",
+  "baselineAudit": {
+    "zipSha256": "2cd371a5b1fbb15e3fb423e79ba19512c86b7e2286128bdf0f60b958b0e248c5",
+    "gasSha256": "2137d5b551541f616ba026940625a47825fcf1bcba00c824b1aba623c173d362",
+    "fileHashes": "25/25",
+    "manifest": "11/11",
+    "sourceHarness": {
+      "checks": 8,
+      "expectedBehavior": 3,
+      "reproducedGaps": 5,
+      "environment": "Node VM exact extracted functions; synthetic DOM, transport and GAS services; not a browser or server acceptance test"
+    }
+  },
+  "acceptance": {
+    "required": 164,
+    "PASS": 0,
+    "FAIL": 0,
+    "BLOCKED": 1,
+    "FIELD_PENDING": 6,
+    "NOT_RUN": 157,
+    "scope": "OR01 blocked; field pending OR06 OR56 CG34 PDF20 VI24 SH30; all other criteria not qualified on a new source SHA"
+  },
+  "blockers": [
+    "Container git clone DNS unavailable; connector access confirmed",
+    "Chromium navigation to localhost returned net::ERR_BLOCKED_BY_ADMINISTRATOR",
+    "Firefox executable unavailable in local environment",
+    "Full HEAD source/build tree and dual-browser baseline not yet qualified",
+    "Actual deployed GAS and field/policy authorization not verified"
+  ],
+  "next": "Use authorized GitHub Actions checkout of the work branch and full ZIP build to reproduce OR01 and SH01 in Chromium and Firefox; complete source inventory and G0 before application changes."
+}
