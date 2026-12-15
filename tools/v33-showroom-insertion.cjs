@@ -4,12 +4,11 @@ const assert=require('node:assert/strict');
 function plan({scope,registry,rows,limit=500,normalize}){
  const unavailable={state:'UNKNOWN',add:[],existing:0,conflicts:0};
  if(!scope||!registry||registry.dir!==scope||registry.enabled!==true||registry.contract!=='gas-agent-v2'||!Number.isFinite(registry.readAt)||!Array.isArray(registry.rows)||!Array.isArray(rows)||typeof normalize!=='function')return unavailable;
- const ids=new Set(),byName=new Map(),showrooms=[];
+ const ids=new Set(),showrooms=[];
  for(const a of registry.rows){
   if(!a||a.directorate!==scope||typeof a.agentId!=='string'||!a.agentId||typeof a.name!=='string'||!a.name.trim()||!['ACTIVE','INACTIVE'].includes(a.status)||!['agent','showroom'].includes(a.type)||!Number.isSafeInteger(a.revision)||a.revision<1||ids.has(a.agentId))return unavailable;
   ids.add(a.agentId);
   const key=normalize(a.name);if(!key)return unavailable;
-  if(!byName.has(key))byName.set(key,[]);byName.get(key).push(a);
   if(a.status==='ACTIVE'&&a.type==='showroom')showrooms.push(a);
  }
  const existingIds=new Set(),legacyNames=new Set(),empty=[];
@@ -39,25 +38,32 @@ function districtHandler(){
  const model=nodes.map(tr=>{
   const values=Object.fromEntries(fields.map(k=>[k,value(tr,k)])),snapshot=tr._gasSnapshot;
   // Unknown snapshot metadata, even when no name is displayed, is protected.
-  const extra=!!snapshot&&Object.keys(snapshot).some(k=>snapshot[k]!==null&&snapshot[k]!==undefined&&snapshot[k]!=='');
+  const extra=!!snapshot&&Object.keys(snapshot).some(k=>{
+   const v=snapshot[k];if(v===null||v===undefined||v==='')return false;
+   return !(k==='status'&&v==='صرف طبيعي');
+  });
   const invalid=Array.from(tr.querySelectorAll('input')).some(x=>x.validity.badInput);
   const unknown=Array.from(tr.querySelectorAll('input,select,textarea')).some(x=>!fields.some(k=>x.classList.contains('gas-'+k))&&(x.type==='checkbox'||x.type==='radio'?x.checked:!!x.value));
   return {...values,agentId:snapshot?.agentId,empty:!extra&&!invalid&&!unknown&&!tr._v3ContactSelection&&fields.every(k=>k==='status'?values[k]==='صرف طبيعي'||values[k]==='':values[k]==='')};
  });
  // Use existing strict identity normalization, never a fuzzy or address match.
- const norm=s=>String(s||'').normalize('NFKC').trim().replace(/\s+/g,' ');
+ const identityModel=MoitAnalytics.gasRegistryV24Snapshot(registry);
+ if(!identityModel.ready){showToast('تعذر التحقق من هويات السجل؛ يلزم تحديث القائمة','⚠️');return;}
+ // Use the existing strict identity model; additionally fold variants only
+ // to flag unresolved legacy conflicts, never to assign an identity.
+ const norm=s=>identityModel.strict(s).replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s/g,'');
  const result=v33ShowroomPlan({scope:dir,registry,rows:model,normalize:norm});
  if(result.state==='UNKNOWN'){showToast('السجل المؤكد غير متاح؛ يمكنك إدخال الصف يدويًا أو تحديث القائمة','⚠️');return;}
  if(result.state==='CAPACITY'){showToast('لا يمكن إدراج الدفعة كاملة: المطلوب '+result.needed+' والمتاح '+result.available+'؛ لم تتغير الصفوف','⚠️');return;}
  if(result.state==='CONFIRMED_EMPTY'){showToast('لا توجد معارض نشطة في آخر سجل مؤكد للمديرية','ℹ️');return;}
  if(!result.add.length){showToast('الموجود سابقًا: '+result.existing+' | بحاجة للمراجعة: '+result.conflicts,'ℹ️');return;}
  if(document.getElementById('directorateSelect')?.value!==dir||v33PublicRuntime.visible(dir)!==registry){showToast('تغير نطاق السجل؛ أعد المحاولة','⚠️');return;}
- const created=[];
+ const created=[];let appended=0;
  try{
   // Create new rows with the original append and contact helpers. Do not
   // mutate any existing meaningful row, including explicit zero.
   for(const entry of result.add){
-   const index=entry.reuse===null?nodes.length+created.filter(x=>x.entry.reuse===null).length+1:entry.reuse+1;
+   const index=entry.reuse===null?nodes.length+(++appended):entry.reuse+1;
    const tr=appendGasRow(index,{agent:entry.name,agentId:entry.agentId,agentRevision:entry.revision,qty:'',status:'معرض الشركة',notes:'بيع مباشر'});
    created.push({entry,tr});
    v3ApplySelectedAgentContact(tr,{...entry,source:'central'});

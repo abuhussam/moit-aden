@@ -3,7 +3,7 @@
   "backupRef": "backup/v3.3-before-integrated-20261215-dfbf83c",
   "workRef": "feature/v3-integrated-operations-turbocore-20261215",
   "sourceSha": "dfbf83c21290ece44a557a4989e7a15b2ab49db5",
-  "phase": "G0",
+  "phase": "G2_G3_S_CANDIDATE",
   "gate": "G0_REFERENCE_EVIDENCE_VERIFIED_G2_OPT_IN_CANDIDATE_PENDING",
   "qualification": "RC_WITH_BLOCKERS",
   "productionApproved": false,
@@ -14,7 +14,7 @@
     "success": 13,
     "appliesToNewSource": false
   },
-  "filesChanged": "reference diagnostics, CI and standalone unintegrated G1 store; application runtime unchanged",
+  "filesChanged": "Opt-in connected build transforms for G2 and district showroom insertion, independent modules and tests. Stable default build and production untouched.",
   "baselineAudit": {
     "zipSha256": "2cd371a5b1fbb15e3fb423e79ba19512c86b7e2286128bdf0f60b958b0e248c5",
     "gasSha256": "2137d5b551541f616ba026940625a47825fcf1bcba00c824b1aba623c173d362",
@@ -151,12 +151,13 @@
     "scope": "OR01 reference evidence verified; final candidate must link same evidence; remaining not qualified"
   },
   "blockers": [
-    "G0 reference diagnostics passed; full surface-to-test mapping and field acceptance remain",
-    "Opt-in G2 candidate build and actual browser tests pending; not a default cutover",
-    "Durable business contact authorization pending; names-only default",
-    "No final V3.3 package or acceptance"
+    "G0 full surface-to-test mapping remains",
+    "G2 opt-in candidate 26/26 but integrated release/default and field gates pending",
+    "G3-S district insertion candidate awaiting CI; central registry and shared gas editor, legacy linking and performance not complete",
+    "G3-B shared gas, G3-C PDF and G3-D violation still pending",
+    "Explicit durable business contact authorization and field tests pending"
   ],
-  "next": "Check latest candidate CI, fix any actual failure. G2 integration candidate only, no acceptance of later G3–G7 until their gates.",
+  "next": "Verify latest G2 + G3-S browser candidate. Resolve actual test failures. Continue G3-B/C/D and central showroom authority in scoped code with old regression gates; no default cutover before complete integrated qualification.",
   "g1": {
     "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
@@ -199,18 +200,18 @@
     }
   },
   "g2": {
-    "status": "OPT_IN_CONNECTED_CANDIDATE_HARDENED_PENDING_CI",
+    "status": "OPT_IN_CONNECTED_26_OF_26_PASS",
     "module": "tools/v33-connected-registry.cjs",
     "test": "tests/v33-g2-connected-browser.cjs",
     "defaultBuildChanged": false,
     "productionWiring": false,
     "contactPersistence": "names-only; authorized live business contacts in memory only",
     "limits": [
-      "G0 combined recheck and unknown violation baseline pending",
       "No prefetch by default",
       "No full app/production/field acceptance",
       "Authenticated read kept original; public read separated",
-      "Cross-tab notification fallback on focus only"
+      "Cross-tab notification fallback on focus only",
+      "Durable business contact policy pending"
     ],
     "previousFailedBuild": {
       "sha": "08ff2eab1d07953387338e1bf912db1e25e7e10a",
@@ -223,6 +224,40 @@
       "durable confirmation timestamp",
       "revocation failure is explicit, no silent success",
       "delayed A response browser scenario"
-    ]
+    ],
+    "latestVerified": {
+      "sha": "d01a59195d4d83464e8abbb9da62d3cd64b399bc",
+      "runId": 49618159336,
+      "jobId": 152805755160,
+      "artifactId": 16917995740,
+      "browsers": [
+        "chromium",
+        "firefox"
+      ],
+      "checks": 26,
+      "passes": 26,
+      "legacySelectionRegressions": "PASS on both",
+      "scope": "isolated connected candidate; synthetic cloud, no live authority"
+    }
+  },
+  "g3s": {
+    "status": "DISTRICT_INSERTION_CANDIDATE_PENDING_CI",
+    "module": "tools/v33-showroom-insertion.cjs",
+    "test": "tests/v33-g2-connected-browser.cjs",
+    "scope": "District only; ops registry management and central gas editor insertion still pending",
+    "rules": [
+      "Confirmed scoped snapshot only",
+      "Stable ID prevents renamed duplication",
+      "Preserve all meaningful rows, including explicit zero",
+      "Full-batch capacity preflight 500 rows",
+      "Conservative legacy name conflict; no identity guessing",
+      "Quantity blank; existing contact helper; no cloud writes"
+    ],
+    "priorRun": {
+      "sha": "920d1431854141eaa147022d1f3d6e2e7857800b",
+      "runId": 49618882814,
+      "jobId": 152808345774,
+      "lastObserved": "queued"
+    }
   }
 }

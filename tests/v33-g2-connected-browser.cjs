@@ -7,7 +7,7 @@ const server=cp.spawn('python3',['START_FIELD.py','--no-browser'],{cwd:dir,stdio
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function qualify(name,engine){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'moit-v33-g2-')),checks=[],posts=[],errors=[];
- let ctx,p,mode='business',networkDown=false,successful=0,holdA=false,releaseA,revisionA=1;
+ let ctx,p,mode='business',networkDown=false,successful=0,holdA=false,releaseA,revisionA=1,nameA='وكيل اختبار أ';
  const add=(id,x)=>{assert(x,id);checks.push(id);};
  async function launch(){
   ctx=await engine.launchPersistentContext(profile,{headless:true,serviceWorkers:'block',viewport:{width:1366,height:900}});
@@ -24,7 +24,7 @@ async function qualify(name,engine){
     const revision=scope===A?revisionA:1;
     if(scope===A&&holdA){holdA=false;await new Promise(resolve=>releaseA=resolve);}
     successful++;
-    return route.fulfill({json:{status:'success',enabled:true,contract:mode==='business'?'agent-choices-v3-business':'agent-choices-v3',rows:[A,B].includes(scope)?[{directorate:scope,agentId:scope===A?'G2_A':'G2_B',name:scope===A?'وكيل اختبار أ':'وكيل اختبار ب',revision,status:'ACTIVE',type:'showroom',...(mode==='business'?{addr:'عنوان اصطناعي',phone:'770000001'}:{})}]:[]}});
+    return route.fulfill({json:{status:'success',enabled:true,contract:mode==='business'?'agent-choices-v3-business':'agent-choices-v3',rows:[A,B].includes(scope)?[{directorate:scope,agentId:scope===A?'G2_A':'G2_B',name:scope===A?nameA:'وكيل اختبار ب',revision,status:'ACTIVE',type:'showroom',...(mode==='business'?{addr:'عنوان اصطناعي',phone:'770000001'}:{})}]:[]}});
    }
    if(body.action==='read_data')return route.fulfill({json:{status:'success',schemaVersion:'v53-integrity',syncMeta:{days:String(body.days),truncated:false},reports:[],evidenceRows:[]}});
    return route.fulfill({json:{status:'error',code:'FIXTURE_READ_ONLY'}});
@@ -80,6 +80,12 @@ async function qualify(name,engine){
 
   add('local-visible-stale-not-fresh',await p.locator('#v3GasAgentSync').evaluate(e=>e.dataset.state==='stale'));
   networkDown=false;await select(A);await wait('G2_A');
+  await p.evaluate(()=>{const t=document.getElementById('gasTbody');t.replaceChildren();appendGasRow(null);document.getElementById('addShowroomGasRowBtn').click();const row=t.rows[0];row.querySelector('.gas-qty').value='123';row.querySelector('.gas-notes').value='ملاحظة يدوية';row.querySelector('.gas-loc').value='عنوان يدوي';});
+  const observed=await p.evaluate(()=>collectFullFormState().gasRows);
+  add('showroom-live-contacts-and-stable-id',observed.length===1&&observed[0].agentId==='G2_A'&&observed[0].phone==='770000001');
+  nameA='معرض اختبار أ بعد التعديل';revisionA=3;await select(A);await wait('G2_A');
+  await p.evaluate(()=>document.getElementById('addShowroomGasRowBtn').click());
+  add('renamed-showroom-keeps-exact-observed-row',JSON.stringify(observed)===JSON.stringify(await p.evaluate(()=>collectFullFormState().gasRows)));
   mode='names';await select(B);await wait('G2_B');
   add('names-downgrade',(await choice())[0].phone==='');
   networkDown=true;await select(A);await wait('G2_A');
