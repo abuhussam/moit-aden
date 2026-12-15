@@ -27,7 +27,7 @@
     },
     {
       "path": "auto-update-v54.js",
-      "gitBlob": "5e33b61aa686420f96cfc8a705570ae0e31088a0"
+      "gitBlob": "01283924b04d9847186a78d63ba7d4c294686e58"
     },
     {
       "path": "backend-patches/district-agent-v1.gs",
@@ -195,7 +195,7 @@
     },
     {
       "path": "sw.js",
-      "gitBlob": "7cc14c6309912de0a4ad66d801dc859764a8d8a6"
+      "gitBlob": "387993f48c28c5e5231d3431e26a1eb990660c6c"
     },
     {
       "path": "tools/MOIT_Aden_Gas_V23_Private_Updater.html",
@@ -251,6 +251,20 @@
       "newGitBlob": "5e33b61aa686420f96cfc8a705570ae0e31088a0",
       "commit": "ad3fade14cd42e7c4b9a66151e12f473b7585189",
       "reason": "Targeted repair requested after Chromium initial protocol-6 activation timeout. Deterministic reproduction proved registration waits for document load and abandoned installation is not retried by ordinary tick; no worker protocol, storage, send, release gate, backend or other protected source changes. Real timeout root cause remains subject to browser evidence."
+    },
+    {
+      "path": "auto-update-v54.js",
+      "originalGitBlob": "5e33b61aa686420f96cfc8a705570ae0e31088a0",
+      "newGitBlob": "01283924b04d9847186a78d63ba7d4c294686e58",
+      "commit": "a545eea9c478c622a22acc0ef25bdf910000537f",
+      "reason": "CI 49561704018 native trace proves Chromium target installed and waiting while legacy controller stayed activated. Explicit verified handoff; no forced navigation, no clearing data, compatible v6 protocol, same scope, no storage/backend modifications."
+    },
+    {
+      "path": "sw.js",
+      "originalGitBlob": "7cc14c6309912de0a4ad66d801dc859764a8d8a6",
+      "newGitBlob": "387993f48c28c5e5231d3431e26a1eb990660c6c",
+      "commit": "596c84dc12b9c8d447f6d0e8f6e86bd87c4f699d",
+      "reason": "CI 49561704018 native trace proves Chromium target installed and waiting while legacy controller stayed activated. Explicit verified handoff; no forced navigation, no clearing data, compatible v6 protocol, same scope, no storage/backend modifications."
     }
   ]
 }
