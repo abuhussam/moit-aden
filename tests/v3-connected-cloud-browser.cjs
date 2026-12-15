@@ -59,7 +59,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     assert((await p.locator('#v3GasAgentSync').textContent()).includes('قراءة واختيار فقط'));
     failChoices=true;await p.evaluate(()=>refreshCentralGasAgents(false,true));await indicator(p,'stale');
     assert((await p.locator('#v3GasAgentSync').textContent()).includes('آخر مزامنة:'));
-    failChoices=false;await ctx.setOffline(true);await indicator(p,'stale');
+    failChoices=false;await ctx.setOffline(true);
+    // A stale indicator already existed before disconnect; wait for the actual transition, not that preexisting UI.
+    await p.waitForFunction(()=>!navigator.onLine&&window.__moitV3AgentConnectivity.diagnostics().wasOffline);
+    await indicator(p,'stale');
     const before=posts.filter(x=>x.action==='agent_registry_choices_v3').length;
     await ctx.setOffline(false);
     await indicator(p,'fresh');
