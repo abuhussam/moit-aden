@@ -112,7 +112,8 @@ def verify_bundle(root):
         html=(root/name).read_bytes().decode("utf-8")
         # Prove each local script's generation and SRI digest, not just the outer ZIP.
         tags=re.findall(r'<script data-moit-field-module="([a-zA-Z0-9.-]+\.js)" data-moit-field-sha256="([a-f0-9]{64})">([\s\S]*?)</script>',html)
-        required={"analytics-v54.js","closure-v54.js","hybrid-v54.js","auto-update-v54.js","ai-client-v54.7.js"}
+        required={"analytics-v54.js","closure-v54.js","auto-update-v54.js","ai-client-v54.7.js"}
+        if name=="ops.html": required.add("hybrid-v54.js")
         if len(tags)!=len(required) or {n for n,_,_ in tags}!=required:
             raise ValueError("FIELD_REQUIRED_SCRIPT_MISSING: "+name)
         for asset,digest,source in tags:
