@@ -91,10 +91,18 @@ jobs:
           set -o pipefail
           mkdir -p district-transport-acceptance
           result=0
-          for test in storage-resilience-browser-v54.8 session-sync-browser-v54.8 report-integrity-browser-v54.8 silent-update-browser; do
+          for test in storage-resilience-browser-v54.8 session-sync-browser-v54.8 report-integrity-browser-v54.8; do
             node "tests/$test.cjs" 2>&1 | tee "district-transport-acceptance/$test.log" || result=1
           done
           exit "$result"
+      - name: Dedicated actual SW lifecycle and generation-bound handoff gate
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          mkdir -p district-transport-acceptance
+          set -e
+          node tests/auto-update-v54.4.1.test.cjs 2>&1 | tee district-transport-acceptance/update-contract.log
+          node tests/silent-update-browser.cjs 2>&1 | tee district-transport-acceptance/silent-update-browser.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

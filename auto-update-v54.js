@@ -55,7 +55,20 @@ function verify(){
 // navigation on a legacy or partially initialized page that has no safety gate.
 let releaseFlight=null,reloading=false,lastReleaseCheck=-Infinity,lastInteraction=-Infinity,postCount=0,lastPost=-Infinity;
 let retryAfter=0,releaseFailures=0,verifiedRelease=null,observedSlowUntil=0;
-let phase='idle',reason='INITIAL',reloadStarted=0,indicator=null;
+let phase='idle',reason='INITIAL',reloadStarted=0,indicator=null,lockedBody=null,previousInert=false;
+function lockNavigation(){
+ if(!window.MoitV3Primary)return true;
+ const body=document.body;if(!body||!('inert' in body))return false;
+ lockedBody=body;previousInert=body.inert;body.inert=true;return body.inert===true;
+}
+function unlockNavigation(){if(lockedBody){lockedBody.inert=previousInert;lockedBody=null;}}
+function resetNavigation(){reloading=false;unlockNavigation();}
+function primaryHeadTicket(){
+ const primary=window.MoitV3Primary;if(!primary)return null;
+ const status=primary.info(),h=primary.head();
+ if(!status.confirmed||status.dirty||status.pending||!h||h.headId!==status.tabId||!Number.isSafeInteger(h.generation)||h.generation<1||!Number.isSafeInteger(h.revision)||h.revision<1||typeof h.scope!=='string'||typeof h.draftId!=='string')throw Error('PRIMARY_HEAD_UNCONFIRMED');
+ return {headId:h.headId,scope:h.scope,draftId:h.draftId,generation:h.generation,revision:h.revision};
+}
 function lastAutomaticUpdate(){try{const v=JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')||'null');return v?.to===build&&valid(v.from)&&Number.isFinite(v.at)?v.at:null;}catch(_){return null;}}
 function mark(p,r){phase=p;reason=r;renderStatus();}
 function status(){return {current:valid(build)?build:null,pending:verifiedRelease?.id||null,phase,reason,retryAfter,interval:discoveryInterval(),lastCheckedAt:Number.isFinite(lastReleaseCheck)?lastReleaseCheck:null,lastAutomaticUpdate:lastAutomaticUpdate(),verification:lastVerification,worker:{...workerDiagnostic,recovering:workerRecovery,controllerURL:sw.controller?.scriptURL||null,activeURL:reg?.active?.scriptURL||null,installingURL:reg?.installing?.scriptURL||null,waitingURL:reg?.waiting?.scriptURL||null}};}
@@ -106,11 +119,20 @@ function applyVerified(){
  if(previous?.from===build&&previous.to===remote&&now-previous.at<60000){mark('pending','RELOAD_COOLDOWN');return false;}
  try{
   if(window.moitPrepareMandatoryUpdate(remote)!==true){mark('pending','PAGE_SAFETY_GATE');return false;}
-  sessionStorage.setItem(key,JSON.stringify({from:build,to:remote,at:now}));
-  if(JSON.parse(sessionStorage.getItem(key)||'null')?.to!==remote){mark('pending','SESSION_STORAGE_UNAVAILABLE');return false;}
- }catch(_){mark('pending','PAGE_HANDOFF_FAILED');return false;}
+  // Keep interaction available during verification and saving. Only after
+  // an approved gate, lock user interaction and recheck the exact same gate.
+  // The synchronous final decision and navigation ticket cannot be interleaved
+  // with another input event. No new manual input is accepted during reload.
+  const primary=window.MoitV3Primary;
+  if(primary&&(!lockNavigation()||window.moitPrepareMandatoryUpdate(remote)!==true)){unlockNavigation();mark('pending','PAGE_SAFETY_GATE');return false;}
+  if(!pendingFresh()){unlockNavigation();return false;}
+  const ticket={from:build,to:remote,at:now};
+  if(primary)ticket.primaryHead=primaryHeadTicket();
+  const raw=JSON.stringify(ticket);sessionStorage.setItem(key,raw);
+  if(sessionStorage.getItem(key)!==raw){unlockNavigation();mark('pending','SESSION_STORAGE_UNAVAILABLE');return false;}
+ }catch(_){unlockNavigation();mark('pending','PAGE_HANDOFF_FAILED');return false;}
  reloading=true;reloadStarted=Date.now();mark('applying','RELOAD_REQUESTED');
- try{location.reload();return true}catch(_){reloading=false;releaseFailure('RELOAD_FAILED');return false;}
+ try{location.reload();return true}catch(_){resetNavigation();releaseFailure('RELOAD_FAILED');return false;}
 }
 function enforce(){
  if(reloading||releaseFlight||!valid(build))return releaseFlight;
@@ -143,14 +165,17 @@ function enforce(){
     }
     verifiedRelease={id:remote,worker:sw.controller,at:Date.now()};
   }
-  releaseSuccess();mark('pending','VERIFIED');applyVerified();
+  releaseSuccess();mark('pending','VERIFIED');
+  // For authoritative candidate pages, apply on the next ordinary local
+  // scheduler tick rather than racing the independent release broadcast.
+  if(!window.MoitV3Primary)applyVerified();
  })().catch(()=>{releaseFailure('DISCOVERY_FAILED')}).finally(()=>{releaseFlight=null});
  return releaseFlight;
 }
 function tick(){
  renderStatus();
  // A cancelled or stalled navigation must not disable the scheduler forever.
- if(reloading&&Date.now()-reloadStarted>=30000){reloading=false;mark('pending','RELOAD_COOLDOWN');}
+ if(reloading&&Date.now()-reloadStarted>=30000){resetNavigation();mark('pending','RELOAD_COOLDOWN');}
  if(navigator.onLine!==false&&(workerRecovery||wrongScript()))void ensureWorkerUpgrade();
  if(reloading||releaseFlight)return;
  if(navigator.onLine===false){mark('idle','OFFLINE');return;}
@@ -204,7 +229,7 @@ sw.addEventListener('message',e=>{
  const d=e.data||{};
  if(e.source!==sw.controller||d.type!=='MOIT_RELEASE_READY'||d.protocol!==requiredProtocol||d.worker!==requiredWorker||!valid(d.id)||!Number.isFinite(d.at)||Math.abs(Date.now()-d.at)>30000||reloading||releaseFlight||typeof window.moitPrepareMandatoryUpdate!=='function')return;
  if(d.id===build){verifiedRelease=null;releaseSuccess();mark('idle','CURRENT');return;}
- verifiedRelease={id:d.id,worker:sw.controller,at:Date.now()};lastReleaseCheck=Date.now();releaseSuccess();mark('pending','VERIFIED');applyVerified();
+ verifiedRelease={id:d.id,worker:sw.controller,at:Date.now()};lastReleaseCheck=Date.now();releaseSuccess();mark('pending','VERIFIED');if(!window.MoitV3Primary)applyVerified();
 });
 sw.addEventListener('controllerchange',()=>{
  workerDiagnostic.controllerChanges++;workerDiagnostic.lastController=sw.controller?.scriptURL||null;
@@ -215,7 +240,8 @@ sw.addEventListener('controllerchange',()=>{
 });
 function wake(){if(reg)void check();else void start();tick()}
 window.addEventListener('online',()=>{retryAfter=0;releaseFailures=0;lastReleaseCheck=-Infinity;wake()});
-for(const k of ['focus','pageshow'])window.addEventListener(k,wake);
+window.addEventListener('focus',wake);
+window.addEventListener('pageshow',e=>{if(e?.persisted&&reloading)resetNavigation();wake();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){pin();wake()}});
 if(document.readyState==='complete')void start();else window.addEventListener('load',start,{once:true});
 setInterval(()=>{pin();if(reg)void check();else if(navigator.onLine!==false)void start()},60000);

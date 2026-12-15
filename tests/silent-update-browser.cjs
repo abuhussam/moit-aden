@@ -69,6 +69,13 @@ const server=http.createServer((req,res)=>{
  res.writeHead(200,{'Content-Type':p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'application/javascript':p.endsWith('.json')?'application/json':'image/png','Cache-Control':'no-store'});if(state.delayAsset===p){res.write(data.subarray(0,Math.min(256,data.length)));setTimeout(()=>res.end(data.subarray(Math.min(256,data.length))),9500);}else res.end(data);
 });
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
+// Await the resolved value, not the Promise returned inside waitForFunction.
+// Preserve the existing timeout and reject false/null, even on the first poll.
+async function pollResolved(probe,label,timeout=60000,interval=250){
+ const end=Date.now()+timeout;let last=null;
+ do{last=await probe();if(last)return last;if(Date.now()>=end)break;await pause(Math.min(interval,Math.max(0,end-Date.now())));}while(Date.now()<=end);
+ throw Error('POLL_TIMEOUT '+label+' last='+JSON.stringify(last));
+}
 async function run(name,engine,origin){
  let browser;const check=(v,label)=>{assert.ok(v,name+': '+label);checks.push(name+': '+label);console.log('PASS '+name+' '+label)};
  const meta=p=>p.locator('meta[name="moit-build-id"]').getAttribute('content');
@@ -86,7 +93,7 @@ async function run(name,engine,origin){
  await a.evaluate(()=>{window.saveResult=null;void fetch('/api/save',{method:'POST',body:'report'}).then(r=>r.text()).then(v=>window.saveResult=v)});
  for(let i=0;i<20&&!state.posts;i++)await pause(50);check(state.posts===1,'delayed synthetic save started');
  const id='1111111111111111';set(id);await a.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
- await a.waitForFunction(async id=>{const r=await navigator.serviceWorker.getRegistration();const x=await caches.match(location.origin+'/__moit_internal__/latest',{cacheName:'moit-aden-update-meta-v2'});return r.active?.state==='activated'&&!!x&&(await x.json()).id===id},id,{timeout:25000});
+ await pollResolved(()=>a.evaluate(async id=>{const r=await navigator.serviceWorker.getRegistration();const x=await caches.match(location.origin+'/__moit_internal__/latest',{cacheName:'moit-aden-update-meta-v2'});return r.active?.state==='activated'&&!!x&&(await x.json()).id===id},id),'verified initial active generation',25000);
  await awaitWorker(a,'silent-v6');await awaitWorker(other,'silent-v6');
  check(await workerId(a)==='silent-v6'&&await workerId(other)==='silent-v6','verified new worker controls both old documents without reload');
  const n=await open(c,'/ops.html');await n.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.includes('moit_worker=silent-v6'),null,{timeout:25000});check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v6','new page actually controlled by new worker');
@@ -216,7 +223,7 @@ async function actualUpgrade(name,engine,origin){
    await page.waitForFunction(()=>!!document.getElementById('moitReleaseStatus'),null,{timeout:20000});
    check((await page.locator('#moitReleaseStatus').textContent()).includes(next.slice(0,8)),'passive status displays applied build '+type);
    // Wait for normal registration of the new worker, never call registration.update().
-   await page.waitForFunction(async()=>{const w=navigator.serviceWorker.controller;if(!w||!w.scriptURL.includes('moit_worker=silent-v6'))return false;return new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(false)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data?.protocol===6&&e.data?.worker==='silent-v6'&&e.data?.assetTimeoutMs===120000)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2])})},null,{timeout:60000});
+   await pollResolved(()=>page.evaluate(async()=>{const w=navigator.serviceWorker.controller;if(!w||w.state!=='activated'||!w.scriptURL.includes('moit_worker=silent-v6'))return false;return new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(false)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(w===navigator.serviceWorker.controller&&e.data?.protocol===6&&e.data?.worker==='silent-v6'&&e.data?.assetTimeoutMs===120000)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2])})}),'initial activated protocol 6',60000);
    if(type==='district'){
     await page.waitForFunction(()=>window.MoitUpdate54?.status().reason==='CURRENT',null,{timeout:60000});
     // The test is an active, visible field-worker scenario. RAF polling
@@ -257,7 +264,7 @@ async function actualUpgrade(name,engine,origin){
     const traceStart=Date.now(),traceIndex=(state.workerTrace||[]).length,expectedModernHash=hash(Buffer.from(newWorker)),expectedOldHash=hash(Buffer.from(deployedWorker));
     let oldIdentity=null,modernIdentity=null,proof=null,recoveryError=null;
     const probe=()=>page.evaluate(()=>({status:window.MoitUpdate54?.status(),calls:window.__moitWorkerTest?.calls||[],nonce:window.__moitWorkerTest?.nonce||null,trace:JSON.parse(sessionStorage.getItem('MOIT_TEST_CONTROLLER_TRACE')||'[]')}));
-    const identify=async(expected,protocol)=>page.waitForFunction(async({expected,protocol})=>{
+    const identify=(expected,protocol)=>pollResolved(()=>page.evaluate(async({expected,protocol})=>{
       const sw=navigator.serviceWorker,w=sw.controller;if(!w)return false;
       const url=new URL(w.scriptURL),match=expected==='legacy'?!url.search&&url.pathname.endsWith('/sw.js'):url.searchParams.get('moit_worker')==='silent-v6';
       if(!match||w.state!=='activated')return false;
@@ -265,7 +272,7 @@ async function actualUpgrade(name,engine,origin){
       const answer=await new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(null)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data);};try{w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2]);}catch(_){clearTimeout(t);resolve(null);}});
       if(w!==sw.controller||answer?.protocol!==protocol||answer.worker!=='silent-v'+protocol||protocol===6&&answer.assetTimeoutMs!==120000)return false;
       return {url:w.scriptURL,activeURL:reg.active.scriptURL,state:w.state,...answer};
-    },{expected,protocol},{timeout:60000,polling:250}).then(async h=>{try{return await h.jsonValue()}finally{await h.dispose()}});
+    },{expected,protocol}),'activated '+expected+' protocol '+protocol,60000,250);
     try{
       const nonce=await page.evaluate(()=>{
         const sw=navigator.serviceWorker,native=sw.register.bind(sw),calls=[];
@@ -331,14 +338,10 @@ async function primaryUpdate(name,engine,origin){
   browser=await engine.launch({headless:true});c=await browser.newContext({viewport:{width:390,height:844}});
   await c.addInitScript(()=>{
    try{Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:'4g',downlink:10,saveData:false}})}catch(_){}
-   navigator.serviceWorker.addEventListener('message',e=>{
-    const armed=window.__moitPrimaryUpdateFixture;
-    if(!armed||e.source!==navigator.serviceWorker.controller||e.data?.type!=='MOIT_RELEASE_READY'||e.data.id!==armed.id)return;
-    window.__moitPrimaryUpdateFixture=null;
-    const notes=document.getElementById('notesTextarea');notes.value=armed.notes;notes.dispatchEvent(new Event('input',{bubbles:true}));
-    const status=MoitV3Primary.info(),allowed=window.moitPrepareMandatoryUpdate(armed.id);
-    sessionStorage.setItem('MOIT_TEST_PRIMARY_UPDATE',JSON.stringify({status,allowed,notes:notes.value}));
-   });
+   const append=(kind,detail={})=>{try{const k='MOIT_TEST_PRIMARY_TIMELINE',rows=JSON.parse(sessionStorage.getItem(k)||'[]');rows.push({kind,at:Date.now(),...detail});sessionStorage.setItem(k,JSON.stringify(rows.slice(-100)));}catch(_){}};
+   navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='MOIT_RELEASE_READY')append('release-broadcast',{id:e.data.id,marker:sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')});});
+   window.addEventListener('beforeunload',()=>append('beforeunload',{inert:!!document.body?.inert,head:window.MoitV3Primary?.head(),status:window.MoitV3Primary?.info(),notes:document.getElementById('notesTextarea')?.value,marker:sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')}));
+
   });
   await c.route('**/*',route=>{const q=route.request(),u=new URL(q.url());return q.method()==='GET'&&u.origin===origin?route.continue():route.abort();});
   page=await c.newPage();await page.goto(origin+'/index.html?v3Primary=1',{waitUntil:'load',timeout:60000});
@@ -354,17 +357,33 @@ async function primaryUpdate(name,engine,origin){
    return {state:st,head,tab:MoitV3Primary.info().tabId};
   });
   await page.waitForFunction(()=>window.MoitUpdate54?.status().reason==='CURRENT',null,{timeout:60000});
-  await page.evaluate(({next,latest})=>{window.__moitPrimaryUpdateFixture={id:next,notes:latest};},{next,latest});
+  await page.evaluate(({next,latest})=>{
+   const real=window.moitPrepareMandatoryUpdate;let injected=false;
+   window.moitPrepareMandatoryUpdate=function(remote){
+    if(remote!==next)return real.apply(this,arguments);
+    if(!injected){
+     injected=true;
+     const notes=document.getElementById('notesTextarea');notes.value=latest;notes.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    const status=MoitV3Primary.info(),head=MoitV3Primary.head(),allowed=real.apply(this,arguments);
+    const k='MOIT_TEST_PRIMARY_UPDATE',rows=JSON.parse(sessionStorage.getItem(k)||'[]');rows.push({at:Date.now(),status,head,allowed,notes:document.getElementById('notesTextarea').value,marker:sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')});sessionStorage.setItem(k,JSON.stringify(rows));
+    return allowed;
+   };
+  },{next,latest});
   state.files=actualBuild(next);state.delayAsset='index.html';state.slowTrace=[];
   await page.waitForFunction(id=>document.querySelector('meta[name="moit-build-id"]')?.content===id,next,{timeout:150000,polling:1000});
   await page.waitForFunction(notes=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.getElementById('notesTextarea')?.value===notes&&MoitV3Primary.isCurrentDurable(collectFullFormState()),latest,{timeout:30000});
-  after=await page.evaluate(()=>({state:collectFullFormState(),head:MoitV3Primary.head(),tab:MoitV3Primary.info().tabId,gate:JSON.parse(sessionStorage.getItem('MOIT_TEST_PRIMARY_UPDATE')||'null'),handoff:JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')||'null'),legacy:MoitV3Primary.legacySources(),query:location.search}));
-  check(after.gate?.allowed===false&&after.gate.status?.dirty===true&&after.gate.status.confirmed===false,'primary real update gate refuses newer unconfirmed input');
+  after=await page.evaluate(()=>({state:collectFullFormState(),head:MoitV3Primary.head(),tab:MoitV3Primary.info().tabId,gates:JSON.parse(sessionStorage.getItem('MOIT_TEST_PRIMARY_UPDATE')||'[]'),timeline:JSON.parse(sessionStorage.getItem('MOIT_TEST_PRIMARY_TIMELINE')||'[]'),handoff:JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')||'null'),legacy:MoitV3Primary.legacySources(),query:location.search}));
+  const rejected=after.gates[0],approved=after.gates.filter(x=>x.allowed===true);
+  check(rejected?.allowed===false&&rejected.status?.dirty===true&&rejected.status.confirmed===false&&rejected.notes===latest&&!rejected.marker,'actual primary update decision refuses newer unconfirmed input before reload marker');
+  check(approved.length>0&&approved.every(x=>x.status.confirmed===true&&!x.status.dirty&&!x.status.pending&&x.head.generation>initial.head.generation&&x.notes===latest),'every actual approval binds newest durable generation');
   check(after.handoff?.from===first&&after.handoff.to===next&&after.query.includes('v3Primary=1'),'primary real SW navigation occurred automatically');
   check(after.tab===initial.tab&&after.head.generation>initial.head.generation&&JSON.stringify(after.state)===JSON.stringify({...initial.state,notes:latest}),'primary real SW update restores newest exact report, photo and stable tab');
+  check(after.handoff.primaryHead?.headId===after.head.headId&&after.handoff.primaryHead.generation===after.head.generation&&after.handoff.primaryHead.revision===after.head.revision&&after.handoff.primaryHead.scope===after.head.scope&&after.handoff.primaryRestored?.headId===after.head.headId&&after.handoff.primaryRestored.generation===after.head.generation,'reloaded head matches generation-bound navigation ticket');
+  check(after.timeline.some(x=>x.kind==='beforeunload'&&x.inert&&x.notes===latest&&x.status?.confirmed&&x.head?.generation===after.head.generation),'actual pre-navigation interaction lock and latest durable head observed');
   check(after.legacy.length===0,'primary real SW update does not recreate legacy report snapshots');
   check(state.slowTrace.some(x=>x.event==='finish'&&x.path==='index.html'&&x.worker==='silent-v6'&&x.generation===next&&x.elapsedMs>=9000),'primary update used actual delayed verified body');
- }catch(e){error=String(e);failures.push({browser:name+' primary real update',error:error.slice(0,1500)});console.error('PRIMARY_REAL_UPDATE_FAILURE '+name+' '+JSON.stringify({error,status:await page?.evaluate(()=>({primary:window.MoitV3Primary?.info(),update:window.MoitUpdate54?.status(),build:document.querySelector('meta[name="moit-build-id"]')?.content,gate:sessionStorage.getItem('MOIT_TEST_PRIMARY_UPDATE')})).catch(()=>null),network:state?.slowTrace}));}
+ }catch(e){error=String(e);failures.push({browser:name+' primary real update',error:error.slice(0,1500)});console.error('PRIMARY_REAL_UPDATE_FAILURE '+name+' '+JSON.stringify({error,status:await page?.evaluate(()=>({primary:window.MoitV3Primary?.info(),update:window.MoitUpdate54?.status(),build:document.querySelector('meta[name="moit-build-id"]')?.content,gate:sessionStorage.getItem('MOIT_TEST_PRIMARY_UPDATE'),timeline:sessionStorage.getItem('MOIT_TEST_PRIMARY_TIMELINE'),handoff:sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1'),notes:document.getElementById('notesTextarea')?.value,head:window.MoitV3Primary?.head()})).catch(()=>null),network:state?.slowTrace}));}
  finally{
   fs.mkdirSync('smart-entry-acceptance',{recursive:true});
   // Synthetic-only test data; retain exact evidence for failures too.
@@ -372,4 +391,4 @@ async function primaryUpdate(name,engine,origin){
   if(c)await c.close();if(browser)await browser.close();
  }
 }
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){await run(name,engine,origin);await actualUpgrade(name,engine,origin);await primaryUpdate(name,engine,origin)}}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{let probes=0;assert.deepEqual(await pollResolved(async()=>++probes<3?false:{ok:true},'negative polling proof',1000,1),{ok:true});assert.equal(probes,3);await assert.rejects(pollResolved(async()=>false,'persistent false',30,5),/POLL_TIMEOUT/);console.log('PASS resolved polling negative proof');await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){await run(name,engine,origin);await actualUpgrade(name,engine,origin);await primaryUpdate(name,engine,origin)}}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});

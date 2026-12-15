@@ -124,4 +124,16 @@ new Function('navigator','document','window','location','setInterval','sessionSt
 await oldWin.MoitUpdate54.enforce();await new Promise(r=>setImmediate(r));
 ok(oldReloads===0&&verifications===beforeOld&&oldRegistrations.some(x=>x.url==='./sw.js?moit_worker=silent-v6'&&x.options.scope==='./'&&x.options.updateViaCache==='none')&&oldWin.MoitUpdate54.status().reason==='WORKER_PROTOCOL','legacy verification is never delegated; desired protocol URL is explicitly registered');
 mockProtocol=6;
+// Primary-only navigation reservation uses the existing local scheduler tick;
+// never turns an unconfirmed generation into a reload. Mock only the platform.
+now+=200000;remote=B;safe=true;let primaryReloads=0,primaryWrites=0,primaryReady=false;
+const primaryBody={inert:false},primaryDoc={...gateDoc,body:primaryBody},primaryStore=new Map(),primaryTicks=[];
+const primaryHead={headId:'tab:fixture',scope:'fixture',draftId:'tab:fixture',generation:2,revision:2};
+const primaryWin={...gateWin,MoitV3Primary:{info:()=>({confirmed:primaryReady,dirty:!primaryReady,pending:0,tabId:primaryHead.headId}),head:()=>primaryHead},moitPrepareMandatoryUpdate:()=>{primaryWrites++;return primaryReady;}};
+new Function('navigator','document','window','location','setInterval','sessionStorage','MessageChannel','Date',updater)(gateNav,primaryDoc,primaryWin,{protocol:'https:',hostname:'moit.test',reload(){assert.equal(primaryBody.inert,true);primaryReloads++;}},f=>primaryTicks.push(f),{getItem:k=>primaryStore.get(k)||null,setItem:(k,v)=>primaryStore.set(k,v)},MockChannel,{now:()=>now});
+await primaryWin.MoitUpdate54.enforce();ok(primaryReloads===0&&primaryWrites===0&&!primaryBody.inert,'primary stage waits for local decision tick');
+now+=5000;primaryTicks[1]();ok(primaryReloads===0&&primaryWrites===1&&!primaryBody.inert&&!primaryStore.has('MOIT_MANDATORY_RELOAD_V1'),'dirty primary refuses reload without interaction lock');
+primaryReady=true;now+=5000;primaryTicks[1]();
+ok(primaryReloads===1&&primaryWrites===3&&primaryBody.inert&&JSON.parse(primaryStore.get('MOIT_MANDATORY_RELOAD_V1')).primaryHead.generation===2,'primary lock rechecks gate and records exact confirmed head before navigation');
+now+=35000;primaryTicks[1]();ok(!primaryBody.inert&&primaryReloads===1,'stalled primary navigation releases interaction lock and respects cooldown');
 console.log(JSON.stringify({passed:n,failed:0,scope:'Node VM worker/cache mock and source/build checks; no real API calls'}));})().catch(e=>{console.error(e);process.exitCode=1});

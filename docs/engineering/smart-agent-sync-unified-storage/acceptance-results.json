@@ -3,9 +3,9 @@
   "qualification": "Evidence ledger: each status is scoped to its explicit commit and job. A prior PASS is not a certification of the current head; all required programmatic A cases and mandatory S scenarios must be certified before final cutover. Field A63/A64 remain separately blocked.",
   "counts": {
     "PASS": 9,
-    "FAIL": 1,
+    "FAIL": 2,
     "BLOCKED": 2,
-    "NOT_RUN": 64
+    "NOT_RUN": 63
   },
   "results": [
     {
@@ -924,14 +924,16 @@
       "subcases": [
         "S08"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+      "commitSha": "2e7599ae94f17f2aa61c3c28d53fbdcd96d9cb9f",
       "environment": "Chromium and Firefox local HTTP real service worker",
       "command": "node tests/silent-update-browser.cjs",
       "expected": "gate يرفض حتى الأمان؛ handoff حقيقي بعد ذلك",
-      "observed": "Added real primary-enabled application SW delayed deployment with newer input injected on verified release event; asserts actual update gate refusal until durable, new generation and exact restored draft/photo/tab after automatic navigation. Only one subcase of S08; migration/image/outbox overlap still requires evidence.",
-      "evidence": [],
-      "status": "NOT_RUN",
-      "blocker": null,
+      "observed": "Chromium real primary navigation reached e2 but newest edit not restored; gate log shows DIRTY, false, head generation 1; previous fixture injected via independently delivered release broadcast, whose order relative to reload request is not proven. Firefox passed. Added primary local decision tick, interaction lock, final gate recheck, generation-bound head ticket and fail-closed startup verification, and deterministic injection at actual gate. No save/Blob engine modifications.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49401457885/job/152052125531"
+      ],
+      "status": "FAIL",
+      "blocker": "Actual newest exact generation and beforeunload evidence required both engines; remaining combined S08 subcases open.",
       "scenario": "تحديث تلقائي أثناء حفظ/ترحيل/صورة/طلب"
     },
     {
@@ -939,16 +941,16 @@
       "subcases": [
         "S08"
       ],
-      "commitSha": "27f0a40e01e5b6c7bd4e11b02b51081a8e4031f2",
+      "commitSha": "2e7599ae94f17f2aa61c3c28d53fbdcd96d9cb9f",
       "environment": "Chromium/Firefox isolated actual browser, no production write",
       "command": "node tests/silent-update-browser.cjs",
       "expected": "أحدث إصدار موثق أو fallback موثق؛ لا فقد مسودة",
-      "observed": "Chromium recovered v4 and passed second delayed real deployment. Firefox passed first 9.5s delayed deployment and exact draft, then reached modern controller handshake but failed combined server request trace assertion. Existing fixture did not record the individual assertion operands or failure artifact; cannot attribute absence to browser caching as proven. Revised fixture requires actual old protocol 4 and new protocol 6 handshakes, exact known served script hashes, actual automatic register call, unchanged document, second slow deployment; logs post-fault requests independently and always preserves trace.",
+      "observed": "Both browser probes returned a false JSHandle while legacy script was still installing; current v6 controller remained active. The fixture must await the resolved value and actual activation, not an async predicate promise. Actual recovery remains unqualified.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49399317671/job/152044458331"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49401457885/job/152052125531"
       ],
       "status": "FAIL",
-      "blocker": "Firefox full recovery evidence and second delayed deployment must pass.",
+      "blocker": "Actual activated v4 -> v6 proof and delayed redeployment required both engines.",
       "scenario": "تحديث بطيء/Offline/عودة الاتصال وrollback SW"
     },
     {
@@ -1259,8 +1261,8 @@
     }
   ],
   "currentCandidate": {
-    "sha": "27f0a40e01e5b6c7bd4e11b02b51081a8e4031f2",
-    "run": 49399317671,
+    "sha": "2e7599ae94f17f2aa61c3c28d53fbdcd96d9cb9f",
+    "run": 49401457885,
     "status": "FAIL",
     "productionCutover": false,
     "hideLegacyButtons": false

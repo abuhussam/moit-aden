@@ -13,7 +13,7 @@ const legacySources=()=>Object.keys(localStorage).filter(reportKey).sort();
 const snapshotSources=()=>new Map(legacySources().map(key=>[key,localStorage.getItem(key)]));
 let frozenSources=null;
 const now=()=>new Date().toISOString();
-let db=null,tabId='',head=null,committed=null,adapter=null,initialBase=null,approvedBranches=null,mismatchFields=[],phase='OPENING',lastError='',dirty=false,queued=null,timer=0,first=0,chain=Promise.resolve(),pending=0,checkpoint=null,checkpointFlight=null,activation=null,foreign=false;
+let db=null,tabId='',head=null,committed=null,adapter=null,initialBase=null,approvedBranches=null,mismatchFields=[],startupTicket=null,phase='OPENING',lastError='',dirty=false,queued=null,timer=0,first=0,chain=Promise.resolve(),pending=0,checkpoint=null,checkpointFlight=null,activation=null,foreign=false;
 const revisions=new Map(),priceRefs=new Map();
 let committedContent=null;
 const perf={collectCalls:0,collectMs:0,compareCalls:0,compareMs:0,commitCalls:0,commitMs:0,queueDelayMs:0};
@@ -90,6 +90,15 @@ async function init(){
   const migrated=await prepareLegacy();
   for(const r of await db.priceReferences())priceRefs.set(JSON.stringify([r.draftId,r.scope]),r);
   const previous=sessionStorage.getItem(TAB);let source=null;
+  const releaseRaw=sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1');
+  if(releaseRaw){
+   const release=JSON.parse(releaseRaw),build=document.querySelector('meta[name="moit-build-id"]')?.content;
+   if(release?.to===build&&release.primaryHead&&!release.primaryRestored){
+    const t=release.primaryHead;
+    if(t.headId!==previous||typeof t.scope!=='string'||typeof t.draftId!=='string'||!Number.isSafeInteger(t.generation)||t.generation<1||!Number.isSafeInteger(t.revision)||t.revision<1)throw fail('UPDATE_HANDOFF_IDENTITY');
+    startupTicket=t;
+   }
+  }
   if(previous&&/^tab:[a-f0-9-]{36}$/.test(previous)){source=await db.restoreHead(previous);tabId=previous;}
   else{
    const heads=await db.listHeads();
@@ -97,8 +106,16 @@ async function init(){
    else if(heads.length>1)throw fail('MULTIPLE_HEADS_REQUIRE_EXPLICIT_RECOVERY');
   }
   if(!tabId)tabId='tab:'+crypto.randomUUID();
-  if(!await acquire(tabId)){tabId='tab:'+crypto.randomUUID();if(!await acquire(tabId))throw fail('TAB_FENCE_UNAVAILABLE');head=null;}
-  else head=source?.head||null;
+  if(!await acquire(tabId)){if(startupTicket)throw fail('UPDATE_HANDOFF_TAB_BUSY');tabId='tab:'+crypto.randomUUID();if(!await acquire(tabId))throw fail('TAB_FENCE_UNAVAILABLE');head=null;}
+  else{
+   // Read under the acquired tab fence. A reload must not trust a snapshot
+   // read before ownership was established.
+   if(startupTicket){
+    source=await db.restoreHead(tabId);const h=source?.head,t=startupTicket;
+    if(!h||h.headId!==t.headId||h.generation<t.generation||h.generation===t.generation&&(h.scope!==t.scope||h.draftId!==t.draftId||h.revision!==t.revision))throw fail('UPDATE_HANDOFF_HEAD_MISMATCH');
+   }
+   head=source?.head||null;
+  }
   sessionStorage.setItem(TAB,tabId);if(sessionStorage.getItem(TAB)!==tabId)throw fail('TAB_ID_NOT_DURABLE');
   if(head&&source){setCommitted(source.saved.state);revisions.set(head.scope,source.saved.revision);}
   initialBase=source?.head?.base||null;checkFence();status('READY');return source?.saved.state||migrated||null;
@@ -110,6 +127,18 @@ function start(form){if(activation)return activation;adapter=form;
   try{const saved=await init();if(saved){form.apply(saved);if(initialBase)form.restoreBase?.(initialBase);if(comparable(form.collect())!==comparable(saved)){const actual=form.collect(),expected=JSON.parse(comparable(saved));mismatchFields=[...new Set([...Object.keys(actual),...Object.keys(expected)])].filter(k=>JSON.stringify(actual[k])!==JSON.stringify(expected[k]));throw fail('STARTUP_ROUNDTRIP_MISMATCH');}
    if(!head&&!await commit(form.collect()))throw fail('STARTUP_SAVE_FAILED');}
    if(head&&committed&&!pending&&!queued&&!lastError&&isDurable(form.collect())){dirty=false;status('DURABLE');}
+   if(startupTicket){
+    if(!info().confirmed||!isCurrentDurable(form.collect()))throw fail('UPDATE_HANDOFF_NOT_DURABLE');
+    // Keep the normal release marker for diagnostics and cooldown and mark
+    // the one-time pending handoff as verified.
+    const marker=JSON.parse(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1'));
+    if(JSON.stringify(marker?.primaryHead)!==JSON.stringify(startupTicket))throw fail('UPDATE_HANDOFF_TICKET_CHANGED');
+    const restored={...marker,primaryRestored:{headId:head.headId,generation:head.generation,revision:head.revision,scope:head.scope}};
+    // Retain original ticket and verified restoration for diagnostics; future
+    // ordinary reloads are governed by the normal tab fence.
+    const raw=JSON.stringify(restored);sessionStorage.setItem('MOIT_MANDATORY_RELOAD_V1',raw);
+    if(sessionStorage.getItem('MOIT_MANDATORY_RELOAD_V1')!==raw)throw fail('UPDATE_HANDOFF_TICKET_UNVERIFIED');
+   }
    if(main)main.inert=false;form.onReady?.();return true;
   }catch(e){status('BLOCKED',e.code||e.name||'STARTUP_FAILED');form.onError?.(lastError);return false;}
  })();return activation;
