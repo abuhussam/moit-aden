@@ -8,10 +8,18 @@ const server=http.createServer((req,res)=>{
  if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'none'"});return res.end('<!doctype html><meta charset="utf-8"><script src="/store.js"></script>');}
  res.writeHead(404);res.end();
 });
+// Poll through the browser protocol rather than Playwright's in-page
+// waitForFunction implementation, which can use string evaluation.
+// Keep script-src 'self' unchanged. No arbitrary sleep-as-success.
+async function waitPredicate(page,predicate,label,timeout=30000){
+ const deadline=Date.now()+timeout;
+ do{if(await page.evaluate(predicate))return;await new Promise(r=>setTimeout(r,25));}while(Date.now()<deadline);
+ throw Error('PREDICATE_TIMEOUT '+label);
+}
 async function qualify(name,engine,origin){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'moit-v33-g1-')),checks=[],errors=[];
  let ctx,p;
- async function launch(){ctx=await engine.launchPersistentContext(profile,{headless:true,serviceWorkers:'block'});await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());p=ctx.pages()[0]||await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));await p.goto(origin);await p.waitForFunction(()=>!!window.MoitV33PublicRegistry);}
+ async function launch(){ctx=await engine.launchPersistentContext(profile,{headless:true,serviceWorkers:'block'});await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());p=ctx.pages()[0]||await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));await p.goto(origin);await waitPredicate(p,()=>!!window.MoitV33PublicRegistry,'store loaded');}
  try{
  await launch();
  const first=await p.evaluate(async()=>{
@@ -99,10 +107,10 @@ async function qualify(name,engine,origin){
    Object.defineProperty(subtle,'digest',{configurable:true,value:async(...args)=>{window.digestStarted=true;await gate;return original(...args);}});
    window.pendingRead=window.testStore.read(M.SCOPES[0]);
   });
-  await p.waitForFunction(()=>window.digestStarted===true);
+  await waitPredicate(p,()=>window.digestStarted===true,'digest started');
   const revoked=await tab.evaluate(async()=>{const M=MoitV33PublicRegistry,A=M.SCOPES[0];return (await window.testStore.invalidate(A,await window.testStore.begin(A),'FEATURE_DISABLED')).status;});
   assert.equal(revoked,'INVALIDATED');
-  await p.waitForFunction(()=>window.notices.some(e=>e.kind==='policy'&&Object.keys(e).sort().join(',')==='kind,scope'));
+  await waitPredicate(p,()=>window.notices.some(e=>e.kind==='policy'&&Object.keys(e).sort().join(',')==='kind,scope'),'remote policy notice');
   await p.evaluate(()=>window.releaseDigest());
   assert.deepEqual(await p.evaluate(()=>window.pendingRead),{status:'NO_CACHE'});
   checks.push('actual-cross-tab-policy-notice-metadata-only','revocation-during-digest-does-not-expose-stale-data');
