@@ -38,8 +38,14 @@ async function qualify(browserName,engine){
   await boot();
   if(reload)assert.equal(await p.evaluate(n=>window.__v33ReferenceOldDocument===n,nonce),false,'reload reused old document');
   const details=await p.evaluate(()=>({readyState:document.readyState,navigationType:performance.getEntriesByType('navigation')[0]?.type,online:navigator.onLine,primary:!!window.MoitV3Primary,priceInputs:document.querySelectorAll('.price-input').length}));
-  if(reload)assert.equal(details.navigationType,'reload','expected actual browser reload');
-  (evidence.navigations??=[]).push({reload,elapsedMs:Date.now()-started,...details});
+  // Firefox's navigation timing type may report "navigate" for a Playwright
+  // reload; prove the main-frame document request and distinct document instead.
+  const request=response.request();
+  assert(request.isNavigationRequest(),'expected document navigation request');
+  assert.equal(request.frame(),p.mainFrame(),'expected main-frame navigation');
+  assert.equal(new URL(response.url()).pathname,'/index.html','wrong document response');
+  (evidence.navigations??=[]).push({reload,mainFrameDocumentRequest:true,documentReplaced:reload,elapsedMs:Date.now()-started,...details});
+  if(reload)assert(['reload','navigate'].includes(details.navigationType),'unexpected navigation type '+details.navigationType);
  }
  const record=(id,expected,observed,reproduced)=>{evidence.cases.push({id,expected,observed,referenceDefectReproduced:reproduced});if(reproduced)assert.notDeepEqual(observed,expected,id+' reference defect not reproduced');else assert.deepEqual(observed,expected,id);};
  async function launch(){

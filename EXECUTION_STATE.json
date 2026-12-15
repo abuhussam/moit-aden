@@ -102,7 +102,20 @@
         "scope": "verified connected ZIP and owner-attested GAS, includes embedded modules; discovery only"
       }
     },
-    "workloadBaseline": "Added actual district UI render, showroom insertion and quantity summary benchmark to baseline diagnostic; results pending."
+    "workloadBaseline": {
+      "status": "COLLECTED_ACROSS_REFERENCE_RUNS_SAME_RUNTIME",
+      "chromium": {
+        "sha": "9c4c0abbea2a665aa3835d2aed35b618ce624427",
+        "runId": 49615980293,
+        "jobId": 152797907725
+      },
+      "firefox": {
+        "sha": "f1b02e9d96d5c0d16b94c365440bee5e07d3d19e",
+        "runId": 49614621796,
+        "jobId": 152793005872
+      },
+      "scope": "Actual district component workloads; both completed separately; latest combined gate failed on Firefox navigation timing assertion, not data assertions; rerun with main-frame navigation proof."
+    }
   },
   "acceptance": {
     "required": 164,
@@ -114,23 +127,23 @@
     "scope": "OR01 reference evidence verified; final candidate must link same evidence; remaining not qualified"
   },
   "blockers": [
-    "G0 reference workload evidence pending; source inventory requires complete manual surface coverage and dynamic test mapping",
-    "Hardened G1 variant not yet qualified, no runtime integration",
-    "Business contact permanent storage policy and actual field acceptance pending",
-    "No final V3.3 build or approval"
+    "Combined G0 diagnostic gate needs verified cross-browser pass after navigation proof correction; manual surface coverage and field evidence remain",
+    "G2 runtime integration not yet performed",
+    "Durable business contacts authorization pending; names-only default",
+    "No final V3.3 qualification"
   ],
-  "next": "Inspect hardened G1 job and extended G0 baseline benchmark. Fix actual failures on latest SHA. Complete manual inventory with evidence, then integrate G1/G2. Preserve pre-fix defect tests on pinned baseline when runtime starts changing.",
+  "next": "Run corrected G0 diagnostic; begin local-first integration candidate without changing production, using pinned reference defect evidence and standalone store.",
   "g1": {
-    "status": "BASE_STORE_56_OF_56_PASS_HARDENED_VARIANT_PENDING",
+    "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
     "test": "tests/v33-public-registry-store-browser.cjs",
-    "testSha": "d18656d633a0a092b2f24e9d2cea8b572a796884",
-    "runId": 49613903466,
-    "jobId": 152790407558,
-    "lastObserved": "in_progress",
+    "testSha": "9c4c0abbea2a665aa3835d2aed35b618ce624427",
+    "runId": 49615980293,
+    "jobId": 152797907414,
+    "lastObserved": "success",
     "productionWiring": false,
     "defaultBusinessPersistence": false,
-    "limits": "actual UI, cross-tab notification, IDB abort/quota, complete workload performance and policy confirmation still required",
+    "limits": "No runtime integration; actual field/policy approval and additional integrated tests remain.",
     "priorVerified": {
       "sha": "914abd5727a8cba0bdca517c0538bb85c8648674",
       "runId": 49613219213,
@@ -149,6 +162,16 @@
       "reject unexpected envelope fields",
       "actual two-tab revocation race test",
       "8 scope IDB workload metrics"
-    ]
+    ],
+    "latestVerified": {
+      "checks": 82,
+      "passes": 82,
+      "artifactId": 16916505814,
+      "browsers": [
+        "chromium",
+        "firefox"
+      ],
+      "faultScope": "native IDB abort; injected quota and blocked-open; replay rejection"
+    }
   }
 }
