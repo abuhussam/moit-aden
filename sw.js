@@ -145,8 +145,31 @@ function verifyBuild(){
  }).finally(()=>{verification=null;});
  return verification;
 }
+// Installed is not activated. Chromium can retain an incumbent controller
+// after the initial install-time skipWaiting call. The waiting worker may
+// receive a bounded explicit handoff request from a scoped window. Rehash
+// the entire installed generation before requesting activation again.
+let handoffFlight=null;
+function requestVerifiedHandoff(){
+ if(handoffFlight)return handoffFlight;
+ handoffFlight=(async()=>{
+  const c=await caches.open(META),installed=await readJSON(c,installKey);
+  if(!valid(installed?.id)||!await verifiedCache(installed.id))return {accepted:false,code:'INSTALL_GENERATION_UNVERIFIED'};
+  await self.skipWaiting();
+  return {accepted:true,build:installed.id,code:'ACTIVATION_REQUESTED'};
+ })().catch(()=>({accepted:false,code:'ACTIVATION_REQUEST_FAILED'})).finally(()=>{handoffFlight=null;});
+ return handoffFlight;
+}
 let lastGC=0;
-self.addEventListener('message',e=>{const d=e.data||{};if(d.type==='MOIT_WORKER_ID'){e.ports?.[0]?.postMessage({worker:WORKER_REV,protocol:WORKER_PROTOCOL,assetTimeoutMs:ASSET_TIMEOUT_MS,manifestTimeoutMs:MANIFEST_TIMEOUT_MS});return;}if((d.type==='MOIT_VERIFY_BUILD'||d.type==='MOIT_VERIFY_BUILD_V6')&&e.source?.id&&e.ports?.[0]){e.waitUntil(verifyBuild().then(result=>{try{e.ports[0].postMessage({...result,worker:WORKER_REV,protocol:WORKER_PROTOCOL});}catch(_){}}));return;}if(d.type!=='MOIT_BUILD_PIN'||!valid(d.build)||!e.source?.id)return;e.waitUntil(ordered(async()=>{await pin(e.source.id,d.build);if(Date.now()-lastGC>60000){lastGC=Date.now();try{await collect()}catch(_){}}}))});
+self.addEventListener('message',e=>{const d=e.data||{};
+ if(d.type==='MOIT_VERIFIED_ACTIVATION_V6'){
+  const port=e.ports?.[0];if(!port)return;
+  let scoped=false;try{const u=new URL(e.source?.url);scoped=!!e.source?.id&&e.source.type==='window'&&u.origin===self.location.origin&&u.pathname.startsWith(ROOT);}catch(_){}
+  const answer=result=>{try{port.postMessage({...result,worker:WORKER_REV,protocol:WORKER_PROTOCOL});}catch(_){}};
+  if(!scoped||d.protocol!==WORKER_PROTOCOL||d.worker!==WORKER_REV){answer({accepted:false,code:'ACTIVATION_SCOPE_OR_PROTOCOL'});return;}
+  e.waitUntil(requestVerifiedHandoff().then(answer));return;
+ }
+if(d.type==='MOIT_WORKER_ID'){e.ports?.[0]?.postMessage({worker:WORKER_REV,protocol:WORKER_PROTOCOL,assetTimeoutMs:ASSET_TIMEOUT_MS,manifestTimeoutMs:MANIFEST_TIMEOUT_MS});return;}if((d.type==='MOIT_VERIFY_BUILD'||d.type==='MOIT_VERIFY_BUILD_V6')&&e.source?.id&&e.ports?.[0]){e.waitUntil(verifyBuild().then(result=>{try{e.ports[0].postMessage({...result,worker:WORKER_REV,protocol:WORKER_PROTOCOL});}catch(_){}}));return;}if(d.type!=='MOIT_BUILD_PIN'||!valid(d.build)||!e.source?.id)return;e.waitUntil(ordered(async()=>{await pin(e.source.id,d.build);if(Date.now()-lastGC>60000){lastGC=Date.now();try{await collect()}catch(_){}}}))});
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;
  // All v56.5+ clients already request this exact manifest; old clients also
