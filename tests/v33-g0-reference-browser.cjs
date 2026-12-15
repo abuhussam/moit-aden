@@ -145,6 +145,25 @@ async function qualify(browserName,engine){
    }finally{tbody.replaceChildren();appendGasRow(null);v54DirRegistry=original;v3RegistryState=originalState;refreshGasAgentsDatalist();}
   });
   console.log('G0_REFERENCE_PERFORMANCE '+browserName+' '+JSON.stringify(evidence.performance));
+  // V18 is a requested addition. Verify reference behavior in its real form:
+  // legacy known counters survive, the unknown counter has no field and
+  // disappears on roundtrip, while detailed free text remains independent.
+  const unknownViolation=await p.evaluate(()=>{
+   const name='عدم وجود سجل تجاري',before=collectFullFormState();
+   const fixture={...before,violations:{v1:'2',v18:'3'},logRows:[{firm:'منشأة اصطناعية',type:name,proc:'محضر ضبط',status:'قيد المتابعة',photos:[]}]};
+   applyFullFormState(fixture,{primaryLocal:true});
+   const after=collectFullFormState();
+   return {catalogCount:VIOLATIONS_LIST.length,knownCounter:after.violations.v1,hasUnknownCounter:Object.prototype.hasOwnProperty.call(after.violations,'v18'),hasCounterElement:!!document.querySelector('[data-viol-id="v18"]'),hasQuickOption:[...document.getElementById('moit567QuickViolationType').options].some(x=>x.value==='v18'),detailPreserved:after.logRows.some(x=>x.firm==='منشأة اصطناعية'&&x.type===name)};
+  });
+  assert.equal(unknownViolation.catalogCount,17);
+  assert.equal(unknownViolation.knownCounter,'2');
+  assert.equal(unknownViolation.hasUnknownCounter,false);
+  assert.equal(unknownViolation.hasCounterElement,false);
+  assert.equal(unknownViolation.hasQuickOption,false);
+  assert.equal(unknownViolation.detailPreserved,true);
+  evidence.requestedViolationBaseline=unknownViolation;
+  console.log('G0_UNKNOWN_VIOLATION_BASELINE '+browserName+' '+JSON.stringify(unknownViolation));
+
     assert.deepEqual(evidence.pageErrors,[]);evidence.referenceReproduction='PASS';
   console.log('G0_REFERENCE_REPRODUCED '+browserName+' '+JSON.stringify(evidence.cases));
  }catch(e){evidence.referenceReproduction='FAIL';evidence.error=String(e);evidence.navigationTrace=trace;evidence.pendingRequests=[...pending.values()];if(p&&!p.isClosed()){try{evidence.pageState=await p.evaluate(()=>({readyState:document.readyState,primary:!!window.MoitV3Primary,mainInert:document.querySelector('main')?.inert,priceInputs:document.querySelectorAll('.price-input').length,online:navigator.onLine}));}catch{}}throw e;}

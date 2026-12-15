@@ -115,6 +115,14 @@
         "jobId": 152793005872
       },
       "scope": "Actual district component workloads; both completed separately; latest combined gate failed on Firefox navigation timing assertion, not data assertions; rerun with main-frame navigation proof."
+    },
+    "unknownViolationUi": {
+      "status": "TEST_ADDED_NOT_RUN",
+      "fixture": "v1=2, v18=3; detailed type retained independently; legacy real restore/collect roundtrip"
+    },
+    "ciFailures": {
+      "setup": "APT 403 before store test; later store passed 82/82",
+      "reload": "previous Chromium full-load timeout, subsequent Firefox navigation label mismatch. New HEAD main-frame navigation and replaced-document proof; combined repeat pending."
     }
   },
   "acceptance": {
@@ -132,7 +140,7 @@
     "Durable business contacts authorization pending; names-only default",
     "No final V3.3 qualification"
   ],
-  "next": "Run corrected G0 diagnostic; begin local-first integration candidate without changing production, using pinned reference defect evidence and standalone store.",
+  "next": "Verify 49616845277 and new G0 fixture run, freeze the already verified reference data when gate complete, then G2 local-first integration. Do not let the old defect test require defects on the future fixed runtime.",
   "g1": {
     "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
