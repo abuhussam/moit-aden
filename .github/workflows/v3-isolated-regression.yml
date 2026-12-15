@@ -334,6 +334,7 @@ jobs:
           NODE
           node tools/build-v3-cloud-field.cjs --test
           node tools/apply-v3-agent-choices.cjs --test
+          node tools/apply-gas-source-stations-v1.cjs --test
           python3 -m py_compile tools/v3-field-server.py
           node tools/build-v3-cloud-field.cjs v3-connected-field
           name="MOIT_Aden_V3_CONNECTED_FIELD_${GITHUB_SHA:0:7}"
@@ -350,6 +351,7 @@ jobs:
             echo 'Damaged runtime unexpectedly accepted'; exit 1
           fi
           grep -F 'FIELD_ASSET_HASH_MISMATCH: analytics-v54.js' connected-damaged.log
+          node tests/v3-shared-stations-browser.cjs connected-unpacked/v3-connected-field
           node tests/v3-connected-cloud-browser.cjs connected-unpacked/v3-connected-field
       - uses: actions/upload-artifact@v4
         if: success()
