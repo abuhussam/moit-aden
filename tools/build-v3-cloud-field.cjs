@@ -64,7 +64,7 @@ function district(s){
  s=once(s,"v3InvalidateRegistry();v3RegistryState='AUTH_REQUIRED';refreshGasAgentsDatalist();","v3InvalidateRegistry();refreshGasAgentsDatalist();void refreshCentralGasAgents(false);");
  s=once(s,"!session?'يلزم توثيق المديرية لعرض السجل المركزي':","");
  s=once(s,"      if(!res.ok)throw new Error('تعذر الوصول إلى خادم التحقق؛ راجع صلاحية النشر.');","      if(!res.ok){let j;try{j=JSON.parse(raw);}catch(_){}if(j&&/^FIELD_[A-Z_]+$/.test(j.code||''))throw new Error('تعذر الاتصال بخادم المصادقة ['+j.code+']');throw new Error('تعذر الوصول إلى خادم التحقق؛ راجع صلاحية النشر.');}");
- return s;
+ return require('./v3-agent-sync-status.cjs').enhance(s);
 }
 function packageField(dir){
  const read=n=>fs.readFileSync(path.join(dir,n)),write=(n,s)=>fs.writeFileSync(path.join(dir,n),s),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -83,6 +83,7 @@ function packageField(dir){
  console.log('CLOUD_FIELD_CANDIDATE '+old+' -> '+id);
 }
 async function selfTest(){
+ require('./v3-agent-sync-status.cjs').selfTest();
  let dir='A',token='',requests=[],published=0;
  const body=publicRead+'\nreturn {v3ReadPublicGasAgents};';
  const run=new Function('document','navigator','moitDirSession','fetch','refreshGasAgentsDatalist','getRegistry', 'let v54DirRegistrySeq=0,v54DirRegistry=null,v3RegistryState="",v3RegistryFlight=null;'+body);
