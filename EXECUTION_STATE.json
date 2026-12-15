@@ -4,7 +4,7 @@
   "workRef": "feature/v3-integrated-operations-turbocore-20261215",
   "sourceSha": "dfbf83c21290ece44a557a4989e7a15b2ab49db5",
   "phase": "G0",
-  "gate": "PARTIAL_G0",
+  "gate": "PARTIAL_G0_WITH_STANDALONE_G1_CANDIDATE",
   "qualification": "RC_WITH_BLOCKERS",
   "productionApproved": false,
   "deploymentPerformed": false,
@@ -14,7 +14,7 @@
     "success": 13,
     "appliesToNewSource": false
   },
-  "filesChanged": "documentation and isolated CI/reference diagnostics; runtime unchanged",
+  "filesChanged": "reference diagnostics, CI and standalone unintegrated G1 store; application runtime unchanged",
   "baselineAudit": {
     "zipSha256": "2cd371a5b1fbb15e3fb423e79ba19512c86b7e2286128bdf0f60b958b0e248c5",
     "gasSha256": "2137d5b551541f616ba026940625a47825fcf1bcba00c824b1aba623c173d362",
@@ -51,6 +51,20 @@
       "success": 13,
       "sha": "dfb2db583d717291c1a90e7b6e3cee87de94351a",
       "appliesToNewRuntime": false
+    },
+    "exportTests": {
+      "status": "QUEUED_AFTER_CHECKPOINT",
+      "tests": [
+        "tests/directorate-price-register-browser.cjs",
+        "tests/merged-executive-pdf-browser-v56.7.2.cjs",
+        "tests/gas-agent-v24-browser.cjs"
+      ],
+      "scope": "original real export regressions; test-process timing and file sizes not per-export p95"
+    },
+    "referenceTree": {
+      "sha": "205397f24f461c282a09e43557b3909466fb2e71",
+      "entries": 346,
+      "truncated": false
     }
   },
   "acceptance": {
@@ -63,9 +77,22 @@
     "scope": "OR01 reference evidence verified; final candidate must link same evidence; remaining not qualified"
   },
   "blockers": [
-    "G0 remaining full surface inventory and workload baselines for five workstreams",
-    "Owner attests GAS deployment match; actual server authorization and field tests still pending",
-    "No integrated V3.3 runtime candidate yet"
+    "G0 complete surface inventory and per-workload baseline metrics pending",
+    "G1 isolated browser gate queued; no integrated acceptance",
+    "Explicit persistent business-contact policy and field checks pending",
+    "No final V3.3 build or production approval"
   ],
-  "next": "Prepare isolated public snapshot store and tests without changing application runtime; finish G0 inventory and baseline measurements before integration."
+  "next": "Inspect new CI and G0 real export regression results; fix any failed test at root cause, finish surface inventory and workload baselines; qualify G1 standalone module, then integrate only after G0 gate is closed. Preserve historical defect reproducer on pinned baseline, not as a test requiring fixed behavior to fail.",
+  "g1": {
+    "status": "IMPLEMENTED_STANDALONE_NOT_QUALIFIED",
+    "module": "v33-public-registry-store.js",
+    "test": "tests/v33-public-registry-store-browser.cjs",
+    "testSha": "ef6c07e096e07e24abaacd1a712a3819a6313e87",
+    "runId": 49612649651,
+    "jobId": 152785900883,
+    "lastObserved": "queued",
+    "productionWiring": false,
+    "defaultBusinessPersistence": false,
+    "limits": "actual UI, cross-tab notification, IDB abort/quota, complete workload performance and policy confirmation still required"
+  }
 }

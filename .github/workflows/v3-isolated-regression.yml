@@ -5,6 +5,39 @@ on:
 permissions:
   contents: read
 jobs:
+  v33-reference-report-exports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash prepare-hosting.sh
+      - run: npm install --no-save --package-lock=false playwright@1.51.1 xlsx-js-style@1.2.0 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 chart.js@4.4.4
+      - run: npx playwright install --with-deps chromium firefox
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils time
+      - name: Reference real export regression and baseline resource measurements
+        run: |
+          set -o pipefail
+          mkdir -p v33-g0-export-evidence
+          result=0
+          for test in directorate-price-register-browser merged-executive-pdf-browser-v56.7.2 gas-agent-v24-browser; do
+            /usr/bin/time -v -o "v33-g0-export-evidence/$test.time" node "tests/$test.cjs" 2>&1 | tee "v33-g0-export-evidence/$test.log" || result=1
+          done
+          find price-register-acceptance merged-executive-pdf-acceptance gas-v24-evidence -type f -printf '%p %s bytes\n' > v33-g0-export-evidence/files.txt || result=1
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v33-g0-reference-export-evidence
+          path: |
+            v33-g0-export-evidence/
+            price-register-acceptance/
+            merged-executive-pdf-acceptance/
+            gas-v24-evidence/
   shared-read-unit:
     runs-on: ubuntu-24.04
     steps:
