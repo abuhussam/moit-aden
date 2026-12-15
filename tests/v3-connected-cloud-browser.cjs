@@ -32,6 +32,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     assert.deepEqual(await p.evaluate(()=>{const a=getGasAgentsForDirectorate('الشيخ عثمان')[0];return {name:a.name,phone:a.phone,addr:a.addr,token:moitDirSession('الشيخ عثمان')};}),{name:'وكيل اصطناعي',phone:'',addr:'',token:''});
     assert.equal(posts.filter(x=>x.action==='verify_dir_pin').length,0,'no prompt or PIN for name selection');
     assert(posts.some(x=>x.action==='agent_registry_choices_v3'&&!x.session));
+    await p.locator('[data-filter="gas"]').click();
     await p.locator('#districtAgentRegistryBtn').click();
     await p.locator('#dirPinGateInput').fill('2468');
     await p.locator('#dirPinGateConfirmBtn').click();
