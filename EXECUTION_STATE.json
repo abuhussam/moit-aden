@@ -4,7 +4,7 @@
   "workRef": "feature/v3-integrated-operations-turbocore-20261215",
   "sourceSha": "dfbf83c21290ece44a557a4989e7a15b2ab49db5",
   "phase": "G0",
-  "gate": "BLOCKED",
+  "gate": "PARTIAL_G0",
   "qualification": "RC_WITH_BLOCKERS",
   "productionApproved": false,
   "deploymentPerformed": false,
@@ -14,7 +14,7 @@
     "success": 13,
     "appliesToNewSource": false
   },
-  "filesChanged": "documentation only; application remains at baseline",
+  "filesChanged": "documentation and isolated CI/reference diagnostics; runtime unchanged",
   "baselineAudit": {
     "zipSha256": "2cd371a5b1fbb15e3fb423e79ba19512c86b7e2286128bdf0f60b958b0e248c5",
     "gasSha256": "2137d5b551541f616ba026940625a47825fcf1bcba00c824b1aba623c173d362",
@@ -25,23 +25,47 @@
       "expectedBehavior": 3,
       "reproducedGaps": 5,
       "environment": "Node VM exact extracted functions; synthetic DOM, transport and GAS services; not a browser or server acceptance test"
+    },
+    "dualBrowser": {
+      "runId": 49609283031,
+      "jobId": 152773831288,
+      "artifactId": 16912463737,
+      "sha": "dfb2db583d717291c1a90e7b6e3cee87de94351a",
+      "reproducedDefectsPerBrowser": 6,
+      "referenceControlsPerBrowser": 3,
+      "browsers": [
+        "chromium",
+        "firefox"
+      ],
+      "serviceWorkers": "blocked for scope diagnostic; independent SW regression passed"
+    },
+    "serverMatch": "OWNER_ATTESTED_NOT_INDEPENDENTLY_VERIFIED",
+    "serverHarness": {
+      "checks": 16,
+      "success": 16,
+      "isolated": true
+    },
+    "regression": {
+      "runId": 49609283031,
+      "groups": 13,
+      "success": 13,
+      "sha": "dfb2db583d717291c1a90e7b6e3cee87de94351a",
+      "appliesToNewRuntime": false
     }
   },
   "acceptance": {
     "required": 164,
-    "PASS": 0,
+    "PASS": 1,
     "FAIL": 0,
-    "BLOCKED": 1,
+    "BLOCKED": 0,
     "FIELD_PENDING": 6,
     "NOT_RUN": 157,
-    "scope": "OR01 blocked; field pending OR06 OR56 CG34 PDF20 VI24 SH30; all other criteria not qualified on a new source SHA"
+    "scope": "OR01 reference evidence verified; final candidate must link same evidence; remaining not qualified"
   },
   "blockers": [
-    "Container git clone DNS unavailable; connector access confirmed",
-    "Chromium navigation to localhost returned net::ERR_BLOCKED_BY_ADMINISTRATOR",
-    "Firefox executable unavailable in local environment",
-    "Full HEAD source/build tree and dual-browser baseline not yet qualified",
-    "Actual deployed GAS and field/policy authorization not verified"
+    "G0 remaining full surface inventory and workload baselines for five workstreams",
+    "Owner attests GAS deployment match; actual server authorization and field tests still pending",
+    "No integrated V3.3 runtime candidate yet"
   ],
-  "next": "Use authorized GitHub Actions checkout of the work branch and full ZIP build to reproduce OR01 and SH01 in Chromium and Firefox; complete source inventory and G0 before application changes."
+  "next": "Prepare isolated public snapshot store and tests without changing application runtime; finish G0 inventory and baseline measurements before integration."
 }
