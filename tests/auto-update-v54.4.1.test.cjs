@@ -77,6 +77,42 @@ async function registrationBurst(source,failFirst=false){
 }
 const burstResult=await registrationBurst(updater);ok(burstResult.burst===1&&burstResult.afterLoad===1&&burstResult.updates===1,'registration single flight under eight concurrent events and late load');
 const retryResult=await registrationBurst(updater,true);ok(retryResult.burst===1&&retryResult.afterRecovery===2&&retryResult.afterLoad===2&&retryResult.updates===1,'registration failure releases single flight for recovery');
+// A registration promise resolving does not certify installation. Use the real
+// updater source and a controlled lifecycle, not a substitute success flag.
+async function startupLifecycle(){
+ const events={},docEvents={},ticks=[],calls=[];let now=100000,online=true;
+ const desired='https://moit.test/sw.js?moit_worker=silent-v6';
+ const installing={scriptURL:desired,state:'installing'};
+ const reg={active:null,installing,waiting:null,update:async()=>calls.push('update')};
+ const sw={controller:null,register:async(url,opts)=>{assert.equal(url,'./sw.js?moit_worker=silent-v6');assert.equal(opts.updateViaCache,'none');calls.push('register');return reg;},addEventListener:(k,f)=>events[k]=f};
+ const win={addEventListener:(k,f)=>events[k]=f},doc={readyState:'loading',querySelector:()=>({content:A}),addEventListener:(k,f)=>docEvents[k]=f};
+ const nav={serviceWorker:sw,get onLine(){return online;}};
+ new Function('navigator','document','window','location','setInterval','Date',updater)(nav,doc,win,{protocol:'https:',hostname:'moit.test'},f=>ticks.push(f),{now:()=>now});
+ const flush=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
+ const count=()=>calls.filter(x=>x==='register').length;
+ await flush();
+ ok(count()===1,'worker registers before delayed document load');
+ // Actual progress must not trigger competing register/update calls.
+ now+=20000;ticks[1]();await flush();
+ doc.readyState='complete';events.load();await flush();
+ ok(count()===1&&!calls.includes('update'),'in-flight target installation is not interrupted by update or late load');
+ // Browser may make the installing worker redundant after register resolves.
+ installing.state='redundant';reg.installing=null;
+ now+=20000;ticks[1]();await flush();
+ ok(count()===2,'abandoned registration is retried by normal scheduler without reload');
+ // A bounded retry is independent of the release discovery backoff.
+ now+=5000;ticks[1]();await flush();
+ ok(count()===2,'abandoned recovery respects 15-second retry bound');
+ // Offline must not add registrations.
+ online=false;now+=20000;ticks[1]();await flush();
+ ok(count()===2,'abandoned recovery does not register while offline');
+ // Once desired installation resumes, no competing registration is allowed.
+ online=true;reg.installing={scriptURL:desired,state:'installing'};
+ now+=20000;ticks[1]();await flush();
+ ok(count()===2,'target installation progress prevents repeat recovery');
+}
+await startupLifecycle();
+
 // Deterministic page-side mandatory update contract, with real promise sequencing.
 const gateEvents={},gateIntervals=[],store=new Map();let now=100000,remote=B,safe=false,online=true,reloads=0,verifyState='ready',writes=0,fetches=0,verifications=0;
 let mockProtocol=6;
