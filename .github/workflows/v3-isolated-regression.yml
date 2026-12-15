@@ -5,6 +5,48 @@ on:
 permissions:
   contents: read
 jobs:
+  v33-classified-price-pdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/v33-price-categories.cjs
+      - run: bash prepare-hosting.sh
+      - run: npm install --no-save --package-lock=false playwright@1.51.1 xlsx-js-style@1.2.0 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 chart.js@4.4.4
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Build and verify opt-in candidate
+        run: |
+          cp -a hosting-dist v33-connected-pdf
+          printf '%s\n' "$GITHUB_SHA" > v33-connected-pdf/SOURCE_SHA.txt
+          node tools/build-v3-cloud-field.cjs v33-connected-pdf --v33
+          (cd v33-connected-pdf && sha256sum -c FILES_SHA256.txt)
+          python3 v33-connected-pdf/START_FIELD.py --verify-only
+      - name: Actual classified PDF exports, original Word and Excel regressions
+        env:
+          MOIT_DIST: v33-connected-pdf
+          V33_CLASSIFIED_PDF: '1'
+        run: |
+          set -o pipefail
+          mkdir -p v33-classified-evidence
+          result=0
+          for test in directorate-price-register-browser merged-executive-pdf-browser-v56.7.2; do
+            node "tests/$test.cjs" 2>&1 | tee "v33-classified-evidence/$test.log" || result=1
+          done
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v33-classified-price-pdf-evidence
+          path: |
+            v33-classified-evidence/
+            price-register-acceptance/
+            merged-executive-pdf-acceptance/
   v33-g2-connected-candidate:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

@@ -12,3 +12,7 @@ G2 connected candidate passed 26/26, plus existing no-PIN selection, contact and
 
 ## Checkpoint — 16/16 on 41c6423
 Run 49619116057 successful; combined G2/district showroom 40/40 (20 each, artifact 16918415562). Added explicit zero / opsGasAuthority and scope/date guards; new tests pending. No central gas editor, classified PDF or violation implementation yet. No merge or production change.
+
+
+## G3-C candidate
+Implemented PDF-only explicit classification, actual rowspan per measured slice, fail-closed geometry/data checks, direct print uses same renderer. Separate CI job with candidate PDF exports and existing Word/Excel checks. Real PDF artifacts and approved-reference visual comparison pending; no PASS claimed. No production change.

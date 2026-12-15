@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium,firefox}=require('playwright'),XLSX=require('xlsx-js-style'),{PDFDocument}=require('pdf-lib'),{PNG}=require('pngjs'),{execFileSync}=require('node:child_process');
-const dist=path.resolve(__dirname,'../hosting-dist'),out=path.resolve('price-register-acceptance');fs.mkdirSync(out,{recursive:true});
+const dist=path.resolve(process.env.MOIT_DIST||path.resolve(__dirname,'../hosting-dist')),out=path.resolve('price-register-acceptance');fs.mkdirSync(out,{recursive:true});
 const allowed=new Set(fs.readdirSync(dist));
 const deps={'/xlsx.js':require.resolve('xlsx-js-style/dist/xlsx.bundle.js'),'/canvas.js':require.resolve('html2canvas/dist/html2canvas.min.js'),'/jspdf.js':require.resolve('jspdf/dist/jspdf.umd.min.js'),'/chart.js':path.join(path.dirname(require.resolve('chart.js')),'chart.umd.js')};
 const server=http.createServer((req,res)=>{const n=new URL(req.url,'http://localhost').pathname;const f=deps[n]||(allowed.has(n.slice(1))?path.join(dist,n.slice(1)):null);if(req.method!=='GET'||!f){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.js')?'application/javascript':f.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(f));});
@@ -36,7 +36,8 @@ async function main(){
  await page.evaluate(()=>document.getElementById('prPdf').click());
  await page.waitForFunction(()=>!!document.querySelector('#pdfPreviewPaper table.rep')&&!window.MoitVisual551.busy());
  const geometry=await page.evaluate(()=>{const t=document.querySelector('#pdfPreviewPaper table.rep');return {rows:t?.rows.length,width:t?.scrollWidth,available:t?.parentElement.clientWidth};});assert.equal(geometry.rows,90);assert.ok(geometry.width<=geometry.available+2,'PDF preview horizontal overflow '+JSON.stringify(geometry));
- const pdfBytes=await grab(()=>document.getElementById('pdfDownloadBtn').click(),'register.pdf');await page.waitForFunction(()=>!window.MoitVisual551.busy());const pdf=await PDFDocument.load(pdfBytes);assert.ok(pdf.getPageCount()>=2);assert.ok(pdf.getPages().every(p=>Math.abs(p.getWidth()-841.89)<1&&Math.abs(p.getHeight()-595.28)<1));
+ if(process.env.V33_CLASSIFIED_PDF){assert.equal(await page.locator('#pdfPreviewPaper table.pr-print th').first().textContent(),'التصنيف');assert.equal(await page.locator('#pdfPreviewPaper .v33-price-category').count(),89);await require('./v33-price-raster-audit.cjs').install(page,89);}
+ const pdfBytes=await grab(()=>document.getElementById('pdfDownloadBtn').click(),'register.pdf');if(process.env.V33_CLASSIFIED_PDF)await require('./v33-price-raster-audit.cjs').verify(page);await page.waitForFunction(()=>!window.MoitVisual551.busy());const pdf=await PDFDocument.load(pdfBytes);assert.ok(pdf.getPageCount()>=2);assert.ok(pdf.getPages().every(p=>Math.abs(p.getWidth()-841.89)<1&&Math.abs(p.getHeight()-595.28)<1));
  execFileSync('pdftoppm',['-r','48','-png',path.join(out,name+'-register.pdf'),path.join(out,name+'-page')],{timeout:120000});const images=fs.readdirSync(out).filter(n=>n.startsWith(name+'-page-')&&n.endsWith('.png'));assert.equal(images.length,pdf.getPageCount());for(const file of images){const im=PNG.sync.read(fs.readFileSync(path.join(out,file)));let ink=0;for(let j=0;j<im.data.length;j+=4)if(im.data[j]<215||im.data[j+1]<215||im.data[j+2]<215)ink++;assert.ok(ink>im.width*im.height*.005,'blank page '+file);}
  // Portrait multi-table regression: independently measure both table headers and inspect actual downloaded pages.
  const reportFixture=await page.evaluate(()=>{

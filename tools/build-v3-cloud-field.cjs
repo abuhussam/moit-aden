@@ -108,8 +108,8 @@ function packageField(dir,{v33=false}={}){
  const m=JSON.parse(read('moit-build.json')),old=m.id;
  for(const [n,d] of Object.entries(m.files))assert.equal(sha(read(n)),d,'input mismatch '+n);
  const station=require('./v3-shared-stations.cjs');
- let index=embedVerifiedFieldModules(station.enhance(district(read('index.html').toString()),false),read,m,false);const ops=embedVerifiedFieldModules(station.enhance(injectBridge(read('ops.html').toString()),true),read,m,true);
- if(v33){index=require('./v33-connected-registry.cjs').enhance(index);index=require('./v33-showroom-insertion.cjs').enhance(index);}
+ let index=embedVerifiedFieldModules(station.enhance(district(read('index.html').toString()),false),read,m,false);let ops=embedVerifiedFieldModules(station.enhance(injectBridge(read('ops.html').toString()),true),read,m,true);
+ if(v33){index=require('./v33-connected-registry.cjs').enhance(index);index=require('./v33-showroom-insertion.cjs').enhance(index);ops=require('./v33-classified-price-pdf.cjs').enhance(ops);}
  const id=sha(index+'\n'+ops).slice(0,16);assert.notEqual(id,old);
  for(const [n,s] of [['index.html',index],['ops.html',ops]]){assert(s.includes(old),'old generation marker missing');write(n,s.replaceAll(old,id));}
  m.id=id;for(const n of Object.keys(m.files))m.files[n]=sha(read(n));write('moit-build.json',JSON.stringify(m)+'\n');

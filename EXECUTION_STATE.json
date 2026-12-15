@@ -155,9 +155,10 @@
     "G2 opt-in candidate 26/26 but integrated release/default and field gates pending",
     "G3-S district insertion candidate awaiting CI; central registry and shared gas editor, legacy linking and performance not complete",
     "G3-B shared gas, G3-C PDF and G3-D violation still pending",
-    "Explicit durable business contact authorization and field tests pending"
+    "Explicit durable business contact authorization and field tests pending",
+    "G3-C classified candidate needs actual export evidence and visual comparison"
   ],
-  "next": "Check guard CI, then continue G3-C classified PDF and G3-B/D; retain independent connected opt-in.",
+  "next": "Verify new PDF and showroom guard gates; fix failures. Continue remaining G3-B/D/S and field acceptance. No default cutover.",
   "g1": {
     "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
@@ -265,5 +266,18 @@
     "runId": 49619116057,
     "success": 16,
     "total": 16
+  },
+  "g3c": {
+    "status": "OPT_IN_CLASSIFIED_PDF_CANDIDATE_IMPLEMENTED_PENDING_CI",
+    "module": "tools/v33-classified-price-pdf.cjs",
+    "mapping": "explicit 89 item IDs, 10 approved groups; PDF only",
+    "method": "original measured page slices; true per-page rowspan; verify unchanged price data cells and geometry; no row clipping",
+    "tests": [
+      "tests/v33-price-categories.cjs",
+      "tests/v33-price-raster-audit.cjs",
+      "tests/directorate-price-register-browser.cjs",
+      "tests/merged-executive-pdf-browser-v56.7.2.cjs"
+    ],
+    "remaining": "real exports and visual mask comparison against approved references pending; preview measures individual cells prior to raster merging"
   }
 }

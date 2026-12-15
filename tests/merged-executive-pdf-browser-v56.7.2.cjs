@@ -155,7 +155,8 @@ const pagination=await p.evaluate(()=>{
 assert(pagination.whole&&pagination.tailCount>=5&&pagination.contiguous&&pagination.bounded);
 await preview.locator('.merged-actions-matrix').screenshot({path:path.join(out,name+'-actions.png')});
 await preview.locator('.merged-enforcement-chart img').screenshot({path:path.join(out,name+'-chart.png')});
-const [download]=await Promise.all([p.waitForEvent('download',{timeout:180000}),p.evaluate(()=>downloadCurrentPdf())]);assert.equal(await download.failure(),null);
+if(process.env.V33_CLASSIFIED_PDF){assert.equal(await preview.locator('.merged-exec-annex table.pr-print th').first().textContent(),'التصنيف');assert.equal(await preview.locator('.merged-exec-annex .v33-price-category').count(),89);await require('./v33-price-raster-audit.cjs').install(p,89);}
+const [download]=await Promise.all([p.waitForEvent('download',{timeout:180000}),p.evaluate(()=>downloadCurrentPdf())]);assert.equal(await download.failure(),null);if(process.env.V33_CLASSIFIED_PDF)await require('./v33-price-raster-audit.cjs').verify(p);
 const filename=path.join(out,name+'-merged.pdf');await download.saveAs(filename);const doc=await PDFDocument.load(fs.readFileSync(filename));assert(doc.getPageCount()>=3);const orientations=doc.getPages().map(p=>{const w=p.getWidth(),h=p.getHeight();assert(Math.abs(Math.min(w,h)-595.28)<1&&Math.abs(Math.max(w,h)-841.89)<1);return w>h?'L':'P';});assert.match(orientations.join(''),/^P+$/);const countText=doc.getPageCount();assert(countText>=3);
 execFileSync('pdftoppm',['-r','90','-png',filename,path.join(out,name+'-page')],{timeout:120000});
 const pages=fs.readdirSync(out).filter(f=>f.startsWith(name+'-page-')&&f.endsWith('.png'));assert.equal(pages.length,doc.getPageCount());
