@@ -1,7 +1,7 @@
 name: V3 isolated regression qualification
 on:
   push:
-    branches: [feature/smart-agent-sync-unified-storage-20261214]
+    branches: [feature/smart-agent-sync-unified-storage-20261214, feature/v3-integrated-operations-turbocore-20261215]
 permissions:
   contents: read
 jobs:
@@ -354,6 +354,13 @@ jobs:
           node tests/v3-field-runtime-browser.cjs connected-unpacked/v3-connected-field
           node tests/v3-shared-stations-browser.cjs connected-unpacked/v3-connected-field
           node tests/v3-connected-cloud-browser.cjs connected-unpacked/v3-connected-field
+      - name: V3.3 G0 reference defect reproduction (isolated cloud)
+        run: node tests/v33-g0-reference-browser.cjs connected-unpacked/v3-connected-field
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v33-g0-reference-browser-evidence
+          path: v33-g0-evidence/
       - uses: actions/upload-artifact@v4
         if: success()
         with:
