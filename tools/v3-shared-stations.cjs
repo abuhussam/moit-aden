@@ -15,26 +15,27 @@ function stationUI(admin){
   if(!snapshot)return;
   if(select){const old=select.value,placeholder=select.options[0]?.textContent||'اختر المحطة';const options=[new Option(placeholder,'')];for(const r of snapshot.rows)options.push(new Option(r.name,r.name));if(old&&!options.some(o=>o.value===old))options.push(new Option(old+' (اسم محفوظ سابقاً)',old));select.replaceChildren(...options);select.value=old;}
   if(ocr){let dl=by('moitStationDatalist');if(!dl){dl=document.createElement('datalist');dl.id='moitStationDatalist';ocr.after(dl);ocr.setAttribute('list',dl.id);}dl.replaceChildren(...snapshot.rows.map(r=>new Option(r.name,r.name)));}
-  if(admin&&list){list.replaceChildren();for(const r of snapshot.rows){const line=document.createElement('div'),label=document.createElement('input'),btn=document.createElement('button');line.style.cssText='display:flex;gap:6px;align-items:center;margin:5px 0';label.value=r.name;label.maxLength=80;label.setAttribute('aria-label','اسم '+r.name);label.style.cssText='flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:6px';btn.type='button';btn.textContent='حفظ الاسم';btn.disabled=busy;btn.addEventListener('click',()=>void write('gas_station_rename_v1',label.value,r));line.append(label,btn);list.append(line);}}
+  if(admin&&list&&!list.contains(document.activeElement)){list.replaceChildren();for(const r of snapshot.rows){const line=document.createElement('div'),label=document.createElement('input'),btn=document.createElement('button');line.style.cssText='display:flex;gap:6px;align-items:center;margin:5px 0';label.value=r.name;label.maxLength=80;label.setAttribute('aria-label','اسم '+r.name);label.style.cssText='flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:6px';btn.type='button';btn.textContent='حفظ الاسم';btn.disabled=busy;btn.addEventListener('click',()=>void write('gas_station_rename_v1',label.value,r));line.append(label,btn);list.append(line);}}
  }
  async function post(body){if(location.protocol==='file:')throw Error('شغّل START_PREVIEW.bat');if(!navigator.onLine)throw Error('لا يوجد اتصال');const url=document.querySelector('meta[name=moit-v54-production-endpoint]')?.content;if(!url)throw Error('STATION_ENDPOINT');const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),35000);try{const res=await fetch(url,{method:'POST',body:JSON.stringify(body),signal:ac.signal});const j=await res.json();if(!res.ok||j.status!=='success')throw Error(j.code||'STATION_REQUEST_FAILED');return validate(j);}finally{clearTimeout(timer);}}
- function accept(j){if(snapshot&&j.revision<snapshot.revision)return false;snapshot=j;readAt=Date.now();render();return true;}
+ function accept(j){if(snapshot&&j.revision<snapshot.revision)return false;const changed=!snapshot||snapshot.revision!==j.revision;snapshot=j;readAt=Date.now();if(changed)render();return true;}
  async function refresh(force=false){if(busy)return;if(flight)return flight;if(!force&&Date.now()-readAt<15000)return;if(location.protocol==='file:'){say('شغّل ملف START_PREVIEW.bat للاتصال',true);return;}if(!navigator.onLine){say('غير متصل — القائمة الحالية محفوظة في النموذج',true);return;}const seq=epoch;flight=(async()=>{try{const j=await post({action:'gas_station_read_v1'});if(seq===epoch&&!busy){accept(j);say('تم تحديث المحطات المشتركة: '+j.rows.length);}}catch(e){if(seq===epoch&&!busy)say('تعذر تحديث المحطات ['+e.message+']',true);}finally{flight=null;}})();return flight;}
  async function write(action,value,row){
   if(busy)return;const n=String(value).trim().replace(/\s+/g,' ');if(n.length<2||n.length>80){say('أدخل اسم المحطة (2–80 حرفاً)',true);return;}
   busy=true;epoch++;add.disabled=true;say('جارٍ الحفظ في السجل المركزي…');
   try{
-   let body={action,name:n};if(admin){if(!window.__moitOpsToken)throw Error('سجل الدخول إلى غرفة العمليات');if(row)Object.assign(body,{stationId:row.id,baseRevision:row.revision});}
+   const originalDate=by('visitDateInput')?.value,originalSelection=select?.value;let body={action,name:n};if(admin){if(!window.__moitOpsToken)throw Error('سجل الدخول إلى غرفة العمليات');if(row)Object.assign(body,{stationId:row.id,baseRevision:row.revision});}
    else{const dir=by('directorateSelect')?.value;if(!dir)throw Error('اختر المديرية');if(!moitDirSession(dir))await window.promptCloudPinBeforeSubmit(dir,'توثيق إضافة محطة مشتركة');if(dir!==by('directorateSelect')?.value||!moitDirSession(dir))throw Error('لم يتم توثيق المديرية');body.directorate=dir;}
    const j=await post(body);const selected=j.rows.find(r=>r.id===j.selectedId);if(!selected)throw Error('STATION_RECEIPT_INVALID');accept(j);
-   if(!admin&&select&&body.directorate===by('directorateSelect')?.value){select.value=selected.name;select.dispatchEvent(new Event('change',{bubbles:true}));}
+   if(!admin&&select&&body.directorate===by('directorateSelect')?.value&&originalDate===by('visitDateInput')?.value&&originalSelection===select.value){select.value=selected.name;select.dispatchEvent(new Event('change',{bubbles:true}));}
    name.value='';say('تم الحفظ المركزي: '+selected.name+' — متاح لجميع المديريات');
   }catch(e){say('لم يتأكد الحفظ ['+e.message+'] — حدّث القائمة قبل إعادة المحاولة',true);}
-  finally{busy=false;add.disabled=false;render();}
+  finally{busy=false;add.disabled=false;if(admin&&list.contains(document.activeElement))document.activeElement.blur();render();}
  }
  add.addEventListener('click',()=>void write('gas_station_add_v1',name.value));
  name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add.click();}});
  panel.addEventListener('toggle',()=>{if(panel.open)void refresh(true);});
+ list?.addEventListener('focusout',()=>queueMicrotask(()=>{if(!list.contains(document.activeElement))render();}));
  by('moitStationRefresh').addEventListener('click',()=>void refresh(true));
  select?.addEventListener('focus',()=>void refresh());
  by('directorateSelect')?.addEventListener('change',()=>void refresh());
@@ -55,6 +56,7 @@ function enhance(html,admin){
   once(" if(body.action==='agent_registry_choices_v3'){"," if(body.action==='gas_station_read_v1'){body={action:'gas_station_read_v1'};}else if(body.action==='agent_registry_choices_v3'){");
   once("'change_dir_pin','agent_registry_choices_v3'].includes(body.action)","'change_dir_pin','agent_registry_choices_v3','gas_station_read_v1'].includes(body.action)");
   const a='              <option value="محطة أخرى">محطة أخرى</option>\n            </select>';once(a,a+'\n'+markup);
+  once('r.gasStation===station&&r.reportId','(window.MoitStationRegistry?.resolve(r.gasStation)||r.gasStation)===(window.MoitStationRegistry?.resolve(station)||station)&&r.reportId');
   const old="['منشأة البريقة','محطة جعولة','محطة العريش','محطة بئر أحمد','محطة روان','إنماء','الحسوة','محطة أخرى']";
   once(old+'.includes(stationOut)',"Array.from(document.getElementById('gasStationSelect').options,o=>o.value).includes(window.MoitStationRegistry?.resolve(stationOut)||stationOut)");
   once("?stationOut:'';","?(window.MoitStationRegistry?.resolve(stationOut)||stationOut):'';");
