@@ -61,6 +61,7 @@ async function run(){
    // Actual focus transition and background refresh must keep the same node AND draft.
    await ops.evaluate(()=>window.MoitStationRegistry.refresh(true));
    assert.equal(await row.locator('input').inputValue(),'محطة اختبار معدلة');
+   await row.locator('button').scrollIntoViewIfNeeded();
    const bounds=await button.boundingBox();assert(bounds);
    await ops.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
    await ops.mouse.down();
