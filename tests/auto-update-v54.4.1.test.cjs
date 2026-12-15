@@ -132,7 +132,27 @@ async function waitingLifecycle(){
  const events={},docEvents={},ticks=[],sent=[],registrations=[];let now=100000,online=true;
  const desired='https://moit.test/sw.js?moit_worker=silent-v6';
  const old={scriptURL:'https://moit.test/sw.js',state:'activated',postMessage:m=>sent.push({target:'old',type:m.type})};
- const waiting={scriptURL:desired,state:'installed',postMessage:(m,ports)=>{sent.push({target:'waiting',type:m.type});queueMicrotask(()=>ports[0].send({accepted:true,code:'ACTIVATION_REQUESTED',worker:'silent-v6',protocol:6,build:A}));}};
+ const waiting={scriptURL:desired,state:'installed',postMessage:(m,ports)=>{
+  sent.push({target:'waiting',type:m.type,ports:ports?.length??0,build:m.build});
+  if(m.type==='MOIT_BUILD_PIN'){
+   assert.equal(ports?.length??0,0,'pin is one-way');
+   assert.equal(m.build,A,'pin preserves page generation');
+   return;
+  }
+  if(m.type==='MOIT_VERIFIED_ACTIVATION_V6'){
+   assert.equal(m.worker,'silent-v6');
+   assert.equal(m.protocol,6);
+   assert.equal(typeof ports?.[0]?.send,'function','handoff requires reply port');
+   queueMicrotask(()=>ports[0].send({accepted:true,code:'ACTIVATION_REQUESTED',worker:'silent-v6',protocol:6,build:A}));
+   return;
+  }
+  if(m.type==='MOIT_WORKER_ID'){
+   assert.equal(typeof ports?.[0]?.send,'function','identity requires reply port');
+   queueMicrotask(()=>ports[0].send({worker:'silent-v6',protocol:6,assetTimeoutMs:120000,manifestTimeoutMs:15000}));
+   return;
+  }
+  throw Error('UNEXPECTED_FIXTURE_MESSAGE:'+m.type);
+ }};
  const reg={active:old,installing:null,waiting,update:async()=>{throw Error('unexpected update during waiting');}};
  const sw={controller:old,register:async(url)=>{registrations.push(url);return reg;},addEventListener:(k,f)=>events[k]=f};
  const win={addEventListener:(k,f)=>events[k]=f},doc={readyState:'complete',querySelector:()=>({content:A}),addEventListener:(k,f)=>docEvents[k]=f};
@@ -140,6 +160,11 @@ async function waitingLifecycle(){
  new Function('navigator','document','window','location','setInterval','Date','MessageChannel',updater)({serviceWorker:sw,get onLine(){return online;}},doc,win,{protocol:'https:',hostname:'moit.test',reload(){throw Error('unexpected reload')}},f=>ticks.push(f),{now:()=>now},Channel);
  const flush=async()=>{for(let i=0;i<50;i++)await Promise.resolve();};
  const count=()=>sent.filter(x=>x.target==='waiting'&&x.type==='MOIT_VERIFIED_ACTIVATION_V6').length;
+ assert.throws(()=>waiting.postMessage({type:'MOIT_VERIFIED_ACTIVATION_V6',worker:'silent-v6',protocol:4},[{send(){}}]));
+ assert.throws(()=>waiting.postMessage({type:'MOIT_VERIFIED_ACTIVATION_V6',worker:'silent-v6',protocol:6}),/handoff requires reply port/);
+ assert.throws(()=>waiting.postMessage({type:'MOIT_BUILD_PIN',build:A},[{send(){}}]),/pin is one-way/);
+ assert.throws(()=>waiting.postMessage({type:'UNEXPECTED'}),/UNEXPECTED_FIXTURE_MESSAGE/);
+ sent.length=0;
  await flush();ok(count()===1&&registrations.length===1,'waiting worker gets direct handoff message without re-registering');
  ok(win.MoitUpdate54.status().worker.activationState==='REQUEST_ACCEPTED'&&sw.controller===old,'waiting acknowledgement is not active-controller proof');
  now+=5000;ticks[1]();await flush();ok(count()===1,'waiting retry bounded');
@@ -147,6 +172,7 @@ async function waitingLifecycle(){
  online=true;now+=5000;ticks[1]();await flush();ok(count()===2&&registrations.length===1,'stuck waiting activation gets bounded explicit retry');
  waiting.state='activated';reg.waiting=null;reg.active=waiting;sw.controller=waiting;events.controllerchange();await flush();
  ok(win.MoitUpdate54.status().worker.activationState==='ACTIVE','only actual controller change marks active');
+ ok(sent.some(x=>x.target==='waiting'&&x.type==='MOIT_BUILD_PIN'&&x.ports===0&&x.build===A),'controllerchange pins the current generation without a reply port');
  now+=20000;ticks[1]();await flush();ok(count()===2,'no activation retry after actual controller transfer');
 }
 await waitingLifecycle();
