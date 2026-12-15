@@ -8,7 +8,7 @@ const publicRead=String.raw`
       if(!current())throw Error('REGISTRY_SCOPE_CHANGED');
       if(!navigator.onLine)throw Error('OFFLINE');
       if(v3RegistryFlight?.dir===dir&&v3RegistryFlight.token===''&&v3RegistryFlight.seq===seq)return v3RegistryFlight.promise;
-      if(maxAge>0&&v54DirRegistry?.dir===dir&&v54DirRegistry.token===''&&v54DirRegistry.enabled&&Date.now()-v54DirRegistry.readAt<maxAge)return v54DirRegistry.envelope;
+      if(maxAge>0&&v54DirRegistry?.dir===dir&&v54DirRegistry.token===''&&v54DirRegistry.enabled&&['FRESH','EMPTY_CONFIRMED'].includes(v3RegistryState)&&Date.now()-v54DirRegistry.readAt<maxAge)return v54DirRegistry.envelope;
       const url=document.querySelector('meta[name=moit-v54-production-endpoint]')?.content;
       if(!url)throw Error('REGISTRY_ENDPOINT_MISSING');
       const controller=new AbortController(),ticket={dir,token:'',seq,controller,promise:null};
@@ -18,8 +18,8 @@ const publicRead=String.raw`
         try{
           const res=await fetch(url,{method:'POST',signal:controller.signal,body:JSON.stringify({action:'agent_registry_choices_v3',directorate:dir})});
           const j=await res.json();
-          if(!current()||controller.signal.aborted)throw Error('REGISTRY_SCOPE_CHANGED');
-          if(!res.ok||j.status!=='success'||j.enabled!==true||j.contract!=='agent-choices-v3')throw Error(j.code||'PUBLIC_CHOICES_NOT_AVAILABLE');
+          if(!current())throw Error('REGISTRY_SCOPE_CHANGED');if(controller.signal.aborted)throw Error('TIMEOUT');
+          if(!res.ok||j.status!=='success'||j.enabled!==true||j.contract!=='agent-choices-v3'){const e=Error(j.code||'PUBLIC_CHOICES_NOT_AVAILABLE');e.code=j.code||'PUBLIC_CHOICES_NOT_AVAILABLE';throw e;}
           const allowed=['agentId','directorate','name','revision','status','type'];
           if(!Array.isArray(j.rows)||j.rows.some(a=>!a||Object.keys(a).some(k=>!allowed.includes(k))||a.directorate!==dir||a.status!=='ACTIVE'||typeof a.name!=='string'||!a.name.trim()||typeof a.agentId!=='string'||!a.agentId||!Number.isSafeInteger(a.revision)||a.revision<1||!['agent','showroom'].includes(a.type))||new Set(j.rows.map(a=>a.agentId)).size!==j.rows.length)throw Error('PUBLIC_CHOICES_INVALID');
           // Explicitly construct the name-only projection; never retain raw private fields.
