@@ -93,6 +93,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     assert(await p.evaluate(()=>districtReportReviewSave()));
     await p.reload({waitUntil:'load'});await p.waitForFunction(()=>window.MoitV3Primary?.info().confirmed&&!document.querySelector('main').inert);await indicator(p,'fresh');
     assert.equal(await agent.inputValue(),'وكيل اصطناعي');assert.equal(await addr.inputValue(),'عنوان ميداني معدل');assert.equal(await phone.inputValue(),'770000001');
+    await p.locator('[data-filter="gas"]').click();await agent.click();await p.locator('#gasAgentFloatingMenu [data-ga-idx]').filter({hasText:'وكيل اصطناعي'}).click();
+    assert.equal(await addr.inputValue(),'عنوان ميداني معدل','restored manual address overwritten');
     // Switching to an agent with missing contacts must not reuse the previous agent's contact details.
     await agent.fill('وكيل بلا');await p.locator('#gasAgentFloatingMenu [data-ga-idx]').filter({hasText:'وكيل بلا بيانات'}).click();
     assert.equal(await agent.inputValue(),'وكيل بلا بيانات');assert.equal(await addr.inputValue(),'');assert.equal(await phone.inputValue(),'');
