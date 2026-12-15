@@ -303,6 +303,49 @@ jobs:
           path: |
             MOIT_Aden_V3_RC_WITH_BLOCKERS_*.zip
             MOIT_Aden_V3_RC_WITH_BLOCKERS_*.sha256
+      - name: Package owner-authorized connected field ZIP (unmodified hosting generation)
+        if: success()
+        run: |
+          set -euo pipefail
+          mkdir -p v3-connected-field
+          cp hosting-dist/* v3-connected-field/
+          cp v3-primary-preview/{ACCEPTANCE_LEDGER,PROTECTED_SOURCE_LOCK,SOURCE_FREEZE_EVIDENCE,FIELD_GATE_REPORT}.json v3-connected-field/
+          cp v3-primary-preview/{START_PREVIEW.bat,SOURCE_SHA.txt} v3-connected-field/
+          node <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const dir='v3-connected-field',read=n=>fs.readFileSync(dir+'/'+n),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+          const m=JSON.parse(read('moit-build.json'));
+          for(const [name,digest] of Object.entries(m.files))assert.equal(sha(read(name)),digest,'manifest mismatch '+name);
+          for(const name of fs.readdirSync('hosting-dist'))assert(read(name).equals(fs.readFileSync('hosting-dist/'+name)),'runtime bytes changed '+name);
+          for(const page of ['index.html','ops.html']){
+            const html=read(page).toString();
+            assert(!html.includes("connect-src 'self'; form-action 'none'; worker-src blob:;"),'isolated CSP still present');
+            assert(html.includes('./auto-update-v54.js?moit_build='+m.id),'updater missing');
+            assert(html.includes('moit-v54-production-endpoint'),'endpoint missing');
+          }
+          assert(read('sw.js').equals(fs.readFileSync('sw.js')),'original SW differs');
+          const ledger=JSON.parse(read('ACCEPTANCE_LEDGER.json'));
+          fs.writeFileSync(dir+'/QUALIFICATION_STATUS.json',JSON.stringify({status:'RC_WITH_BLOCKERS',productionApproved:false,sourceSha:process.env.GITHUB_SHA,buildId:m.id,mode:'OWNER_CONNECTED_FIELD',cloudNetwork:'enabled',productionAuthentication:'enabled',realSubmission:'available via existing authorized UI only',serviceWorker:'original',primaryStorage:'enabled on loopback with v3Primary=1',legacyRetirement:'explicit verified cleanup only',ledgerSource:ledger.currentCandidate,counts:ledger.counts,limitations:['live cloud checks require owner credentials and explicit actions','local storage belongs to loopback origin, not deployed site','automatic update checks use same origin; a newer verified generation must be supplied there','no production approval or deployment']},null,2));
+          fs.writeFileSync(dir+'/README_AR.txt','نسخة تجريب ميداني متصلة بناءً على طلب المالك، غير منشورة وغير معتمدة للإنتاج. شغّل START_PREVIEW.bat بعد فك الضغط، ولا تفتح index.html مباشرة. المصادقة والاتصال والإرسال الحقيقي متاحة عبر المسارات الأصلية وبالصلاحيات الحالية؛ الإرسال أو إدارة الوكلاء قد يغيّران بيانات الإنتاج فعلياً، لا ترسل بيانات وهمية. IndexedDB هو محرك الحفظ في رابط التشغيل. لا تمسح LocalStorage يدوياً: صدّر نسخة استرداد وأغلق التبويبات الأخرى، ثم استخدم خيار تنظيف التخزين القديم المتحقق من مركز المسودات. تخزين موقع الإنتاج مستقل عن localhost ولا يمكن ترحيله تلقائياً من هذا الملف. عامل الخدمة ومحرك التحديث الأصليان يعملان على نفس الأصل المحلي؛ تحديث فعلي يتطلب توفير إصدار أحدث موثق في مجلد الخادم المحلي، ولا تُستبدل النسخة التجريبية تلقائياً بموقع الإنتاج. لا تنشر الحزمة قبل إغلاق القبول وموافقة المالك.\n');
+          fs.writeFileSync(dir+'/FIELD_CHECKLIST_AR.txt','1. شغّل START_PREVIEW.bat واختر المديرية.\n2. تحقق من تحميل الوكلاء دون مصادقة ومن إدارة الوكلاء بعد رمز صحيح.\n3. اختبر آخر الأسعار والسجل دون تغيير التاريخ.\n4. احفظ مسودة وأسعاراً وصوراً ثم أغلق وافتح الرابط نفسه وقارن البيانات.\n5. عند اختبار الإرسال الحقيقي استخدم تقريراً صحيحاً مصرحاً به فقط وتحقق من إيصال واحد.\n6. نزّل نسخة الاسترداد، أغلق التبويبات الأخرى، تأكد من عدم وجود إرسال معلق، ثم اختبر تنظيف النسخ القديمة المتحققة إن وجدت. لا تحذف بيانات الموقع المنشور من هذه النسخة.\n7. راجع حالة التحديث وعامل الخدمة. اختبار ترقية الجيل يتطلب نسخة أحدث على نفس الأصل.\n');
+          fs.writeFileSync(dir+'/RECOVERY_AR.txt','احتفظ بملف الاسترداد خارج مجلد البرنامج. لا تمسح بيانات المتصفح أو IndexedDB. عند ظهور مانع ترحيل أو حفظ صدّر بيانات الاسترداد وسجل الحالة. استخدم نفس الأصل http://127.0.0.1:8765 ونفس ملف تعريف المتصفح. استعادة كود main لا تستعيد بيانات IndexedDB تلقائياً.\n');
+          fs.writeFileSync(dir+'/FILES_SHA256.txt',fs.readdirSync(dir).filter(n=>n!=='FILES_SHA256.txt').sort().map(n=>sha(read(n))+'  '+n).join('\n')+'\n');
+          console.log('CONNECTED_FIELD_PACKAGE_PASS '+m.id+'; runtime byte-identical; no cloud calls made');
+          NODE
+          name="MOIT_Aden_V3_CONNECTED_FIELD_${GITHUB_SHA:0:7}"
+          zip -qr "$name.zip" v3-connected-field
+          unzip -t "$name.zip"
+          sha256sum "$name.zip" > "$name.sha256"
+          mkdir -p connected-unpacked
+          unzip -q "$name.zip" -d connected-unpacked
+          (cd connected-unpacked/v3-connected-field && sha256sum -c FILES_SHA256.txt)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: MOIT-Aden-V3-CONNECTED-FIELD-ZIP
+          path: |
+            MOIT_Aden_V3_CONNECTED_FIELD_*.zip
+            MOIT_Aden_V3_CONNECTED_FIELD_*.sha256
   v3-rollback-rehearsal:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
