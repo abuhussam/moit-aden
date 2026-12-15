@@ -62,6 +62,14 @@ const server=http.createServer((req,res)=>{
  if(p==='sw.js'){
   state.workerTrace??=[];const row={at:Date.now(),url:req.url,sha256:hash(data),revision:data.includes(Buffer.from("WORKER_REV='silent-v6'"))?'silent-v6':data.includes(Buffer.from("WORKER_REV='silent-v4'"))?'silent-v4':'historical',legacyScript,finished:false};state.workerTrace.push(row);res.on('finish',()=>{row.finished=true;row.status=res.statusCode;});res.on('close',()=>{if(!res.writableFinished)row.aborted=true;});
  }
+ // Capture complete generation-bound transport evidence, including installation
+ // failures that occur before the old boolean-only activation probe can succeed.
+ if(state.activationTrace&&(['sw.js','moit-build.json'].includes(p)||requestUrl.searchParams.has('moit_verify_worker'))){
+  const row={path:p,worker:requestUrl.searchParams.get('moit_verify_worker'),generation:requestUrl.searchParams.get('moit_verify_generation'),script:requestUrl.searchParams.get('moit_worker'),sha256:hash(data),bytes:data.length,at:Date.now(),finished:false};
+  state.activationTrace.push(row);
+  res.on('finish',()=>{row.finished=true;row.status=res.statusCode;row.elapsedMs=Date.now()-row.at;});
+  res.on('close',()=>{if(!res.writableFinished){row.aborted=true;row.elapsedMs=Date.now()-row.at;}});
+ }
  if(state.slowTrace&&['moit-build.json','index.html','sw.js'].includes(p)){
   const trace=state.slowTrace,tag={path:p,worker:requestUrl.searchParams.get('moit_verify_worker'),generation:requestUrl.searchParams.get('moit_verify_generation')},started=Date.now();
   trace.push({event:'request',...tag,at:started});res.on('finish',()=>trace.push({event:'finish',...tag,at:Date.now(),elapsedMs:Date.now()-started}));res.on('close',()=>{if(!res.writableFinished)trace.push({event:'aborted',...tag,at:Date.now(),elapsedMs:Date.now()-started});});
@@ -151,7 +159,7 @@ async function actualUpgrade(name,engine,origin){
  try{
  browser=await engine.launch({headless:true});
  for(const type of ['district','ops']){
-  state={files:actualBuild(productionId,true),corrupt:null,posts:0};const c=await browser.newContext({viewport:{width:1024,height:768}});
+  state={files:actualBuild(productionId,true),corrupt:null,posts:0,activationTrace:[]};const c=await browser.newContext({viewport:{width:1024,height:768}});
   try{
    // Install transport adapter BEFORE application's real fetch/auth wrappers.
    // Use a real local HTTP response, independent of cross-engine SW routing.
@@ -180,6 +188,17 @@ async function actualUpgrade(name,engine,origin){
     if(!navigator.serviceWorker)return;
     const log=()=>{try{const k='MOIT_TEST_CONTROLLER_TRACE',rows=JSON.parse(sessionStorage.getItem(k)||'[]');rows.push({at:Date.now(),url:navigator.serviceWorker.controller?.scriptURL||null});sessionStorage.setItem(k,JSON.stringify(rows.slice(-100)));}catch(_){}};
     navigator.serviceWorker.addEventListener('controllerchange',log);log();
+    // Observe native registration and lifecycle without replacing its result,
+    // shortening its timeout, or making the page call the recovery API.
+    const sw=navigator.serviceWorker,native=sw.register.bind(sw),trace=[];
+    window.__moitInitialActivationTrace=trace;
+    const note=(kind,details={})=>{trace.push({kind,at:Date.now(),...details});if(trace.length>100)trace.shift();};
+    const watched=new WeakSet();
+    const watch=w=>{if(!w||watched.has(w))return;watched.add(w);const record=()=>note('worker-state',{url:w.scriptURL,state:w.state});record();w.addEventListener('statechange',record);};
+    const observe=r=>{if(!r)return;watch(r.installing);watch(r.waiting);watch(r.active);r.addEventListener('updatefound',()=>{note('updatefound');watch(r.installing);});};
+    sw.register=async(url,options)=>{note('register',{url:new URL(url,location.href).href,ready:document.readyState});try{const r=await native(url,options);note('register-resolved',{active:r.active?.scriptURL||null,installing:r.installing?.scriptURL||null,waiting:r.waiting?.scriptURL||null});observe(r);return r;}catch(e){note('register-rejected',{error:e.name});throw e;}};
+    sw.getRegistration().then(observe,()=>{});
+    sw.addEventListener('controllerchange',()=>{watch(sw.controller);note('controllerchange',{url:sw.controller?.scriptURL||null,state:sw.controller?.state||null});});
    });
    const page=await c.newPage(),pageErrors=[],failedRequests=[];page.on('pageerror',e=>pageErrors.push(String(e).slice(0,220)));page.on('requestfailed',req=>{const u=new URL(req.url());failedRequests.push({path:u.origin===origin?u.pathname:u.hostname,error:req.failure()?.errorText});});await page.goto(origin+(type==='district'?'/index.html':'/ops.html'),{waitUntil:'load',timeout:60000});
    await page.waitForFunction(()=>!!navigator.serviceWorker.controller&&typeof window.moitPrepareMandatoryUpdate==='function',null,{timeout:60000});
@@ -223,7 +242,33 @@ async function actualUpgrade(name,engine,origin){
    await page.waitForFunction(()=>!!document.getElementById('moitReleaseStatus'),null,{timeout:20000});
    check((await page.locator('#moitReleaseStatus').textContent()).includes(next.slice(0,8)),'passive status displays applied build '+type);
    // Wait for normal registration of the new worker, never call registration.update().
-   await pollResolved(()=>page.evaluate(async()=>{const w=navigator.serviceWorker.controller;if(!w||w.state!=='activated'||!w.scriptURL.includes('moit_worker=silent-v6'))return false;return new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(false)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(w===navigator.serviceWorker.controller&&e.data?.protocol===6&&e.data?.worker==='silent-v6'&&e.data?.assetTimeoutMs===120000)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2])})}),'initial activated protocol 6',60000);
+   // Keep the same 60-second lifecycle deadline and 1-second handshake.
+   // A visible page avoids background scheduling artifacts, but the native
+   // registration, actual active worker and runtime protocol must still agree.
+   await page.bringToFront();
+   const activationSamples=[];let activationProof=null,activationError=null;
+   try{
+    activationProof=await pollResolved(async()=>{
+     const proof=await page.evaluate(async()=>{
+      const sw=navigator.serviceWorker,w=sw.controller,reg=await sw.getRegistration();
+      const desc=x=>x?{url:x.scriptURL,state:x.state}:null;
+      const sample={ready:document.readyState,visibility:document.visibilityState,online:navigator.onLine,controller:desc(w),active:desc(reg?.active),installing:desc(reg?.installing),waiting:desc(reg?.waiting),status:window.MoitUpdate54?.status()?.worker||null,answer:null,reason:''};
+      if(!w||w.state!=='activated'||new URL(w.scriptURL).searchParams.get('moit_worker')!=='silent-v6'){sample.reason='controller-not-target-activated';return sample;}
+      if(reg?.active?.scriptURL!==w.scriptURL||reg.active.state!=='activated'){sample.reason='registration-not-active';return sample;}
+      sample.answer=await new Promise(resolve=>{const ch=new MessageChannel(),finish=v=>{clearTimeout(t);ch.port1.close();resolve(v);},t=setTimeout(()=>finish(null),1000);ch.port1.onmessage=e=>finish(e.data);try{w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2]);}catch(_){finish(null);}});
+      const a=sample.answer;
+      sample.ok=w===sw.controller&&a?.protocol===6&&a?.worker==='silent-v6'&&a?.assetTimeoutMs===120000;
+      sample.reason=sample.ok?'verified':'identity-mismatch-or-timeout';return sample;
+     });
+     activationSamples.push({at:Date.now(),...proof});return proof.ok?proof:false;
+    },'initial activated protocol 6',60000);
+    check(!!activationProof?.ok,'initial actual active protocol 6 '+type);
+   }catch(e){activationError=String(e);throw e;}
+   finally{
+    const diagnostic={browser:name,type,expected:next,error:activationError,proof:activationProof,samples:activationSamples,registrations:await page.evaluate(()=>window.__moitInitialActivationTrace||[]).catch(()=>[]),controllerTrace:await page.evaluate(()=>JSON.parse(sessionStorage.getItem('MOIT_TEST_CONTROLLER_TRACE')||'[]')).catch(()=>[]),workerTrace:state.workerTrace||[],assets:state.activationTrace||[],pageErrors,failedRequests:failedRequests.slice(-20)};
+    fs.mkdirSync('smart-entry-acceptance',{recursive:true});fs.writeFileSync('smart-entry-acceptance/'+name+'-'+type+'-initial-activation.json',JSON.stringify(diagnostic,null,2));
+    console.log(activationError?'INITIAL_ACTIVATION_FAILURE':'INITIAL_ACTIVATION_PASS',name,type,JSON.stringify(activationError?{...diagnostic,samples:activationSamples.slice(-12)}:{proof:activationProof,registrations:diagnostic.registrations,networkCount:diagnostic.assets.length}));
+   }
    if(type==='district'){
     await page.waitForFunction(()=>window.MoitUpdate54?.status().reason==='CURRENT',null,{timeout:60000});
     // The test is an active, visible field-worker scenario. RAF polling
