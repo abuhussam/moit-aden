@@ -38,9 +38,9 @@
   const key=scope=>namespace+'|'+scopeOf(scope),policyKey=namespace+'|policy';
   let connection=null,opening=null,closed=false,channel=null,changeSerial=0;
   const listeners=new Set();
-  const deliver=event=>{
+  const deliver=(event,source)=>{
    changeSerial++;
-   for(const listener of [...listeners]){try{listener(event);}catch(_){}}
+   for(const listener of [...listeners]){try{listener(event,source);}catch(_){}}
   };
   function getChannel(){
    if(closed||!root.BroadcastChannel)return null;
@@ -49,14 +49,14 @@
     channel=new root.BroadcastChannel(DB+'|'+namespace);
     channel.onmessage=e=>{
      const x=e.data;
-     if(x&&Object.keys(x).length===2&&['snapshot','policy'].includes(x.kind)&&SCOPES.includes(x.scope))deliver(Object.freeze({kind:x.kind,scope:x.scope}));
+     if(x&&Object.keys(x).length===2&&['snapshot','policy'].includes(x.kind)&&SCOPES.includes(x.scope))deliver(Object.freeze({kind:x.kind,scope:x.scope}),'remote');
     };
    }catch(_){channel=null;}
    return channel;
   }
   function publish(kind,scope){
    const event=Object.freeze({kind,scope});
-   deliver(event);
+   deliver(event,'local');
    try{getChannel()?.postMessage(event);}catch(_){}
   }
   function subscribe(listener){
@@ -129,7 +129,8 @@
    const result=await tx('readwrite',api=>api.get('meta',policyKey,p=>api.get('meta',k,m=>{
     p=validPolicy(policyOf(p));
     if(m?.generation!==ticket.generation||m.settled===true||p.epoch!==ticket.epoch){api.done({status:'STALE_TICKET'});return;}
-    const mode=projection.contract===BUSINESS?'business':'names';
+    // Server authorization and locally permitted persisted projection are distinct.
+    const mode=envelope.contract===BUSINESS?'business':'names';
     const changed=p.mode!==mode;
     const next=changed?{key:policyKey,epoch:p.epoch+1,mode}:p;
     if(!Number.isSafeInteger(next.epoch))throw fail('INVALID_EPOCH');

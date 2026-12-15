@@ -5,6 +5,35 @@ on:
 permissions:
   contents: read
 jobs:
+  v33-g2-connected-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash prepare-hosting.sh
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
+      - name: Build opt-in connected candidate only
+        run: |
+          node --check tools/v33-connected-registry.cjs
+          node --check tests/v33-g2-connected-browser.cjs
+          cp -a hosting-dist v33-connected-candidate
+          printf '%s\n' "$GITHUB_SHA" > v33-connected-candidate/SOURCE_SHA.txt
+          node tools/build-v3-cloud-field.cjs v33-connected-candidate --v33
+          (cd v33-connected-candidate && sha256sum -c FILES_SHA256.txt)
+          python3 v33-connected-candidate/START_FIELD.py --verify-only
+      - run: node tests/v33-g2-connected-browser.cjs v33-connected-candidate
+      - run: node tests/v3-connected-cloud-browser.cjs v33-connected-candidate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v33-g2-connected-evidence
+          path: v33-g2-evidence/
   v33-reference-report-exports:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

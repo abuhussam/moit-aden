@@ -1,0 +1,70 @@
+'use strict';
+// Actual opt-in connected G2 package. All gateway POSTs are intercepted.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process'),{chromium,firefox}=require('playwright');
+const dir=path.resolve(process.argv[2]),origin='http://127.0.0.1:8765',out='v33-g2-evidence',A='صيرة (كريتر)',B='التواهي';
+fs.mkdirSync(out,{recursive:true});
+const server=cp.spawn('python3',['START_FIELD.py','--no-browser'],{cwd:dir,stdio:'ignore'});
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function qualify(name,engine){
+ const profile=fs.mkdtempSync(path.join(os.tmpdir(),'moit-v33-g2-')),checks=[],posts=[],errors=[];
+ let ctx,p,mode='business',networkDown=false,successful=0;
+ const add=(id,x)=>{assert(x,id);checks.push(id);};
+ async function launch(){
+  ctx=await engine.launchPersistentContext(profile,{headless:true,serviceWorkers:'block',viewport:{width:1366,height:900}});
+  await ctx.route('**/*',async route=>{
+   const q=route.request(),u=new URL(q.url());
+   if(q.method()==='GET'&&u.origin===origin)return route.continue();
+   if(q.method()!=='POST'||u.href!==origin+'/__moit_field_cloud')return route.abort();
+   const body=q.postDataJSON(),scope=body.directorate;
+   posts.push({action:body.action,scope:[A,B].includes(scope)?scope:'other',hasSession:!!body.sessionToken});
+   if(body.action==='agent_registry_choices_v3'){
+    assert.deepEqual(Object.keys(body).sort(),['action','directorate']);
+    if(networkDown)return route.abort('failed');
+    if(mode==='disabled')return route.fulfill({json:{status:'error',code:'FEATURE_DISABLED'}});
+    successful++;
+    return route.fulfill({json:{status:'success',enabled:true,contract:mode==='business'?'agent-choices-v3-business':'agent-choices-v3',rows:[A,B].includes(scope)?[{directorate:scope,agentId:scope===A?'G2_A':'G2_B',name:scope===A?'وكيل اختبار أ':'وكيل اختبار ب',revision:1,status:'ACTIVE',type:'agent',...(mode==='business'?{addr:'عنوان اصطناعي',phone:'770000001'}:{})}]:[]}});
+   }
+   if(body.action==='read_data')return route.fulfill({json:{status:'success',schemaVersion:'v53-integrity',syncMeta:{days:String(body.days),truncated:false},reports:[],evidenceRows:[]}});
+   return route.fulfill({json:{status:'error',code:'FIXTURE_READ_ONLY'}});
+  });
+  p=ctx.pages()[0]||await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.dismiss());
+  await p.goto(origin+'/index.html?v3Primary=1',{waitUntil:'domcontentloaded'});
+  await boot();
+ }
+ async function boot(){await p.waitForFunction(()=>!!window.MoitV33PublicRegistry&&window.MoitV3Primary&&!document.querySelector('main').inert&&document.querySelectorAll('.price-input').length===89);}
+ async function select(dir){await p.evaluate(d=>{const el=document.getElementById('directorateSelect');el.value=d;el._moitPreviousScope=d;el.dispatchEvent(new Event('change',{bubbles:true}));},dir);await p.evaluate(()=>refreshCentralGasAgents(false,true));}
+ async function choice(){return p.evaluate(()=>getGasAgentsForDirectorate(document.getElementById('directorateSelect').value).filter(a=>String(a.agentId).startsWith('G2_')).map(a=>({id:a.agentId,phone:a.phone,addr:a.addr})));}
+ async function wait(id){await p.waitForFunction(id=>getGasAgentsForDirectorate(document.getElementById('directorateSelect').value).some(a=>a.agentId===id),id);}
+ try{
+  await launch();await select(A);await wait('G2_A');
+  add('live-business-authorized',(await choice())[0].phone==='770000001');
+  await select(B);await wait('G2_B');
+  add('scope-B-isolated',(await choice()).length===1&&(await choice())[0].id==='G2_B');
+  await ctx.setOffline(true);await p.waitForFunction(()=>!navigator.onLine);
+  await select(A);await wait('G2_A');add('offline-A-B-A',(await choice()).length===1&&(await choice())[0].id==='G2_A');
+  await ctx.setOffline(false);await p.waitForFunction(()=>navigator.onLine);networkDown=true;const before=successful;
+  const nonce='old-'+Date.now();await p.evaluate(n=>window.__g2Old=n,nonce);
+  const response=await p.reload({waitUntil:'domcontentloaded'});assert(response?.ok()&&response.request().isNavigationRequest());await boot();assert.equal(await p.evaluate(n=>window.__g2Old===n,nonce),false);
+  await select(A);await wait('G2_A');add('real-reload-local-names-no-contacts',(await choice())[0].phone===''&&(await choice())[0].addr==='');
+  await ctx.close();ctx=null;await launch();await select(B);await wait('G2_B');
+  add('browser-reopen-local-scope',(await choice()).length===1&&(await choice())[0].id==='G2_B'&&(await choice())[0].phone==='');
+  add('offline-no-successful-network-read',successful===before);
+  add('local-visible-stale-not-fresh',await p.locator('#v3GasAgentSync').evaluate(e=>e.dataset.state==='stale'));
+  networkDown=false;await select(A);await wait('G2_A');
+  mode='names';await select(B);await wait('G2_B');
+  add('names-downgrade',(await choice())[0].phone==='');
+  networkDown=true;await select(A);await wait('G2_A');
+  add('global-live-contact-scrub',(await choice())[0].phone===''&&(await choice())[0].addr==='');
+  mode='disabled';networkDown=false;await select(B);
+  await p.waitForFunction(()=>!getGasAgentsForDirectorate(document.getElementById('directorateSelect').value).some(a=>String(a.agentId).startsWith('G2_')));
+  networkDown=true;await select(A);
+  add('revocation-clears-other-scope',(await choice()).length===0);
+  await ctx.close();ctx=null;await launch();await select(B);
+  add('revocation-survives-reopen',(await choice()).length===0);
+  add('no-management-auth-or-production-write',posts.every(x=>['read_data','agent_registry_choices_v3','gas_station_read_v1'].includes(x.action))&&posts.filter(x=>x.action==='agent_registry_choices_v3').every(x=>!x.hasSession));
+  assert.deepEqual(errors,[]);
+  console.log('G2_CONNECTED_PASS '+name+' '+checks.length+' checks');
+ }catch(e){console.error('G2_CONNECTED_FAILURE',name,String(e));throw e;}
+ finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({sourceSha:process.env.GITHUB_SHA,browser:name,checks,posts,errors},null,2));}
+}
+(async()=>{try{let ready=false;for(let i=0;i<80;i++){try{const r=await fetch(origin+'/__moit_field_health');if(r.ok){ready=true;break;}}catch{}await delay(100);}assert(ready,'gateway startup');const errors=[];for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){try{await qualify(name,engine);}catch(e){errors.push(name+': '+e);}}assert.deepEqual(errors,[]);}finally{server.kill();}})().catch(e=>{console.error(e);process.exitCode=1});

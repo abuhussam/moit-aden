@@ -4,7 +4,7 @@
   "workRef": "feature/v3-integrated-operations-turbocore-20261215",
   "sourceSha": "dfbf83c21290ece44a557a4989e7a15b2ab49db5",
   "phase": "G0",
-  "gate": "PARTIAL_G0_WITH_STANDALONE_G1_CANDIDATE",
+  "gate": "G0_REFERENCE_EVIDENCE_COLLECTED_COMBINED_RECHECK_PENDING",
   "qualification": "RC_WITH_BLOCKERS",
   "productionApproved": false,
   "deploymentPerformed": false,
@@ -138,9 +138,10 @@
     "Combined G0 diagnostic gate needs verified cross-browser pass after navigation proof correction; manual surface coverage and field evidence remain",
     "G2 runtime integration not yet performed",
     "Durable business contacts authorization pending; names-only default",
-    "No final V3.3 qualification"
+    "No final V3.3 qualification",
+    "G2 opt-in integrated candidate must pass actual browser and old connected regression; no default build switch"
   ],
-  "next": "Verify 49616845277 and new G0 fixture run, freeze the already verified reference data when gate complete, then G2 local-first integration. Do not let the old defect test require defects on the future fixed runtime.",
+  "next": "Verify both G0 baseline jobs and opt-in G2 candidate CI, fix failures without weakening, then complete remaining G2 and G3. Do not deliver preview as approved.",
   "g1": {
     "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
@@ -181,5 +182,20 @@
       ],
       "faultScope": "native IDB abort; injected quota and blocked-open; replay rejection"
     }
+  },
+  "g2": {
+    "status": "OPT_IN_CONNECTED_CANDIDATE_IMPLEMENTED_NOT_TESTED",
+    "module": "tools/v33-connected-registry.cjs",
+    "test": "tests/v33-g2-connected-browser.cjs",
+    "defaultBuildChanged": false,
+    "productionWiring": false,
+    "contactPersistence": "names-only; authorized live business contacts in memory only",
+    "limits": [
+      "G0 combined recheck and unknown violation baseline pending",
+      "No prefetch by default",
+      "No full app/production/field acceptance",
+      "Authenticated read kept original; public read separated",
+      "Cross-tab notification fallback on focus only"
+    ]
   }
 }

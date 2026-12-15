@@ -103,19 +103,20 @@ function embedVerifiedFieldModules(html,read,m,admin){
  assert.equal(seen.size,required.length,'required field modules absent');
  return output;
 }
-function packageField(dir){
+function packageField(dir,{v33=false}={}){
  const read=n=>fs.readFileSync(path.join(dir,n)),write=(n,s)=>fs.writeFileSync(path.join(dir,n),s),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
  const m=JSON.parse(read('moit-build.json')),old=m.id;
  for(const [n,d] of Object.entries(m.files))assert.equal(sha(read(n)),d,'input mismatch '+n);
  const station=require('./v3-shared-stations.cjs');
- const index=embedVerifiedFieldModules(station.enhance(district(read('index.html').toString()),false),read,m,false),ops=embedVerifiedFieldModules(station.enhance(injectBridge(read('ops.html').toString()),true),read,m,true);
+ let index=embedVerifiedFieldModules(station.enhance(district(read('index.html').toString()),false),read,m,false);const ops=embedVerifiedFieldModules(station.enhance(injectBridge(read('ops.html').toString()),true),read,m,true);
+ if(v33)index=require('./v33-connected-registry.cjs').enhance(index);
  const id=sha(index+'\n'+ops).slice(0,16);assert.notEqual(id,old);
  for(const [n,s] of [['index.html',index],['ops.html',ops]]){assert(s.includes(old),'old generation marker missing');write(n,s.replaceAll(old,id));}
  m.id=id;for(const n of Object.keys(m.files))m.files[n]=sha(read(n));write('moit-build.json',JSON.stringify(m)+'\n');
  fs.copyFileSync(path.join(__dirname,'v3-field-server.py'),path.join(dir,'START_FIELD.py'));
  fs.copyFileSync(path.join(__dirname,'apply-v3-agent-choices.cjs'),path.join(dir,'APPLY_GAS_CHOICES.cjs'));
  write('START_PREVIEW.bat','@echo off\r\ncd /d "%~dp0"\r\nwhere py >nul 2>&1\r\nif not errorlevel 1 (py -3 START_FIELD.py & goto end)\r\nwhere python >nul 2>&1\r\nif not errorlevel 1 (python START_FIELD.py & goto end)\r\necho Python 3 is required.\r\n:end\r\npause\r\n');
- const statusPath=path.join(dir,'QUALIFICATION_STATUS.json'),status=fs.existsSync(statusPath)?JSON.parse(fs.readFileSync(statusPath)):{};write('QUALIFICATION_STATUS.json',JSON.stringify({...status,status:'RC_WITH_BLOCKERS',productionApproved:false,buildId:id,baseBuildId:old,mode:'CONNECTED_CLOUD_CHOICES_CANDIDATE',liveCloud:'not verified',publicChoices:'requires approved Apps Script route deployment and explicit flag',primaryStorage:'loopback opt-in remains enabled',legacyRetirement:'explicit verified cleanup only'},null,2));
+ const statusPath=path.join(dir,'QUALIFICATION_STATUS.json'),status=fs.existsSync(statusPath)?JSON.parse(fs.readFileSync(statusPath)):{};write('QUALIFICATION_STATUS.json',JSON.stringify({...status,status:'RC_WITH_BLOCKERS',productionApproved:false,buildId:id,baseBuildId:old,mode:v33?'V33_G2_CONNECTED_CANDIDATE':'CONNECTED_CLOUD_CHOICES_CANDIDATE',liveCloud:'not verified',publicChoices:'requires approved Apps Script route deployment and explicit flag',primaryStorage:'loopback opt-in remains enabled',legacyRetirement:'explicit verified cleanup only'},null,2));
  write('README_AR.txt','مرشح ميداني متصل غير معتمد للإنتاج. أغلق نافذة خادم المعاينة القديم، وفك الضغط ثم شغّل START_PREVIEW.bat (Python 3). يستخدم بوابة محلية على نفس الأصل لطلبات Apps Script الفعلية، دون تغيير صلاحيات المصادقة. لا ترسل تقارير وهمية. تحميل أسماء الوكلاء دون رمز يتطلب نشر المسار agent_registry_choices_v3 وتفعيل GAS_AGENT_V3_PUBLIC_CHOICES_ENABLED بعد موافقة المالك؛ الملف APPLY_GAS_CHOICES.cjs يولد مرشحاً فقط من نسخة الخادم الفعلية ولا ينشره. لا تحذف بيانات المتصفح. IndexedDB في نفس عنوان المعاينة، وتنظيف القديم بعد التحقق والاسترداد. لا تمسح التخزين يدوياً.\\n');
  write('FILES_SHA256.txt',fs.readdirSync(dir).filter(n=>n!=='FILES_SHA256.txt'&&fs.statSync(path.join(dir,n)).isFile()).sort().map(n=>sha(read(n))+'  '+n).join('\n')+'\n');
  console.log('CLOUD_FIELD_CANDIDATE '+old+' -> '+id);
@@ -141,4 +142,4 @@ async function selfTest(){
  token='t';await assert.rejects(f.v3ReadPublicGasAgents('B'),/REGISTRY_SCOPE_CHANGED/);assert.equal(requests.length,5);assert(published>0);console.log('PASS public projection coalescing, no token, private-field rejection, stale scope, session guard');
 }
 module.exports={district,injectBridge,packageField,selfTest};
-if(require.main===module){if(process.argv[2]==='--test')selfTest().catch(e=>{console.error(e);process.exitCode=1});else packageField(process.argv[2]||'v3-connected-field');}
+if(require.main===module){if(process.argv[2]==='--test')selfTest().catch(e=>{console.error(e);process.exitCode=1});else packageField(process.argv[2]||'v3-connected-field',{v33:process.argv.includes('--v33')});}
