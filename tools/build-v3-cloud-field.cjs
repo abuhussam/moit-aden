@@ -19,12 +19,13 @@ const publicRead=String.raw`
           const res=await fetch(url,{method:'POST',signal:controller.signal,body:JSON.stringify({action:'agent_registry_choices_v3',directorate:dir})});
           const j=await res.json();
           if(!current())throw Error('REGISTRY_SCOPE_CHANGED');if(controller.signal.aborted)throw Error('TIMEOUT');
-          if(!res.ok||j.status!=='success'||j.enabled!==true||j.contract!=='agent-choices-v3'){const e=Error(j.code||'PUBLIC_CHOICES_NOT_AVAILABLE');e.code=j.code||'PUBLIC_CHOICES_NOT_AVAILABLE';throw e;}
-          const allowed=['agentId','directorate','name','revision','status','type'];
-          if(!Array.isArray(j.rows)||j.rows.some(a=>!a||Object.keys(a).some(k=>!allowed.includes(k))||a.directorate!==dir||a.status!=='ACTIVE'||typeof a.name!=='string'||!a.name.trim()||typeof a.agentId!=='string'||!a.agentId||!Number.isSafeInteger(a.revision)||a.revision<1||!['agent','showroom'].includes(a.type))||new Set(j.rows.map(a=>a.agentId)).size!==j.rows.length)throw Error('PUBLIC_CHOICES_INVALID');
-          // Explicitly construct the name-only projection; never retain raw private fields.
-          const rows=j.rows.map(a=>({directorate:dir,agentId:a.agentId,revision:a.revision,name:a.name,type:a.type,status:'ACTIVE'}));
-          const envelope={status:'success',enabled:true,contract:'agent-choices-v3',rows};
+          if(!res.ok||j.status!=='success'||j.enabled!==true||!['agent-choices-v3','agent-choices-v3-business'].includes(j.contract)){const e=Error(j.code||'PUBLIC_CHOICES_NOT_AVAILABLE');e.code=j.code||'PUBLIC_CHOICES_NOT_AVAILABLE';throw e;}
+          const business=j.contract==='agent-choices-v3-business';
+          const allowed=['agentId','directorate','name','revision','status','type',...(business?['addr','phone']:[])];
+          if(!Array.isArray(j.rows)||j.rows.some(a=>!a||Object.keys(a).some(k=>!allowed.includes(k))||a.directorate!==dir||a.status!=='ACTIVE'||typeof a.name!=='string'||!a.name.trim()||typeof a.agentId!=='string'||!a.agentId||!Number.isSafeInteger(a.revision)||a.revision<1||!['agent','showroom'].includes(a.type)||business&&(typeof a.addr!=='string'||a.addr.length>300||/[\u0000-\u001f\u007f]/.test(a.addr)||typeof a.phone!=='string'||!/^[0-9٠-٩۰-۹+ ()-]{0,30}$/.test(a.phone)))||new Set(j.rows.map(a=>a.agentId)).size!==j.rows.length)throw Error('PUBLIC_CHOICES_INVALID');
+          // Accept only the explicit versioned business projection; old names-only servers still work.
+          const rows=j.rows.map(a=>({directorate:dir,agentId:a.agentId,revision:a.revision,name:a.name,type:a.type,status:'ACTIVE',...(business?{addr:a.addr,phone:a.phone}:{})}));
+          const envelope={status:'success',enabled:true,contract:j.contract,rows};
           v54DirRegistry={dir,token:'',enabled:true,rows,contract:'gas-agent-v2',readAt:Date.now(),envelope};
           v3RegistryState=rows.length?'FRESH':'EMPTY_CONFIRMED';refreshGasAgentsDatalist();return envelope;
         }catch(e){if(current()){v3RegistryState=v54DirRegistry?.dir===dir&&v54DirRegistry.token===''?'STALE_AUTHORIZED':'ERROR';refreshGasAgentsDatalist();}throw e;}
@@ -54,6 +55,20 @@ function injectBridge(s){
  assert.equal([...s.matchAll(new RegExp(re.source,'g'))].length,1,'endpoint anchor');
  return s.replace(re,m=>m+'\n'+bridge);
 }
+// Only explicit selection or exact name change can fill report contacts; passive sync never rewrites reports.
+function v3ApplySelectedAgentContact(tr,a){
+ const identity=a.agentId||a.name,prev=tr._v3ContactSelection;
+ const previous=prev?.identity||(tr._gasSnapshot?.agentId||tr._gasSnapshot?.agent);
+ const changed=!!previous&&previous!==identity;
+ for(const [selector,key] of [['.gas-loc','addr'],['.gas-phone','phone']]){
+  const input=tr.querySelector(selector);if(!input)continue;
+  const value=String(a[key]||'');
+  // Replace old agent metadata on explicit identity change; same agent keeps manual edits.
+  if(changed||!input.value.trim()||prev&&input.value===prev[key])input.value=value;
+ }
+ tr._v3ContactSelection={identity,addr:String(a.addr||''),phone:String(a.phone||'')};
+ if(a.source==='central'&&a.agentId)tr._gasSnapshot={...(tr._gasSnapshot||{}),agent:a.name,agentId:a.agentId,agentRevision:a.revision};
+}
 function district(s){
  s=injectBridge(s);
  s=once(s,"if(!['verify_dir_pin','change_dir_pin'].includes(body.action)){","if(body.action==='agent_registry_choices_v3'){\n  if(!dir||Object.keys(body).some(k=>!['action','directorate'].includes(k)))return new Response(JSON.stringify({status:'error',code:'INVALID_PUBLIC_CHOICES_REQUEST'}),{status:400,headers:{'Content-Type':'application/json'}});\n  body={action:'agent_registry_choices_v3',directorate:dir};\n }else if(!['verify_dir_pin','change_dir_pin'].includes(body.action)){");
@@ -64,6 +79,9 @@ function district(s){
  s=once(s,"v3InvalidateRegistry();v3RegistryState='AUTH_REQUIRED';refreshGasAgentsDatalist();","v3InvalidateRegistry();refreshGasAgentsDatalist();void refreshCentralGasAgents(false);");
  s=once(s,"!session?'يلزم توثيق المديرية لعرض السجل المركزي':","");
  s=once(s,"      if(!res.ok)throw new Error('تعذر الوصول إلى خادم التحقق؛ راجع صلاحية النشر.');","      if(!res.ok){let j;try{j=JSON.parse(raw);}catch(_){}if(j&&/^FIELD_[A-Z_]+$/.test(j.code||''))throw new Error('تعذر الاتصال بخادم المصادقة ['+j.code+']');throw new Error('تعذر الوصول إلى خادم التحقق؛ راجع صلاحية النشر.');}");
+ s=once(s,"          if(locInp&&a.addr)locInp.value=a.addr;\n          if(phInp&&a.phone)phInp.value=a.phone;","          v3ApplySelectedAgentContact(tr,a);");
+ s=once(s,"          if (rec.addr) locInp.value = rec.addr;\n          if (rec.phone) phInp.value = rec.phone;","          v3ApplySelectedAgentContact(tr,rec);");
+ s=once(s,'    function findGasAgentRecord(dir, name) {',v3ApplySelectedAgentContact.toString()+'\n    function findGasAgentRecord(dir, name) {');
  return require('./v3-agent-sync-status.cjs').enhance(s);
 }
 // The field ZIP must boot even if an earlier Service Worker controls the
@@ -103,6 +121,11 @@ function packageField(dir){
 }
 async function selfTest(){
  require('./v3-agent-sync-status.cjs').selfTest();
+ require('./apply-v3-agent-business-contacts.cjs').selfTest();
+ const fields={'.gas-loc':{value:''},'.gas-phone':{value:''}},tr={querySelector:k=>fields[k]};
+ v3ApplySelectedAgentContact(tr,{agentId:'one',name:'One',addr:'Business 1',phone:'770000001',source:'central',revision:1});assert.equal(fields['.gas-phone'].value,'770000001');assert.equal(fields['.gas-loc'].value,'Business 1');
+ fields['.gas-loc'].value='Manual';v3ApplySelectedAgentContact(tr,{agentId:'one',name:'One',addr:'Changed',phone:'770000001',source:'central',revision:1});assert.equal(fields['.gas-loc'].value,'Manual');
+ v3ApplySelectedAgentContact(tr,{agentId:'two',name:'Two',addr:'',phone:'',source:'central',revision:1});assert.equal(fields['.gas-phone'].value,'');assert.equal(fields['.gas-loc'].value,'');console.log('PASS selected agent contact fill, manual edit protection and no previous agent contact bleed');
  let dir='A',token='',requests=[],published=0;
  const body=publicRead+'\nreturn {v3ReadPublicGasAgents};';
  const run=new Function('document','navigator','moitDirSession','fetch','refreshGasAgentsDatalist','getRegistry', 'let v54DirRegistrySeq=0,v54DirRegistry=null,v3RegistryState="",v3RegistryFlight=null;'+body);
@@ -111,8 +134,10 @@ async function selfTest(){
  const row={directorate:'A',agentId:'A1',revision:1,name:'اسم اختبار',type:'agent',status:'ACTIVE'},res=rows=>({ok:true,json:async()=>({status:'success',enabled:true,contract:'agent-choices-v3',rows})});
  requests[0].resolve(res([row]));assert.deepEqual((await p).rows,[row]);await p2;
  const leak=f.v3ReadPublicGasAgents('A');requests[1].resolve(res([{...row,phone:'PRIVATE'}]));await assert.rejects(leak,/PUBLIC_CHOICES_INVALID/);
- const stale=f.v3ReadPublicGasAgents('A');dir='B';requests[2].resolve(res([row]));await assert.rejects(stale,/REGISTRY_SCOPE_CHANGED/);
- token='t';await assert.rejects(f.v3ReadPublicGasAgents('B'),/REGISTRY_SCOPE_CHANGED/);assert.equal(requests.length,3);assert(published>0);console.log('PASS public projection coalescing, no token, private-field rejection, stale scope, session guard');
+ const contact=f.v3ReadPublicGasAgents('A');const businessRow={...row,addr:'عنوان تجاري اصطناعي',phone:'770000001'};requests[2].resolve({ok:true,json:async()=>({status:'success',enabled:true,contract:'agent-choices-v3-business',rows:[businessRow]})});assert.deepEqual((await contact).rows,[businessRow]);
+ const invalid=f.v3ReadPublicGasAgents('A');requests[3].resolve({ok:true,json:async()=>({status:'success',enabled:true,contract:'agent-choices-v3-business',rows:[{...businessRow,notes:'PRIVATE'}]})});await assert.rejects(invalid,/PUBLIC_CHOICES_INVALID/);
+ const stale=f.v3ReadPublicGasAgents('A');dir='B';requests[4].resolve(res([row]));await assert.rejects(stale,/REGISTRY_SCOPE_CHANGED/);
+ token='t';await assert.rejects(f.v3ReadPublicGasAgents('B'),/REGISTRY_SCOPE_CHANGED/);assert.equal(requests.length,5);assert(published>0);console.log('PASS public projection coalescing, no token, private-field rejection, stale scope, session guard');
 }
 module.exports={district,injectBridge,packageField,selfTest};
 if(require.main===module){if(process.argv[2]==='--test')selfTest().catch(e=>{console.error(e);process.exitCode=1});else packageField(process.argv[2]||'v3-connected-field');}
