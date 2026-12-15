@@ -16,6 +16,7 @@ const liveTarget=w=>targetWorker(w)&&w.state!=='redundant';
 const targetInProgress=r=>liveTarget(r?.installing)||liveTarget(r?.waiting);
 // register() resolving is not proof of successful installation or activation.
 const abandonedRegistration=r=>!!r&&!sw.controller&&!targetInProgress(r)&&!liveTarget(r.active);
+const waitingTarget=r=>targetWorker(r?.waiting)&&r.waiting.state==='installed'?r.waiting:null;
 let workerRecovery=false,workerDiagnostic={attempts:0,lastAttempt:null,lastError:null,controllerChanges:0,lastController:null};
 function workerIdentity(worker){
  return new Promise(resolve=>{
@@ -142,6 +143,8 @@ function enforce(){
  if(reloading||releaseFlight||!valid(build))return releaseFlight;
  if(navigator.onLine===false){mark('idle','OFFLINE');return;}
  if(!sw.controller){mark('idle','UNCONTROLLED');return;}
+ // Avoid starting additional incumbent verification work during controller handoff.
+ if(waitingTarget(reg)){void activateWaiting(reg);mark('pending','WORKER_PROTOCOL');return;}
  if(typeof window.moitPrepareMandatoryUpdate!=='function'){mark('idle','GATE_UNAVAILABLE');return;}
  if(Date.now()<retryAfter||Date.now()-lastReleaseCheck<5000)return;
  if(!idle()){mark('idle','PAGE_BUSY');return;}
@@ -178,6 +181,7 @@ function enforce(){
 }
 function tick(){
  renderStatus();
+ if(waitingTarget(reg)&&navigator.onLine!==false){void activateWaiting(reg);return;}
  // A cancelled or stalled navigation must not disable the scheduler forever.
  if(reloading&&Date.now()-reloadStarted>=30000){resetNavigation();mark('pending','RELOAD_COOLDOWN');}
  if(navigator.onLine!==false&&(workerRecovery||wrongScript()||abandonedRegistration(reg)))void ensureWorkerUpgrade();
@@ -189,9 +193,10 @@ function tick(){
 }
 window.MoitUpdate54=Object.freeze({verify,enforce,status});
 let reg=null,checking=false,lastCheck=-Infinity;
-function pin(){if(!/^[a-f0-9]{16}$/.test(build||''))return;try{sw.controller?.postMessage({type:'MOIT_BUILD_PIN',build})}catch(_){}}
+function pin(){if(waitingTarget(reg)||!/^[a-f0-9]{16}$/.test(build||''))return;try{sw.controller?.postMessage({type:'MOIT_BUILD_PIN',build})}catch(_){}}
 async function check(){
  if(!reg||checking||starting||workerUpgradeFlight||navigator.onLine===false||postCount)return;
+ if(waitingTarget(reg)){void activateWaiting(reg);return;}
  if(wrongScript()||workerRecovery||abandonedRegistration(reg)){void ensureWorkerUpgrade();return;}
  // Do not update a target already progressing through installation.
  if(targetInProgress(reg))return;
@@ -199,9 +204,32 @@ async function check(){
  checking=true;lastCheck=Date.now();try{await reg.update()}catch(_){}finally{checking=false;pin()}
 }
 let starting=null,workerUpgradeFlight=null,lastWorkerUpgrade=-Infinity;
+let activationFlight=null,lastActivationAt=-Infinity,lastActivationWorker=null;
+const observedRegistrations=new WeakSet(),observedInstalling=new WeakSet();
+function activateWaiting(r){
+ const w=waitingTarget(r);if(!w||navigator.onLine===false||activationFlight||w===lastActivationWorker&&Date.now()-lastActivationAt<15000)return activationFlight;
+ lastActivationWorker=w;lastActivationAt=Date.now();workerDiagnostic.activationAttempts=(workerDiagnostic.activationAttempts||0)+1;
+ workerDiagnostic.activationState='REQUESTING';
+ activationFlight=new Promise(resolve=>{
+  let ch,timer,done=false;
+  const finish=result=>{if(done)return;done=true;clearTimeout(timer);ch?.port1.close();resolve(result);};
+  try{ch=new MessageChannel();timer=setTimeout(()=>finish(null),5000);ch.port1.onmessage=e=>finish(e.data);w.postMessage({type:'MOIT_VERIFIED_ACTIVATION_V6',worker:requiredWorker,protocol:requiredProtocol},[ch.port2]);}catch(_){finish(null);}
+ }).then(result=>{
+  if(sw.controller===w&&w.state==='activated'){workerDiagnostic.activationState='ACTIVE';return;}
+  workerDiagnostic.activationState=result?.accepted===true&&result.worker===requiredWorker&&result.protocol===requiredProtocol&&valid(result.build)?'REQUEST_ACCEPTED':'WAITING';
+  workerDiagnostic.activationCode=typeof result?.code==='string'?result.code:'NO_ACK';
+ }).finally(()=>{activationFlight=null;});
+ return activationFlight;
+}
+function observeRegistration(r){
+ if(!r||observedRegistrations.has(r))return;observedRegistrations.add(r);
+ const inspect=()=>{const w=r.installing;if(w&&typeof w.addEventListener==='function'&&!observedInstalling.has(w)){observedInstalling.add(w);w.addEventListener('statechange',inspect);}if(waitingTarget(r))void activateWaiting(r);};
+ if(typeof r.addEventListener==='function')r.addEventListener('updatefound',inspect);inspect();
+}
 function ensureWorkerUpgrade(){
  if(workerUpgradeFlight||starting||checking||navigator.onLine===false||Date.now()-lastWorkerUpgrade<15000)return workerUpgradeFlight;
  // Do not replace a correct worker already progressing through installation.
+ if(waitingTarget(reg))return activateWaiting(reg);
  if(targetInProgress(reg))return null;
  lastWorkerUpgrade=Date.now();workerDiagnostic.attempts++;workerDiagnostic.lastAttempt=lastWorkerUpgrade;
  workerUpgradeFlight=(async()=>{
@@ -213,7 +241,7 @@ function ensureWorkerUpgrade(){
    // Re-register the desired URL, rather than asking the potentially legacy
    // registration object to update its own URL. Same scope, no unregister.
    const r=await sw.register(workerScript,{scope:'./',updateViaCache:'none'});
-   reg=r;
+   reg=r;observeRegistration(r);
    if(!targetInProgress(r)&&!liveTarget(sw.controller)&&!liveTarget(r.active))await r.update();
    workerDiagnostic.lastError=null;pin();
   }catch(e){workerDiagnostic.lastError=e?.name||'WORKER_REGISTER_FAILED';}
@@ -226,7 +254,7 @@ function start(){
  if(workerUpgradeFlight)return workerUpgradeFlight.then(()=>reg);
  let finish;
  const pending=new Promise(resolve=>{finish=resolve;});starting=pending;
- void (async()=>{try{reg=await sw.register(workerScript,{scope:'./',updateViaCache:'none'});pin();return reg;}catch(e){workerDiagnostic.lastError=e?.name||'WORKER_REGISTER_FAILED';return null;}})().then(result=>{starting=null;finish(result);if(result)void check();});
+ void (async()=>{try{reg=await sw.register(workerScript,{scope:'./',updateViaCache:'none'});observeRegistration(reg);pin();return reg;}catch(e){workerDiagnostic.lastError=e?.name||'WORKER_REGISTER_FAILED';return null;}})().then(result=>{starting=null;finish(result);if(result)void check();});
  return pending;
 }
 // The active worker is the sole broadcaster of a fully verified generation.
@@ -241,7 +269,7 @@ sw.addEventListener('controllerchange',()=>{
  workerDiagnostic.controllerChanges++;workerDiagnostic.lastController=sw.controller?.scriptURL||null;
  verifiedRelease=null;lastVerification=null;lastReleaseCheck=-Infinity;retryAfter=0;pin();
  if(wrongScript()){workerRecovery=true;void ensureWorkerUpgrade();}
- else if(targetWorker(sw.controller)){workerRecovery=false;workerDiagnostic.lastError=null;}
+ else if(targetWorker(sw.controller)){workerRecovery=false;workerDiagnostic.lastError=null;workerDiagnostic.activationState=sw.controller.state==='activated'?'ACTIVE':'ACTIVATING';}
  void enforce();
 });
 function wake(){if(reg)void check();else void start();tick()}
