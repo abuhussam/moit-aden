@@ -332,6 +332,11 @@ jobs:
           fs.writeFileSync(dir+'/FILES_SHA256.txt',fs.readdirSync(dir).filter(n=>n!=='FILES_SHA256.txt').sort().map(n=>sha(read(n))+'  '+n).join('\n')+'\n');
           console.log('CONNECTED_FIELD_PACKAGE_PASS '+m.id+'; runtime byte-identical; no cloud calls made');
           NODE
+          node tools/build-v3-cloud-field.cjs --test
+          node tools/apply-v3-agent-choices.cjs --test
+          python3 -m py_compile tools/v3-field-server.py
+          node tools/build-v3-cloud-field.cjs v3-connected-field
+          node tests/v3-connected-cloud-browser.cjs v3-connected-field
           name="MOIT_Aden_V3_CONNECTED_FIELD_${GITHUB_SHA:0:7}"
           zip -qr "$name.zip" v3-connected-field
           unzip -t "$name.zip"
