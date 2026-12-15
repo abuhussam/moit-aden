@@ -137,7 +137,9 @@
      if(actual!==r.fingerprint||plainHash!==r.namesFingerprint)throw fail('SNAPSHOT_HASH_MISMATCH');
      if(r.contract===BUSINESS&&pair.policy.mode!=='business')throw fail('POLICY_MISMATCH');
      // An instance without contact permission never returns business data.
-     const result=r.contract===BUSINESS&&!allowBusinessContacts?{...r,contract:NAMES,rows:names(r.rows),fingerprint:r.namesFingerprint}:r;
+     const allowedRecord=['key','schemaVersion','namespace','directorate','contract','rows','lastSuccessfulSyncAt','generation','confirmedEmpty','fingerprint','namesFingerprint'];
+     if(Object.keys(r).some(k=>!allowedRecord.includes(k)))throw fail('INVALID_SNAPSHOT_FIELDS');
+     const result=r.contract===BUSINESS&&!allowBusinessContacts?{...r,contract:NAMES,rows:names(projected.rows),fingerprint:r.namesFingerprint}:{...r,rows:projected.rows};
      return {status:r.confirmedEmpty?'CONFIRMED_EMPTY':'CACHED',snapshot:result};
     }catch(e){return {status:'CACHE_CORRUPT',code:e.code||'INVALID_SNAPSHOT'};}
    }catch(e){return {status:'CACHE_UNAVAILABLE',code:e.code||e.name||'IDB_ERROR'};}
