@@ -70,8 +70,8 @@ function district(s){
 // same localhost origin or Windows maps .js to an incompatible MIME type.
 // Embed the verified, byte-identical local modules in parser order. Their
 // original files remain in the manifest for worker verification and updates.
-function embedVerifiedFieldModules(html,read,m){
- const required=['analytics-v54.js','closure-v54.js','hybrid-v54.js','auto-update-v54.js','ai-client-v54.7.js'],seen=new Set();
+function embedVerifiedFieldModules(html,read,m,admin){
+ const required=['analytics-v54.js','closure-v54.js','auto-update-v54.js','ai-client-v54.7.js',...(admin?['hybrid-v54.js']:[])],seen=new Set();
  const output=html.replace(/<script\b[^>]*\bsrc="\.\/([a-zA-Z0-9.-]+\.js)\?moit_build=([a-f0-9]{16})"[^>]*\bintegrity="sha256-([^"]+)"[^>]*>\s*<\/script>/g,(tag,asset,generation,sri)=>{
   if(!required.includes(asset))return tag;
   assert(!seen.has(asset)&&generation===m.id,'field module generation '+asset);
@@ -89,7 +89,7 @@ function packageField(dir){
  const m=JSON.parse(read('moit-build.json')),old=m.id;
  for(const [n,d] of Object.entries(m.files))assert.equal(sha(read(n)),d,'input mismatch '+n);
  const station=require('./v3-shared-stations.cjs');
- const index=embedVerifiedFieldModules(station.enhance(district(read('index.html').toString()),false),read,m),ops=embedVerifiedFieldModules(station.enhance(injectBridge(read('ops.html').toString()),true),read,m);
+ const index=embedVerifiedFieldModules(station.enhance(district(read('index.html').toString()),false),read,m,false),ops=embedVerifiedFieldModules(station.enhance(injectBridge(read('ops.html').toString()),true),read,m,true);
  const id=sha(index+'\n'+ops).slice(0,16);assert.notEqual(id,old);
  for(const [n,s] of [['index.html',index],['ops.html',ops]]){assert(s.includes(old),'old generation marker missing');write(n,s.replaceAll(old,id));}
  m.id=id;for(const n of Object.keys(m.files))m.files[n]=sha(read(n));write('moit-build.json',JSON.stringify(m)+'\n');
