@@ -31,7 +31,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     const check=async()=>{
      await p.waitForFunction(()=>window.MoitV3Primary?.info().phase==='READY'&&!document.querySelector('main').inert);
      const data=await p.evaluate(()=>({build:document.querySelector('meta[name="moit-build-id"]').content,analytics:typeof MoitAnalytics,closure:typeof MoitClosure,hybrid:typeof MoitHybrid,ai:typeof MoitAi547,modules:document.querySelectorAll('script[data-moit-field-module]').length}));
-     assert.equal(data.build,expected);for(const k of ['analytics','closure','hybrid','ai'])assert.equal(data[k],'object',k);assert.equal(data.modules,5);
+     assert.equal(data.build,expected);for(const k of ['analytics','closure','ai'])assert.equal(data[k],'object',k);assert.equal(data.hybrid,'undefined','district must not load dashboard-only planner');assert.equal(data.modules,4);assert.equal(await p.locator('#v3DirectorateAgentSync').count(),1);assert.equal(await p.locator('#v3GasAgentSync').count(),1);assert.equal(await p.locator('#moitStationPanel').count(),1);
     };
     await p.goto(origin+'/index.html?v3Primary=1',{waitUntil:'load'});await check();
     await p.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:60000});
