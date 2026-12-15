@@ -6,7 +6,7 @@ const oldContract="  return {status:'success',enabled:true,contract:'agent-choic
 const newRow=[
 "    var result={agentId:a.agentId,directorate:dir,name:a.name,revision:a.revision,status:'ACTIVE',type:a.type};",
 "    if(publicBusinessContacts){",
-"      var addr=typeof a.addr==='string'?a.addr.trim():'',phone=typeof a.phone==='string'?a.phone.trim():'';",
+"      var addr=typeof a.addr==='string'?a.addr.trim():'',phone=typeof a.phone==='string'?a.phone.trim():typeof a.phone==='number'&&Number.isSafeInteger(a.phone)&&a.phone>=0?String(a.phone):'';",
 "      result.addr=addr.length<=300&&!/[\\u0000-\\u001f\\u007f]/.test(addr)?addr:'';",
 "      result.phone=/^[0-9٠-٩۰-۹+ ()-]{0,30}$/.test(phone)?phone:'';",
 "    }",
@@ -38,6 +38,7 @@ function selfTest(){
  const f=new Function('props_','check_','districtAgentRowsV1_',apply(sample)+'\nreturn gasAgentPublicChoicesV3_;')(()=>({getProperty:k=>k==='GAS_AGENT_V3_PUBLIC_CHOICES_ENABLED'||mode?'YES':'NO'}),(ok,c)=>{if(!ok)throw Error(c)},()=>({rows:[row,{...row,status:'INACTIVE'}]}));
  const r=f({}, {directorate:'A'});assert.equal(r.contract,'agent-choices-v3');assert(!('addr'in r.rows[0]));assert(!('phone'in r.rows[0]));
  mode=true;const b=f({}, {directorate:'A'});assert.equal(b.contract,'agent-choices-v3-business');assert.equal(b.rows.length,1);assert.equal(b.rows[0].addr,row.addr);assert.equal(b.rows[0].phone,row.phone);assert(!JSON.stringify(b).includes('PRIVATE'));
+ row.phone=770000001;assert.equal(f({}, {directorate:'A'}).rows[0].phone,'770000001');
  row.phone='bad';row.addr='bad\naddress';assert.equal(f({}, {directorate:'A'}).rows[0].phone,'');assert.equal(f({}, {directorate:'A'}).rows[0].addr,'');
  assert.throws(()=>f({}, {directorate:'B'}),/REGISTRY_SCOPE/);console.log('PASS business contact explicit opt-in; names-only default, active scoped allowlist, invalid contact blank, no private fields');
 }
