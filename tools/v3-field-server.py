@@ -1,5 +1,5 @@
 """Local owner-only transport for the fixed Apps Script deployment, never a general proxy."""
-import http.server, urllib.request, urllib.error, urllib.parse, ssl, socket, json, re, threading, webbrowser, sys
+import http.server, urllib.request, urllib.error, urllib.parse, ssl, socket, json, re, threading, webbrowser, sys, hashlib, base64
 from pathlib import Path
 from functools import partial
 ROOT = Path(__file__).resolve().parent
@@ -95,8 +95,38 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         print("Apps Script request:", status, result.get("code","RESPONSE"),flush=True)
         return self.reply(status,result)
 
+CORE = {"index.html","ops.html","analytics-v54.js","hybrid-v54.js","closure-v54.js","auto-update-v54.js","ai-client-v54.7.js","manifest.json","manifest-ops.json","icon-192.png","icon-512.png"}
+def verify_bundle(root):
+    m=json.loads((root/"moit-build.json").read_text(encoding="utf-8"))
+    if not re.fullmatch(r"[a-f0-9]{16}",m.get("id","")) or set(m.get("files",{}))!=CORE:
+        raise ValueError("FIELD_MANIFEST_INVALID")
+    for name,digest in m["files"].items():
+        if not re.fullmatch(r"[a-f0-9]{64}",digest) or hashlib.sha256((root/name).read_bytes()).hexdigest()!=digest:
+            raise ValueError("FIELD_ASSET_HASH_MISMATCH: "+name)
+    for name in ("index.html","ops.html"):
+        html=(root/name).read_text(encoding="utf-8")
+        # Prove each local script's generation and SRI digest, not just the outer ZIP.
+        tags=re.findall(r'<script\b[^>]*\bsrc="\./([a-zA-Z0-9.-]+\.js)\?moit_build=([a-f0-9]{16})"[^>]*\bintegrity="sha256-([^"]+)"[^>]*>',html)
+        scripts={n for n,_,_ in tags}
+        if not {"analytics-v54.js","closure-v54.js","auto-update-v54.js"}.issubset(scripts):
+            raise ValueError("FIELD_REQUIRED_SCRIPT_MISSING: "+name)
+        for asset,generation,sri in tags:
+            if asset not in CORE or generation!=m["id"] or sri!=base64.b64encode(bytes.fromhex(m["files"][asset])).decode("ascii"):
+                raise ValueError("FIELD_SCRIPT_INTEGRITY: "+asset)
+    if not (root/"sw.js").is_file():
+        raise ValueError("FIELD_WORKER_MISSING")
+    return m["id"]
+
 def main():
-    Handler.endpoint=endpoint_from_html((ROOT/"index.html").read_text(encoding="utf-8"))
+    try:
+        build=verify_bundle(ROOT)
+        Handler.endpoint=endpoint_from_html((ROOT/"index.html").read_text(encoding="utf-8"))
+    except (OSError,ValueError,KeyError,TypeError) as e:
+        print("FIELD_STARTUP_BLOCKED: "+str(e),flush=True)
+        print("Extract the complete ZIP into a new directory. Existing browser data was not touched.",flush=True)
+        return 1
+    print("Verified package build: "+build,flush=True)
+    if "--verify-only" in sys.argv: return 0
     try:
         server=http.server.ThreadingHTTPServer((HOST,PORT),partial(Handler,directory=str(ROOT)))
     except OSError:
