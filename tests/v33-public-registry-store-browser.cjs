@@ -72,7 +72,62 @@ async function qualify(name,engine,origin){
   check('corruption-fail-closed',(await s.read(B)).status==='CACHE_CORRUPT');s.close();
   return results;
  });
- checks.push(...second);assert.deepEqual(errors,[]);
+ checks.push(...second);
+ // Two pages in the same persistent browser profile, not just two JS objects.
+ const tab=await ctx.newPage();tab.on('pageerror',e=>errors.push(String(e)));await tab.goto(origin);
+ try{
+  await p.evaluate(async()=>{
+   const M=MoitV33PublicRegistry,A=M.SCOPES[0],ns='cross_tab';
+   const s=M.create({namespace:ns,allowBusinessContacts:true});window.testStore=s;window.notices=[];
+   s.subscribe(e=>window.notices.push(e));
+   const env={status:'success',enabled:true,contract:M.BUSINESS,rows:[{agentId:'CROSS',directorate:A,name:'اختبار',revision:1,status:'ACTIVE',type:'showroom',addr:'عنوان اختبار',phone:'770000001'}]};
+   if((await s.commit(A,env,await s.begin(A))).status!=='COMMITTED')throw Error('setup failed');
+  });
+  await tab.evaluate(async()=>{
+   const M=MoitV33PublicRegistry,s=M.create({namespace:'cross_tab',allowBusinessContacts:true});window.testStore=s;window.notices=[];
+   s.subscribe(e=>window.notices.push(e));
+   if((await s.read(M.SCOPES[0])).snapshot.rows[0].phone!=='770000001')throw Error('cross-tab read failed');
+  });
+  checks.push('actual-cross-tab-read');
+  // Suspend real SHA verification after the first readonly transaction,
+  // then commit a revocation on another page before releasing the digest.
+  await p.evaluate(()=>{
+   const M=MoitV33PublicRegistry,subtle=crypto.subtle,original=subtle.digest.bind(subtle);
+   let release;const gate=new Promise(r=>release=r);
+   window.releaseDigest=()=>{Object.defineProperty(subtle,'digest',{configurable:true,value:original});release();};
+   window.digestStarted=false;
+   Object.defineProperty(subtle,'digest',{configurable:true,value:async(...args)=>{window.digestStarted=true;await gate;return original(...args);}});
+   window.pendingRead=window.testStore.read(M.SCOPES[0]);
+  });
+  await p.waitForFunction(()=>window.digestStarted===true);
+  const revoked=await tab.evaluate(async()=>{const M=MoitV33PublicRegistry,A=M.SCOPES[0];return (await window.testStore.invalidate(A,await window.testStore.begin(A),'FEATURE_DISABLED')).status;});
+  assert.equal(revoked,'INVALIDATED');
+  await p.waitForFunction(()=>window.notices.some(e=>e.kind==='policy'&&Object.keys(e).sort().join(',')==='kind,scope'));
+  await p.evaluate(()=>window.releaseDigest());
+  assert.deepEqual(await p.evaluate(()=>window.pendingRead),{status:'NO_CACHE'});
+  checks.push('actual-cross-tab-policy-notice-metadata-only','revocation-during-digest-does-not-expose-stale-data');
+  await p.evaluate(()=>window.testStore.close());await tab.evaluate(()=>window.testStore.close());
+ }finally{await tab.close();}
+ const performanceRows=await p.evaluate(async()=>{
+  const M=MoitV33PublicRegistry,results=[];
+  const stats=xs=>{const s=[...xs].sort((a,b)=>a-b);return {p50:s[Math.ceil(s.length*.5)-1],p95:s[Math.ceil(s.length*.95)-1],max:s[s.length-1],samples:s.length};};
+  for(const size of [30,100,422,1000]){
+   const ns='perf_'+size,s=M.create({namespace:ns,allowBusinessContacts:true}),commits=[],warm=[],cold=[];
+   for(const scope of M.SCOPES){
+    const env={status:'success',enabled:true,contract:M.BUSINESS,rows:Array.from({length:size},(_,i)=>({agentId:'ID_'+i,directorate:scope,name:'وكيل اختبار '+i,revision:1,status:'ACTIVE',type:i%7===0?'showroom':'agent',addr:'عنوان اختبار '+i,phone:'770000001'}))};
+    const start=performance.now();const result=await s.commit(scope,env,await s.begin(scope));commits.push(performance.now()-start);if(result.status!=='COMMITTED')throw Error('PERF_COMMIT');
+   }
+   for(let i=0;i<30;i++){const scope=M.SCOPES[i%8],start=performance.now(),r=await s.read(scope);warm.push(performance.now()-start);if(r.status!=='CACHED'||r.snapshot.rows.length!==size||r.snapshot.directorate!==scope)throw Error('PERF_WARM');}
+   s.close();
+   for(let i=0;i<30;i++){const scope=M.SCOPES[i%8],start=performance.now(),store=M.create({namespace:ns,allowBusinessContacts:true}),r=await store.read(scope);cold.push(performance.now()-start);store.close();if(r.status!=='CACHED'||r.snapshot.rows.length!==size||r.snapshot.directorate!==scope)throw Error('PERF_COLD');}
+   results.push({size,scopes:8,commitMs:stats(commits),warmReadMs:stats(warm),coldOpenReadMs:stats(cold)});
+  }
+  return results;
+ });
+ checks.push('all-eight-scopes-workload-30-100-422-1000');
+ fs.writeFileSync(path.join(out,name+'-performance.json'),JSON.stringify({browser:name,sourceSha:process.env.GITHUB_SHA||null,scope:'standalone IDB open/read/validate/hash/recheck; not DOM or full application p95; one run',results:performanceRows},null,2));
+ console.log('G1_STORE_PERFORMANCE '+name+' '+JSON.stringify(performanceRows));
+ assert.deepEqual(errors,[]);
  fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({browser:name,sourceSha:process.env.GITHUB_SHA||null,checks,errors,scope:'standalone G1 unit; not integrated application acceptance'},null,2));console.log('G1_STORE_PASS '+name+' '+checks.length+' checks');
  }catch(e){fs.writeFileSync(path.join(out,name+'-failure.json'),JSON.stringify({checks,errors,error:String(e)},null,2));throw e;}
  finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});}
