@@ -25,6 +25,18 @@ h.offline(true);ok(await (await h.nav()).text()===B+':index.html','offline fallb
 for(let i=4;i<9;i++){const id=String(i).repeat(16);h.set(id);ok(await (await h.nav()).text()===id+':index.html','latest '+id);ok(await (await h.asset(B)).text()===B+':analytics-v54.js','old generation still available '+id)}
 ok(h.skips()===1&&h.claims()===1,'all application releases use one worker installation and activation');
 // Shared discovery does not stage files or announce a merely observed manifest.
+// The installed waiting worker may be asked to retry activation only after
+// validating the entire installed generation, never on arbitrary messages.
+const waiting=harness();await waiting.fire('install');let ack=null;
+const handoff=(source,protocol=6)=>waiting.fire('message',{data:{type:'MOIT_VERIFIED_ACTIVATION_V6',worker:'silent-v6',protocol},source,ports:[{postMessage:m=>ack=m}]});
+const scoped={id:'scope-client',type:'window',url:ROOT+'index.html'};
+await handoff({...scoped,url:'https://other.test/index.html'});ok(ack?.accepted===false&&waiting.skips()===1,'foreign handoff cannot activate worker');
+await handoff(scoped,4);ok(ack?.accepted===false&&waiting.skips()===1,'wrong protocol handoff denied');
+await handoff(scoped);ok(ack?.accepted===true&&ack.build===A&&waiting.skips()===2&&waiting.claims()===0,'verified waiting worker acknowledges activation request not active claim');
+waiting.stores.get('moit-aden-gh-'+A).set(ROOT+'analytics-v54.js',new Response('corrupt installed asset'));
+await handoff(scoped);ok(ack?.accepted===false&&ack.code==='INSTALL_GENERATION_UNVERIFIED'&&waiting.skips()===2,'corrupt installed generation cannot request activation');
+await assert.rejects(waiting.fire('activate'),/INCOMPLETE_ACTIVATION/);ok(waiting.claims()===0,'corrupt installed generation cannot claim clients');
+
 const sharedDiscovery=harness(true);await sharedDiscovery.fire('install');await sharedDiscovery.fire('activate');
 const notices=[];sharedDiscovery.clients([{id:'a',url:ROOT,postMessage:m=>notices.push(m)},{id:'b',url:ROOT+'ops.html',postMessage:m=>notices.push(m)},{id:'foreign',url:'https://other.test/',postMessage:()=>{throw Error('foreign client')}}]);
 sharedDiscovery.set(B);const discoveryStart=sharedDiscovery.requests.length;
@@ -112,6 +124,33 @@ async function startupLifecycle(){
  ok(count()===2,'target installation progress prevents repeat recovery');
 }
 await startupLifecycle();
+
+// Native-shaped waiting-worker fixture: the updater must contact waiting
+// directly, must not treat acknowledgement as activation, and must retry
+// only at the existing bounded cadence. No forced reload or cache deletion.
+async function waitingLifecycle(){
+ const events={},docEvents={},ticks=[],sent=[],registrations=[];let now=100000,online=true;
+ const desired='https://moit.test/sw.js?moit_worker=silent-v6';
+ const old={scriptURL:'https://moit.test/sw.js',state:'activated',postMessage:m=>sent.push({target:'old',type:m.type})};
+ const waiting={scriptURL:desired,state:'installed',postMessage:(m,ports)=>{sent.push({target:'waiting',type:m.type});queueMicrotask(()=>ports[0].send({accepted:true,code:'ACTIVATION_REQUESTED',worker:'silent-v6',protocol:6,build:A}));}};
+ const reg={active:old,installing:null,waiting,update:async()=>{throw Error('unexpected update during waiting');}};
+ const sw={controller:old,register:async(url)=>{registrations.push(url);return reg;},addEventListener:(k,f)=>events[k]=f};
+ const win={addEventListener:(k,f)=>events[k]=f},doc={readyState:'complete',querySelector:()=>({content:A}),addEventListener:(k,f)=>docEvents[k]=f};
+ class Channel{constructor(){this.port1={close(){}};this.port2={send:data=>this.port1.onmessage?.({data})};}}
+ new Function('navigator','document','window','location','setInterval','Date','MessageChannel',updater)({serviceWorker:sw,get onLine(){return online;}},doc,win,{protocol:'https:',hostname:'moit.test',reload(){throw Error('unexpected reload')}},f=>ticks.push(f),{now:()=>now},Channel);
+ const flush=async()=>{for(let i=0;i<50;i++)await Promise.resolve();};
+ const count=()=>sent.filter(x=>x.target==='waiting'&&x.type==='MOIT_VERIFIED_ACTIVATION_V6').length;
+ await flush();ok(count()===1&&registrations.length===1,'waiting worker gets direct handoff message without re-registering');
+ ok(win.MoitUpdate54.status().worker.activationState==='REQUEST_ACCEPTED'&&sw.controller===old,'waiting acknowledgement is not active-controller proof');
+ now+=5000;ticks[1]();await flush();ok(count()===1,'waiting retry bounded');
+ online=false;now+=20000;ticks[1]();await flush();ok(count()===1,'offline handoff suppressed');
+ online=true;now+=5000;ticks[1]();await flush();ok(count()===2&&registrations.length===1,'stuck waiting activation gets bounded explicit retry');
+ waiting.state='activated';reg.waiting=null;reg.active=waiting;sw.controller=waiting;events.controllerchange();await flush();
+ ok(win.MoitUpdate54.status().worker.activationState==='ACTIVE','only actual controller change marks active');
+ now+=20000;ticks[1]();await flush();ok(count()===2,'no activation retry after actual controller transfer');
+}
+await waitingLifecycle();
+
 
 // Deterministic page-side mandatory update contract, with real promise sequencing.
 const gateEvents={},gateIntervals=[],store=new Map();let now=100000,remote=B,safe=false,online=true,reloads=0,verifyState='ready',writes=0,fetches=0,verifications=0;
