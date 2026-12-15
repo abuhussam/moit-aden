@@ -158,7 +158,7 @@
     "Explicit durable business contact authorization and field tests pending",
     "G3-C classified candidate needs actual export evidence and visual comparison"
   ],
-  "next": "Verify V18 and new admin UI CI, then implement G3-B native server candidate + shared editor and complete G3-C visual and G3-D surface evidence. No merge/deploy.",
+  "next": "Qualify shared gas editor browser contract, fix actual failures. Attach exact local GAS candidate/test evidence. Adapt marked-section legacy import and complete V18/visual/field/performance gates. No deployment.",
   "g1": {
     "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
@@ -265,10 +265,16 @@
       "scope": "combined 22 checks/browser including guards, not full admin scope"
     },
     "admin": {
-      "status": "OPT_IN_ADMIN_EDITOR_CANDIDATE_PENDING",
+      "status": "PREVIOUS_TEST_FAILURE_CORRECTED_CI_PASS",
       "module": "tools/v33-admin-showroom.cjs",
       "test": "tests/v33-admin-showroom-browser.cjs",
-      "scope": "existing admin modal, eight scopes, type/status filters, existing V2 writer; mocked receipts only"
+      "scope": "existing admin modal, eight scopes, type/status filters, existing V2 writer; mocked receipts only",
+      "verified": {
+        "sha": "7687cb47f1f6c78c009fc4dde95975cfd6205b28",
+        "runId": 49631010680,
+        "jobId": 152851793589,
+        "scope": "admin mock central receipts and prior district tests successful"
+      }
     }
   },
   "lastVerifiedCI": {
@@ -298,12 +304,17 @@
     }
   },
   "g3d": {
-    "status": "OPT_IN_DISTRICT_CANDIDATE_PENDING_CI",
+    "status": "DISTRICT_COUNTER_DETAIL_CI_PASS_OPS_SURFACES_PENDING",
     "module": "tools/v33-violation-registration.cjs",
     "id": "v18",
     "name": "عدم وجود سجل تجاري",
     "scope": "district counter / quick / detailed datalist / legacy and primary restore / CSV label; dynamic exporters use same catalog",
-    "remaining": "full tracked-source collision scan, cloud receipt and ops reports, OCR ambiguity, actual PDF/Word/Excel and all surface mapping; no final pass"
+    "remaining": "full tracked-source collision scan, cloud receipt and ops reports, OCR ambiguity, actual PDF/Word/Excel and all surface mapping; no final pass",
+    "verified": {
+      "sha": "0630afb12efad282e5b2887fc776757e7558423a",
+      "jobId": 152841185083,
+      "scope": "50 combined browser checks before separate admin test failed"
+    }
   },
   "ciFailure": {
     "sha": "bf3580056237cb3a84c1748241d3662e036935d7",
@@ -311,5 +322,25 @@
     "cause": "Chromium CSP script-src self refused Playwright waitForFunction eval; Firefox 41 checks passed",
     "repair": "8ae70927012b08a4148982a6fa3cc217b711106d",
     "status": "CSP_RECHECK_PASS"
+  },
+  "g3b": {
+    "status": "SHARED_EDITOR_CANDIDATE_AND_LOCAL_SERVER_CANDIDATE_NOT_QUALIFIED",
+    "module": "tools/v33-gas-editor.cjs",
+    "server": {
+      "baseSha256": "2137d5b551541f616ba026940625a47825fcf1bcba00c824b1aba623c173d362",
+      "candidateSha256": "88878a8f1103ca7e45bec0313a5396040e07aa016e0d2979fd33cf38e42e08f6",
+      "patchSha256": "0bea134e7559965f7a66249a135276484774be94ef04fdcee8d5e53c3c75d184",
+      "isolatedChecks": 20,
+      "passed": 20,
+      "environment": "exact full GAS candidate, real functions, VM fake Sheets/auth/lock; not native Apps Script",
+      "deployment": false,
+      "flag": "MOIT_V33_GAS_COLLAB_ENABLED defaults disabled"
+    },
+    "limits": [
+      "UI actual candidate tests pending",
+      "existing legacy admin gas import intentionally blocked once collaborative section marked; adapt import before approval",
+      "district full report completion must explicitly load current report; no silent rebasing",
+      "G3-B native Sheets and field acceptance pending"
+    ]
   }
 }
