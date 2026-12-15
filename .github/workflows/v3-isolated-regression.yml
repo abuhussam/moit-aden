@@ -303,7 +303,7 @@ jobs:
           path: |
             MOIT_Aden_V3_RC_WITH_BLOCKERS_*.zip
             MOIT_Aden_V3_RC_WITH_BLOCKERS_*.sha256
-      - name: Package owner-authorized connected field ZIP (unmodified hosting generation)
+      - name: Verify connected field ZIP after extraction, startup integrity and browser qualification
         if: success()
         run: |
           set -euo pipefail
@@ -336,7 +336,6 @@ jobs:
           node tools/apply-v3-agent-choices.cjs --test
           python3 -m py_compile tools/v3-field-server.py
           node tools/build-v3-cloud-field.cjs v3-connected-field
-          node tests/v3-connected-cloud-browser.cjs v3-connected-field
           name="MOIT_Aden_V3_CONNECTED_FIELD_${GITHUB_SHA:0:7}"
           zip -qr "$name.zip" v3-connected-field
           unzip -t "$name.zip"
@@ -344,6 +343,14 @@ jobs:
           mkdir -p connected-unpacked
           unzip -q "$name.zip" -d connected-unpacked
           (cd connected-unpacked/v3-connected-field && sha256sum -c FILES_SHA256.txt)
+          python3 connected-unpacked/v3-connected-field/START_FIELD.py --verify-only
+          cp -a connected-unpacked/v3-connected-field connected-damaged
+          printf '\n// intentionally damaged test copy\n' >> connected-damaged/analytics-v54.js
+          if python3 connected-damaged/START_FIELD.py --verify-only > connected-damaged.log 2>&1; then
+            echo 'Damaged runtime unexpectedly accepted'; exit 1
+          fi
+          grep -F 'FIELD_ASSET_HASH_MISMATCH: analytics-v54.js' connected-damaged.log
+          node tests/v3-connected-cloud-browser.cjs connected-unpacked/v3-connected-field
       - uses: actions/upload-artifact@v4
         if: success()
         with:
