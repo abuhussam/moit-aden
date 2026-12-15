@@ -79,6 +79,7 @@ jobs:
       - run: node tests/v3-shared-registry-unit.cjs
       - run: node tests/v3-agent-search-unit.cjs
       - run: node --check v33-public-registry-store.js
+      - run: node tests/v33-showroom-plan.cjs
       - run: node --check tests/v33-public-registry-store-browser.cjs
   v33-public-registry-store:
     runs-on: ubuntu-24.04
