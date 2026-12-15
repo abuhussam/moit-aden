@@ -51,7 +51,7 @@ function runtime(){
  }
  async function hydrate(dir){
   if(!valid(dir)||blocked)return null;
-  if(live.has(dir)){render(dir,navigator.onLine?'CACHED':'OFFLINE');return live.get(dir);}
+  if(live.has(dir)){const r=live.get(dir);const fresh=navigator.onLine&&v54DirRegistry===r&&['FRESH','EMPTY_CONFIRMED'].includes(v3RegistryState);if(!fresh)render(dir,navigator.onLine?'CACHED':'OFFLINE');return r;}
   if(localReads.has(dir))return localReads.get(dir);
   const started=epoch;
   const work=(async()=>{
@@ -72,7 +72,7 @@ function runtime(){
   if(!valid(dir))throw error('INVALID_SCOPE');
   if(flights.has(dir))return flights.get(dir);
   const r=live.get(dir);
-  if(navigator.onLine&&maxAge>0&&r&&!r.local&&Date.now()-r.readAt<maxAge)return r.envelope;
+  if(navigator.onLine&&maxAge>0&&r&&!r.local&&Date.now()-r.readAt<maxAge&&(authRegistry(dir)||v54DirRegistry===r&&['FRESH','EMPTY_CONFIRMED'].includes(v3RegistryState)))return r.envelope;
   if(!navigator.onLine)throw error('OFFLINE');
   const started=epoch;
   const work=(async()=>{
@@ -157,7 +157,7 @@ function runtime(){
 function enhance(html){
  function once(a,b){assert.equal(html.split(a).length,2,'V3.3 integration anchor: '+a.slice(0,100));html=html.replace(a,()=>b);}
  const store=fs.readFileSync(path.join(__dirname,'../v33-public-registry-store.js'),'utf8');assert(!/<\/script/i.test(store));
- once('</head>','<script id="moit-v33-public-registry-store">'+store+'</script>\n</head>');
+ const head=html.indexOf('</head>');assert(head>0&&head<html.indexOf('<body'),'actual head boundary');html=html.slice(0,head)+'<script id="moit-v33-public-registry-store">'+store+'</script>\n'+html.slice(head);
  const a=html.indexOf('    async function v3ReadPublicGasAgents(dir,maxAge=0){'),b=html.indexOf('    function getCustomGasAgentsMap()',a);
  assert(a>0&&b>a&&html.indexOf('    async function refreshCentralGasAgents(authenticate=false,force=false)',a)<b);
  html=html.slice(0,a)+'    const v33PublicRuntime=('+runtime.toString()+')();\n    async function v3ReadPublicGasAgents(dir,maxAge=0){return v33PublicRuntime.readPublic(dir,maxAge);}\n    async function refreshCentralGasAgents(authenticate=false,force=false){return v33PublicRuntime.refresh(authenticate,force);}\n\n'+html.slice(b);
