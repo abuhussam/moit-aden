@@ -12,7 +12,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
    const browser=await engine.launch(),ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1366,height:900}}),posts=[],errors=[];
    try{
     let failChoices=false,holdChoices=false,releaseChoices;
-    const indicator=async(p,state)=>{await p.waitForFunction(s=>['v3DirectorateAgentSync','v3GasAgentSync'].every(id=>document.getElementById(id)?.dataset.state===s),state);};
+    const indicator=async(p,state)=>{
+      try{await p.waitForFunction(s=>['v3DirectorateAgentSync','v3GasAgentSync'].every(id=>document.getElementById(id)?.dataset.state===s),state);}
+      catch(e){const d=await p.evaluate(()=>({online:navigator.onLine,state:v3RegistryState,scope:document.getElementById('directorateSelect')?.value,flight:!!v3RegistryFlight,registry:!!v54DirRegistry,indicators:['v3DirectorateAgentSync','v3GasAgentSync'].map(id=>({state:document.getElementById(id)?.dataset.state,text:document.getElementById(id)?.textContent})),events:window.__moitV3AgentConnectivity?.diagnostics()}));console.error('SYNC_FAILURE',JSON.stringify({browser:name,expected:state,details:d,requests:posts,errors}));throw e;}
+    };
     await ctx.route('**/*',async route=>{
       const q=route.request(),u=new URL(q.url());
       if(q.method()==='GET'&&u.origin===origin)return route.continue();
@@ -27,6 +30,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       return reply({status:'error',code:'FIXTURE_READ_ONLY'});
     });
     const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));
+    p.on('requestfailed',q=>{const u=new URL(q.url());if(u.origin===origin)console.log('FIELD_REQUEST_FAILED',name,u.pathname,q.failure()?.errorText);});
     await p.goto(origin+'/index.html?v3Primary=1',{waitUntil:'load'});
     await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.querySelectorAll('.price-input').length===89);
     holdChoices=true;
@@ -57,8 +61,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     assert((await p.locator('#v3GasAgentSync').textContent()).includes('آخر مزامنة:'));
     failChoices=false;await ctx.setOffline(true);await indicator(p,'stale');
     const before=posts.filter(x=>x.action==='agent_registry_choices_v3').length;
-    await ctx.setOffline(false);await indicator(p,'fresh');
+    await ctx.setOffline(false);
+    await indicator(p,'fresh');
     assert(posts.filter(x=>x.action==='agent_registry_choices_v3').length>before,'reconnect reused cache instead of new request');
+    assert((await p.evaluate(()=>window.__moitV3AgentConnectivity.diagnostics())).events.some(x=>x.kind==='reconnect_attempt'),'reconnect attempt not observed');
     failChoices=true;
     await p.evaluate(()=>{const d=document.getElementById('directorateSelect');d.value='المعلا';d._moitPreviousScope=d.value;d.dispatchEvent(new Event('change',{bubbles:true}));});
     await indicator(p,'error');
