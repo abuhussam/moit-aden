@@ -7,7 +7,7 @@ const server=cp.spawn('python3',['START_FIELD.py','--no-browser'],{cwd:dir,stdio
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function qualify(name,engine){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'moit-v33-g2-')),checks=[],posts=[],errors=[];
- let ctx,p,mode='business',networkDown=false,successful=0;
+ let ctx,p,mode='business',networkDown=false,successful=0,holdA=false,releaseA,revisionA=1;
  const add=(id,x)=>{assert(x,id);checks.push(id);};
  async function launch(){
   ctx=await engine.launchPersistentContext(profile,{headless:true,serviceWorkers:'block',viewport:{width:1366,height:900}});
@@ -21,8 +21,10 @@ async function qualify(name,engine){
     assert.deepEqual(Object.keys(body).sort(),['action','directorate']);
     if(networkDown)return route.abort('failed');
     if(mode==='disabled')return route.fulfill({json:{status:'error',code:'FEATURE_DISABLED'}});
+    const revision=scope===A?revisionA:1;
+    if(scope===A&&holdA){holdA=false;await new Promise(resolve=>releaseA=resolve);}
     successful++;
-    return route.fulfill({json:{status:'success',enabled:true,contract:mode==='business'?'agent-choices-v3-business':'agent-choices-v3',rows:[A,B].includes(scope)?[{directorate:scope,agentId:scope===A?'G2_A':'G2_B',name:scope===A?'وكيل اختبار أ':'وكيل اختبار ب',revision:1,status:'ACTIVE',type:'agent',...(mode==='business'?{addr:'عنوان اصطناعي',phone:'770000001'}:{})}]:[]}});
+    return route.fulfill({json:{status:'success',enabled:true,contract:mode==='business'?'agent-choices-v3-business':'agent-choices-v3',rows:[A,B].includes(scope)?[{directorate:scope,agentId:scope===A?'G2_A':'G2_B',name:scope===A?'وكيل اختبار أ':'وكيل اختبار ب',revision,status:'ACTIVE',type:'agent',...(mode==='business'?{addr:'عنوان اصطناعي',phone:'770000001'}:{})}]:[]}});
    }
    if(body.action==='read_data')return route.fulfill({json:{status:'success',schemaVersion:'v53-integrity',syncMeta:{days:String(body.days),truncated:false},reports:[],evidenceRows:[]}});
    return route.fulfill({json:{status:'error',code:'FIXTURE_READ_ONLY'}});
@@ -40,6 +42,14 @@ async function qualify(name,engine){
   add('live-business-authorized',(await choice())[0].phone==='770000001');
   await select(B);await wait('G2_B');
   add('scope-B-isolated',(await choice()).length===1&&(await choice())[0].id==='G2_B');
+  // A delayed valid response for A may update only its own durable scope,
+  // never the currently displayed B list. The application must remain usable.
+  await select(A);revisionA=2;holdA=true;releaseA=null;
+  await p.evaluate(()=>{void refreshCentralGasAgents(false,true);});
+  for(let i=0;i<100&&!releaseA;i++)await delay(20);assert(releaseA,'delayed A request not started');
+  await select(B);await wait('G2_B');releaseA();
+  await p.waitForFunction(scope=>v33PublicRuntime.visible(scope)?.rows?.[0]?.revision===2,A);
+  add('late-A-response-never-replaces-visible-B',(await choice()).length===1&&(await choice())[0].id==='G2_B');
   await ctx.setOffline(true);await p.waitForFunction(()=>!navigator.onLine);
   await select(A);await wait('G2_A');add('offline-A-B-A',(await choice()).length===1&&(await choice())[0].id==='G2_A');
   await ctx.setOffline(false);await p.waitForFunction(()=>navigator.onLine);networkDown=true;const before=successful;

@@ -5,8 +5,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 function runtime(){
  // This function is serialized as source inside the existing district script.
  // Returned callbacks are not used for administration or report writes.
- const M=window.MoitV33PublicRegistry,live=new Map(),flights=new Map(),localReads=new Map();
- let storePromise=null,epoch=0,policy='unknown',blocked=false,focusAt=0;
+ const M=window.MoitV33PublicRegistry,live=new Map(),flights=new Map(),localReads=new Map(),controllers=new Map();
+ let storePromise=null,epoch=0,networkEpoch=0,policy='unknown',blocked=false,focusAt=0;
  const selected=()=>document.getElementById('directorateSelect')?.value||'';
  const error=code=>Object.assign(Error(code),{code});
  const valid=dir=>M.SCOPES.includes(dir);
@@ -74,50 +74,54 @@ function runtime(){
   const r=live.get(dir);
   if(navigator.onLine&&maxAge>0&&r&&!r.local&&Date.now()-r.readAt<maxAge&&(authRegistry(dir)||v54DirRegistry===r&&['FRESH','EMPTY_CONFIRMED'].includes(v3RegistryState)))return r.envelope;
   if(!navigator.onLine)throw error('OFFLINE');
-  const started=epoch;
+  const started=epoch,network=networkEpoch;
   const work=(async()=>{
+   let controller,timer;
+   try{
    const store=await getStore();let ticket=null;
    if(store)try{ticket=await store.begin(dir);}catch(_){}
-   if(started!==epoch)throw error('STALE_TICKET');
+   if(started!==epoch||network!==networkEpoch)throw error('STALE_TICKET');
    if(!navigator.onLine)throw error('OFFLINE');
    if(!live.has(dir))render(dir,'LOADING');
    const endpoint=document.querySelector('meta[name=moit-v54-production-endpoint]')?.content;
    if(!endpoint)throw error('REGISTRY_ENDPOINT_MISSING');
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
-   try{
+   controller=new AbortController();controllers.set(dir,controller);timer=setTimeout(()=>controller.abort(),30000);
     const response=await fetch(endpoint,{method:'POST',signal:controller.signal,body:JSON.stringify({action:'agent_registry_choices_v3',directorate:dir})});
     const j=await response.json();
     if(controller.signal.aborted||!navigator.onLine)throw error('OFFLINE');
-    if(started!==epoch)throw error('STALE_TICKET');
+    if(started!==epoch||network!==networkEpoch)throw error('STALE_TICKET');
     const revocation=j&&j.status==='error'&&['FEATURE_DISABLED','PUBLIC_ACCESS_REVOKED','FORBIDDEN'].includes(j.code)&&(response.ok||response.status===403);
     if(revocation){
-     if(store&&ticket){try{const revoked=await store.invalidate(dir,ticket,j.code==='FEATURE_DISABLED'?'FEATURE_DISABLED':'PUBLIC_ACCESS_REVOKED');if(revoked.status==='STALE_TICKET')throw error('STALE_TICKET');}catch(e){if(e.code==='STALE_TICKET')throw e;}}
-     epoch++;blocked=true;policy='disabled';drop();throw error(j.code);
+     let durable=false;
+     if(store&&ticket){try{const revoked=await store.invalidate(dir,ticket,j.code==='FEATURE_DISABLED'?'FEATURE_DISABLED':'PUBLIC_ACCESS_REVOKED');if(revoked.status==='STALE_TICKET')throw error('STALE_TICKET');durable=revoked.status==='INVALIDATED';}catch(e){if(e.code==='STALE_TICKET')throw e;}}
+     epoch++;blocked=true;policy='disabled';drop();
+     if(selected()===dir&&!moitDirSession(dir)){window.__moitV3AgentConnectivity?.failure(error(durable?j.code:'REVOCATION_STORAGE_UNAVAILABLE'));render(dir,durable?'REVOKED':'REVOCATION_STORAGE_UNAVAILABLE');}
+     throw error(j.code);
     }
     if(!response.ok)throw error('PUBLIC_CHOICES_HTTP');
     const projection=M.validateProjection(j,dir,{allowBusinessContacts:true});
-    let persisted=false,policyChanged=false;
+    let persisted=false,policyChanged=false,readAt=Date.now();
     if(store&&ticket){
      let committed;
      try{committed=await store.commit(dir,j,ticket);}catch(_){}
      if(committed?.status==='STALE_TICKET')throw error('STALE_TICKET');
-     if(committed?.status==='COMMITTED'){persisted=true;policyChanged=committed.policyChanged===true;}
+     if(committed?.status==='COMMITTED'){persisted=true;policyChanged=committed.policyChanged===true;readAt=committed.snapshot.lastSuccessfulSyncAt;}
     }
-    if(started!==epoch||controller.signal.aborted)throw error('STALE_TICKET');
+    if(started!==epoch||network!==networkEpoch||controller.signal.aborted)throw error('STALE_TICKET');
     const next=projection.contract;
     // Global policy changes invalidate older in-memory results, including
     // live business contacts not permitted in the durable store.
     if(policyChanged||policy!==next){epoch++;drop();}
     policy=next;blocked=false;
-    const value=registry(dir,projection,Date.now(),persisted?'names-only':'unavailable',false);
+    const value=registry(dir,projection,readAt,persisted?'names-only':'unavailable',false);
     live.set(dir,value);
     if(selected()===dir&&!moitDirSession(dir)){window.__moitV3AgentConnectivity?.success();render(dir,value.rows.length?'FRESH':'EMPTY_CONFIRMED');}
     else if(selected()===dir&&!authRegistry(dir))render(dir,'CACHED');
     return value.envelope;
    }catch(e){
-    if(selected()===dir&&!moitDirSession(dir)){window.__moitV3AgentConnectivity?.failure(e);render(dir,live.has(dir)?'STALE_AUTHORIZED':'ERROR');}
+    if(started===epoch&&network===networkEpoch&&selected()===dir&&!moitDirSession(dir)){window.__moitV3AgentConnectivity?.failure(e);render(dir,live.has(dir)?'STALE_AUTHORIZED':'ERROR');}
     throw e;
-   }finally{clearTimeout(timer);}
+   }finally{clearTimeout(timer);if(controllers.get(dir)===controller)controllers.delete(dir);}
   })();
   flights.set(dir,work);
   try{return await work;}finally{if(flights.get(dir)===work)flights.delete(dir);}
@@ -150,6 +154,8 @@ function runtime(){
   if(!window.BroadcastChannel){drop(dir);}
   void refresh(false,false);
  }
+ // An offline transition invalidates only network work; durable snapshots remain.
+ window.addEventListener('offline',()=>{networkEpoch++;for(const c of controllers.values())c.abort();controllers.clear();flights.clear();});
  window.addEventListener('focus',onFocus);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)onFocus();});
  return Object.freeze({refresh,readPublic,visible,hydrate});
@@ -166,7 +172,7 @@ function enhance(html){
  once("const raw=v54DirRegistry?.dir===directorate&&v54DirRegistry.token===moitDirSession(directorate)&&v54DirRegistry.contract==='gas-agent-v2'&&v54DirRegistry.rows.every(a=>a.directorate===directorate)?v54DirRegistry:null;","const candidate=v33PublicRuntime.visible(directorate);const raw=candidate?.contract==='gas-agent-v2'&&candidate.rows.every(a=>a.directorate===directorate)?candidate:null;");
  once("if(typeof closeGasAgentDropdown==='function')closeGasAgentDropdown();\n    }","if(typeof closeGasAgentDropdown==='function')closeGasAgentDropdown();\n      refreshGasAgentsDatalist();\n    }");
  once("const permission=confirmed&&registry.token?","let permission=confirmed&&registry.token?");
- once(" if(!online||state==='OFFLINE')"," if(confirmed&&!registry.token){if(registry.persistStatus==='unavailable')permission+=' | غير محفوظ للاستخدام دون اتصال';else if(registry.persistStatus==='names-only')permission+=' | الأسماء محفوظة محليًا فقط';}\n if(confirmed&&state==='CACHED'&&online)return {kind:'stale',title:'قائمة محلية — التحديث في الخلفية',detail,help:permission};\n if(!online||state==='OFFLINE')");
+ once(" if(!online||state==='OFFLINE')"," if(confirmed&&!registry.token){if(registry.persistStatus==='unavailable')permission+=' | غير محفوظ للاستخدام دون اتصال';else if(registry.persistStatus==='names-only')permission+=' | الأسماء محفوظة محليًا فقط';}\n if(state==='REVOCATION_STORAGE_UNAVAILABLE')return {kind:'error',title:'أُلغي تفويض القائمة — تعذر تأكيد تنظيف التخزين',detail:dir,help:'أوقفت القراءة في هذه الجلسة؛ يلزم إعادة الاتصال والتحقق قبل استخدام نسخة محلية في جلسة جديدة'};\n if(state==='REVOKED')return {kind:'error',title:'القراءة العامة غير مفعلة',detail:dir,help:'تم إلغاء عرض القائمة المحلية؛ يمكن متابعة الإدخال اليدوي'};\n if(confirmed&&state==='CACHED'&&online)return {kind:'stale',title:'قائمة محلية — التحديث في الخلفية',detail,help:permission};\n if(!online||state==='OFFLINE')");
  return html;
 }
 module.exports={enhance};

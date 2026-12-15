@@ -4,7 +4,7 @@
   "workRef": "feature/v3-integrated-operations-turbocore-20261215",
   "sourceSha": "dfbf83c21290ece44a557a4989e7a15b2ab49db5",
   "phase": "G0",
-  "gate": "G0_REFERENCE_EVIDENCE_COLLECTED_COMBINED_RECHECK_PENDING",
+  "gate": "G0_REFERENCE_EVIDENCE_VERIFIED_G2_OPT_IN_CANDIDATE_PENDING",
   "qualification": "RC_WITH_BLOCKERS",
   "productionApproved": false,
   "deploymentPerformed": false,
@@ -103,7 +103,7 @@
       }
     },
     "workloadBaseline": {
-      "status": "COLLECTED_ACROSS_REFERENCE_RUNS_SAME_RUNTIME",
+      "status": "DUAL_BROWSER_PASS",
       "chromium": {
         "sha": "9c4c0abbea2a665aa3835d2aed35b618ce624427",
         "runId": 49615980293,
@@ -114,11 +114,27 @@
         "runId": 49614621796,
         "jobId": 152793005872
       },
-      "scope": "Actual district component workloads; both completed separately; latest combined gate failed on Firefox navigation timing assertion, not data assertions; rerun with main-frame navigation proof."
+      "scope": "Actual district component workloads; both completed separately; latest combined gate failed on Firefox navigation timing assertion, not data assertions; rerun with main-frame navigation proof.",
+      "combined": {
+        "sha": "fa4e3e1e62238acc9159850826af9870018ab118",
+        "runId": 49617036883,
+        "jobId": 152801723771,
+        "artifactId": 16915984630
+      }
     },
     "unknownViolationUi": {
-      "status": "TEST_ADDED_NOT_RUN",
-      "fixture": "v1=2, v18=3; detailed type retained independently; legacy real restore/collect roundtrip"
+      "status": "PASS_BASELINE_DIAGNOSIS",
+      "catalogCount": 17,
+      "knownCounter": "2",
+      "hasUnknownCounter": false,
+      "hasCounterElement": false,
+      "hasQuickOption": false,
+      "detailPreserved": true,
+      "browsers": [
+        "chromium",
+        "firefox"
+      ],
+      "jobId": 152801723771
     },
     "ciFailures": {
       "setup": "APT 403 before store test; later store passed 82/82",
@@ -135,13 +151,12 @@
     "scope": "OR01 reference evidence verified; final candidate must link same evidence; remaining not qualified"
   },
   "blockers": [
-    "Combined G0 diagnostic gate needs verified cross-browser pass after navigation proof correction; manual surface coverage and field evidence remain",
-    "G2 runtime integration not yet performed",
-    "Durable business contacts authorization pending; names-only default",
-    "No final V3.3 qualification",
-    "G2 opt-in integrated candidate must pass actual browser and old connected regression; no default build switch"
+    "G0 reference diagnostics passed; full surface-to-test mapping and field acceptance remain",
+    "Opt-in G2 candidate build and actual browser tests pending; not a default cutover",
+    "Durable business contact authorization pending; names-only default",
+    "No final V3.3 package or acceptance"
   ],
-  "next": "Verify both G0 baseline jobs and opt-in G2 candidate CI, fix failures without weakening, then complete remaining G2 and G3. Do not deliver preview as approved.",
+  "next": "Check latest candidate CI, fix any actual failure. G2 integration candidate only, no acceptance of later G3–G7 until their gates.",
   "g1": {
     "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
@@ -184,7 +199,7 @@
     }
   },
   "g2": {
-    "status": "OPT_IN_CONNECTED_CANDIDATE_IMPLEMENTED_NOT_TESTED",
+    "status": "OPT_IN_CONNECTED_CANDIDATE_HARDENED_PENDING_CI",
     "module": "tools/v33-connected-registry.cjs",
     "test": "tests/v33-g2-connected-browser.cjs",
     "defaultBuildChanged": false,
@@ -196,6 +211,18 @@
       "No full app/production/field acceptance",
       "Authenticated read kept original; public read separated",
       "Cross-tab notification fallback on focus only"
+    ],
+    "previousFailedBuild": {
+      "sha": "08ff2eab1d07953387338e1bf912db1e25e7e10a",
+      "jobId": 152803605531,
+      "cause": "multiple literal </head> in report templates; corrected actual-head boundary at 0eb2b26"
+    },
+    "hardening": [
+      "Scope flights independent from view scope",
+      "abort network work on offline epoch",
+      "durable confirmation timestamp",
+      "revocation failure is explicit, no silent success",
+      "delayed A response browser scenario"
     ]
   }
 }
