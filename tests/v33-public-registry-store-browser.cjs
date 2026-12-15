@@ -108,6 +108,46 @@ async function qualify(name,engine,origin){
   checks.push('actual-cross-tab-policy-notice-metadata-only','revocation-during-digest-does-not-expose-stale-data');
   await p.evaluate(()=>window.testStore.close());await tab.evaluate(()=>window.testStore.close());
  }finally{await tab.close();}
+ const faultChecks=await p.evaluate(async()=>{
+  const M=MoitV33PublicRegistry,A=M.SCOPES[0],ns='fault_transaction',store=M.create({namespace:ns,allowBusinessContacts:true});
+  const ids=[],events=[];store.subscribe(e=>events.push(e));
+  const assert=(id,x)=>{if(!x)throw Error('FAULT_ASSERT '+id);ids.push(id);};
+  const env=id=>({status:'success',enabled:true,contract:M.NAMES,rows:[{agentId:id,directorate:A,name:'وكيل اختبار '+id,revision:1,status:'ACTIVE',type:'agent'}]});
+  await store.commit(A,env('INITIAL'),await store.begin(A));
+  // First successful same-policy commit consumes its own ticket, atomically.
+  const once=await store.begin(A);
+  assert('ticket-first-commit',(await store.commit(A,env('COMMITTED'),once)).status==='COMMITTED');
+  const noticeCount=events.length;
+  assert('ticket-replay-refused',(await store.commit(A,env('DUPLICATE'),once)).status==='STALE_TICKET'&&(await store.read(A)).snapshot.rows[0].agentId==='COMMITTED');
+  assert('replay-cannot-revoke',(await store.invalidate(A,once,'FEATURE_DISABLED')).status==='STALE_TICKET'&&events.length===noticeCount);
+  const before=JSON.stringify(await store.read(A)),originalPut=IDBObjectStore.prototype.put;
+  // Use native IDB and intentionally abort the real transaction after the
+  // snapshot write was scheduled. This verifies atomic rollback, not a mock.
+  let scheduled=false,failed=false;
+  const abortTicket=await store.begin(A);
+  try{
+   IDBObjectStore.prototype.put=function(...args){const request=originalPut.apply(this,args);if(this.name==='snapshots'){scheduled=true;this.transaction.abort();}return request;};
+   try{await store.commit(A,env('ABORTED'),abortTicket);}catch{failed=true;}
+  }finally{IDBObjectStore.prototype.put=originalPut;}
+  assert('native-write-abort-rejected',scheduled&&failed);
+  assert('native-abort-preserves-exact-snapshot',JSON.stringify(await store.read(A))===before&&events.length===noticeCount);
+  // Inject the browser quota exception at the write boundary after other
+  // transaction requests have been scheduled. Not a real exhausted disk.
+  const quotaTicket=await store.begin(A);let quota=false,quotaReached=false;
+  try{
+   IDBObjectStore.prototype.put=function(...args){if(this.name==='snapshots'){quotaReached=true;throw new DOMException('synthetic quota fault','QuotaExceededError');}return originalPut.apply(this,args);};
+   try{await store.commit(A,env('QUOTA'),quotaTicket);}catch(e){quota=e.name==='QuotaExceededError';}
+  }finally{IDBObjectStore.prototype.put=originalPut;}
+  assert('injected-quota-propagates',quotaReached&&quota);
+  assert('quota-preserves-exact-snapshot',JSON.stringify(await store.read(A))===before&&events.length===noticeCount);
+  assert('fresh-transaction-after-fault',(await store.commit(A,env('RECOVERED'),await store.begin(A))).status==='COMMITTED'&&(await store.read(A)).snapshot.rows[0].agentId==='RECOVERED');
+  // No destructive reset on unsupported version. Test a blocked-open signal
+  // via an injected IDB factory, not an assertion of native onblocked.
+  const blocked=M.create({namespace:'blocked_fixture',indexedDB:{open(){const req={};queueMicrotask(()=>req.onblocked());return req;}}});
+  assert('blocked-open-fails-closed',(await blocked.read(A)).code==='IDB_BLOCKED');blocked.close();
+  store.close();return ids;
+ });
+ checks.push(...faultChecks);
  const performanceRows=await p.evaluate(async()=>{
   const M=MoitV33PublicRegistry,results=[];
   const stats=xs=>{const s=[...xs].sort((a,b)=>a-b);return {p50:s[Math.ceil(s.length*.5)-1],p95:s[Math.ceil(s.length*.95)-1],max:s[s.length-1],samples:s.length};};

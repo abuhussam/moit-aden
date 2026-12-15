@@ -74,7 +74,7 @@
     const finish=(err,db)=>{if(settled){if(db)db.close();return;}settled=true;clearTimeout(timer);if(err)reject(err);else resolve(db);};
     const timer=setTimeout(()=>finish(fail('IDB_OPEN_TIMEOUT')),3000);
     try{request=indexedDB.open(DB,VERSION);}catch(e){finish(e);return;}
-    request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('snapshots'))db.createObjectStore('snapshots',{keyPath:'key'});if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta',{keyPath:'key'});};
+    request.onupgradeneeded=()=>{if(settled||closed){request.transaction.abort();return;}const db=request.result;if(!db.objectStoreNames.contains('snapshots'))db.createObjectStore('snapshots',{keyPath:'key'});if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta',{keyPath:'key'});};
     request.onblocked=()=>finish(fail('IDB_BLOCKED'));
     request.onerror=()=>finish(request.error||fail('IDB_OPEN_FAILED'));
     request.onsuccess=()=>{const db=request.result;if(settled||closed){db.close();finish(fail('STORE_CLOSED'));return;}connection=db;db.onversionchange=()=>{db.close();if(connection===db)connection=null;};db.onclose=()=>{if(connection===db)connection=null;};finish(null,db);};
@@ -101,7 +101,7 @@
    return tx('readwrite',({get,put,done})=>get('meta',policyKey,p=>get('meta',k,m=>{
     p=validPolicy(policyOf(p));const generation=(m?.generation??0)+1;
     if(!Number.isSafeInteger(generation)||generation<1)throw fail('INVALID_GENERATION');
-    put('meta',{key:k,generation});
+    put('meta',{key:k,generation,settled:false});
     done(Object.freeze({namespace,scope,generation,epoch:p.epoch}));
    })));
   }
@@ -128,13 +128,14 @@
    const [fingerprint,namesFingerprint]=await Promise.all([hash(projection.contract,projection.rows),hash(NAMES,plain)]);
    const result=await tx('readwrite',api=>api.get('meta',policyKey,p=>api.get('meta',k,m=>{
     p=validPolicy(policyOf(p));
-    if(m?.generation!==ticket.generation||p.epoch!==ticket.epoch){api.done({status:'STALE_TICKET'});return;}
+    if(m?.generation!==ticket.generation||m.settled===true||p.epoch!==ticket.epoch){api.done({status:'STALE_TICKET'});return;}
     const mode=projection.contract===BUSINESS?'business':'names';
     const changed=p.mode!==mode;
     const next=changed?{key:policyKey,epoch:p.epoch+1,mode}:p;
     if(!Number.isSafeInteger(next.epoch))throw fail('INVALID_EPOCH');
     const save=()=>{
      if(changed)api.put('meta',next);
+     api.put('meta',{key:k,generation:ticket.generation,settled:true});
      const record={key:k,schemaVersion:VERSION,namespace,directorate:scope,contract:projection.contract,rows:projection.rows,lastSuccessfulSyncAt:Date.now(),generation:ticket.generation,confirmedEmpty:projection.rows.length===0,fingerprint,namesFingerprint};
      api.put('snapshots',record);api.done({status:'COMMITTED',snapshot:record,policyChanged:changed});
     };
@@ -148,9 +149,9 @@
    const k=key(scope);checkTicket(ticket,scope);
    const result=await tx('readwrite',api=>api.get('meta',policyKey,p=>api.get('meta',k,m=>{
     p=validPolicy(policyOf(p));
-    if(m?.generation!==ticket.generation||p.epoch!==ticket.epoch){api.done({status:'STALE_TICKET'});return;}
+    if(m?.generation!==ticket.generation||m.settled===true||p.epoch!==ticket.epoch){api.done({status:'STALE_TICKET'});return;}
     const next={key:policyKey,epoch:p.epoch+1,mode:'disabled'};if(!Number.isSafeInteger(next.epoch))throw fail('INVALID_EPOCH');
-    api.put('meta',next);scrubAll(api,'disabled',()=>api.done({status:'INVALIDATED'}));
+    api.put('meta',next);api.put('meta',{key:k,generation:ticket.generation,settled:true});scrubAll(api,'disabled',()=>api.done({status:'INVALIDATED'}));
    })));
    if(result.status==='INVALIDATED')publish('policy',scope);
    return result;
@@ -175,7 +176,9 @@
      // or snapshot replacement can complete during it. Recheck the durable
      // policy and snapshot identity after the digest; never return known stale
      // data. Subscribers must invalidate rendered choices on later notices.
-     const latest=await tx('readonly',({get,done})=>get('meta',policyKey,p=>get('snapshots',k,current=>done({policy:validPolicy(policyOf(p)),record:current}))));
+     let latest;
+     try{latest=await tx('readonly',({get,done})=>get('meta',policyKey,p=>get('snapshots',k,current=>done({policy:validPolicy(policyOf(p)),record:current}))));}
+     catch(e){return {status:'CACHE_UNAVAILABLE',code:e.code||e.name||'IDB_ERROR'};}
      if(latest.policy.mode==='disabled'||!latest.record)return {status:'NO_CACHE'};
      if(latest.policy.epoch!==pair.policy.epoch||latest.policy.mode!==pair.policy.mode||latest.record.generation!==r.generation||latest.record.fingerprint!==r.fingerprint||serial!==changeSerial){
       if(attempt<2)return read(scope,attempt+1);
