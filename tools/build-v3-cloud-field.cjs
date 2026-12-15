@@ -70,7 +70,8 @@ function packageField(dir){
  const read=n=>fs.readFileSync(path.join(dir,n)),write=(n,s)=>fs.writeFileSync(path.join(dir,n),s),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
  const m=JSON.parse(read('moit-build.json')),old=m.id;
  for(const [n,d] of Object.entries(m.files))assert.equal(sha(read(n)),d,'input mismatch '+n);
- const index=district(read('index.html').toString()),ops=injectBridge(read('ops.html').toString());
+ const station=require('./v3-shared-stations.cjs');
+ const index=station.enhance(district(read('index.html').toString()),false),ops=station.enhance(injectBridge(read('ops.html').toString()),true);
  const id=sha(index+'\n'+ops).slice(0,16);assert.notEqual(id,old);
  for(const [n,s] of [['index.html',index],['ops.html',ops]]){assert(s.includes(old),'old generation marker missing');write(n,s.replaceAll(old,id));}
  m.id=id;for(const n of Object.keys(m.files))m.files[n]=sha(read(n));write('moit-build.json',JSON.stringify(m)+'\n');
