@@ -27,7 +27,7 @@
     },
     {
       "path": "auto-update-v54.js",
-      "gitBlob": "cd2376482a68b6df99a338caf0ec0f76226b4e91"
+      "gitBlob": "5e33b61aa686420f96cfc8a705570ae0e31088a0"
     },
     {
       "path": "backend-patches/district-agent-v1.gs",
@@ -243,5 +243,14 @@
     }
   ],
   "policy": "No runtime source modifications in this qualification batch. Verify actual git blob and SHA256 bytes in CI.",
-  "baselineRun": 49483452438
+  "baselineRun": 49483452438,
+  "authorizedTargetedExceptions": [
+    {
+      "path": "auto-update-v54.js",
+      "originalGitBlob": "cd2376482a68b6df99a338caf0ec0f76226b4e91",
+      "newGitBlob": "5e33b61aa686420f96cfc8a705570ae0e31088a0",
+      "commit": "ad3fade14cd42e7c4b9a66151e12f473b7585189",
+      "reason": "Targeted repair requested after Chromium initial protocol-6 activation timeout. Deterministic reproduction proved registration waits for document load and abandoned installation is not retried by ordinary tick; no worker protocol, storage, send, release gate, backend or other protected source changes. Real timeout root cause remains subject to browser evidence."
+    }
+  ]
 }
