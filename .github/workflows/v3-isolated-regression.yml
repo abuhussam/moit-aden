@@ -17,7 +17,7 @@ jobs:
           node-version: '22'
       - run: bash prepare-hosting.sh
       - run: npm install --no-save --package-lock=false playwright@1.51.1 xlsx-js-style@1.2.0 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 chart.js@4.4.4
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils time
       - name: Reference real export regression and baseline resource measurements
         run: |
@@ -62,7 +62,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - run: node tests/v33-public-registry-store-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -81,7 +81,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - run: bash tools/v33-ci-install-playwright.sh chromium
       - run: node tests/district-evidence-turbocore.cjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -113,7 +113,7 @@ jobs:
           node tests/smart-outbox-recovery.test.cjs
           node tests/session-sync-v54.8.test.cjs
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - run: node tests/district-evidence-recovery.cjs
       - run: node tests/district-premium-controls-v56.8.2.cjs
       - run: node tests/last-price-recall-browser-v56.7.cjs
@@ -138,7 +138,7 @@ jobs:
           node-version: '22'
       - run: bash prepare-hosting.sh
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - name: Isolated transport and recovery regressions
         run: |
           set -o pipefail
@@ -174,7 +174,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - run: node tests/v3-draft-core-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -193,7 +193,7 @@ jobs:
           node-version: '22'
       - run: bash prepare-hosting.sh
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - run: node tests/v3-agent-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -216,7 +216,7 @@ jobs:
           (cd ../v3-base && bash prepare-hosting.sh)
           bash prepare-hosting.sh
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - run: bash tools/v33-ci-install-playwright.sh chromium
       - run: node tests/v3-storage-baseline-browser.cjs ../v3-base/hosting-dist
       - uses: actions/upload-artifact@v4
         if: always()
@@ -235,7 +235,7 @@ jobs:
           node-version: '22'
       - run: bash prepare-hosting.sh
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - run: node tests/v3-storage-preview-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -254,7 +254,7 @@ jobs:
           node-version: '22'
       - run: bash prepare-hosting.sh
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - run: node tests/v3-primary-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -273,7 +273,7 @@ jobs:
           node-version: '22'
       - run: bash prepare-hosting.sh
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - run: node tests/v3-primary-transport.cjs
   v3-final-performance:
     runs-on: ubuntu-24.04
@@ -291,7 +291,7 @@ jobs:
           (cd ../v3-final-base && bash prepare-hosting.sh)
           bash prepare-hosting.sh
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - run: bash tools/v33-ci-install-playwright.sh chromium
       - run: node tests/v3-final-performance.cjs ../v3-final-base/hosting-dist
       - uses: actions/upload-artifact@v4
         if: always()
@@ -330,7 +330,7 @@ jobs:
           unzip -q "$name.zip" -d unpacked
           (cd unpacked/v3-primary-preview && sha256sum -c FILES_SHA256.txt)
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - name: Run actual extracted preview with Python loopback server
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory unpacked/v3-primary-preview >preview-server.log 2>&1 &
@@ -437,7 +437,7 @@ jobs:
           (cd ../v3-rollback-base && bash prepare-hosting.sh)
           bash prepare-hosting.sh
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium firefox
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - run: node tests/v3-rollback-rehearsal.cjs ../v3-rollback-base/hosting-dist
       - uses: actions/upload-artifact@v4
         if: always()

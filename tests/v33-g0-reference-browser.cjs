@@ -15,6 +15,32 @@ async function qualify(browserName,engine){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'moit-v33-g0-'));
  const evidence={sourceSha,browser:browserName,mode:'actual connected package; synthetic cloud; persistent profile; SW blocked only for scoped baseline reproduction',cases:[],requests:[],pageErrors:[],successfulPublicReads:0};
  let ctx,p,unreachable=false,renamed=false;
+ const trace=[],pending=new Map();
+ function traceEvent(kind,request){
+  let u;try{u=new URL(request.url());}catch{return;}
+  // Only origin class, pathname for local static assets and resource type.
+  // Never record query strings, cloud addresses, headers, payloads or tokens.
+  const local=u.origin===origin;
+  const value={kind,origin:local?'loopback':'external-blocked',path:local?u.pathname:'',type:request.resourceType()};
+  if(kind==='start')pending.set(request,value);else pending.delete(request);
+  trace.push(value);if(trace.length>160)trace.shift();
+ }
+ async function navigateFresh(reload){
+  const nonce='g0-doc-'+Date.now()+'-'+Math.random();
+  if(reload)await p.evaluate(n=>window.__v33ReferenceOldDocument=n,nonce);
+  const started=Date.now();
+  // Commit proves a new navigation. DOMContentLoaded and the actual app
+  // boot gate prove the editor is initialized; unrelated image/font load
+  // completion is not the OR01 offline registry criterion.
+  const response=reload?await p.reload({waitUntil:'commit',timeout:30000}):await p.goto(origin+'/index.html?v3Primary=1',{waitUntil:'commit',timeout:30000});
+  assert(response&&response.ok(),'reference document HTTP failed');
+  await p.waitForLoadState('domcontentloaded',{timeout:30000});
+  await boot();
+  if(reload)assert.equal(await p.evaluate(n=>window.__v33ReferenceOldDocument===n,nonce),false,'reload reused old document');
+  const details=await p.evaluate(()=>({readyState:document.readyState,navigationType:performance.getEntriesByType('navigation')[0]?.type,online:navigator.onLine,primary:!!window.MoitV3Primary,priceInputs:document.querySelectorAll('.price-input').length}));
+  if(reload)assert.equal(details.navigationType,'reload','expected actual browser reload');
+  (evidence.navigations??=[]).push({reload,elapsedMs:Date.now()-started,...details});
+ }
  const record=(id,expected,observed,reproduced)=>{evidence.cases.push({id,expected,observed,referenceDefectReproduced:reproduced});if(reproduced)assert.notDeepEqual(observed,expected,id+' reference defect not reproduced');else assert.deepEqual(observed,expected,id);};
  async function launch(){
   ctx=await engine.launchPersistentContext(profile,{headless:true,serviceWorkers:'block',viewport:{width:1366,height:900}});
@@ -35,8 +61,8 @@ async function qualify(browserName,engine){
    return route.fulfill({status:200,json:{status:'error',code:'FIXTURE_READ_ONLY'}});
   });
   p=ctx.pages()[0]||await ctx.newPage();p.on('pageerror',e=>evidence.pageErrors.push(String(e)));p.on('dialog',d=>d.dismiss());
-  await p.goto(origin+'/index.html?v3Primary=1',{waitUntil:'load'});
-  await boot();
+  p.on('request',q=>traceEvent('start',q));p.on('requestfinished',q=>traceEvent('finish',q));p.on('requestfailed',q=>traceEvent('failed',q));
+  await navigateFresh(false);
  }
  async function boot(){await p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.querySelectorAll('.price-input').length===89);}
  async function select(scope){await p.evaluate(d=>{const el=document.getElementById('directorateSelect');el.value=d; if(el.value!==d)throw Error('SCOPE_NOT_FOUND');el._moitPreviousScope=d;el.dispatchEvent(new Event('change',{bubbles:true}));},scope);await p.evaluate(()=>refreshCentralGasAgents(false,true));}
@@ -53,7 +79,7 @@ async function qualify(browserName,engine){
   // On Windows the local server remains available during Internet loss. Abort
   // all cloud reads while allowing the same-origin package to boot.
   unreachable=true;const successBefore=evidence.successfulPublicReads;
-  await p.reload({waitUntil:'load'});await boot();await select(A);
+  await p.waitForFunction(()=>navigator.onLine===true);await navigateFresh(true);await select(A);
   record('reload-cloud-unreachable',[idA],await ids(),true);assert.deepEqual(await ids(),[]);
   await ctx.close();ctx=null;await launch();await select(A);
   record('closed-browser-reopened-same-profile',[idA],await ids(),true);assert.deepEqual(await ids(),[]);
@@ -115,7 +141,7 @@ async function qualify(browserName,engine){
   console.log('G0_REFERENCE_PERFORMANCE '+browserName+' '+JSON.stringify(evidence.performance));
     assert.deepEqual(evidence.pageErrors,[]);evidence.referenceReproduction='PASS';
   console.log('G0_REFERENCE_REPRODUCED '+browserName+' '+JSON.stringify(evidence.cases));
- }catch(e){evidence.referenceReproduction='FAIL';evidence.error=String(e);throw e;}
+ }catch(e){evidence.referenceReproduction='FAIL';evidence.error=String(e);evidence.navigationTrace=trace;evidence.pendingRequests=[...pending.values()];if(p&&!p.isClosed()){try{evidence.pageState=await p.evaluate(()=>({readyState:document.readyState,primary:!!window.MoitV3Primary,mainInert:document.querySelector('main')?.inert,priceInputs:document.querySelectorAll('.price-input').length,online:navigator.onLine}));}catch{}}throw e;}
  finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});fs.writeFileSync(path.join(out,browserName+'.json'),JSON.stringify(evidence,null,2));}
 }
 (async()=>{try{await ready();const failures=[];for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){try{await qualify(name,engine);}catch(e){failures.push(name+': '+String(e));}}assert.deepEqual(failures,[]);}finally{server.kill();if(serverErrors)fs.writeFileSync(path.join(out,'server-diagnostic.txt'),serverErrors);}})().catch(e=>{console.error(e);process.exitCode=1;});
