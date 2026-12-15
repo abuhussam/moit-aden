@@ -93,13 +93,13 @@ function ordered(fn){const p=serial.then(fn,fn);serial=p.catch(()=>{});return p}
 // The worker lifecycle is independent of application release IDs. Normal
 // deployments change only the manifest and assets, not the controller.
 self.addEventListener('install',e=>e.waitUntil((async()=>{
- const m=await manifest();await stage(m);
+ const m=await manifest();await stage(m,true);
  const c=await caches.open(META);await c.put(installKey,json({id:m.id}));
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  const c=await caches.open(META),installed=await readJSON(c,installKey);
- if(!await complete(installed?.id))throw Error('INCOMPLETE_ACTIVATION');
+ if(!await verifiedCache(installed?.id))throw Error('INCOMPLETE_ACTIVATION');
  await self.clients.claim();
  await publish(installed.id);
 })()));
