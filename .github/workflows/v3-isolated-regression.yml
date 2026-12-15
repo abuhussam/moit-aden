@@ -351,6 +351,7 @@ jobs:
             echo 'Damaged runtime unexpectedly accepted'; exit 1
           fi
           grep -F 'FIELD_ASSET_HASH_MISMATCH: analytics-v54.js' connected-damaged.log
+          node tests/v3-field-runtime-browser.cjs connected-unpacked/v3-connected-field
           node tests/v3-shared-stations-browser.cjs connected-unpacked/v3-connected-field
           node tests/v3-connected-cloud-browser.cjs connected-unpacked/v3-connected-field
       - uses: actions/upload-artifact@v4
