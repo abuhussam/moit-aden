@@ -66,12 +66,30 @@ function district(s){
  s=once(s,"      if(!res.ok)throw new Error('تعذر الوصول إلى خادم التحقق؛ راجع صلاحية النشر.');","      if(!res.ok){let j;try{j=JSON.parse(raw);}catch(_){}if(j&&/^FIELD_[A-Z_]+$/.test(j.code||''))throw new Error('تعذر الاتصال بخادم المصادقة ['+j.code+']');throw new Error('تعذر الوصول إلى خادم التحقق؛ راجع صلاحية النشر.');}");
  return require('./v3-agent-sync-status.cjs').enhance(s);
 }
+// The field ZIP must boot even if an earlier Service Worker controls the
+// same localhost origin or Windows maps .js to an incompatible MIME type.
+// Embed the verified, byte-identical local modules in parser order. Their
+// original files remain in the manifest for worker verification and updates.
+function embedVerifiedFieldModules(html,read,m){
+ const required=['analytics-v54.js','closure-v54.js','hybrid-v54.js','auto-update-v54.js','ai-client-v54.7.js'],seen=new Set();
+ const output=html.replace(/<script\b[^>]*\bsrc="\.\/([a-zA-Z0-9.-]+\.js)\?moit_build=([a-f0-9]{16})"[^>]*\bintegrity="sha256-([^"]+)"[^>]*>\s*<\/script>/g,(tag,asset,generation,sri)=>{
+  if(!required.includes(asset))return tag;
+  assert(!seen.has(asset)&&generation===m.id,'field module generation '+asset);
+  const bytes=read(asset),digest=crypto.createHash('sha256').update(bytes).digest();
+  assert.equal(digest.toString('hex'),m.files[asset]);assert.equal(digest.toString('base64'),sri);
+  const source=bytes.toString('utf8');assert(Buffer.from(source,'utf8').equals(bytes)&&!/<\/script/i.test(source),'unsafe field module '+asset);
+  seen.add(asset);
+  return '<script data-moit-field-module="'+asset+'" data-moit-field-sha256="'+digest.toString('hex')+'">'+source+'</script>';
+ });
+ assert.equal(seen.size,required.length,'required field modules absent');
+ return output;
+}
 function packageField(dir){
  const read=n=>fs.readFileSync(path.join(dir,n)),write=(n,s)=>fs.writeFileSync(path.join(dir,n),s),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
  const m=JSON.parse(read('moit-build.json')),old=m.id;
  for(const [n,d] of Object.entries(m.files))assert.equal(sha(read(n)),d,'input mismatch '+n);
  const station=require('./v3-shared-stations.cjs');
- const index=station.enhance(district(read('index.html').toString()),false),ops=station.enhance(injectBridge(read('ops.html').toString()),true);
+ const index=embedVerifiedFieldModules(station.enhance(district(read('index.html').toString()),false),read,m),ops=embedVerifiedFieldModules(station.enhance(injectBridge(read('ops.html').toString()),true),read,m);
  const id=sha(index+'\n'+ops).slice(0,16);assert.notEqual(id,old);
  for(const [n,s] of [['index.html',index],['ops.html',ops]]){assert(s.includes(old),'old generation marker missing');write(n,s.replaceAll(old,id));}
  m.id=id;for(const n of Object.keys(m.files))m.files[n]=sha(read(n));write('moit-build.json',JSON.stringify(m)+'\n');
