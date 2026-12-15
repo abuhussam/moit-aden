@@ -24,4 +24,14 @@ fs.writeFileSync(path.join(out,'SOURCE_SHA.txt'),(process.env.GITHUB_SHA||'UNVER
 const ledger=JSON.parse(fs.readFileSync('docs/engineering/smart-agent-sync-unified-storage/acceptance-results.json','utf8'));
 fs.writeFileSync(path.join(out,'QUALIFICATION_STATUS.json'),JSON.stringify({status:'RC_WITH_BLOCKERS',productionApproved:false,sourceSha:process.env.GITHUB_SHA||null,ledgerSource:ledger.currentCandidate,counts:ledger.counts,fieldBlockers:ledger.results.filter(x=>x.status==='BLOCKED').map(x=>({id:x.id,blocker:x.blocker})),limitations:['isolated preview only','production auto-update disabled in this ZIP','no real cloud writes','no final cutover certification']},null,2));
 fs.writeFileSync(path.join(out,'FIELD_CHECKLIST_AR.txt'),'اختبار ميداني محلي ببيانات اصطناعية فقط.\r\n1. اختر مديرية وتاريخاً وأدخل أسعاراً (فارغ وصفر وعشري) وملاحظات.\r\n2. أضف صورتين تجريبيتين ثم عدل نصاً أثناء الحفظ؛ لا تغلق حتى يظهر تأكيد IndexedDB.\r\n3. أغلق وافتح الرابط نفسه، وقارن الأسعار والصور والنطاق حرفياً.\r\n4. اختبر وضع عدم الاتصال ثم العودة، وراجع المسودات قبل أي تنظيف.\r\n5. احتفظ بنسخة الاسترداد وبلّغ عن أي فقد أو مؤشر نجاح زائف.\r\nلا تختبر إرسالاً حقيقياً أو تعتبر هذه الحزمة إثباتاً للتحديث التلقائي؛ محرك التحديث الإنتاجي معطل عمداً داخل ZIP المعزول.\r\n');
+// Include the full ledger and freeze proof; these are historical evidence
+// until the source-specific qualification gate is satisfied.
+const crypto=require('node:crypto');
+fs.copyFileSync('docs/engineering/smart-agent-sync-unified-storage/acceptance-results.json',path.join(out,'ACCEPTANCE_LEDGER.json'));
+fs.copyFileSync('docs/engineering/smart-agent-sync-unified-storage/protected-source-lock.json',path.join(out,'PROTECTED_SOURCE_LOCK.json'));
+if(fs.existsSync('qualification-evidence/source-freeze.json'))fs.copyFileSync('qualification-evidence/source-freeze.json',path.join(out,'SOURCE_FREEZE_EVIDENCE.json'));
+if(fs.existsSync('qualification-evidence/field-gate.json'))fs.copyFileSync('qualification-evidence/field-gate.json',path.join(out,'FIELD_GATE_REPORT.json'));
+fs.writeFileSync(path.join(out,'RECOVERY_AR.txt'),'لا تستخدم بيانات فعلية في المعاينة. لا تمسح بيانات المتصفح. قبل التنظيف افتح المسودات ثم تنزيل نسخة احتياطية للمسودات. احتفظ بالملف خارج مجلد الحزمة. افتح المسودة من نفس عنوان loopback ونفس ملف تعريف المتصفح. إذا ظهر مانع حفظ أو ترحيل فلا تكرر حذف البيانات؛ صدّر نسخة الإنقاذ وسجل الحالة. الرجوع إلى إصدار الكود لا يستعيد تلقائياً بيانات IndexedDB الجديدة؛ يلزم مسار الاسترداد المختبر. لا ترفع ملف الاسترداد إلى أي خدمة عامة. هذه ليست نقطة استعادة الإنتاج؛ نقطة الاستعادة بعد تجربة المالك وقبل الدمج.\r\n');
+const entries=fs.readdirSync(out).filter(n=>n!=='FILES_SHA256.txt').sort().map(n=>crypto.createHash('sha256').update(fs.readFileSync(path.join(out,n))).digest('hex')+'  '+n);
+fs.writeFileSync(path.join(out,'FILES_SHA256.txt'),entries.join('\n')+'\n');
 console.log('Created isolated RC preview: '+fs.readdirSync(out).length+' files');

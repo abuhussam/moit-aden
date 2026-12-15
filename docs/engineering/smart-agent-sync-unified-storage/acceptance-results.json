@@ -1,97 +1,147 @@
 {
   "classification": "RC_WITH_BLOCKERS",
-  "qualification": "Evidence ledger: each status is scoped to its explicit commit and job. A prior PASS is not a certification of the current head; all required programmatic A cases and mandatory S scenarios must be certified before final cutover. Field A63/A64 remain separately blocked.",
+  "qualification": "Historical evidence belongs only to the frozen source SHA. New candidate requires current evidence.",
   "counts": {
     "PASS": 9,
-    "FAIL": 2,
+    "FAIL": 0,
     "BLOCKED": 2,
-    "NOT_RUN": 63
+    "NOT_RUN": 65
   },
   "results": [
     {
       "id": "A01",
       "subcases": [],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "طلب واحد فعلي، قائمة صحيحة دون فتح الإدارة",
-      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "أول فتح واختيار الشيخ عثمان بجلسة مخولة"
+      "scenario": "أول فتح واختيار الشيخ عثمان بجلسة مخولة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+        "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+        "evidence": [
+          "tests/v3-shared-registry-unit.cjs",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A02",
       "subcases": [
         "S01"
       ],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "تطبيق عقد القراءة الحقيقي: عرض مباشر إن كان مخولًا وإلا AUTH_REQUIRED؛ لا تجاوز PIN؛ شرط العرض بلا PIN يوسم BLOCKED إذا منع الخادم",
-      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "أول فتح بلا جلسة"
+      "scenario": "أول فتح بلا جلسة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+        "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+        "evidence": [
+          "tests/v3-shared-registry-unit.cjs",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A03",
       "subcases": [
         "S01"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "تحميل تلقائي واستئناف القائمة المفتوحة دون إعادة إدخال الاسم",
-      "observed": null,
-      "evidence": [],
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "إتمام توثيق القراءة"
+      "scenario": "إتمام توثيق القراءة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A04",
       "subcases": [
         "S01"
       ],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "منع الكشف غير المخول وعدم استعمال cache كبديل للصلاحية",
-      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "انتهاء الجلسة/إلغاؤها"
+      "scenario": "انتهاء الجلسة/إلغاؤها",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+        "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+        "evidence": [
+          "tests/v3-shared-registry-unit.cjs",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A05",
       "subcases": [
         "S02"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "لا تصفير أو طلب زائد للسجل؛ لا تغير بيانات التقرير القائمة",
-      "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "تغيير تاريخ/فترة التقرير"
+      "scenario": "تغيير تاريخ/فترة التقرير",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A06",
@@ -99,128 +149,207 @@
         "S01",
         "S02"
       ],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "لا تسرب صف أو اقتراح أو بيانات طلب بين المديريات",
-      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "تبديل المديريات الثماني"
+      "scenario": "تبديل المديريات الثماني",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+        "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+        "evidence": [
+          "tests/v3-shared-registry-unit.cjs",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A07",
       "subcases": [
         "S02"
       ],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "تجاهل الرد المتأخر؛ بقاء القائمة الصحيحة",
-      "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
       "evidence": [
-        "tests/v3-shared-registry-unit.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "تأخر استجابة المديرية الأولى بعد الانتقال"
+      "scenario": "تأخر استجابة المديرية الأولى بعد الانتقال",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+        "observed": "Isolated production-function test PASS; original page and full authorization cases not all qualified",
+        "evidence": [
+          "tests/v3-shared-registry-unit.cjs",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A08",
       "subcases": [
         "S02"
       ],
-      "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
       "command": "node tests/v3-agent-browser.cjs",
       "expected": "حالة LOADING ثم إعادة رسم دون فقد التركيز والنص",
-      "observed": "Loading and late-response redraw, menu, focus and text preserved in actual browser; prior complete result.",
+      "observed": "Both actual browsers: late response updates open menu, preserves input, focus and caret; one initial read.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966126"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718"
       ],
       "status": "PASS",
       "blocker": null,
-      "scenario": "فتح قائمة قبل وصول الشبكة"
+      "scenario": "فتح قائمة قبل وصول الشبكة",
+      "historicalResult": {
+        "status": "PASS",
+        "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
+        "observed": "Loading and late-response redraw, menu, focus and text preserved in actual browser; prior complete result.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966126"
+        ]
+      },
+      "evidenceScope": "complete at frozen SHA only"
     },
     {
       "id": "A09",
       "subcases": [],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "نتائج بحث مرتبة؛ الهوية الأصلية والمعرف ثابتان",
-      "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "أسماء متشابهة وأرقام عربية/فارسية"
+      "scenario": "أسماء متشابهة وأرقام عربية/فارسية",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A10",
       "subcases": [],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "تعبئة صحيحة للحقول المصرح بها؛ عدم مسح حقل موجود بسبب نقص غير مؤكد",
-      "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "اختيار وكيل"
+      "scenario": "اختيار وكيل",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A11",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "السلوك الحالي محفوظ؛ لا نقل كميات أو حالات تاريخية كحالة يوم جديد",
-      "observed": null,
-      "evidence": [],
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "حالة وكيل/معرض/تغطية"
+      "scenario": "حالة وكيل/معرض/تغطية",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A12",
       "subcases": [
         "S01"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "فصل EMPTY_CONFIRMED عن عدم التوفر؛ لا إعلان صفر كاذب",
-      "observed": null,
-      "evidence": [],
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "الرد الفارغ المؤكد مقابل timeout/401/رد ناقص"
+      "scenario": "الرد الفارغ المؤكد مقابل timeout/401/رد ناقص",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A13",
       "subcases": [
         "S01"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "استعادة مصرح بها أو حالة توثيق؛ تحديث واحد عند العودة",
-      "observed": null,
-      "evidence": [],
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "Offline ثم reconnect"
+      "scenario": "Offline ثم reconnect",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A14",
@@ -228,15 +357,25 @@
         "S01",
         "S02"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "المصادقة والإيصال والمراجعة محفوظة؛ تحديث القائمة بعد التأكيد",
-      "observed": null,
-      "evidence": [],
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "إدارة الوكلاء والتعديل المؤكد"
+      "scenario": "إدارة الوكلاء والتعديل المؤكد",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A15",
@@ -244,19 +383,29 @@
         "S01",
         "S02"
       ],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "نفس مصدر الوكلاء؛ مراجعة الاختلاف وعدم تغيير بيانات مدخلة تلقائيًا",
-      "observed": "Normalized search unit PASS; original district page integration in progress",
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
       "evidence": [
-        "tests/v3-agent-search-unit.cjs",
-        "tests/v3-agent-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "Excel/مراجعة تحليل كشف/تعبئة مجموعة"
+      "scenario": "Excel/مراجعة تحليل كشف/تعبئة مجموعة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+        "observed": "Normalized search unit PASS; original district page integration in progress",
+        "evidence": [
+          "tests/v3-agent-search-unit.cjs",
+          "tests/v3-agent-browser.cjs",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49371028947"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A16",
@@ -264,694 +413,1129 @@
         "S01",
         "S02"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-agent-browser.cjs; node tests/v3-shared-registry-unit.cjs; node tests/v3-agent-search-unit.cjs",
       "expected": "single-flight لكل نطاق، لا طلب عند كل حرف، لا عمل شبكي غير لازم في الخلفية",
-      "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
+      "observed": "Real browser dropdown/read/auth fixture plus unit contract; 8-district and role/late responses/admin/Excel coverage not complete.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360704"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "طلبات متزامنة من عدة مستهلكين وتبويبات"
+      "scenario": "طلبات متزامنة من عدة مستهلكين وتبويبات",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Original page browser case PASS with delayed scoped registry, same-name choices, selected ID, retained phone/address and date change; full matrix case coverage not asserted.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49374293926/job/151955263246",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122341"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A17",
       "subcases": [
         "S03"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-draft-core-browser.cjs; node tests/v3-storage-preview-browser.cjs",
       "expected": "تطابق جميع الحقول بعد reload، بما فيها null/صفر/نص خام",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Actual full form, CAS, no-op, two tabs and abort/retry; kill/quota, all scopes and restore conflicts need individual proof.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "حفظ تقرير كامل بـ89 سعرًا وكل الأقسام"
+      "scenario": "حفظ تقرير كامل بـ89 سعرًا وكل الأقسام",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A18",
       "subcases": [
         "S03"
       ],
-      "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs",
       "expected": "لا نسخة كاملة جديدة لكل حرف أو reload؛ هوية مستقرة",
-      "observed": "Actual full-form no-op saves keep generation unchanged, exact reload retains same writer identity, both browsers.",
+      "observed": "Both actual browsers: 5 identical saves no new generation; stable tab and exact reload.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969602"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580"
       ],
       "status": "PASS",
       "blocker": null,
-      "scenario": "حفظ متكرر لنفس المسودة"
+      "scenario": "حفظ متكرر لنفس المسودة",
+      "historicalResult": {
+        "status": "PASS",
+        "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
+        "observed": "Actual full-form no-op saves keep generation unchanged, exact reload retains same writer identity, both browsers.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969602"
+        ]
+      },
+      "evidenceScope": "complete at frozen SHA only"
     },
     {
       "id": "A19",
       "subcases": [
         "S03"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-draft-core-browser.cjs; node tests/v3-storage-preview-browser.cjs",
       "expected": "حفظ النسخة الصحيحة قبل الانتقال؛ لا تسرب بين النطاقات",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Actual full form, CAS, no-op, two tabs and abort/retry; kill/quota, all scopes and restore conflicts need individual proof.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "تبديل المديرية/التاريخ/الفترة"
+      "scenario": "تبديل المديرية/التاريخ/الفترة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A20",
       "subcases": [
         "S03"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-draft-core-browser.cjs; node tests/v3-storage-preview-browser.cjs",
       "expected": "استعادة آخر حالة أكد النظام حفظها، وتحذير عند وجود كتابة غير متينة",
-      "observed": null,
-      "evidence": [],
+      "observed": "Actual full form, CAS, no-op, two tabs and abort/retry; kill/quota, all scopes and restore conflicts need individual proof.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "إغلاق عادي أثناء الكتابة"
+      "scenario": "إغلاق عادي أثناء الكتابة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A21",
       "subcases": [
         "S03"
       ],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-draft-core-browser.cjs; node tests/v3-storage-preview-browser.cjs",
       "expected": "استعادة آخر commit؛ لا ادعاء حفظ للتعديلات قبل commit",
-      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "observed": "Actual full form, CAS, no-op, two tabs and abort/retry; kill/quota, all scopes and restore conflicts need individual proof.",
       "evidence": [
-        "tests/v3-draft-core-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "قتل الصفحة بعد commit"
+      "scenario": "قتل الصفحة بعد commit",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+        "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+        "evidence": [
+          "tests/v3-draft-core-browser.cjs",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A22",
       "subcases": [
         "S03"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-draft-core-browser.cjs; node tests/v3-storage-preview-browser.cjs",
       "expected": "نفس البيانات والصور دون شبكة",
-      "observed": null,
-      "evidence": [],
+      "observed": "Actual full form, CAS, no-op, two tabs and abort/retry; kill/quota, all scopes and restore conflicts need individual proof.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "حفظ أثناء offline وإعادة فتح"
+      "scenario": "حفظ أثناء offline وإعادة فتح",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A23",
       "subcases": [
         "S03"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-draft-core-browser.cjs; node tests/v3-storage-preview-browser.cjs",
       "expected": "حفظ مستقل أو CAS conflict؛ لا last-write-wins ولا فقد",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Actual full form, CAS, no-op, two tabs and abort/retry; kill/quota, all scopes and restore conflicts need individual proof.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "تعديل نفس النطاق بتبويبين"
+      "scenario": "تعديل نفس النطاق بتبويبين",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A24",
       "subcases": [
         "S03"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-draft-core-browser.cjs; node tests/v3-storage-preview-browser.cjs",
       "expected": "عدم الكتابة فوق نسخة أحدث دون مراجعة",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Actual full form, CAS, no-op, two tabs and abort/retry; kill/quota, all scopes and restore conflicts need individual proof.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "حفظ متزامن بعد استعادة نسخة قديمة"
+      "scenario": "حفظ متزامن بعد استعادة نسخة قديمة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A25",
       "subcases": [
         "S03"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-draft-core-browser.cjs; node tests/v3-storage-preview-browser.cjs",
       "expected": "لا نجاح وهمي؛ بقاء النموذج والنسخ الأخرى؛ retry/export",
-      "observed": null,
-      "evidence": [],
+      "observed": "Actual full form, CAS, no-op, two tabs and abort/retry; kill/quota, all scopes and restore conflicts need individual proof.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "فشل IDB/Quota قبل commit"
+      "scenario": "فشل IDB/Quota قبل commit",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A26",
       "subcases": [
         "S03"
       ],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-draft-core-browser.cjs; node tests/v3-storage-preview-browser.cjs",
       "expected": "all-or-nothing أو journal قابل للإعادة؛ لا تقرير نصف محفوظ",
-      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "observed": "Actual full form, CAS, no-op, two tabs and abort/retry; kill/quota, all scopes and restore conflicts need individual proof.",
       "evidence": [
-        "tests/v3-draft-core-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "انقطاع خلال معاملة"
+      "scenario": "انقطاع خلال معاملة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+        "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+        "evidence": [
+          "tests/v3-draft-core-browser.cjs",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A27",
       "subcases": [],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-draft-core-browser.cjs; node tests/v3-storage-preview-browser.cjs",
       "expected": "quarantine/استعادة خام؛ لا حذف أو إسقاط صامت",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Actual full form, CAS, no-op, two tabs and abort/retry; kill/quota, all scopes and restore conflicts need individual proof.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "فساد/حقول غير معروفة في سجل قديم"
+      "scenario": "فساد/حقول غير معروفة في سجل قديم",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A28",
       "subcases": [
         "S04"
       ],
-      "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
-      "command": "node tests/v3-primary-browser.cjs",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-draft-core-browser.cjs",
       "expected": "dedup للمحتوى فقط؛ العدد والترتيب والروابط ثابتة",
-      "observed": "Two identical JPEG references are retained in exact order across 25 versions; single stored JPEG, exact restore.",
+      "observed": "Actual IDB identical image bytes deduplicated across drafts and repeated slots; exact count/order/readback.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966554"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785"
       ],
       "status": "PASS",
       "blocker": null,
-      "scenario": "صورة متطابقة في نسختين وصورتان متطابقتان في مخالفة"
+      "scenario": "صورة متطابقة في نسختين وصورتان متطابقتان في مخالفة",
+      "historicalResult": {
+        "status": "PASS",
+        "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
+        "observed": "Two identical JPEG references are retained in exact order across 25 versions; single stored JPEG, exact restore.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966554"
+        ]
+      },
+      "evidenceScope": "complete at frozen SHA only"
     },
     {
       "id": "A29",
       "subcases": [
         "S04"
       ],
-      "commitSha": "9d8cbdad960be245130bff347d81a995784bc09f",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
       "command": "node tests/v3-draft-core-browser.cjs",
       "expected": "لا مشاركة Blob مختلف ولا حذف مرجع خاطئ",
-      "observed": "Forced digest collision retains separate blobs; scope separation, CAS, reload, removal from one revision preserves other references. New cache regression and actual corrupted blob rejection passed in both engines.",
+      "observed": "Injected digest collision with distinct actual bytes, independent slots and exact restore.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49388953132/job/152007562709"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785"
       ],
       "status": "PASS",
       "blocker": null,
-      "scenario": "اصطدام بصمة محقون"
+      "scenario": "اصطدام بصمة محقون",
+      "historicalResult": {
+        "status": "PASS",
+        "commitSha": "9d8cbdad960be245130bff347d81a995784bc09f",
+        "observed": "Forced digest collision retains separate blobs; scope separation, CAS, reload, removal from one revision preserves other references. New cache regression and actual corrupted blob rejection passed in both engines.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49388953132/job/152007562709"
+        ]
+      },
+      "evidenceScope": "complete at frozen SHA only"
     },
     {
       "id": "A30",
       "subcases": [
         "S04"
       ],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-draft-core-browser.cjs; node tests/v3-primary-browser.cjs; node tests/district-evidence-turbocore.cjs",
       "expected": "تبقى الصورة لكل مراجعها الأخرى والطلبات المعلقة",
-      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "observed": "Exact byte collision, scoped references, real photo pipeline, retain references; full interruption and cloud-ref matrix still open.",
       "evidence": [
-        "tests/v3-draft-core-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360891"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "حذف صورة من نسخة واحدة"
+      "scenario": "حذف صورة من نسخة واحدة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+        "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+        "evidence": [
+          "tests/v3-draft-core-browser.cjs",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A31",
       "subcases": [
         "S04"
       ],
-      "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-draft-core-browser.cjs; node tests/v3-primary-browser.cjs; node tests/district-evidence-turbocore.cjs",
       "expected": "استعادة وتمثيل مطابق دون إعادة رفع غير مقصود",
-      "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+      "observed": "Exact byte collision, scoped references, real photo pipeline, retain references; full interruption and cloud-ref matrix still open.",
       "evidence": [
-        "tests/v3-draft-core-browser.cjs",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360891"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "صور قديمة Cloud refs وصور محلية"
+      "scenario": "صور قديمة Cloud refs وصور محلية",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "0ae821912cbb76a181979de6a5dd515ec2818321",
+        "observed": "Standalone draft core passed real Chromium/Firefox IndexedDB CAS, exact round-trip, scoped dedup, forced digest collision and reload. No original-page cutover; full A item not qualified.",
+        "evidence": [
+          "tests/v3-draft-core-browser.cjs",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49371028947/job/151943559595"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A32",
       "subcases": [
         "S04"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-draft-core-browser.cjs; node tests/v3-primary-browser.cjs; node tests/district-evidence-turbocore.cjs",
       "expected": "لا فقد أو تكرار عند كل نقطة انقطاع بين الأصل والضغط والحفظ والتنظيف",
-      "observed": null,
-      "evidence": [],
+      "observed": "Exact byte collision, scoped references, real photo pipeline, retain references; full interruption and cloud-ref matrix still open.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360785",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360891"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "تكامل سجل الصور المؤقت مع commit المسودة"
+      "scenario": "تكامل سجل الصور المؤقت مع commit المسودة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A33",
       "subcases": [
         "S05"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-storage-preview-browser.cjs; node tests/v3-rollback-rehearsal.cjs",
       "expected": "مطابقة كاملة للمصادر والنسخ الفريدة والبايتات",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Three source keys/28 drafts, 25 historical versions, interrupted retirement, exact rollback/reupgrade; all supported keys, mixed V40/old writer/quota not fully proved.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "ترحيل جميع مفاتيح G0 المدعومة"
+      "scenario": "ترحيل جميع مفاتيح G0 المدعومة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A34",
       "subcases": [
         "S05"
       ],
-      "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
-      "command": "node tests/v3-primary-browser.cjs",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-storage-preview-browser.cjs; node tests/v3-rollback-rehearsal.cjs",
       "expected": "كل نسخة فريدة قابلة للاستعادة؛ لا إسقاط غير مرسل",
-      "observed": "25 histories and 28 IDB drafts preserved in real browser. Distinct history recovery verified as part of migration; complete mixed-source S05 and all versions across full cutover not yet certified.",
+      "observed": "Three source keys/28 drafts, 25 historical versions, interrupted retirement, exact rollback/reupgrade; all supported keys, mixed V40/old writer/quota not fully proved.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966554"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "25 محفوظة متنوعة"
+      "scenario": "25 محفوظة متنوعة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
+        "observed": "25 histories and 28 IDB drafts preserved in real browser. Distinct history recovery verified as part of migration; complete mixed-source S05 and all versions across full cutover not yet certified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966554"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A35",
       "subcases": [
         "S05"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-storage-preview-browser.cjs; node tests/v3-rollback-rehearsal.cjs",
       "expected": "حفظ النسختين ومراجعة الأحدث؛ لا استبدال صامت",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Three source keys/28 drafts, 25 historical versions, interrupted retirement, exact rollback/reupgrade; all supported keys, mixed V40/old writer/quota not fully proved.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "V40 أحدث من التقرير النشط"
+      "scenario": "V40 أحدث من التقرير النشط",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A36",
       "subcases": [
         "S05"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-storage-preview-browser.cjs; node tests/v3-rollback-rehearsal.cjs",
       "expected": "صفر تكرار إضافي وتطابق ثابت",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Three source keys/28 drafts, 25 historical versions, interrupted retirement, exact rollback/reupgrade; all supported keys, mixed V40/old writer/quota not fully proved.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "rerun للترحيل 3 مرات"
+      "scenario": "rerun للترحيل 3 مرات",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A37",
       "subcases": [
         "S05"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-storage-preview-browser.cjs; node tests/v3-rollback-rehearsal.cjs",
       "expected": "استئناف تلقائي آمن؛ المصدر يبقى حتى تحقق البديل",
-      "observed": null,
-      "evidence": [],
+      "observed": "Three source keys/28 drafts, 25 historical versions, interrupted retirement, exact rollback/reupgrade; all supported keys, mixed V40/old writer/quota not fully proved.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "توقف عند كل checkpoint"
+      "scenario": "توقف عند كل checkpoint",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A38",
       "subcases": [
         "S05"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-storage-preview-browser.cjs; node tests/v3-rollback-rehearsal.cjs",
       "expected": "لا حذف مصدر؛ إظهار سبب وإتاحة تصدير",
-      "observed": null,
-      "evidence": [],
+      "observed": "Three source keys/28 drafts, 25 historical versions, interrupted retirement, exact rollback/reupgrade; all supported keys, mixed V40/old writer/quota not fully proved.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "quota أثناء الترحيل"
+      "scenario": "quota أثناء الترحيل",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A39",
       "subcases": [
         "S05"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-storage-preview-browser.cjs; node tests/v3-rollback-rehearsal.cjs",
       "expected": "اكتشاف الكتابة وترحيلها/حفظها؛ تأجيل حذف غير آمن",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Three source keys/28 drafts, 25 historical versions, interrupted retirement, exact rollback/reupgrade; all supported keys, mixed V40/old writer/quota not fully proved.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361065",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "تبويب إصدار قديم يكتب أثناء وبعد migration"
+      "scenario": "تبويب إصدار قديم يكتب أثناء وبعد migration",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A40",
       "subcases": [
         "S05"
       ],
-      "commitSha": "5c0410b9e1e387701bc37d5232b4b1c01fdb699d",
-      "environment": "Chromium/Firefox isolated actual browser, no production write",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
       "command": "node tests/v3-rollback-rehearsal.cjs",
       "expected": "بيانات قابلة للاسترجاع ومتوافقة دون فقد",
-      "observed": "Fresh-profile real prior build rollback and re-upgrade passed both browser engines; photos, exact raw prices, conflict and pending operation preserved. In-place rollback and complete mixed S05 not qualified.",
+      "observed": "Actual isolated rollback and re-upgrade rehearsal passed both browsers; no production restore.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49389325854/job/152008891116"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768"
       ],
       "status": "PASS",
       "blocker": null,
-      "scenario": "تجربة rollback ثم re-upgrade"
+      "scenario": "تجربة rollback ثم re-upgrade",
+      "historicalResult": {
+        "status": "PASS",
+        "commitSha": "5c0410b9e1e387701bc37d5232b4b1c01fdb699d",
+        "observed": "Fresh-profile real prior build rollback and re-upgrade passed both browser engines; photos, exact raw prices, conflict and pending operation preserved. In-place rollback and complete mixed S05 not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49389325854/job/152008891116"
+        ]
+      },
+      "evidenceScope": "complete at frozen SHA only"
     },
     {
       "id": "A41",
       "subcases": [
         "S06"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-primary-transport.cjs; node tests/v3-storage-baseline-browser.cjs",
       "expected": "مؤهل للتنظيف وفق السياسة، مع تقرير dry run",
-      "observed": null,
-      "evidence": [],
+      "observed": "Receipt identity faults, lost response, older receipt/newer local edit, actual legacy retirement; no full receipt-driven reclaim certification.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361037"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "إيصال صحيح مطابق واسترجاع مثبت"
+      "scenario": "إيصال صحيح مطابق واسترجاع مثبت",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A42",
       "subcases": [
         "S06"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-primary-transport.cjs; node tests/v3-storage-baseline-browser.cjs",
       "expected": "صفر حذف للنسخ والأدلة المعنية",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Receipt identity faults, lost response, older receipt/newer local edit, actual legacy retirement; no full receipt-driven reclaim certification.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361037"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "إيصال غير مطابق/ناقص/مراجعة مختلفة"
+      "scenario": "إيصال غير مطابق/ناقص/مراجعة مختلفة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A43",
       "subcases": [
         "S06"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-primary-transport.cjs; node tests/v3-storage-baseline-browser.cjs",
       "expected": "لا حذف المسودة المعدلة أو صورها",
-      "observed": null,
-      "evidence": [],
+      "observed": "Receipt identity faults, lost response, older receipt/newer local edit, actual legacy retirement; no full receipt-driven reclaim certification.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361037"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "إيصال صحيح ثم تعديل جديد"
+      "scenario": "إيصال صحيح ثم تعديل جديد",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A44",
       "subcases": [
         "S06"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-primary-transport.cjs; node tests/v3-storage-baseline-browser.cjs",
       "expected": "لا حذف بسبب TTL أو امتلاء التخزين",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Receipt identity faults, lost response, older receipt/newer local edit, actual legacy retirement; no full receipt-driven reclaim certification.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361037"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "عملية إرسال أو تعديل وكيل pending/conflict قديمة"
+      "scenario": "عملية إرسال أو تعديل وكيل pending/conflict قديمة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A45",
       "subcases": [
         "S06"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-primary-transport.cjs; node tests/v3-storage-baseline-browser.cjs",
       "expected": "تنظيف فئات قابلة لإعادة البناء فقط؛ تحذير وتصدير عند الحاجة",
-      "observed": null,
-      "evidence": [],
+      "observed": "Receipt identity faults, lost response, older receipt/newer local edit, actual legacy retirement; no full receipt-driven reclaim certification.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361037"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "ضغط حصة التخزين"
+      "scenario": "ضغط حصة التخزين",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A46",
       "subcases": [
         "S06"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-primary-transport.cjs; node tests/v3-storage-baseline-browser.cjs",
       "expected": "لا حذف؛ بقاء التحديث والفallback",
-      "observed": null,
-      "evidence": [],
+      "observed": "Receipt identity faults, lost response, older receipt/newer local edit, actual legacy retirement; no full receipt-driven reclaim certification.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361037"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "cache مستخدم بتبويب قديم/مجهول أو ops"
+      "scenario": "cache مستخدم بتبويب قديم/مجهول أو ops",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A47",
       "subcases": [
         "S06"
       ],
-      "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
-      "command": "node tests/v3-primary-browser.cjs",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-primary-transport.cjs; node tests/v3-storage-baseline-browser.cjs",
       "expected": "idempotent، لا orphan أو مرجع مكسور",
-      "observed": "Actual interrupted LocalStorage removal after first key, durable intent, reload/resume, re-run idempotent, all migrated drafts and raw sources unchanged; both browsers. Scoped legacy retirement only; full receipt-driven reclamation S06 not qualified.",
+      "observed": "Receipt identity faults, lost response, older receipt/newer local edit, actual legacy retirement; no full receipt-driven reclaim certification.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969602"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361037"
       ],
-      "status": "PASS",
+      "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "التنظيف مرتين والانقطاع في منتصفه"
+      "scenario": "التنظيف مرتين والانقطاع في منتصفه",
+      "historicalResult": {
+        "status": "PASS",
+        "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
+        "observed": "Actual interrupted LocalStorage removal after first key, durable intent, reload/resume, re-run idempotent, all migrated drafts and raw sources unchanged; both browsers. Scoped legacy retirement only; full receipt-driven reclamation S06 not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969602"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A48",
       "subcases": [
         "S06"
       ],
-      "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
-      "command": "node tests/v3-primary-browser.cjs",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-primary-transport.cjs; node tests/v3-storage-baseline-browser.cjs",
       "expected": "خفض التكرار المثبت دون إخفاء بيانات أو تغيير scope",
-      "observed": "Reclaimed 3744832/3915040 estimated LocalStorage UTF-16 bytes after verified migration; original archives retained. Fresh-origin repeated report content down 72.94%; total device storage including migrated raw archive not yet measured.",
+      "observed": "Receipt identity faults, lost response, older receipt/newer local edit, actual legacy retirement; no full receipt-driven reclaim certification.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966554"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361037"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "فحص التخزين قبل/بعد"
+      "scenario": "فحص التخزين قبل/بعد",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
+        "observed": "Reclaimed 3744832/3915040 estimated LocalStorage UTF-16 bytes after verified migration; original archives retained. Fresh-origin repeated report content down 72.94%; total device storage including migrated raw archive not yet measured.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966554"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A49",
       "subcases": [
         "S07"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "district evidence, price recall, rendering and integrity suites",
       "expected": "نفس منطق الرصد والتاريخ والتأكيد؛ الأسعار فقط",
-      "observed": null,
-      "evidence": [],
+      "observed": "Existing last-price and report-rendering regression; all districts and candidate before/after flows not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360787"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "آخر الأسعار: 89 صنفًا، ثماني مديريات"
+      "scenario": "آخر الأسعار: 89 صنفًا، ثماني مديريات",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A50",
       "subcases": [
         "S07"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "district evidence, price recall, rendering and integrity suites",
       "expected": "لا نقل سابق للحالي أو استبدال تعديل يدوي دون السياسة الحالية",
-      "observed": null,
-      "evidence": [],
+      "observed": "Existing last-price and report-rendering regression; all districts and candidate before/after flows not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360787"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "زر المقارنة وأسعار يدوية وصفر/نقص"
+      "scenario": "زر المقارنة وأسعار يدوية وصفر/نقص",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A51",
       "subcases": [
         "S07"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "district evidence, price recall, rendering and integrity suites",
       "expected": "تطابق جميع الإدخالات والتقارير مع المرجع",
-      "observed": null,
-      "evidence": [],
+      "observed": "Existing last-price and report-rendering regression; all districts and candidate before/after flows not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360787"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "المخالفات/التحريزات/الصرف/الزيارات والحملات"
+      "scenario": "المخالفات/التحريزات/الصرف/الزيارات والحملات",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A52",
       "subcases": [
         "S07"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "district evidence, price recall, rendering and integrity suites",
       "expected": "سلامة الترويسة، RTL، الجداول، الصور والتوقيعات والحقول",
-      "observed": null,
-      "evidence": [],
+      "observed": "Existing last-price and report-rendering regression; all districts and candidate before/after flows not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360787"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "PDF/Word/Excel واستعادة تقارير سابقة"
+      "scenario": "PDF/Word/Excel واستعادة تقارير سابقة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A53",
       "subcases": [],
-      "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
       "command": "node tests/v3-primary-transport.cjs",
       "expected": "Outbox يحتفظ بالعملية ويستأنف وفق العقد",
-      "observed": "Offline click enqueues exact operation; survives restart before authentication; resumed after valid synthetic authentication.",
+      "observed": "Actual offline outbox durable; reload preserves operation and source.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966195"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074"
       ],
       "status": "PASS",
       "blocker": null,
-      "scenario": "انقطاع قبل إرسال التقرير"
+      "scenario": "انقطاع قبل إرسال التقرير",
+      "historicalResult": {
+        "status": "PASS",
+        "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
+        "observed": "Offline click enqueues exact operation; survives restart before authentication; resumed after valid synthetic authentication.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966195"
+        ]
+      },
+      "evidenceScope": "complete at frozen SHA only"
     },
     {
       "id": "A54",
       "subcases": [
         "S06"
       ],
-      "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
       "command": "node tests/v3-primary-transport.cjs",
       "expected": "استعلام الحالة بنفس operationId؛ لا تكرار ولا حذف مبكر",
-      "observed": "Lost response after synthetic commit, failed receipt transaction, subsequent journal reconciliation with one report_upsert and newer edit preserved.",
+      "observed": "Lost response after synthetic committed operation; receipt fault retry uses same operation; newer edit retained.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966195"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074"
       ],
       "status": "PASS",
       "blocker": null,
-      "scenario": "timeout بعد commit سحابي محاكى"
+      "scenario": "timeout بعد commit سحابي محاكى",
+      "historicalResult": {
+        "status": "PASS",
+        "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
+        "observed": "Lost response after synthetic commit, failed receipt transaction, subsequent journal reconciliation with one report_upsert and newer edit preserved.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966195"
+        ]
+      },
+      "evidenceScope": "complete at frozen SHA only"
     },
     {
       "id": "A55",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-transport.cjs",
       "expected": "لا إرسال مزدوج؛ إبقاء النسخ وإظهار الحالة الصحيحة",
-      "observed": null,
-      "evidence": [],
+      "observed": "Offline durable queue, lost reply, same operation, receipt abort and newer edit; double-click/cancel/conflict full matrix open.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "نقر مزدوج وتعارض revision وإلغاء"
+      "scenario": "نقر مزدوج وتعارض revision وإلغاء",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A56",
       "subcases": [
         "S08"
       ],
-      "commitSha": "2e7599ae94f17f2aa61c3c28d53fbdcd96d9cb9f",
-      "environment": "Chromium and Firefox local HTTP real service worker",
-      "command": "node tests/silent-update-browser.cjs",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs",
       "expected": "gate يرفض حتى الأمان؛ handoff حقيقي بعد ذلك",
-      "observed": "Chromium real primary navigation reached e2 but newest edit not restored; gate log shows DIRTY, false, head generation 1; previous fixture injected via independently delivered release broadcast, whose order relative to reload request is not proven. Firefox passed. Added primary local decision tick, interaction lock, final gate recheck, generation-bound head ticket and fail-closed startup verification, and deterministic injection at actual gate. No save/Blob engine modifications.",
+      "observed": "Both engines actual activated v4->v6, exact SHA, second 9.5s delay, newest head restoration; combined migration/photo/outbox/old-tab scenario still open.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49401457885/job/152052125531"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775"
       ],
-      "status": "FAIL",
-      "blocker": "Actual newest exact generation and beforeunload evidence required both engines; remaining combined S08 subcases open.",
-      "scenario": "تحديث تلقائي أثناء حفظ/ترحيل/صورة/طلب"
+      "status": "NOT_RUN",
+      "blocker": null,
+      "scenario": "تحديث تلقائي أثناء حفظ/ترحيل/صورة/طلب",
+      "historicalResult": {
+        "status": "FAIL",
+        "commitSha": "2e7599ae94f17f2aa61c3c28d53fbdcd96d9cb9f",
+        "observed": "Chromium real primary navigation reached e2 but newest edit not restored; gate log shows DIRTY, false, head generation 1; previous fixture injected via independently delivered release broadcast, whose order relative to reload request is not proven. Firefox passed. Added primary local decision tick, interaction lock, final gate recheck, generation-bound head ticket and fail-closed startup verification, and deterministic injection at actual gate. No save/Blob engine modifications.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49401457885/job/152052125531"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A57",
       "subcases": [
         "S08"
       ],
-      "commitSha": "2e7599ae94f17f2aa61c3c28d53fbdcd96d9cb9f",
-      "environment": "Chromium/Firefox isolated actual browser, no production write",
-      "command": "node tests/silent-update-browser.cjs",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs",
       "expected": "أحدث إصدار موثق أو fallback موثق؛ لا فقد مسودة",
-      "observed": "Both browser probes returned a false JSHandle while legacy script was still installing; current v6 controller remained active. The fixture must await the resolved value and actual activation, not an async predicate promise. Actual recovery remains unqualified.",
+      "observed": "Actual Chromium and Firefox legacy/current worker SHA and activated identity, two delayed deployments, fallback on invalid/offline, reconnect and rollback; exact draft verified. Combined S08 not certified.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49401457885/job/152052125531"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775"
       ],
-      "status": "FAIL",
-      "blocker": "Actual activated v4 -> v6 proof and delayed redeployment required both engines.",
-      "scenario": "تحديث بطيء/Offline/عودة الاتصال وrollback SW"
+      "status": "PASS",
+      "blocker": null,
+      "scenario": "تحديث بطيء/Offline/عودة الاتصال وrollback SW",
+      "historicalResult": {
+        "status": "FAIL",
+        "commitSha": "2e7599ae94f17f2aa61c3c28d53fbdcd96d9cb9f",
+        "observed": "Both browser probes returned a false JSHandle while legacy script was still installing; current v6 controller remained active. The fixture must await the resolved value and actual activation, not an async predicate promise. Actual recovery remains unqualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49401457885/job/152052125531"
+        ]
+      },
+      "evidenceScope": "complete at frozen SHA only"
     },
     {
       "id": "A58",
@@ -959,128 +1543,210 @@
         "S04",
         "S08"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/district-evidence-turbocore.cjs; district evidence, price recall, rendering and integrity suites",
       "expected": "إعادة تشغيل الثلاث مجموعات وE01–E44 بحسب المتاح؛ صفر انحدار معلوم؛ لا ادعاء أن 3/3 السابقة تغلق كل E",
-      "observed": null,
-      "evidence": [],
+      "observed": "Existing image benchmark/recovery/UI regressions; individual E01–E44 proof audit needed.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360891",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360787"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "اختبارات District Evidence السابقة كاملة"
+      "scenario": "اختبارات District Evidence السابقة كاملة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A59",
       "subcases": [
         "S09"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "district evidence, price recall, rendering and integrity suites; node tests/v3-agent-browser.cjs",
       "expected": "صور واجهة ومراجعة فعلية: الأسماء والأزرار والحالات مقروءة RTL؛ لا overflow غير مقصود",
-      "observed": null,
-      "evidence": [],
+      "observed": "Some screenshots; five widths and visual review on candidate open.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360787",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360718"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "الصفحة على 360/390/412/768/1366px"
+      "scenario": "الصفحة على 360/390/412/768/1366px",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A60",
       "subcases": [],
-      "commitSha": "ac286c709c39fffab90185ce6e6ece9b69890c3a",
-      "environment": "Chromium/Firefox isolated actual browser, no production write",
-      "command": "node tests/v3-final-performance.cjs",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-final-performance.cjs; node tests/district-evidence-turbocore.cjs",
       "expected": "بوابات الأداء أدناه مع بيانات خام وتكرار قابل للإعادة",
-      "observed": "Latest benchmark passed all six pairs, CPU4x P95 355.7/319.2/318.2ms and CPU6x 456.6/444.1/472.0ms; zero digest lookup transactions on warm edits; 72.94% logical storage reduction. Repeatability on final unchanged source and full qualification remain open. Second complete benchmark job passed on 27f0a40 (same IndexedDB source, changed updater); final repeatability and other A60 subcases still open.",
+      "observed": "All six paired gates passed one full run at frozen SHA; 3 independent full runs and 50-cycle resource measurements still needed.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49396999914/job/152036197237",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49399317671/job/152044458274"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360958",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360891"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "أداء البحث والكتابة والحفظ وفتح الصفحة"
+      "scenario": "أداء البحث والكتابة والحفظ وفتح الصفحة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "ac286c709c39fffab90185ce6e6ece9b69890c3a",
+        "observed": "Latest benchmark passed all six pairs, CPU4x P95 355.7/319.2/318.2ms and CPU6x 456.6/444.1/472.0ms; zero digest lookup transactions on warm edits; 72.94% logical storage reduction. Repeatability on final unchanged source and full qualification remain open. Second complete benchmark job passed on 27f0a40 (same IndexedDB source, changed updater); final repeatability and other A60 subcases still open.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49396999914/job/152036197237",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49399317671/job/152044458274"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A61",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-final-performance.cjs; node tests/district-evidence-turbocore.cjs",
       "expected": "لا تسرب متزايد مثبت، موارد وURL وقواعد مغلقة عند الحاجة؛ قياس مدعوم فقط",
-      "observed": null,
-      "evidence": [],
+      "observed": "All six paired gates passed one full run at frozen SHA; 3 independent full runs and 50-cycle resource measurements still needed.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360958",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360891"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "الذاكرة وتكرار دورة 50 حفظًا/فتحًا/معالجة"
+      "scenario": "الذاكرة وتكرار دورة 50 حفظًا/فتحًا/معالجة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A62",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs; node tests/v3-primary-transport.cjs",
       "expected": "صفر طلبات كتابة حية/AI، صفر أسرار في logs، لا تعديل backend/ops غير مصرح",
-      "observed": null,
-      "evidence": [],
+      "observed": "Local isolated fixture, zero Gemini in transport; audit all request paths and log confidentiality needed.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "التحقق من الطلبات وعزل الصلاحيات"
+      "scenario": "التحقق من الطلبات وعزل الصلاحيات",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A63",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "Actual environment unavailable or untested",
       "command": null,
       "expected": "تجربة ميدانية: وضوح البحث والحفظ واستعادة المسودة والصور؛ BLOCKED إذا لم تتوفر بيئة",
-      "observed": null,
+      "observed": "Actual owner device and authorized equivalent test cloud unavailable.",
       "evidence": [],
       "status": "BLOCKED",
-      "blocker": "Actual district phone/network unavailable",
-      "scenario": "تجربة هاتف حقيقي ضعيف واتصال متقطع"
+      "blocker": "Actual owner device and authorized equivalent test cloud unavailable.",
+      "scenario": "تجربة هاتف حقيقي ضعيف واتصال متقطع",
+      "historicalResult": {
+        "status": "BLOCKED",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A64",
       "subcases": [],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "Actual environment unavailable or untested",
       "command": null,
       "expected": "إيصال ومطابقة البيانات والصور في بيئة مصرح بها؛ لا اختبارات كتابة على الإنتاج",
-      "observed": null,
+      "observed": "Actual owner device and authorized equivalent test cloud unavailable.",
       "evidence": [],
       "status": "BLOCKED",
-      "blocker": "Authorized equivalent cloud test environment unavailable",
-      "scenario": "استرجاع تقرير ورفع آمن إلى بيئة اختبار مماثلة للسحابة"
+      "blocker": "Actual owner device and authorized equivalent test cloud unavailable.",
+      "scenario": "استرجاع تقرير ورفع آمن إلى بيئة اختبار مماثلة للسحابة",
+      "historicalResult": {
+        "status": "BLOCKED",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A65",
       "subcases": [
         "S07"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "district evidence, price recall, rendering and integrity suites",
       "expected": "مقارنة مرجعية حقيقية للطلبات والردود والسلوك والتعبئة والمؤثرات؛ لا تغيير لمنطق الزر؛ الأسعار فقط، commit حقيقي لنتيجة التعبئة",
-      "observed": null,
-      "evidence": [],
+      "observed": "Protected price-recall suite; full before/after eight districts and cloud history not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360787"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "عقد زر «تحميل آخر الأسعار المرصودة» قبل/بعد على 8 مديريات، تاريخ متقطع و89 صنفًا وحالة مصادقة/إلغاء وفشل شبكة"
+      "scenario": "عقد زر «تحميل آخر الأسعار المرصودة» قبل/بعد على 8 مديريات، تاريخ متقطع و89 صنفًا وحالة مصادقة/إلغاء وفشل شبكة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A66",
       "subcases": [
         "S07"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "district evidence, price recall, rendering and integrity suites",
       "expected": "نفس التدفق والعقد والواجهة والهوية والمراجعة؛ لا تغيير أو تعطيل؛ استعراض بلا أرشيف مكرر، تعديل غير مرسل محفوظ",
-      "observed": null,
-      "evidence": [],
+      "observed": "Protected price-recall suite; full before/after eight districts and cloud history not complete.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360787"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "زر «سجلات الرفع السابقة» قبل/بعد، جلب وعرض واستعادة وتعديل وإعادة رفع محاكى وطباعة وصلاحيات"
+      "scenario": "زر «سجلات الرفع السابقة» قبل/بعد، جلب وعرض واستعادة وتعديل وإعادة رفع محاكى وطباعة وصلاحيات",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A67",
@@ -1088,139 +1754,232 @@
         "S05",
         "S08"
       ],
-      "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-rollback-rehearsal.cjs; node tests/v3-primary-transport.cjs; node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs",
       "expected": "كل نسخة فريدة قابلة للوصول من «المسودات» أو مسار الاسترداد؛ لا إخفاء أزرار قديمة قبل تحقق الانتقال",
-      "observed": null,
-      "evidence": [],
+      "observed": "Partial real migration/receipt/head race/rollback evidence; combined acceptance scenarios and draft center behavior remain open.",
+      "evidence": [
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775"
+      ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "تحديث حقيقي من نسخة قديمة إلى جديدة بها 25 محفوظة وV40 وتعارضات وصور وطابور"
+      "scenario": "تحديث حقيقي من نسخة قديمة إلى جديدة بها 25 محفوظة وV40 وتعارضات وصور وطابور",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "a70f49ad7bfbe90a4a9a168ae54951d11538eb2c",
+        "observed": null,
+        "evidence": []
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A68",
       "subcases": [
         "S09"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-rollback-rehearsal.cjs; node tests/v3-primary-transport.cjs; node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs",
       "expected": "عداد عناصر العمل مطابق للتعريف، كل عنصر متاح دون خلط صلاحيات، لا إخفاء تقرير غير مؤكد",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Partial real migration/receipt/head race/rollback evidence; combined acceptance scenarios and draft center behavior remain open.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "عداد المسودات: نسخ متطابقة وأخرى متعارضة، 8 مديريات وتقارير مؤكدة وغير مؤكدة"
+      "scenario": "عداد المسودات: نسخ متطابقة وأخرى متعارضة، 8 مديريات وتقارير مؤكدة وغير مؤكدة",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A69",
       "subcases": [
         "S09"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-rollback-rehearsal.cjs; node tests/v3-primary-transport.cjs; node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs",
       "expected": "حفظ تلقائي واسترداد مطابق؛ صفر طلبات إرسال جديدة؛ لا إنشاء outbox لمجرد الحفظ",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Partial real migration/receipt/head race/rollback evidence; combined acceptance scenarios and draft center behavior remain open.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "الضغط على استكمال/استعادة ثم إغلاق دون إرسال"
+      "scenario": "الضغط على استكمال/استعادة ثم إغلاق دون إرسال",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A70",
       "subcases": [
         "S08"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-rollback-rehearsal.cjs; node tests/v3-primary-transport.cjs; node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs",
       "expected": "حفظ النطاق السابق قبل الانتقال؛ تاريخ وهوية مستقلة، لا ترحيل قيم صامت، لا تجاوز فشل الحفظ",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Partial real migration/receipt/head race/rollback evidence; combined acceptance scenarios and draft center behavior remain open.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "استعادة تقرير أمس وبدء تقرير اليوم، تبديل نطاق مع عمل غير محفوظ"
+      "scenario": "استعادة تقرير أمس وبدء تقرير اليوم، تبديل نطاق مع عمل غير محفوظ",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A71",
       "subcases": [
         "S03"
       ],
-      "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs",
       "expected": "لا مؤشر أخضر زائف؛ آخر جيل محفوظ قابل للاستعادة؛ استجابة صحيحة باللون والنص",
-      "observed": "Actual Chromium and Firefox burst of 20 newer inputs during older head transaction, zero false green in workbar/header, first returned false, two generations, latest exact reload. Earlier head abort/retry also passed.",
+      "observed": "Real head transaction abort and retry, 20 newer events during older commit, latest exact state after reload and no false-green.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969602"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580"
       ],
       "status": "PASS",
       "blocker": null,
-      "scenario": "سباق حفظ جيل قديم مع إدخال أحدث، commit متأخر، فشل الحفظ، retry"
+      "scenario": "سباق حفظ جيل قديم مع إدخال أحدث، commit متأخر، فشل الحفظ، retry",
+      "historicalResult": {
+        "status": "PASS",
+        "commitSha": "83fbc35739496e0071f0b625c63983a605afd6fb",
+        "observed": "Actual Chromium and Firefox burst of 20 newer inputs during older head transaction, zero false green in workbar/header, first returned false, two generations, latest exact reload. Earlier head abort/retry also passed.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49394404385/job/152026969602"
+        ]
+      },
+      "evidenceScope": "complete at frozen SHA only"
     },
     {
       "id": "A72",
       "subcases": [
         "S04"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-rollback-rehearsal.cjs; node tests/v3-primary-transport.cjs; node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs",
       "expected": "لا إعلان حفظ جميع التعديلات قبل تحقق الصور؛ الأصل/المسودة متاحان للاسترداد أو حالة فشل صريحة",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Partial real migration/receipt/head race/rollback evidence; combined acceptance scenarios and draft center behavior remain open.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "حالة صورة قيد المعالجة/فشل فك الترميز/رفض quota مع حفظ نصي ناجح"
+      "scenario": "حالة صورة قيد المعالجة/فشل فك الترميز/رفض quota مع حفظ نصي ناجح",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A73",
       "subcases": [
         "S06"
       ],
-      "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
-      "environment": "Real browser isolated synthetic fixtures; no production requests",
-      "command": "node tests/v3-primary-transport.cjs",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-rollback-rehearsal.cjs; node tests/v3-primary-transport.cjs; node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs",
       "expected": "متابعة واستعلام نفس العملية دون تكرار، لا حذف حتى تحقق جميع المراجع، لا إنشاء عملية من زر الاستعادة",
-      "observed": "Offline lost-reply and ledger-abort proof passes; full draft-center interaction and legacy pending without pinned source not qualified.",
+      "observed": "Partial real migration/receipt/head race/rollback evidence; combined acceptance scenarios and draft center behavior remain open.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966195"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "طلب معلق أو إيصال متأخر أو تقرير قديم مجهول النتيجة من قائمة المسودات"
+      "scenario": "طلب معلق أو إيصال متأخر أو تقرير قديم مجهول النتيجة من قائمة المسودات",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "af381ddb7b87423291de049ffa0f616857d2b5e5",
+        "observed": "Offline lost-reply and ledger-abort proof passes; full draft-center interaction and legacy pending without pinned source not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49387094189/job/152000966195"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A74",
       "subcases": [
         "S07"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-rollback-rehearsal.cjs; node tests/v3-primary-transport.cjs; node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs",
       "expected": "إثبات التكافؤ قبل إزالة المفتاح؛ لا تعطل المقارنة أو تحميل آخر الأسعار أو أي مستهلك آخر؛ احتفاظ عند الشك",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Partial real migration/receipt/head race/rollback evidence; combined acceptance scenarios and draft center behavior remain open.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "مرجع أسعار محلي يستخدمه زر المقارنة أو الرادار أو الحملات أو offline"
+      "scenario": "مرجع أسعار محلي يستخدمه زر المقارنة أو الرادار أو الحملات أو offline",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A75",
@@ -1228,42 +1987,62 @@
         "S05",
         "S08"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
-      "command": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "GitHub Actions isolated synthetic fixtures; scope in linked job",
+      "command": "node tests/v3-primary-browser.cjs; node tests/v3-rollback-rehearsal.cjs; node tests/v3-primary-transport.cjs; node tests/silent-update-browser.cjs; node tests/auto-update-v54.4.1.test.cjs",
       "expected": "تظل الوظائف ومسارات الإنقاذ متاحة، لا حذف مصادر غير متحققة؛ تشخيص صادق وإعادة محاولة وrollback",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+      "observed": "Partial real migration/receipt/head race/rollback evidence; combined acceptance scenarios and draft center behavior remain open.",
       "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360580",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360768",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332361074",
+        "https://github.com/abuhussam/moit-aden/actions/runs/49483452438/job/152332360775"
       ],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "ضغط التخزين/فشل IDB أثناء الانتقال مع تبويب إصدار قديم"
+      "scenario": "ضغط التخزين/فشل IDB أثناء الانتقال مع تبويب إصدار قديم",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     },
     {
       "id": "A76",
       "subcases": [
         "S09"
       ],
-      "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
-      "environment": null,
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+      "environment": "Actual environment unavailable or untested",
       "command": null,
       "expected": "زر المسودات مكان المحفوظات، اختفاء زر الحفظ اليومي فقط بعد القبول، ظهور مؤشر الحفظ وأدوات الإنقاذ، الأزرار المحمية دون تغيير؛ لا إضافة تبويبات أو تعقيد يومي",
-      "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
-      "evidence": [
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
-        "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
-      ],
+      "observed": "Legacy manual save deliberately retained pending complete cutover and visual qualification.",
+      "evidence": [],
       "status": "NOT_RUN",
       "blocker": null,
-      "scenario": "تحقق بصري وظيفي بعد cutover على الهاتف والكمبيوتر مع RTL"
+      "scenario": "تحقق بصري وظيفي بعد cutover على الهاتف والكمبيوتر مع RTL",
+      "historicalResult": {
+        "status": "NOT_RUN",
+        "commitSha": "30cd35a1d4fee7b7dcec784c7f98ebb63446c92a",
+        "observed": "Local-only opt-in compatibility preview: actual old save mirrored into IDB; non-destructive migration and grouped restoration; exact 25 history copies, corrupt and V40 source preservation, replay, reload and zero deletion tested. Authoritative cutover, full old-tab/rollback/receipt and all matrix subcases not qualified.",
+        "evidence": [
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375111718/job/151958179122",
+          "https://github.com/abuhussam/moit-aden/actions/runs/49375926421/job/151961122609"
+        ]
+      },
+      "evidenceScope": "partial"
     }
   ],
   "currentCandidate": {
-    "sha": "2e7599ae94f17f2aa61c3c28d53fbdcd96d9cb9f",
-    "run": 49401457885,
-    "status": "FAIL",
+    "sha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+    "run": 49483452438,
+    "status": "RC_WITH_BLOCKERS",
+    "ci": "13/13",
     "productionCutover": false,
     "hideLegacyButtons": false
   },
@@ -1274,7 +2053,8 @@
       "covers": "A02–A04, A06, A12–A16",
       "evidenceRequired": "traces من محاكاة عقد مثبت، وبيان حدود تحقق الصلاحية الحية؛ رفض الكشف دون تخويل وعدم تغيير صلاحية الكتابة",
       "status": "NOT_RUN",
-      "note": "Partial A case results do not establish complete S scenario."
+      "note": "Related individual checks passed; combined scenario not yet qualified.",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85"
     },
     {
       "id": "S02",
@@ -1282,7 +2062,8 @@
       "covers": "A05–A08, A14–A16",
       "evidenceRequired": "عدد الطلبات، صحة النطاق، تحديث القائمة المفتوحة، بقاء وظيفة الكتابة دون تعطيل",
       "status": "NOT_RUN",
-      "note": "Partial A case results do not establish complete S scenario."
+      "note": "Related individual checks passed; combined scenario not yet qualified.",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85"
     },
     {
       "id": "S03",
@@ -1290,7 +2071,8 @@
       "covers": "A17–A26, A71",
       "evidenceRequired": "مقارنة الحالة بعد reload مع آخر commit، مؤشر حفظ صادق، غياب أي نجاح وهمي",
       "status": "NOT_RUN",
-      "note": "Partial A case results do not establish complete S scenario."
+      "note": "Related individual checks passed; combined scenario not yet qualified.",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85"
     },
     {
       "id": "S04",
@@ -1298,7 +2080,8 @@
       "covers": "A28–A32, A58, A72",
       "evidenceRequired": "مطابقة البايتات وترتيب الأدلة، لا فقد أو رفع أصل أو تغيير هوية، منع الإرسال عند عدم المتانة",
       "status": "NOT_RUN",
-      "note": "Partial A case results do not establish complete S scenario."
+      "note": "Related individual checks passed; combined scenario not yet qualified.",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85"
     },
     {
       "id": "S05",
@@ -1306,7 +2089,8 @@
       "covers": "A33–A40, A67, A75",
       "evidenceRequired": "وصول كل نسخة فريدة ومطابقة الحقول والصور، بقاء المصدر غير المؤهل، إثبات حالة الانتقال لكل جهاز",
       "status": "NOT_RUN",
-      "note": "Partial A case results do not establish complete S scenario."
+      "note": "Related individual checks passed; combined scenario not yet qualified.",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85"
     },
     {
       "id": "S06",
@@ -1314,7 +2098,8 @@
       "covers": "A41–A48, A54, A73",
       "evidenceRequired": "لا تحرير لمحتوى محمي؛ replay بلا orphan، وحجم المساحة المحررة الحقيقي",
       "status": "NOT_RUN",
-      "note": "Partial A case results do not establish complete S scenario."
+      "note": "Related individual checks passed; combined scenario not yet qualified.",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85"
     },
     {
       "id": "S07",
@@ -1322,7 +2107,8 @@
       "covers": "A49–A52, A65–A66, A74",
       "evidenceRequired": "اختبار فعلي before/after مع payload، DOM، وحفظ نتيجة العملية؛ لا تبديل في منطق المصدر ولا اختلاق بيانات ناقصة",
       "status": "NOT_RUN",
-      "note": "Partial A case results do not establish complete S scenario."
+      "note": "Related individual checks passed; combined scenario not yet qualified.",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85"
     },
     {
       "id": "S08",
@@ -1330,7 +2116,8 @@
       "covers": "A56–A58, A67, A70, A75",
       "evidenceRequired": "إصدارات بناء موثقة، handoff حقيقي مع SW، لا نجاح بمجرّد استدعاء دالة وهمية",
       "status": "NOT_RUN",
-      "note": "Partial A case results do not establish complete S scenario."
+      "note": "Related individual checks passed; combined scenario not yet qualified.",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85"
     },
     {
       "id": "S09",
@@ -1338,7 +2125,46 @@
       "covers": "A59, A68–A69, A76",
       "evidenceRequired": "صور واجهة 360/390/412/768/1366، عدد عناصر العمل الصحيح، غياب نسخة تاريخية تلقائية أو إرسال غير مأذون",
       "status": "NOT_RUN",
-      "note": "Partial A case results do not establish complete S scenario."
+      "note": "Related individual checks passed; combined scenario not yet qualified.",
+      "commitSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85"
     }
-  ]
+  ],
+  "previousLedger": {
+    "source": {
+      "sha": "2e7599ae94f17f2aa61c3c28d53fbdcd96d9cb9f",
+      "run": 49401457885,
+      "status": "FAIL",
+      "productionCutover": false,
+      "hideLegacyButtons": false
+    },
+    "counts": {
+      "PASS": 9,
+      "FAIL": 2,
+      "BLOCKED": 2,
+      "NOT_RUN": 63
+    },
+    "archivedAtRef": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85"
+  },
+  "performanceRepeatability": {
+    "sourceSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+    "runs": [
+      {
+        "runId": 49483452438,
+        "jobId": 152332360958,
+        "passed": true,
+        "cpu4P95": [
+          73.4,
+          89.1,
+          69.6
+        ],
+        "cpu6P95": [
+          311.4,
+          303.1,
+          259.6
+        ],
+        "allSixGates": true,
+        "ciComplete": true
+      }
+    ]
+  }
 }

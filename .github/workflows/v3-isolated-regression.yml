@@ -247,7 +247,7 @@ jobs:
           path: v3-final-performance/
   v3-primary-preview-zip:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -256,17 +256,53 @@ jobs:
         with:
           node-version: '22'
       - run: bash prepare-hosting.sh
+      - name: Verify protected source and evaluate strict field gate
+        run: |
+          node tests/v3-source-freeze.cjs
+          export MOIT_QUALIFIED_SOURCE_SHA="$GITHUB_SHA"
+          export MOIT_GATE_REPORT=qualification-evidence/field-gate.json
+          node tests/verify-v3-final-field-gate.cjs --audit
+          if node tests/verify-v3-final-field-gate.cjs; then
+            echo "Evidence gate passed; packaging still explicitly nonproduction."
+          else
+            echo "FIELD_READY denied; only RC_WITH_BLOCKERS may be packaged."
+          fi
       - run: |
           node tests/package-v3-primary-preview.cjs
-          zip -qr MOIT_Aden_V3_RC_PREVIEW.zip v3-primary-preview
-          unzip -t MOIT_Aden_V3_RC_PREVIEW.zip
-          sha256sum MOIT_Aden_V3_RC_PREVIEW.zip | tee MOIT_Aden_V3_RC_PREVIEW.sha256
+          name="MOIT_Aden_V3_RC_WITH_BLOCKERS_${GITHUB_SHA:0:7}"
+          zip -qr "$name.zip" v3-primary-preview
+          unzip -t "$name.zip"
+          sha256sum "$name.zip" | tee "$name.sha256"
+          mkdir unpacked
+          unzip -q "$name.zip" -d unpacked
+          (cd unpacked/v3-primary-preview && sha256sum -c FILES_SHA256.txt)
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium firefox
+      - name: Run actual extracted preview with Python loopback server
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory unpacked/v3-primary-preview >preview-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for n in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/SOURCE_SHA.txt; then break; fi
+            sleep 1
+          done
+          node tests/v3-final-closure-browser.cjs http://127.0.0.1:8765
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-final-closure-evidence
+          path: |
+            qualification-evidence/
+            v3-final-closure-evidence/
+            preview-server.log
+      - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: MOIT-Aden-V3-RC-preview-ZIP
           path: |
-            MOIT_Aden_V3_RC_PREVIEW.zip
-            MOIT_Aden_V3_RC_PREVIEW.sha256
+            MOIT_Aden_V3_RC_WITH_BLOCKERS_*.zip
+            MOIT_Aden_V3_RC_WITH_BLOCKERS_*.sha256
   v3-rollback-rehearsal:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

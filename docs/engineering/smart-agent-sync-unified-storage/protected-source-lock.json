@@ -1,0 +1,247 @@
+{
+  "sourceSha": "a21c88f4381b1c64adc7648b7cc86a5c30b31d85",
+  "protectedPaths": [
+    {
+      "path": ".firebaserc",
+      "gitBlob": "f69bd8ba6cb298c1073317cfad102d79eaf75337"
+    },
+    {
+      "path": ".gitignore",
+      "gitBlob": "1e58df2b42145f7a95c078460a0faf670f80bac7"
+    },
+    {
+      "path": ".nojekyll",
+      "gitBlob": "8b137891791fe96927ad78e64b0aad7bded08bdc"
+    },
+    {
+      "path": "README.md",
+      "gitBlob": "4ffdcd9b6467bfa7f03fca0aceb549013268305d"
+    },
+    {
+      "path": "ai-client-v54.7.js",
+      "gitBlob": "8283f488aa339e8c4f75f1660f8e255047ba20b1"
+    },
+    {
+      "path": "analytics-v54.js",
+      "gitBlob": "ae646a9b62544ae469512fa15128459c4c5d9164"
+    },
+    {
+      "path": "auto-update-v54.js",
+      "gitBlob": "cd2376482a68b6df99a338caf0ec0f76226b4e91"
+    },
+    {
+      "path": "backend-patches/district-agent-v1.gs",
+      "gitBlob": "c21e27b3597bca544b3fa731ddfa375858e5c3f7"
+    },
+    {
+      "path": "backend-patches/gas-agent-district-ui-v2.js",
+      "gitBlob": "fbec07aeefd8c9ecfecf0cd5fe52b378d85644c1"
+    },
+    {
+      "path": "backend-patches/gas-agent-excel-v2.js",
+      "gitBlob": "2591df01c01fe5f70f31372e5013e12b23569925"
+    },
+    {
+      "path": "backend-patches/gas-agent-ops-ui-v2.js",
+      "gitBlob": "6161faf77b2f1b6082bd3e1add8f1b58ebf15434"
+    },
+    {
+      "path": "backend-patches/gas-agent-recovery-v2.js",
+      "gitBlob": "b8ed454afc45e305aed3f7ed4064fcb6415c9f1d"
+    },
+    {
+      "path": "backend-patches/gas-agent-v2.gs",
+      "gitBlob": "a24d0ab86d87ef22568a95b8ea3057d44aba0167"
+    },
+    {
+      "path": "closure-v54.js",
+      "gitBlob": "954d4fd1276b23e62348d126e4d5cb59d2a8e0fc"
+    },
+    {
+      "path": "firebase.json",
+      "gitBlob": "d28ef756fbef415cd586e5531eb111d31e3ec12b"
+    },
+    {
+      "path": "hybrid-v54.js",
+      "gitBlob": "79abc9c3ef9a8bb38bd7980a692f401ebaa07820"
+    },
+    {
+      "path": "icon-192.png",
+      "gitBlob": "54c9e209071817f91523e06fe5133db12433dff1"
+    },
+    {
+      "path": "icon-512.png",
+      "gitBlob": "361e59d757b896bad6ee5c73c258be83d814244c"
+    },
+    {
+      "path": "index.html",
+      "gitBlob": "ed5114636ad326c6575618c185fec98af2df54cc"
+    },
+    {
+      "path": "local-ai/.gitignore",
+      "gitBlob": "0454b9dd7b592d55d0d3ee26c40145d3211448f6"
+    },
+    {
+      "path": "local-ai/BRIDGE.md",
+      "gitBlob": "b704e0cb076eab5a9dc53bdae68c747ab6a8495e"
+    },
+    {
+      "path": "local-ai/DOCUMENT-PARSER.md",
+      "gitBlob": "01c2ea8262b397cd197b83ac3cf6b7b939e34cff"
+    },
+    {
+      "path": "local-ai/HYBRID.md",
+      "gitBlob": "92d9499148f3846d878355ab1e130bdf3109920e"
+    },
+    {
+      "path": "local-ai/Install-LocalAI.ps1",
+      "gitBlob": "753f1f7b108dd5239129c47df724f1134417dbb1"
+    },
+    {
+      "path": "local-ai/README.md",
+      "gitBlob": "667e93cc6cfb5e2d49aded1460f42b109f965bd0"
+    },
+    {
+      "path": "local-ai/Run-LocalAI.ps1",
+      "gitBlob": "4dc6ab0c8d6021373f948878f70cecacdf8738b9"
+    },
+    {
+      "path": "local-ai/bridge.py",
+      "gitBlob": "e1a395db66c467ad975405f4a0bcfb203f4721e8"
+    },
+    {
+      "path": "local-ai/document.py",
+      "gitBlob": "cb9e565bc82ec9697527728ab03d77d23fac3eb1"
+    },
+    {
+      "path": "local-ai/gateway.py",
+      "gitBlob": "1919e4b01d9f99773d7a28a4c9104949bd5cad8f"
+    },
+    {
+      "path": "local-ai/gateway_http.py",
+      "gitBlob": "8a5721226babeee42b943b88c1f7956817bd31b6"
+    },
+    {
+      "path": "local-ai/pilot.py",
+      "gitBlob": "60bc065cfde0127a472bc4e1b8b97ea3eab260ef"
+    },
+    {
+      "path": "local-ai/relay.py",
+      "gitBlob": "834ece2aca98b942492bfa98b69c92bb77675064"
+    },
+    {
+      "path": "local-ai/relay_http.py",
+      "gitBlob": "57d4246e72599b31397f6721683c741ac36783c9"
+    },
+    {
+      "path": "local-ai/requirements.txt",
+      "gitBlob": "93df698224ffda2bcb268c72d5b946bd64563190"
+    },
+    {
+      "path": "local-ai/test_bridge.py",
+      "gitBlob": "4122e8c687b65f401efaa8041815e42373495dc1"
+    },
+    {
+      "path": "local-ai/test_document.py",
+      "gitBlob": "2ade2cfdf596f3767be5fa37306abc149554096e"
+    },
+    {
+      "path": "local-ai/test_full_integration.py",
+      "gitBlob": "5a13bf2411e6a09c602f96273b6f0783488073e4"
+    },
+    {
+      "path": "local-ai/test_gateway.py",
+      "gitBlob": "95757b1783de7aed7daf892a24afd6468898d6ad"
+    },
+    {
+      "path": "local-ai/test_gateway_http.py",
+      "gitBlob": "242bc17a3bb370f233149247b6a8b3757366a42c"
+    },
+    {
+      "path": "local-ai/test_pilot.py",
+      "gitBlob": "91e54793399eeb58caf10cbb376eca4fb66b8915"
+    },
+    {
+      "path": "local-ai/test_relay_https.py",
+      "gitBlob": "2332dfa3a0767ef0cf12e53abaa1b86240d80f71"
+    },
+    {
+      "path": "local-ai/test_worker.py",
+      "gitBlob": "655b216755123c61ea4fa9667408fd4602b16dbb"
+    },
+    {
+      "path": "local-ai/worker.py",
+      "gitBlob": "e10c1efb11bc949896c2b8afa2f0ef2bcf4f4955"
+    },
+    {
+      "path": "manifest-ops.json",
+      "gitBlob": "5a785e6d678c5889fd75a205d791a584e9f3c0ac"
+    },
+    {
+      "path": "manifest.json",
+      "gitBlob": "5d80d8ad4efc29248e224627e5fec13bd3a84bcb"
+    },
+    {
+      "path": "moit-task-journal-v56.js",
+      "gitBlob": "c6db09906759ef7c66de9d36054c832415ee6cb0"
+    },
+    {
+      "path": "ops.html",
+      "gitBlob": "1fb2a62726a517241b6b14459cf2f7c3331907b0"
+    },
+    {
+      "path": "prepare-hosting.sh",
+      "gitBlob": "1269a68044bf74be92652dbf8ad973b25986c48d"
+    },
+    {
+      "path": "sw.js",
+      "gitBlob": "7cc14c6309912de0a4ad66d801dc859764a8d8a6"
+    },
+    {
+      "path": "tools/MOIT_Aden_Gas_V23_Private_Updater.html",
+      "gitBlob": "68af604f222ea544d29f97d8f27ed243a7a8a554"
+    },
+    {
+      "path": "tools/apply-district-agent-v1.cjs",
+      "gitBlob": "f15207126462c1744c2824d8ccbf1cc3ac2699db"
+    },
+    {
+      "path": "tools/apply-gas-agent-v2.cjs",
+      "gitBlob": "e820510b21ee27d52dbf2b0c17d2501e6b1ef964"
+    },
+    {
+      "path": "tools/build-v55.3.3-clean-backend.cjs",
+      "gitBlob": "b5d9073f3cca96325ae90ff882dd15a5db51d9ce"
+    },
+    {
+      "path": "tools/build-v56-backend.cjs",
+      "gitBlob": "cf6b0ea9d60b3f452aff433db567a257ec95fb8e"
+    },
+    {
+      "path": "tools/patch-v55.2.6-gas.cjs",
+      "gitBlob": "58653f9ce2640ad5bfc1989e1242734b355c5d0b"
+    },
+    {
+      "path": "tools/patch-v55.3-diagnostics.cjs",
+      "gitBlob": "9aa438b56d9105d11735bb562f7174de06230574"
+    },
+    {
+      "path": "tools/patch-v55.3-text-batch.cjs",
+      "gitBlob": "e0174fa1a9b6b6036286bd735c242524092a6c97"
+    },
+    {
+      "path": "v3-draft-store.js",
+      "gitBlob": "3b975c4d12930c49b5907ea65dcac5ea169bc37e"
+    },
+    {
+      "path": "v3-primary-store.js",
+      "gitBlob": "2e86c80b4ccb6b8492ff3e29ea96cb9da6a4215f"
+    },
+    {
+      "path": "v3-storage-preview.js",
+      "gitBlob": "2433fc9e3c5e91e622a48b7f7dc74d57e434ee35"
+    }
+  ],
+  "policy": "No runtime source modifications in this qualification batch. Verify actual git blob and SHA256 bytes in CI.",
+  "baselineRun": 49483452438
+}
