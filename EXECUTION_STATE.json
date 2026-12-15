@@ -158,7 +158,7 @@
     "Explicit durable business contact authorization and field tests pending",
     "G3-C classified candidate needs actual export evidence and visual comparison"
   ],
-  "next": "Verify CSP, classified PDF and V18 candidate. Continue admin showroom, central gas scoped editor/server. Full acceptance remains blocked.",
+  "next": "Verify V18 and new admin UI CI, then implement G3-B native server candidate + shared editor and complete G3-C visual and G3-D surface evidence. No merge/deploy.",
   "g1": {
     "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
@@ -190,10 +190,12 @@
       "8 scope IDB workload metrics"
     ],
     "latestVerified": {
-      "sha": "41c64230528b1852e86ee257ba57600f056b81d1",
-      "runId": 49619116057,
-      "jobId": 152809188197,
-      "scope": "successful standalone job"
+      "sha": "8ae70927012b08a4148982a6fa3cc217b711106d",
+      "runId": 49627116008,
+      "jobId": 152837842416,
+      "artifactId": 16921391238,
+      "checks": 82,
+      "passes": 82
     }
   },
   "g2": {
@@ -261,6 +263,12 @@
       "jobId": 152837362419,
       "checks": 44,
       "scope": "combined 22 checks/browser including guards, not full admin scope"
+    },
+    "admin": {
+      "status": "OPT_IN_ADMIN_EDITOR_CANDIDATE_PENDING",
+      "module": "tools/v33-admin-showroom.cjs",
+      "test": "tests/v33-admin-showroom-browser.cjs",
+      "scope": "existing admin modal, eight scopes, type/status filters, existing V2 writer; mocked receipts only"
     }
   },
   "lastVerifiedCI": {
@@ -270,7 +278,7 @@
     "total": 16
   },
   "g3c": {
-    "status": "OPT_IN_CLASSIFIED_PDF_CANDIDATE_IMPLEMENTED_PENDING_CI",
+    "status": "ACTUAL_PDF_EXPORTS_PASS_VISUAL_COMPARISON_PENDING",
     "module": "tools/v33-classified-price-pdf.cjs",
     "mapping": "explicit 89 item IDs, 10 approved groups; PDF only",
     "method": "original measured page slices; true per-page rowspan; verify unchanged price data cells and geometry; no row clipping",
@@ -280,7 +288,14 @@
       "tests/directorate-price-register-browser.cjs",
       "tests/merged-executive-pdf-browser-v56.7.2.cjs"
     ],
-    "remaining": "real exports and visual mask comparison against approved references pending; preview measures individual cells prior to raster merging"
+    "remaining": "real exports and visual mask comparison against approved references pending; preview measures individual cells prior to raster merging",
+    "verified": {
+      "sha": "be9275bf6d8791a37eda41b7e9a01f7cf2f9c7a9",
+      "runId": 49626980152,
+      "jobId": 152837362478,
+      "artifactId": 16920358327,
+      "scope": "both PDF paths, both browsers, explicit 89 IDs, real page rowspans, prior exports regression; visual reference mask not completed"
+    }
   },
   "g3d": {
     "status": "OPT_IN_DISTRICT_CANDIDATE_PENDING_CI",
@@ -295,6 +310,6 @@
     "jobId": 152835798980,
     "cause": "Chromium CSP script-src self refused Playwright waitForFunction eval; Firefox 41 checks passed",
     "repair": "8ae70927012b08a4148982a6fa3cc217b711106d",
-    "status": "RECHECK_PENDING"
+    "status": "CSP_RECHECK_PASS"
   }
 }

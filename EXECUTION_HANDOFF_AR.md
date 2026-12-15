@@ -20,3 +20,7 @@ Implemented PDF-only explicit classification, actual rowspan per measured slice,
 
 ## G3-D first candidate and guard evidence
 G2/showroom guards passed 44/44 at be9275b (job 152837362419). V18 added to existing catalog only in opt-in connected build; historical absence blank, named legacy backup key, detailed list and CSV label path. No server schema change: supplied extras_ accepts dynamic keys, actual full submission and all ops exports pending. CSP harness fixed separately at 8ae7092 without weakening CSP. No merge or deployment.
+
+
+## PDF/CSP verified, admin showroom candidate
+Actual classified PDF exports PASS both browsers on be9275b job 152837362478, artifact 16920358327; mask/reference visual acceptance pending. CSP corrected store 82/82 on 8ae7092 job 152837842416. Added existing admin modal showroom button, type/status filter and receipt-path UI test across eight directorates; mocked server only, no new server route or production write. G3-B not yet implemented; no final qualification.

@@ -71,11 +71,17 @@ jobs:
           python3 v33-connected-candidate/START_FIELD.py --verify-only
       - run: node tests/v33-g2-connected-browser.cjs v33-connected-candidate
       - run: node tests/v3-connected-cloud-browser.cjs v33-connected-candidate
+      - name: Admin showroom existing central editor and mocked receipts
+        env:
+          MOIT_DIST: v33-connected-candidate
+        run: node tests/v33-admin-showroom-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: v33-g2-connected-evidence
-          path: v33-g2-evidence/
+          path: |
+            v33-g2-evidence/
+            v33-admin-showroom-evidence/
   v33-reference-report-exports:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
