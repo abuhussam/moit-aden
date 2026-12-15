@@ -8,7 +8,7 @@ function v3AgentSyncView({dir,state,online,registry,localFile,dependenciesReady}
  const count=confirmed?registry.rows.filter(a=>a.status==='ACTIVE'&&a.name).length:null;
  const at=confirmed?new Intl.DateTimeFormat('ar-YE',{timeZone:'Asia/Aden',hour:'2-digit',minute:'2-digit',hour12:true}).format(registry.readAt):'';
  const detail=[dir,count===null?'':'الوكلاء النشطون: '+count,at?'آخر مزامنة: '+at:''].filter(Boolean).join(' | ');
- const permission=confirmed&&registry.token?'جلسة موثقة؛ الإدارة وفق صلاحياتها':'قراءة واختيار فقط؛ الإدارة تتطلب التوثيق';
+ const permission=confirmed&&registry.token?'جلسة موثقة؛ الإدارة وفق صلاحياتها':confirmed&&registry.envelope?.contract==='agent-choices-v3-business'?'قراءة واختيار فقط؛ الاسم والعنوان والجوال التجاري؛ الإدارة تتطلب التوثيق':'قراءة واختيار فقط؛ الأسماء متاحة، التفاصيل تتطلب التوثيق؛ الإدارة تتطلب التوثيق';
  if(!online||state==='OFFLINE')return {kind:confirmed?'stale':'offline',title:'غير متصل بالإنترنت'+(confirmed?' — قائمة سابقة':''),detail,help:permission+' | التحديث تلقائي عند عودة الاتصال'};
  if(state==='LOADING')return {kind:'loading',title:'جارٍ مزامنة الوكلاء…',detail,help:permission};
  if(confirmed&&['FRESH','EMPTY_CONFIRMED'].includes(state))return {kind:'fresh',title:count?'تمت مزامنة الوكلاء بنجاح':'تمت المزامنة — لا يوجد وكلاء نشطون',detail,help:permission+' | الاتصال بالخادم مؤكد'};
