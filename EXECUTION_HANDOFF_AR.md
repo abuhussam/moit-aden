@@ -8,3 +8,7 @@
 
 ## G2 and first district showroom candidate
 G2 connected candidate passed 26/26, plus existing no-PIN selection, contact and management PIN tests, job 152805755160 in run 49618159336, artifact 16917995740 on d01a591. The current opt-in builder now includes district showroom insertion in tools/v33-showroom-insertion.cjs. Planner and actual DOM tests added (scope/active only, label, blank quantity, local names-only, explicit zero and note preservation, repeat, capacity, rename, manual edits). No admin or central gas editor implementation yet. Candidate test run 49618882814 was queued at this checkpoint; new SHA requires its own result. Default build remains reference for historical tests. G0 reference combined diagnostics already passed; mapping/field evidence remain. No merge or production writes.
+
+
+## Checkpoint — 16/16 on 41c6423
+Run 49619116057 successful; combined G2/district showroom 40/40 (20 each, artifact 16918415562). Added explicit zero / opsGasAuthority and scope/date guards; new tests pending. No central gas editor, classified PDF or violation implementation yet. No merge or production change.

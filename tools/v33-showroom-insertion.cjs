@@ -30,8 +30,11 @@ function plan({scope,registry,rows,limit=500,normalize}){
  return {state:showrooms.length?'READY':'CONFIRMED_EMPTY',existing,conflicts,add:add.map((x,i)=>({...x,reuse:empty[i]??null}))};
 }
 function districtHandler(){
- const dir=document.getElementById('directorateSelect')?.value||'';
- if(!dir){showToast('اختر المديرية أولاً','⚠️');return;}
+ const dir=document.getElementById('directorateSelect')?.value||'',date=document.getElementById('visitDateInput')?.value||'',generation=v54DirRegistrySeq;
+ if(!dir||!date){showToast('حدد المديرية وتاريخ الكشف أولاً','⚠️');return;}
+ if(window.__moitDirectSubmitBusy||document.querySelector('main')?.inert)return;
+ if(document.getElementById('v54GasZeroConfirmed')?.checked){showToast('ألغ تأكيد عدم التوزيع صراحةً قبل إدراج المعارض','⚠️');return;}
+ if(window.__loadedReportExtra?.opsGasAuthority){showToast('كشف معتمد من غرفة العمليات؛ استخدم مسار تعديل الغاز المحمي عند توفره','⚠️');return;}
  const tbody=document.getElementById('gasTbody'),nodes=Array.from(tbody.rows),registry=v33PublicRuntime.visible(dir);
  const fields=['agent','loc','phone','qty','status','notes'];
  const value=(tr,k)=>tr.querySelector('.gas-'+k)?.value??'';
@@ -57,7 +60,7 @@ function districtHandler(){
  if(result.state==='CAPACITY'){showToast('لا يمكن إدراج الدفعة كاملة: المطلوب '+result.needed+' والمتاح '+result.available+'؛ لم تتغير الصفوف','⚠️');return;}
  if(result.state==='CONFIRMED_EMPTY'){showToast('لا توجد معارض نشطة في آخر سجل مؤكد للمديرية','ℹ️');return;}
  if(!result.add.length){showToast('الموجود سابقًا: '+result.existing+' | بحاجة للمراجعة: '+result.conflicts,'ℹ️');return;}
- if(document.getElementById('directorateSelect')?.value!==dir||v33PublicRuntime.visible(dir)!==registry){showToast('تغير نطاق السجل؛ أعد المحاولة','⚠️');return;}
+ if(document.getElementById('directorateSelect')?.value!==dir||document.getElementById('visitDateInput')?.value!==date||generation!==v54DirRegistrySeq||v33PublicRuntime.visible(dir)!==registry){showToast('تغير نطاق السجل؛ أعد المحاولة','⚠️');return;}
  const created=[];let appended=0;
  try{
   // Create new rows with the original append and contact helpers. Do not

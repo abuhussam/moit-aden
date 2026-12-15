@@ -157,7 +157,7 @@
     "G3-B shared gas, G3-C PDF and G3-D violation still pending",
     "Explicit durable business contact authorization and field tests pending"
   ],
-  "next": "Verify latest G2 + G3-S browser candidate. Resolve actual test failures. Continue G3-B/C/D and central showroom authority in scoped code with old regression gates; no default cutover before complete integrated qualification.",
+  "next": "Check guard CI, then continue G3-C classified PDF and G3-B/D; retain independent connected opt-in.",
   "g1": {
     "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
@@ -189,14 +189,10 @@
       "8 scope IDB workload metrics"
     ],
     "latestVerified": {
-      "checks": 82,
-      "passes": 82,
-      "artifactId": 16916505814,
-      "browsers": [
-        "chromium",
-        "firefox"
-      ],
-      "faultScope": "native IDB abort; injected quota and blocked-open; replay rejection"
+      "sha": "41c64230528b1852e86ee257ba57600f056b81d1",
+      "runId": 49619116057,
+      "jobId": 152809188197,
+      "scope": "successful standalone job"
     }
   },
   "g2": {
@@ -226,22 +222,16 @@
       "delayed A response browser scenario"
     ],
     "latestVerified": {
-      "sha": "d01a59195d4d83464e8abbb9da62d3cd64b399bc",
-      "runId": 49618159336,
-      "jobId": 152805755160,
-      "artifactId": 16917995740,
-      "browsers": [
-        "chromium",
-        "firefox"
-      ],
-      "checks": 26,
-      "passes": 26,
-      "legacySelectionRegressions": "PASS on both",
-      "scope": "isolated connected candidate; synthetic cloud, no live authority"
+      "sha": "41c64230528b1852e86ee257ba57600f056b81d1",
+      "runId": 49619116057,
+      "jobId": 152809188947,
+      "artifactId": 16918415562,
+      "checks": 40,
+      "scope": "combined G2 and district showroom; 20 checks per browser; previous connected regression PASS"
     }
   },
   "g3s": {
-    "status": "DISTRICT_INSERTION_CANDIDATE_PENDING_CI",
+    "status": "DISTRICT_CANDIDATE_PASSED_OLDER_SHA_GUARDS_PENDING",
     "module": "tools/v33-showroom-insertion.cjs",
     "test": "tests/v33-g2-connected-browser.cjs",
     "scope": "District only; ops registry management and central gas editor insertion still pending",
@@ -258,6 +248,22 @@
       "runId": 49618882814,
       "jobId": 152808345774,
       "lastObserved": "queued"
+    },
+    "guardChanges": [
+      "scope/date/generation",
+      "confirmed zero",
+      "central authority"
+    ],
+    "verified": {
+      "sha": "41c64230528b1852e86ee257ba57600f056b81d1",
+      "runId": 49619116057,
+      "jobId": 152809188947
     }
+  },
+  "lastVerifiedCI": {
+    "sha": "41c64230528b1852e86ee257ba57600f056b81d1",
+    "runId": 49619116057,
+    "success": 16,
+    "total": 16
   }
 }

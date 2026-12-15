@@ -69,6 +69,17 @@ async function qualify(name,engine){
   add('offline-showroom-identity-no-contact-leak',localShowroom.first.length===2&&localShowroom.first[1].agentId==='G2_B'&&localShowroom.first[1].agentRevision===1&&localShowroom.first[1].status==='معرض الشركة'&&localShowroom.first[1].qty===''&&localShowroom.first[1].loc===''&&localShowroom.first[1].phone==='');
   add('protected-nameless-zero-row-exact',localShowroom.protectedNode&&JSON.stringify(localShowroom.first[0])===JSON.stringify(localShowroom.before));
   add('repeat-showroom-insertion-idempotent',JSON.stringify(localShowroom.first)===JSON.stringify(localShowroom.second));
+  const guards=await p.evaluate(()=>{
+   const tb=document.getElementById('gasTbody'),button=document.getElementById('addShowroomGasRowBtn'),zero=document.getElementById('v54GasZeroConfirmed');
+   tb.replaceChildren();appendGasRow(null);const before=JSON.stringify(collectFullFormState().gasRows);
+   const oldZero=zero.checked,oldExtra=window.__loadedReportExtra;
+   zero.checked=true;button.click();const zeroProtected=JSON.stringify(collectFullFormState().gasRows)===before;
+   zero.checked=false;window.__loadedReportExtra={...oldExtra,opsGasAuthority:{operationId:'SYNTHETIC',revision:1}};
+   button.click();const authorityProtected=JSON.stringify(collectFullFormState().gasRows)===before;
+   zero.checked=oldZero;window.__loadedReportExtra=oldExtra;return {zeroProtected,authorityProtected};
+  });
+  add('showroom-explicit-zero-authority-guard',guards.zeroProtected);
+  add('showroom-central-protected-authority-guard',guards.authorityProtected);
   const capacity=await p.evaluate(()=>{
    const t=document.getElementById('gasTbody');t.replaceChildren();
    for(let i=0;i<500;i++)appendGasRow(null,{agent:'صف اصطناعي '+i,qty:'0'});
