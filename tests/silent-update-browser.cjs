@@ -104,7 +104,7 @@ async function run(name,engine,origin){
  await pollResolved(()=>a.evaluate(async id=>{const r=await navigator.serviceWorker.getRegistration();const x=await caches.match(location.origin+'/__moit_internal__/latest',{cacheName:'moit-aden-update-meta-v2'});return r.active?.state==='activated'&&!!x&&(await x.json()).id===id},id),'verified initial active generation',25000);
  await awaitWorker(a,'silent-v6');await awaitWorker(other,'silent-v6');
  check(await workerId(a)==='silent-v6'&&await workerId(other)==='silent-v6','verified new worker controls both old documents without reload');
- const n=await open(c,'/ops.html');await n.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.includes('moit_worker=silent-v6'),null,{timeout:25000});check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v6','new page actually controlled by new worker');
+ const n=await open(c,'/ops.html');await n.bringToFront();try{await pollResolved(()=>n.evaluate(async()=>{const w=navigator.serviceWorker.controller,r=await navigator.serviceWorker.getRegistration();return !!w&&w.state==='activated'&&new URL(w.scriptURL).searchParams.get('moit_worker')==='silent-v6'&&r?.active?.scriptURL===w.scriptURL;}),'new page stable protocol URL',25000);}catch(e){console.error('NEW_PAGE_ACTIVATION_FAILURE',name,JSON.stringify({status:await n.evaluate(()=>window.MoitUpdate54?.status()).catch(()=>null),workerTrace:state.workerTrace}));throw e;}check(await meta(n)===id,'new page uses verified build despite two dirty legacy tabs');check(await n.locator('#moitBuildBadge,#moitSwUpdateBar,#moitSwUpdateLock').count()===0,'no version badge, update banner or overlay on new build');check(await workerId(n)==='silent-v6','new page actually controlled by new worker');
  check(await a.locator('#draft').inputValue()==='legacy dirty'&&await other.locator('#draft').inputValue()==='ops dirty','legacy dirty forms preserved');check((await asset(a,OLD)).includes(OLD),'legacy versioned resource retained');
  await a.waitForFunction(()=>window.saveResult==='OK');check(state.posts===1,'delayed POST completed exactly once');
  check(await n.evaluate(()=>localStorage.getItem('report'))==='protected'&&await a.evaluate(()=>sessionStorage.getItem('draft'))==='session','localStorage and sessionStorage preserved');
@@ -373,6 +373,39 @@ async function actualUpgrade(name,engine,origin){
  }
  }catch(e){failures.push({browser:name+' real UI',error:String(e).slice(0,1500)});console.error(name+' real UI',e)}finally{if(browser)await browser.close();}
 }
+// Reproduce a genuinely installed-but-waiting worker on both engines.
+// This isolated fault fixture suppresses ONLY the install-time skipWaiting;
+// the actual candidate message handler and page updater must recover it.
+// Existing exact-production browser scenarios remain separate and unchanged.
+async function waitingActivationFault(name,engine,origin){
+ let browser,c;
+ try{
+  state={files:build(OLD,true),corrupt:null,posts:0,activationTrace:[]};
+  browser=await engine.launch({headless:true});c=await browser.newContext();
+  const old=await c.newPage();await old.goto(origin+'/index.html');await old.evaluate(()=>navigator.serviceWorker.ready);await old.reload();await old.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await old.locator('#draft').fill('preserved waiting fixture');await old.evaluate(()=>sessionStorage.setItem('handoff-fixture','keep'));
+  const candidate='1212121212121212';state.files=build(candidate);
+  const source=state.files['sw.js'].toString(),needle=" await self.skipWaiting();\n})()));\nself.addEventListener('activate'";
+  assert.equal(source.split(needle).length,2,'isolated install fault anchor');
+  state.files['sw.js']=Buffer.from(source.replace(needle," /* fixture: suppress only initial activation request */\n})()));\nself.addEventListener('activate'"));
+  // Legacy controller stages the new HTML but remains active. The new page
+  // registers the desired worker and requests verified handoff automatically.
+  const next=await c.newPage();await next.goto(origin+'/ops.html',{waitUntil:'load'});
+  assert.equal(await next.locator('meta[name="moit-build-id"]').getAttribute('content'),candidate);
+  await pollResolved(()=>next.evaluate(async()=>{
+   const w=navigator.serviceWorker.controller,r=await navigator.serviceWorker.getRegistration(),d=window.MoitUpdate54?.status().worker;
+   if(!w||w.state!=='activated'||new URL(w.scriptURL).searchParams.get('moit_worker')!=='silent-v6'||r?.active?.scriptURL!==w.scriptURL||!(d?.activationAttempts>0))return false;
+   const identity=await new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(null)},1000);ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data)};w.postMessage({type:'MOIT_WORKER_ID'},[ch.port2]);});
+   return w===navigator.serviceWorker.controller&&identity?.protocol===6&&identity.worker==='silent-v6'?{attempts:d.activationAttempts,identity}:false;
+  }),'forced waiting recovery',60000);
+  assert.equal(await old.locator('#draft').inputValue(),'preserved waiting fixture');assert.equal(await old.evaluate(()=>sessionStorage.getItem('handoff-fixture')),'keep');
+  assert.equal(await old.locator('meta[name="moit-build-id"]').getAttribute('content'),OLD);
+  checks.push(name+': forced installed waiting fault recovered via actual verified handoff without reload');
+  console.log('PASS '+name+' forced installed waiting fault recovered via actual verified handoff without reload');
+ }catch(e){failures.push({browser:name+' waiting fault',error:String(e)});console.error('WAITING_FAULT_FAILURE',name,e);}
+ finally{if(c)await c.close();if(browser)await browser.close();}
+}
+
 // Real primary cutover + SW handoff while a newer input is accepted during
 // the release-ready event. This is a partial S08 subcase, not S08 certification.
 async function primaryUpdate(name,engine,origin){
@@ -436,4 +469,4 @@ async function primaryUpdate(name,engine,origin){
   if(c)await c.close();if(browser)await browser.close();
  }
 }
-(async()=>{let probes=0;assert.deepEqual(await pollResolved(async()=>++probes<3?false:{ok:true},'negative polling proof',1000,1),{ok:true});assert.equal(probes,3);await assert.rejects(pollResolved(async()=>false,'persistent false',30,5),/POLL_TIMEOUT/);console.log('PASS resolved polling negative proof');await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){await run(name,engine,origin);await actualUpgrade(name,engine,origin);await primaryUpdate(name,engine,origin)}}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{let probes=0;assert.deepEqual(await pollResolved(async()=>++probes<3?false:{ok:true},'negative polling proof',1000,1),{ok:true});assert.equal(probes,3);await assert.rejects(pollResolved(async()=>false,'persistent false',30,5),/POLL_TIMEOUT/);console.log('PASS resolved polling negative proof');await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://localhost:'+server.address().port;try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){await run(name,engine,origin);await actualUpgrade(name,engine,origin);await waitingActivationFault(name,engine,origin);await primaryUpdate(name,engine,origin)}}finally{await new Promise(r=>server.close(r))}console.log(JSON.stringify({passed:checks.length,checks,failed:failures.length,failures,scope:'real browser Service Worker and synthetic forms/API; not authenticated production workflows',realGeminiCalls:0},null,2));if(failures.length)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
