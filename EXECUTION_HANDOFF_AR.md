@@ -28,3 +28,5 @@ Actual classified PDF exports PASS both browsers on be9275b job 152837362478, ar
 
 ## G3-B shared editor candidate
 Local full GS candidate SHA256 88878a8f1103ca7e45bec0313a5396040e07aa016e0d2979fd33cf38e42e08f6: 20/20 in exact source VM with synthetic Sheets/auth/lock; no native server access, no deployment. Shared modal in opt-in package reuses existing draft core in separate protected role/scope DB and existing registry/transport. New route requires explicit flag and server deployment approval. Legacy admin import on migrated section fails closed; integration required before approval. Admin showroom failure at 0630afb traced to uncorrelated completion; per-operation test repair 7687cb4; job 152851793589 PASS. New shared UI requires real browser and integration qualification. No 164 closure.
+
+- بوابة مشتركة جديدة للمتصفحين مع خادم اصطناعي وإيصال مطابق، وإقفال حقول العملية المعلقة وحفظ نسخة استرداد قبل استبدال المسودة. ZIP مرشح مشروط فقط بعد نجاح اختبار الواجهة. آخر CI مكتمل 17/17 على 7687cb4؛ لا نقل للنتيجة إلى HEAD الجديد.

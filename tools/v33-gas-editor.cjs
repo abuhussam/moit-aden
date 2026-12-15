@@ -16,7 +16,7 @@ function editor(admin,showroomPlan){
  const draftId='gas-collab-'+role;
  const endpoint=()=>document.querySelector('meta[name=moit-v54-production-endpoint]')?.content;
  const emptyRow=()=>({clientId:crypto.randomUUID(),agent:'',loc:'',phone:'',qty:null,status:'صرف طبيعي',notes:''});
- function setBusy(x){busy=x;for(const id of ['v33GasRead','v33GasCommit','v33GasSaveLocal','v33GasClose','v33GasAdd','v33GasInsertShowrooms','v33GasAddAgents','v33GasAgents','v33GasZero','v33GasStation','v33GasReason','v33GasRegistryOpen','v33GasUseInDistrict']){const n=by(id);if(n)n.disabled=x;}for(const n of body.querySelectorAll('input,select,button'))n.disabled=x;dirControl.disabled=x||!admin;dateControl.disabled=x||!admin;}
+ function setBusy(x){busy=x;for(const id of ['v33GasRead','v33GasCommit','v33GasSaveLocal','v33GasClose','v33GasAdd','v33GasInsertShowrooms','v33GasAddAgents','v33GasAgents','v33GasZero','v33GasStation','v33GasReason','v33GasRegistryOpen','v33GasUseInDistrict']){const n=by(id);if(n)n.disabled=x;}for(const n of body.querySelectorAll('input,select,button'))n.disabled=x||!!pending;for(const id of ['v33GasAdd','v33GasInsertShowrooms','v33GasAddAgents','v33GasAgents','v33GasZero','v33GasStation','v33GasReason'])by(id).disabled=x||!!pending;dirControl.disabled=x||!admin;dateControl.disabled=x||!admin;}
  function quantity(value){if(value===null||value==='')return null;const raw=String(value).trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));if(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw)))throw err('INVALID_QUANTITY');return Number(raw);}
  function summary(){let sum=0,missing=0;try{for(const r of rows){const n=quantity(r.qty);if(n===null)missing++;else sum+=n;}if(!Number.isSafeInteger(sum))throw err('TOTAL_MISMATCH');by('v33GasTotal').textContent=missing?'مجموع الكميات المعروفة: '+sum+' | كميات غير مرصودة: '+missing:'الإجمالي: '+(rows.length?sum:zero.checked?'0':'غير مرصود');}catch(_){by('v33GasTotal').textContent='راجع الكميات قبل الاعتماد';}}
  function changed(){dirty=true;summary();clearTimeout(timer);timer=setTimeout(()=>{if(authorized()&&!busy)void persist().catch(e=>say('ERROR','لم يتأكد حفظ المسودة: '+code(e)));},350);}
@@ -25,7 +25,7 @@ function editor(admin,showroomPlan){
   for(const row of rows){
    const tr=node('tr');tr.dataset.rowId=row.gasRowId||row.clientId;
    for(const k of ['agent','loc','phone','qty','status','notes']){
-    const td=node('td'),input=node(k==='status'?'select':'input');input.dataset.field=k;input.setAttribute('aria-label',({agent:'الوكيل',loc:'العنوان',phone:'الجوال',qty:'الكمية',status:'الحالة',notes:'الملاحظات'})[k]);input.type=k==='qty'?'text':'text';
+    const td=node('td'),input=node(k==='status'?'select':'input');input.dataset.field=k;input.setAttribute('aria-label',({agent:'الوكيل',loc:'العنوان',phone:'الجوال',qty:'الكمية',status:'الحالة',notes:'الملاحظات'})[k]);if(k!=='status')input.type='text';
     if(k==='status'){const values=[...statuses];if(row.status&&!values.includes(row.status))values.push(row.status);for(const v of values)input.append(new Option(v,v));}
     input.value=row[k]??(k==='loc'?row.addr??'':'');if(k==='agent'&&(row.gasRowId||row.agentId))input.readOnly=true;
     input.addEventListener('input',()=>{if(!authorized()||busy||pending)return;row[k]=k==='qty'?input.value:input.value;changed();});
@@ -88,7 +88,7 @@ function editor(admin,showroomPlan){
  async function payloadHash(p){const {operationId,...rest}=p;return hash({...rest,source:role});}
  function receiptOK(r,p,h){return r?.status==='success'&&r.state==='COMMITTED'&&r.contract===contract&&r.section==='gas'&&r.operationId===p.operationId&&r.directorate===p.directorate&&r.visitDate===p.visitDate&&r.revision===p.baseRevision+1&&typeof r.reportId==='string'&&r.reportId.length>=8&&(!p.baseReportId||p.baseReportId===r.reportId)&&r.payloadHash===h&&r.auditLogged===true&&r.evidenceFailedCount===0&&/^[a-f0-9]{64}$/.test(r.gasHash);}
  async function readCurrent(force=false){
-  if(pending)throw err('PENDING_OPERATION');if(dirty&&!force&&!confirm('حفظت مسودة منفصلة؛ هل تستبدلها بالكشف الحالي؟'))return;
+  if(pending)throw err('PENDING_OPERATION');if(dirty&&!force){if(!confirm('حفظ نسخة استرداد مستقلة من المسودة قبل تحميل الكشف الحالي؟'))return;const archived=draftState(),archiveId=draftId+'-recovery-'+crypto.randomUUID(),store=await ensureCore();await store.save({scope,draftId:archiveId,expectedRevision:0,generation:1,state:archived});const back=await store.restore(scope,archiveId);if(!back||stable(back.state)!==stable(archived))throw err('LOCAL_READBACK_MISMATCH');}
   say('LOADING','جارٍ قراءة الكشف المعتمد…');const j=checkHead(await request({action:'gas_section_read_v33',directorate:scope.directorate,visitDate:scope.date}));fromHead(j);await persist();say(j.gasState,j.gasState==='FOUND'?'كشف موجود — مراجعة '+j.revision+(j.authority?' — معتمد من غرفة العمليات':''):j.gasState==='NOT_FOUND_CONFIRMED'?'لا يوجد كشف غاز مؤكد لهذا النطاق':'حالة الرصد غير مؤكدة؛ لا اعتماد قبل المراجعة');
  }
  async function commit(){

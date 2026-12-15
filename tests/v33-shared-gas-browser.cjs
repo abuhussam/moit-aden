@@ -1,0 +1,68 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{chromium,firefox}=require('playwright');
+const {fixture,origin}=require('./protected-navigation-browser.cjs');
+const out='v33-shared-gas-evidence';fs.mkdirSync(out,{recursive:true});
+const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(stable).join(',')+']':'{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}',hash=x=>crypto.createHash('sha256').update(stable(x)).digest('hex');
+(async()=>{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
+ const browser=await engine.launch(),ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1366,height:900}}),checks=[],writes=[],errors=[],journal=new Map(),reports=new Map();
+ let dropResponse=false,conflict=false;
+ const add=(id,x)=>{assert(x,id);checks.push(id)};
+ const head=(d,t)=>reports.get(d+'|'+t)||{status:'success',contract:C,directorate:d,visitDate:t,reportFound:false,reportId:null,revision:0,gasFound:false,gasState:'NOT_FOUND_CONFIRMED',gasRows:[],gasStation:'',gasTotal:null,observation:null,gasHash:hash([d,t]),authority:null,metadata:null};
+ try{
+ await ctx.route('**/*',async route=>{
+ const q=route.request(),u=new URL(q.url());if(q.method()==='POST'&&u.hostname==='script.google.com'){
+ const b=q.postDataJSON(),role=b.sessionToken==='navigation-fixture'?'admin':b.sessionToken==='district-fixture'?'directorate':'';
+ if(b.action==='verify_dir_pin')return route.fulfill({json:{status:'success',valid:true,directorate:b.directorate,sessionToken:'district-fixture'}});
+ if(b.action==='agent_registry_choices_v3')return route.fulfill({json:{status:'success',enabled:true,contract:'agent-choices-v3',rows:[]}});
+ if(b.action==='agent_registry_read')return route.fulfill({json:{status:'success',enabled:true,centralWriteContract:'gas-agent-v2',rows:[]}});
+ if(b.action==='gas_section_read_v33'||b.action==='gas_section_patch_v33'||b.action==='operation_status'){
+ assert(role,'authenticated gas request');
+ if(role==='directorate'&&b.directorate)assert.equal(b.directorate,D);
+ if(b.action==='gas_section_read_v33')return route.fulfill({json:head(b.directorate,b.visitDate)});
+ if(b.action==='operation_status')return route.fulfill({json:journal.has(b.operationId)?{status:'success',found:true,state:'COMMITTED',receipt:journal.get(b.operationId)}:{status:'success',found:false,state:'NOT_FOUND'}});
+ const {sessionToken,operationId,...p}=b,old=head(p.directorate,p.visitDate);
+ if(conflict||p.baseRevision!==old.revision||p.baseGasHash!==old.gasHash)return route.fulfill({json:{status:'error',code:'REVISION_CONFLICT'}});
+ const rows=structuredClone(old.gasRows);
+ for(const c of p.changes){if(c.kind==='add')rows.push({...c.fields,gasRowId:'ROW-'+rows.length});else if(c.kind==='update')Object.assign(rows.find(r=>r.gasRowId===c.rowId),c.fields);else rows.splice(rows.findIndex(r=>r.gasRowId===c.rowId),1);}
+ const next={...old,reportFound:true,reportId:old.reportId||'REPORT-FIXTURE',revision:old.revision+1,gasFound:true,gasState:'FOUND',gasRows:rows,gasStation:p.gasStation??old.gasStation,gasTotal:rows.some(r=>r.qty===null)?null:rows.reduce((a,r)=>a+r.qty,0),observation:rows.some(r=>r.qty===null)?'partial':'observed',authority:{operationId,revision:old.revision+1},gasHash:hash([operationId,rows])};
+ const receipt={status:'success',state:'COMMITTED',contract:C,section:'gas',operationId,directorate:p.directorate,visitDate:p.visitDate,revision:next.revision,reportId:next.reportId,payloadHash:hash({...p,source:role}),auditLogged:true,evidenceFailedCount:0,gasHash:next.gasHash};
+ reports.set(p.directorate+'|'+p.visitDate,next);journal.set(operationId,receipt);writes.push({role,p,operationId});
+ if(dropResponse){dropResponse=false;return route.abort('failed');}return route.fulfill({json:receipt});
+ }}
+ return fixture(route);
+ });
+ const page=await ctx.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>d.accept());
+ await page.goto(origin+'/ops.html',{waitUntil:'domcontentloaded'});await page.locator('#opsEntryPinInput').fill('2468');await page.locator('#opsEntryUnlockBtn').click();await page.waitForFunction(()=>window.__moitOpsToken==='navigation-fixture'&&!document.getElementById('btnCloudSync').disabled);
+ await page.locator('#v33OpenGasEditor').evaluate(e=>e.click());
+ const ready=async(p,state)=>p.waitForFunction(s=>document.getElementById('v33GasStatus').dataset.state===s&&!document.getElementById('v33GasCommit').disabled,state,{timeout:30000});
+ await ready(page,'NOT_FOUND_CONFIRMED');
+ add('admin-opens-manual-editor',await page.locator('#v33GasEditor').isVisible());
+ add('eight-scopes',await page.locator('#v33GasDir option').count()===8);
+ await page.locator('#v33GasDir').selectOption(D);await ready(page,'NOT_FOUND_CONFIRMED');await page.locator('#v33GasDate').fill(T);await page.locator('#v33GasDate').dispatchEvent('change');await ready(page,'NOT_FOUND_CONFIRMED');
+ await page.locator('#v33GasAdd').click();const row=page.locator('#v33GasRows tr').first();
+ await row.locator('[data-field="agent"]').fill('وكيل اختبار');await page.locator('#v33GasStation').fill('محطة اختبار');await page.locator('#v33GasReason').fill('إنشاء اختباري');
+ add('missing-quantity-not-zero',await row.locator('[data-field="qty"]').inputValue()===''&&(await page.locator('#v33GasTotal').innerText()).includes('غير مرصودة'));
+ await row.getByRole('button',{name:'100',exact:true}).click();add('explicit-quantity-button',await row.locator('[data-field="qty"]').inputValue()==='100');
+ await row.locator('[data-field="qty"]').fill('');await page.locator('#v33GasSaveLocal').click();await ready(page,'LOCAL_DURABLE');
+ await page.locator('#v33GasClose').click();await page.locator('#v33GasEditor').waitFor({state:'hidden'});await page.reload({waitUntil:'domcontentloaded'});
+ if(await page.locator('#opsEntryUnlockBtn').isVisible()){await page.locator('#opsEntryPinInput').fill('2468');await page.locator('#opsEntryUnlockBtn').click();}
+ await page.waitForFunction(()=>window.__moitOpsToken==='navigation-fixture');
+ await page.locator('#v33OpenGasEditor').evaluate(e=>e.click());await ready(page,'NOT_FOUND_CONFIRMED');
+ await page.locator('#v33GasDir').selectOption(D);await ready(page,'NOT_FOUND_CONFIRMED');await page.locator('#v33GasDate').fill(T);await page.locator('#v33GasDate').dispatchEvent('change');await ready(page,'OFFLINE_CACHED');
+ add('draft-restores-after-reload',await page.locator('#v33GasRows tr').count()===1&&await page.locator('#v33GasRows [data-field="agent"]').inputValue()==='وكيل اختبار');
+ dropResponse=true;await page.locator('#v33GasCommit').click();await ready(page,'PENDING');add('lost-response-not-confirmed',writes.length===1&&await page.locator('#v33GasRows [data-field="qty"]').isDisabled());
+ await page.locator('#v33GasCommit').click();await ready(page,'FOUND');
+ add('same-operation-no-second-write',writes.length===1&&head(D,T).revision===1&&head(D,T).gasTotal===null);
+ await page.locator('#v33GasClose').click();await page.locator('#v33GasEditor').waitFor({state:'hidden'});
+ const district=await ctx.newPage();district.on('pageerror',e=>errors.push(String(e)));district.on('dialog',d=>d.accept());
+ await district.goto(origin+'/index.html?v3Primary=1',{waitUntil:'domcontentloaded'});await district.waitForFunction(()=>!document.querySelector('main').inert&&document.querySelectorAll('.price-input').length===89);
+ await district.evaluate(({d,t})=>{const el=document.getElementById('directorateSelect');el.value=d;el._moitPreviousScope=d;el.dispatchEvent(new Event('change',{bubbles:true}));const date=document.getElementById('visitDateInput');date.value=t;date.dispatchEvent(new Event('change',{bubbles:true}));},{d:D,t:T});
+ await district.locator('#v33OpenGasEditor').evaluate(e=>e.click());await district.locator('#dirPinGateInput').fill('2468');await district.locator('#dirPinGateConfirmBtn').click();await ready(district,'FOUND');
+ add('district-scope-locked-and-existing-row',await district.locator('#v33GasDir').isDisabled()&&await district.locator('#v33GasDate').isDisabled()&&await district.locator('#v33GasRows [data-field="agent"]').inputValue()==='وكيل اختبار');
+ await district.locator('#v33GasRows [data-field="qty"]').fill('0');await district.locator('#v33GasReason').fill('تعديل اختباري');await district.locator('#v33GasCommit').click();await ready(district,'FOUND');
+ add('district-explicit-zero-partial-patch',writes.length===2&&writes[1].role==='directorate'&&writes[1].p.intent==='edit'&&writes[1].p.changes.length===1&&writes[1].p.changes[0].fields.qty===0&&head(D,T).gasTotal===0);
+ await district.locator('#v33GasRows [data-field="qty"]').fill('20');await district.locator('#v33GasReason').fill('تعارض اختباري');conflict=true;await district.locator('#v33GasCommit').click();await ready(district,'CONFLICT');
+ add('conflict-keeps-draft-and-central-row',await district.locator('#v33GasRows [data-field="qty"]').inputValue()==='20'&&writes.length===2&&head(D,T).gasTotal===0);
+ assert.deepEqual(errors,[]);console.log('V33_SHARED_GAS_PASS '+name+' '+checks.length);
+ }finally{fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({name,checks,writes,errors,scope:'real browser, synthetic server only'},null,2));await ctx.close();await browser.close();}
+}})().catch(e=>{console.error(e);process.exitCode=1});
