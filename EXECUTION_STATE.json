@@ -406,5 +406,13 @@
     "g0Reload": "passed",
     "additionalWorker": "Firefox timed out after controller; isolate via real local transport, verify extracted offline response bytes and retain 30s timeout",
     "qualification": "RC_WITH_BLOCKERS"
+  },
+  "lastDiagnostic": {
+    "parent": "b53e8b25591c9b18fb4e8185c46cca9da545e640",
+    "run": 49737262811,
+    "artifact": 16970663761,
+    "firefox": "PASS controlled navigation, offline reload with 503 origin and matching bytes",
+    "chromium": "ERR_PROXY_CONNECTION_FAILED on initial loopback request. Use native Chromium loopback bypass.",
+    "next": "Verify current run and ZIP from current HEAD, then native field and remaining 164 criteria. No production permission."
   }
 }

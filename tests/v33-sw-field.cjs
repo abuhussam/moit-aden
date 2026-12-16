@@ -20,7 +20,7 @@ module.exports=async(engine,name,origin,out,dir)=>{
   assert(ok,'isolated verified field server');
   // Network interception changes native reload/cache behaviour. A closed
   // proxy blocks external traffic while the loopback server stays reachable.
-  ctx=await engine.launchPersistentContext(path.join(tmp,'profile'),{headless:true,serviceWorkers:'allow',proxy:{server:'http://127.0.0.1:9',bypass:'127.0.0.1,localhost'}});
+  ctx=await engine.launchPersistentContext(path.join(tmp,'profile'),{headless:true,serviceWorkers:'allow',...(name==='chromium'?{args:['--proxy-server=http://127.0.0.1:9','--proxy-bypass-list=127.0.0.1;localhost']}:{proxy:{server:'http://127.0.0.1:9',bypass:'127.0.0.1,localhost'}})});
   p=ctx.pages()[0]||await ctx.newPage();p.on('pageerror',e=>result.errors.push(String(e)));p.on('dialog',d=>d.type()==='beforeunload'?d.accept():d.dismiss());
   const ready=()=>p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.querySelectorAll('.price-input').length===89);
   await p.goto(origin+'/index.html?v3Primary=1',{waitUntil:'domcontentloaded'});await ready();
