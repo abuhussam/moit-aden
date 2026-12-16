@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process'),{chromium,firefox}=require('playwright');
 const dir=path.resolve(process.argv[2]),origin='http://127.0.0.1:8765',out='v33-g2-evidence',A='صيرة (كريتر)',B='التواهي';
 fs.mkdirSync(out,{recursive:true});
-const server=cp.spawn('python3',['-c',"import sys, START_FIELD as m; m.Handler.transport=staticmethod(lambda *_:(503,{'status':'error','code':'TEST_NETWORK_BLOCKED'})); sys.exit(m.main())",'--no-browser'],{cwd:dir,stdio:'ignore'});
+const server=cp.spawn('python3',['-B','-c',"import sys, START_FIELD as m; m.Handler.transport=staticmethod(lambda *_:(503,{'status':'error','code':'TEST_NETWORK_BLOCKED'})); sys.exit(m.main())",'--no-browser'],{cwd:dir,stdio:'ignore'});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function qualify(name,engine){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'moit-v33-g2-')),checks=[],posts=[],errors=[];

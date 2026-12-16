@@ -18,14 +18,21 @@ module.exports=async(engine,name,origin,out,dir)=>{
   let ok=false;
   for(let i=0;i<80;i++){try{if((await fetch(origin+'/__moit_field_health')).ok){ok=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}
   assert(ok,'isolated verified field server');
-  ctx=await engine.launchPersistentContext(path.join(tmp,'profile'),{headless:true,serviceWorkers:'allow'});
-  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1:8765\/)/,r=>r.abort());
+  // Network interception changes native reload/cache behaviour. A closed
+  // proxy blocks external traffic while the loopback server stays reachable.
+  ctx=await engine.launchPersistentContext(path.join(tmp,'profile'),{headless:true,serviceWorkers:'allow',proxy:{server:'http://127.0.0.1:9',bypass:'127.0.0.1,localhost'}});
   p=ctx.pages()[0]||await ctx.newPage();p.on('pageerror',e=>result.errors.push(String(e)));p.on('dialog',d=>d.type()==='beforeunload'?d.accept():d.dismiss());
   const ready=()=>p.waitForFunction(()=>window.MoitV3Primary&&!document.querySelector('main').inert&&document.querySelectorAll('.price-input').length===89);
   await p.goto(origin+'/index.html?v3Primary=1',{waitUntil:'domcontentloaded'});await ready();
   await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
   assert.equal(await p.evaluate(()=>document.querySelector('meta[name=moit-build-id]').content),manifest.id);
   result.checks.push('controller and generation');
+  // Prove that this profile can already navigate through its active worker
+  // before disconnecting. Controller acquisition alone does not prove that.
+  result.stage='first controlled document';
+  const online=await p.goto(origin+'/index.html?v3Primary=1&controlled=1',{waitUntil:'domcontentloaded'});
+  assert(online?.ok()&&online.fromServiceWorker(),'online worker navigation');
+  await ready();result.checks.push('verified online worker response');
   const select=()=>p.evaluate(async()=>{
    const s=document.getElementById('directorateSelect');s.value='صيرة (كريتر)';s._moitPreviousScope=s.value;s.dispatchEvent(new Event('change',{bubbles:true}));
    await refreshCentralGasAgents(false,true);
