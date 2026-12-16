@@ -138,7 +138,10 @@ async function create(name=DB,{hash=digest}={}){
    const load=(k,ref)=>{
     counters.attachmentReads++;pending++;
     const a=t.objectStore('attachments').get([key,ref.digest,ref.slot]);
-    a.onsuccess=()=>{if(!a.result||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size||a.result.size!==ref.size){fail(err('MISSING_ATTACHMENT'));return;}blobs.set(k,{blob:a.result.blob,digest:ref.digest});pending--;done();};
+    a.onsuccess=()=>{if(!a.result||!(a.result.blob instanceof Blob)||a.result.blob.type!=='image/jpeg'||a.result.blob.size!==ref.size||a.result.size!==ref.size){fail(err('MISSING_ATTACHMENT'));return;}// Start exact byte verification I/O as each immutable Blob arrives.
+     // Observe errors immediately even if the transaction subsequently aborts.
+     const bytes=Promise.resolve().then(()=>a.result.blob.arrayBuffer()).then(buffer=>({buffer}),error=>({error}));
+     blobs.set(k,{bytes,digest:ref.digest});pending--;done();};
    };
    if(headId){const hr=t.objectStore('heads').get(headId);hr.onsuccess=()=>{h=hr.result||null;headReady=true;done();};}
    // For write verification the exact expected slot set is already known.
@@ -157,8 +160,9 @@ async function create(name=DB,{hash=digest}={}){
   });
   if(!read)return null;
   const {record,blobs}=read,state=record.state,urls=new Map();
-  await Promise.all([...blobs].map(async ([k,{blob,digest:d}])=>{
-   const bytes=new Uint8Array(await blob.arrayBuffer());counters.restoreUnique++;
+  await Promise.all([...blobs].map(async ([k,{bytes:task,digest:d}])=>{
+   const result=await task;if('error' in result)throw result.error;
+   const bytes=new Uint8Array(result.buffer);counters.restoreUnique++;
    if(expected){
     const source=expected.get(k);
     if(!source||!same(bytes,source.bytes))throw err('ATTACHMENT_READBACK_MISMATCH');
@@ -198,6 +202,9 @@ async function create(name=DB,{hash=digest}={}){
        for(const a of p.newRecords)attachments.add(a);
        drafts.put({scope:key,draftId,revision:expectedRevision+1,generation,state:p.raw,refs:p.refs});
        if(head)t.objectStore('heads').put({headId:head.headId,scope:key,draftId,revision:expectedRevision+1,generation:head.generation,updatedAt:input._savedAtIso||new Date().toISOString(),base:head.base||null});
+       // All checks finished and all writes enqueued. Still wait for oncomplete,
+       // and verify the committed draft, head and exact attachment bytes.
+       if(typeof t.commit==='function')t.commit();
        set(true);
       }catch(e){abort(e);}
      };
