@@ -30,7 +30,7 @@ function runtime(){
  }
  function policyNotice(event,source){
   if(source!=='remote')return;
-  if(event.kind==='policy'){epoch++;policy='unknown';drop();}else drop(event.scope);
+  if(event.kind==='policy'){epoch++;policy='unknown';blocked=false;localReads.clear();drop();}else drop(event.scope);
   const dir=selected();
   if(valid(dir)&&(event.kind==='policy'||event.scope===dir))void hydrate(dir);
  }
@@ -41,7 +41,7 @@ function runtime(){
     if(!endpoint||!window.crypto?.subtle)return null;
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(endpoint));
     const ns='moit-aden-v33-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('').slice(0,32);
-    const store=M.create({namespace:ns,allowBusinessContacts:false});store.subscribe(policyNotice);return store;
+    const store=M.create({namespace:ns,allowBusinessContacts:true});store.subscribe(policyNotice);return store;
    }catch(_){return null;}
   })();
   return storePromise;
@@ -59,8 +59,9 @@ function runtime(){
    if(started!==epoch||blocked)return null;
    if(live.has(dir))return live.get(dir);
    if(result.status==='CACHED'||result.status==='CONFIRMED_EMPTY'){
+    if(policy===M.NAMES&&result.snapshot.contract===M.BUSINESS)return null;
     const r=result.snapshot;
-    live.set(dir,registry(dir,{contract:r.contract,rows:r.rows},r.lastSuccessfulSyncAt,'names-only',true));
+    live.set(dir,registry(dir,{contract:r.contract,rows:r.rows},r.lastSuccessfulSyncAt,r.contract===M.BUSINESS?'business':'names-only',true));
     render(dir,navigator.onLine?'CACHED':'OFFLINE');return live.get(dir);
    }
    return null;
@@ -103,17 +104,24 @@ function runtime(){
     let persisted=false,policyChanged=false,readAt=Date.now();
     if(store&&ticket){
      let committed;
-     try{committed=await store.commit(dir,j,ticket);}catch(_){}
+     try{committed=await store.commit(dir,j,ticket);}catch(_){
+      // A names-only downgrade must not leave an older business snapshot
+      // readable after a failed IDB write. Invalidate using the same CAS.
+      if(projection.contract===M.NAMES){
+       try{const result=await store.invalidate(dir,ticket,'PUBLIC_ACCESS_REVOKED');if(result.status==='STALE_TICKET')throw error('STALE_TICKET');}
+       catch(e){if(e.code==='STALE_TICKET')throw e;}
+      }
+     }
      if(committed?.status==='STALE_TICKET')throw error('STALE_TICKET');
      if(committed?.status==='COMMITTED'){persisted=true;policyChanged=committed.policyChanged===true;readAt=committed.snapshot.lastSuccessfulSyncAt;}
     }
     if(started!==epoch||network!==networkEpoch||controller.signal.aborted)throw error('STALE_TICKET');
     const next=projection.contract;
     // Global policy changes invalidate older in-memory results, including
-    // live business contacts not permitted in the durable store.
-    if(policyChanged||policy!==next){epoch++;drop();}
+    // contacts from any previously authorized business response.
+    if(policyChanged||policy!==next||next===M.NAMES&&!persisted){epoch++;localReads.clear();drop();}
     policy=next;blocked=false;
-    const value=registry(dir,projection,readAt,persisted?'names-only':'unavailable',false);
+    const value=registry(dir,projection,readAt,persisted?(next===M.BUSINESS?'business':'names-only'):'unavailable',false);
     live.set(dir,value);
     if(selected()===dir&&!moitDirSession(dir)){window.__moitV3AgentConnectivity?.success();render(dir,value.rows.length?'FRESH':'EMPTY_CONFIRMED');}
     else if(selected()===dir&&!authRegistry(dir))render(dir,'CACHED');
@@ -163,6 +171,7 @@ function runtime(){
 function enhance(html){
  function once(a,b){assert.equal(html.split(a).length,2,'V3.3 integration anchor: '+a.slice(0,100));html=html.replace(a,()=>b);}
  const store=fs.readFileSync(path.join(__dirname,'../v33-public-registry-store.js'),'utf8');assert(!/<\/script/i.test(store));
+ once("timeZone:'Asia/Aden',hour:'2-digit',minute:'2-digit',hour12:true}).format(registry.readAt)","timeZone:'Asia/Aden',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).format(registry.readAt)");
  const head=html.indexOf('</head>');assert(head>0&&head<html.indexOf('<body'),'actual head boundary');html=html.slice(0,head)+'<script id="moit-v33-public-registry-store">'+store+'</script>\n'+html.slice(head);
  const a=html.indexOf('    async function v3ReadPublicGasAgents(dir,maxAge=0){'),b=html.indexOf('    function getCustomGasAgentsMap()',a);
  assert(a>0&&b>a&&html.indexOf('    async function refreshCentralGasAgents(authenticate=false,force=false)',a)<b);
@@ -172,7 +181,7 @@ function enhance(html){
  once("const raw=v54DirRegistry?.dir===directorate&&v54DirRegistry.token===moitDirSession(directorate)&&v54DirRegistry.contract==='gas-agent-v2'&&v54DirRegistry.rows.every(a=>a.directorate===directorate)?v54DirRegistry:null;","const candidate=v33PublicRuntime.visible(directorate);const raw=candidate?.contract==='gas-agent-v2'&&candidate.rows.every(a=>a.directorate===directorate)?candidate:null;");
  once("if(typeof closeGasAgentDropdown==='function')closeGasAgentDropdown();\n    }","if(typeof closeGasAgentDropdown==='function')closeGasAgentDropdown();\n      refreshGasAgentsDatalist();\n    }");
  once("const permission=confirmed&&registry.token?","let permission=confirmed&&registry.token?");
- once(" if(!online||state==='OFFLINE')"," if(confirmed&&!registry.token){if(registry.persistStatus==='unavailable')permission+=' | غير محفوظ للاستخدام دون اتصال';else if(registry.persistStatus==='names-only')permission+=' | الأسماء محفوظة محليًا فقط';}\n if(state==='REVOCATION_STORAGE_UNAVAILABLE')return {kind:'error',title:'أُلغي تفويض القائمة — تعذر تأكيد تنظيف التخزين',detail:dir,help:'أوقفت القراءة في هذه الجلسة؛ يلزم إعادة الاتصال والتحقق قبل استخدام نسخة محلية في جلسة جديدة'};\n if(state==='REVOKED')return {kind:'error',title:'القراءة العامة غير مفعلة',detail:dir,help:'تم إلغاء عرض القائمة المحلية؛ يمكن متابعة الإدخال اليدوي'};\n if(confirmed&&state==='CACHED'&&online)return {kind:'stale',title:'قائمة محلية — التحديث في الخلفية',detail,help:permission};\n if(!online||state==='OFFLINE')");
+ once(" if(!online||state==='OFFLINE')"," if(confirmed&&!registry.token){if(registry.persistStatus==='unavailable')permission+=' | غير محفوظ للاستخدام دون اتصال';else if(registry.persistStatus==='business')permission+=' | بيانات الاتصال التجارية محفوظة على هذا الجهاز';else if(registry.persistStatus==='names-only')permission+=' | الأسماء محفوظة محليًا فقط';}\n if(state==='REVOCATION_STORAGE_UNAVAILABLE')return {kind:'error',title:'أُلغي تفويض القائمة — تعذر تأكيد تنظيف التخزين',detail:dir,help:'أوقفت القراءة في هذه الجلسة؛ يلزم إعادة الاتصال والتحقق قبل استخدام نسخة محلية في جلسة جديدة'};\n if(state==='REVOKED')return {kind:'error',title:'القراءة العامة غير مفعلة',detail:dir,help:'تم إلغاء عرض القائمة المحلية؛ يمكن متابعة الإدخال اليدوي'};\n if(confirmed&&state==='CACHED'&&online)return {kind:'stale',title:'قائمة محلية — التحديث في الخلفية',detail,help:permission};\n if(!online||state==='OFFLINE')");
  return html;
 }
 module.exports={enhance};

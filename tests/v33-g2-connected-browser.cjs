@@ -53,12 +53,49 @@ async function qualify(name,engine){
   await ctx.setOffline(true);await p.waitForFunction(()=>!navigator.onLine);
   await select(A);await wait('G2_A');add('offline-A-B-A',(await choice()).length===1&&(await choice())[0].id==='G2_A');
   await ctx.setOffline(false);await p.waitForFunction(()=>navigator.onLine);networkDown=true;const before=successful;
+  // Owner has authorized only server-projected business data. Verify a
+  // new document and a closed/reopened profile, then exercise the original
+  // names-only assertions under an explicit server downgrade.
+  const contact=async id=>{const a=await choice();return a.length===1&&a[0].id===id&&a[0].addr==='عنوان اصطناعي'&&a[0].phone==='770000001';};
+  await p.reload({waitUntil:'domcontentloaded'});await boot();await select(A);await wait('G2_A');
+  add('authorized-business-reload',await contact('G2_A'));
+  await ctx.close();ctx=null;await launch();await ctx.setOffline(true);await p.waitForFunction(()=>!navigator.onLine);
+  for(const [dir,id] of [[B,'G2_B'],[A,'G2_A'],[B,'G2_B']]){
+   await select(dir);await wait(id);assert(await contact(id),'reopened offline contact '+id);
+  }
+  add('both-scopes-offline-reopened-business',successful===before);
+  await p.evaluate(()=>{const e=document.getElementById('gasTbody');for(let a=e;a;a=a.parentElement)if(a.tagName==='DETAILS')a.open=true;e.scrollIntoView({block:'center'});});
+  const replay=await p.evaluate(()=>{
+   const tb=document.getElementById('gasTbody');tb.replaceChildren();appendGasRow(null);
+   document.getElementById('addShowroomGasRowBtn').click();
+   const r=collectFullFormState().gasRows[0];
+   const tr=tb.rows[0];tr.querySelector('.gas-loc').value='موقع يدوي';tr.querySelector('.gas-phone').value='770000099';
+   const a={source:'central',agentId:r.agentId,name:r.agent,revision:1,addr:r.loc,phone:r.phone};
+   v3ApplySelectedAgentContact(tr,a);const manual=collectFullFormState().gasRows[0];
+   v3ApplySelectedAgentContact(tr,{...a,agentId:'G2_OTHER',name:'بدون اتصال',addr:'',phone:''});
+   return {r,manual,other:{loc:tr.querySelector('.gas-loc').value,phone:tr.querySelector('.gas-phone').value}};
+  });
+  add('offline-showroom-business-fields',replay.r.agentId==='G2_B'&&replay.r.loc==='عنوان اصطناعي'&&replay.r.phone==='770000001'&&replay.r.qty==='');
+  add('manual-contacts-retained',replay.manual.loc==='موقع يدوي'&&replay.manual.phone==='770000099');
+  add('new-identity-no-old-contact',!replay.other.loc&&!replay.other.phone);
+  await p.screenshot({path:path.join(out,name+'-offline-status.png')});
+  mode='names';networkDown=false;await ctx.setOffline(false);await p.waitForFunction(()=>navigator.onLine);
+  await p.waitForFunction(d=>v33PublicRuntime.visible(d)?.envelope?.contract==='agent-choices-v3',B);
+  add('auto-reconnect-scoped-names',successful>before&&(await choice())[0]?.phone==='');
+  networkDown=true;const namesBefore=successful;
+  const noStoredContacts=await p.evaluate(async()=>{
+   const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(MoitV33PublicRegistry.DB);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+   try{const list=await new Promise((resolve,reject)=>{const r=db.transaction('snapshots').objectStore('snapshots').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    return list.length>=2&&list.every(s=>s.contract===MoitV33PublicRegistry.NAMES&&s.rows.every(a=>!('addr' in a)&&!('phone' in a)));
+   }finally{db.close();}
+  });
+  add('names-downgrade-scrubs-disk',noStoredContacts);
   const nonce='old-'+Date.now();await p.evaluate(n=>window.__g2Old=n,nonce);
   const response=await p.reload({waitUntil:'domcontentloaded'});assert(response?.ok()&&response.request().isNavigationRequest());await boot();assert.equal(await p.evaluate(n=>window.__g2Old===n,nonce),false);
   await select(A);await wait('G2_A');add('real-reload-local-names-no-contacts',(await choice())[0].phone===''&&(await choice())[0].addr==='');
   await ctx.close();ctx=null;await launch();await select(B);await wait('G2_B');
   add('browser-reopen-local-scope',(await choice()).length===1&&(await choice())[0].id==='G2_B'&&(await choice())[0].phone==='');
-  add('offline-no-successful-network-read',successful===before);
+  add('offline-no-successful-network-read',successful===namesBefore);
   const localShowroom=await p.evaluate(()=>{
    const t=document.getElementById('gasTbody');t.replaceChildren();const protectedRow=appendGasRow(null,{qty:'0',notes:'ملاحظة محفوظة'});
    const before=collectFullFormState().gasRows[0];const btn=document.getElementById('addShowroomGasRowBtn');btn.click();
@@ -69,6 +106,7 @@ async function qualify(name,engine){
   add('offline-showroom-identity-no-contact-leak',localShowroom.first.length===2&&localShowroom.first[1].agentId==='G2_B'&&localShowroom.first[1].agentRevision===1&&localShowroom.first[1].status==='معرض الشركة'&&localShowroom.first[1].qty===''&&localShowroom.first[1].loc===''&&localShowroom.first[1].phone==='');
   add('protected-nameless-zero-row-exact',localShowroom.protectedNode&&JSON.stringify(localShowroom.first[0])===JSON.stringify(localShowroom.before));
   add('repeat-showroom-insertion-idempotent',JSON.stringify(localShowroom.first)===JSON.stringify(localShowroom.second));
+  await p.screenshot({path:path.join(out,name+'-showrooms.png')});
   const guards=await p.evaluate(()=>{
    const tb=document.getElementById('gasTbody'),button=document.getElementById('addShowroomGasRowBtn'),zero=document.getElementById('v54GasZeroConfirmed');
    tb.replaceChildren();appendGasRow(null);const before=JSON.stringify(collectFullFormState().gasRows);
@@ -110,7 +148,7 @@ async function qualify(name,engine){
   add('v18-one-catalog-18-types-and-options',violation.count===18&&violation.quick&&violation.detailed);
   add('v18-counter-and-detail-roundtrip',violation.old==='2'&&violation.newValue==='3'&&violation.detail&&violation.total==='5');
   add('local-visible-stale-not-fresh',await p.locator('#v3GasAgentSync').evaluate(e=>e.dataset.state==='stale'));
-  networkDown=false;await select(A);await wait('G2_A');
+  mode='business';networkDown=false;await select(A);await wait('G2_A');
   await p.evaluate(()=>{const t=document.getElementById('gasTbody');t.replaceChildren();appendGasRow(null);document.getElementById('addShowroomGasRowBtn').click();const row=t.rows[0];row.querySelector('.gas-qty').value='123';row.querySelector('.gas-notes').value='ملاحظة يدوية';row.querySelector('.gas-loc').value='عنوان يدوي';});
   const observed=await p.evaluate(()=>collectFullFormState().gasRows);
   add('showroom-live-contacts-and-stable-id',observed.length===1&&observed[0].agentId==='G2_A'&&observed[0].phone==='770000001');

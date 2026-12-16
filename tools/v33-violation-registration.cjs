@@ -20,4 +20,21 @@ function enhance(html){
  once("const label = inp.parentElement.querySelector('span:nth-child(2)').textContent.trim();","const label = VIOLATIONS_LIST.find(v=>v.id===inp.dataset.violId)?.name||inp.dataset.violId;");
  return html;
 }
-module.exports={NEW,enhance};
+// Keep explicit totals authoritative. Never infer a missing total from a
+// partial legacy map. Preserve historical absence and explicit zero.
+function enhanceOps(html){
+ const anchor='    function normalizeReport(r) {';
+ const slot='        gasTotal, violTotal,';
+ assert.equal(html.split(anchor).length,2);
+ const index=html.indexOf(slot,html.indexOf(anchor));assert(index>0);
+ const head=html.slice(0,index),tail=html.slice(index);
+ return head.replace(anchor,()=>anchor+`
+      const declaredViolations=(()=>{
+        let e=r.extraDataJson??r.extraData??r.reportExtra;
+        if(typeof e==='string'){try{e=JSON.parse(e);}catch(_){e=null;}}
+        const counts=e?.violations??r.violations;
+        if(!counts||typeof counts!=='object'||Array.isArray(counts))return undefined;
+        return Object.fromEntries(Object.entries(counts).filter(([key])=>/^v(?:[1-9]|1[0-8])$/.test(key)));
+      })();`)+tail.replace(slot,slot+'\n        ...(declaredViolations?{violations:declaredViolations}:{}),');
+}
+module.exports={NEW,enhance,enhanceOps};

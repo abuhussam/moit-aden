@@ -132,3 +132,23 @@ function v33GasCompatibleIdentities_(requested,trusted){
  if(requested.length!==trusted.length)return false;
  return requested.every((r,i)=>['gasRowId','agentId','agentRevision','agentType'].every(k=>!v33GasOwn_(r,k)||r[k]===null||r[k]===''||r[k]===trusted[i][k]));
 }
+
+// Owner-run diagnostic from the project editor only. No doPost route,
+// mutation, account IDs, deployment URLs, report data or contact values.
+function verifyMoitV33ReadOnly(){
+ var result={readOnly:true,contract:V33_GAS_CONTRACT_,sameSpreadsheet:false,schemaVerified:false,registryReady:false,publicChoices:false,businessFields:false,collaborationEnabled:false,readyForIsolatedChecks:false};
+ try{
+  var ss=getSS_();result.sameSpreadsheet=ss.getId()===SPREADSHEET_ID;
+  if(!result.sameSpreadsheet)return result;
+  schema_(ss);
+  var sig=JSON.parse(props_().getProperty('V53_SCHEMA_SIGNATURE')||'{}');
+  result.schemaVerified=[SHEET_REPORTS,SHEET_EVIDENCE].every(function(n){return Array.isArray(sig[n])&&sig[n].length>=BASE[n];});
+  result.registryReady=!!gasAgentV2Enabled_(ss);
+  result.publicChoices=result.registryReady&&props_().getProperty('GAS_AGENT_V3_PUBLIC_CHOICES_ENABLED')==='YES';
+  result.businessFields=result.publicChoices&&props_().getProperty('GAS_AGENT_V3_PUBLIC_BUSINESS_CONTACTS_ENABLED')==='YES';
+  result.collaborationEnabled=v33GasEnabled_();
+  result.readyForIsolatedChecks=result.schemaVerified&&result.registryReady&&result.publicChoices&&result.businessFields&&result.collaborationEnabled;
+ }catch(e){result.error='VERIFY_CONFIGURATION_OR_SCHEMA';}
+ finally{Logger.log(JSON.stringify(result));}
+ return result;
+}

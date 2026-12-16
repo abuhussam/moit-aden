@@ -63,14 +63,25 @@ function editor(admin,showroomPlan){
   if(!r)return false;const d=r.state;if(d.directorate!==scope.directorate||d.visitDate!==scope.date||d.shift!==scope.shift||d.role!==role||!Array.isArray(d.rows)||d.rows.length>500)throw err('LOCAL_SCOPE_MISMATCH');
   base=d.base?checkHead(d.base):null;rows=clone(d.rows);station.value=d.gasStation||'';zero.checked=d.zero===true;reason.value=d.reason||'';dirty=!!d.dirty;pending=d.pending||null;savedReceipt=d.receipt||null;render();return true;
  }
+ let publicWatch=null;
+ function stopWatching(){publicWatch?.close();publicWatch=null;}
  async function refreshChoices(){
+  stopWatching();
   const epoch=selectionEpoch,dir=scope?.directorate;registry=null;agents.replaceChildren();if(!authorized())return;
   const display=r=>{if(!authorized()||epoch!==selectionEpoch||dir!==scope.directorate||!r||r.dir!==dir||r.enabled!==true||!Array.isArray(r.rows))return;registry=r;const selected=new Set([...agents.selectedOptions].map(o=>o.value));agents.replaceChildren(...r.rows.filter(a=>a.directorate===dir&&a.status==='ACTIVE').map(a=>{const o=new Option(a.name+' — '+(a.type==='showroom'?'معرض الشركة':'وكيل')+' — '+(a.addr||'')+' ['+a.agentId.slice(-8)+']',a.agentId);o.selected=selected.has(a.agentId);return o;}));filterChoices();};
   if(!admin){display(v33PublicRuntime.visible(dir));try{await v33PublicRuntime.hydrate(dir);display(v33PublicRuntime.visible(dir));if(navigator.onLine){await refreshCentralGasAgents(false,true);display(v33PublicRuntime.visible(dir));}}catch(_){}return;}
   if(v54AgentRegistry.token===session&&v54AgentRegistry.enabled)display({dir,enabled:true,contract:'gas-agent-v2',readAt:v54AgentRegistry.receivedAt,rows:v54AgentRegistry.rows.filter(a=>a.directorate===dir)});
-  // Reuse same public store namespace. Only names, never authenticated data.
-  let store=null;try{const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(endpoint())),ns='moit-aden-v33-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('').slice(0,32);store=MoitV33PublicRegistry.create({namespace:ns});if(!registry){const cached=await store.read(dir);if(cached.snapshot)display({dir,enabled:true,contract:'gas-agent-v2',readAt:cached.snapshot.lastSuccessfulSyncAt,rows:cached.snapshot.rows});}}catch(_){}
-  try{if(navigator.onLine){const j=await request({action:'agent_registry_read'});if(j.centralWriteContract==='gas-agent-v2'&&j.enabled===true&&Array.isArray(j.rows)){const r={dir,enabled:true,contract:'gas-agent-v2',readAt:Date.now(),rows:j.rows.filter(a=>a.directorate===dir)};display(r);}}}catch(_){}finally{store?.close();}
+  // Reuse same public store namespace. Only the server-authorized public projection. Never write administrative data.
+  let store=null;try{const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(endpoint())),ns='moit-aden-v33-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('').slice(0,32);store=MoitV33PublicRegistry.create({namespace:ns,allowBusinessContacts:true});if(!registry&&authorized()&&epoch===selectionEpoch){
+   publicWatch=store;
+   store.subscribe((notice,source)=>{
+    if(source!=='remote'||!authorized()||epoch!==selectionEpoch||publicWatch!==store)return;
+    if(notice.kind==='policy'||notice.scope===dir){
+     registry=null;agents.replaceChildren();void refreshChoices();
+    }
+   });
+   const cached=await store.read(dir);if(cached.snapshot)display({dir,enabled:true,contract:'gas-agent-v2',readAt:cached.snapshot.lastSuccessfulSyncAt,rows:cached.snapshot.rows});}}catch(_){}
+  try{if(navigator.onLine){const j=await request({action:'agent_registry_read'});if(j.centralWriteContract==='gas-agent-v2'&&j.enabled===true&&Array.isArray(j.rows)){const r={dir,enabled:true,contract:'gas-agent-v2',readAt:Date.now(),rows:j.rows.filter(a=>a.directorate===dir)};display(r);}}}catch(_){}finally{if(publicWatch!==store)store?.close();}
  }
  function refreshStations(){const list=by('v33GasStations');list.replaceChildren(...(window.MoitStationRegistry?.names()||[]).map(v=>new Option(v,v)));void window.MoitStationRegistry?.refresh?.().then(()=>{if(authorized())list.replaceChildren(...window.MoitStationRegistry.names().map(v=>new Option(v,v)));}).catch(()=>{});}
  function addAgent(a){if(rows.length>=500)throw err('LIMIT');rows.push({...emptyRow(),agent:a.name,agentId:a.agentId,agentRevision:a.revision,agentType:a.type,loc:a.addr||'',phone:a.phone||'',status:a.type==='showroom'?'معرض الشركة':'صرف طبيعي'});}
@@ -118,7 +129,7 @@ function editor(admin,showroomPlan){
   await listRecovery();const restored=await loadLocal();if(restored&&(dirty||pending)){say('OFFLINE_CACHED',pending?'عملية تحتاج تحققًا؛ استأنف نفس العملية':'مسودة محلية — حمّل الكشف الحالي قبل الاعتماد عند التعارض');}else if(navigator.onLine)await readCurrent(true);else say(restored?'OFFLINE_CACHED':'UNKNOWN','لا اتصال؛ لا يوجد تأكيد خادمي جديد');
   void refreshChoices();refreshStations();
  }
- function clear(){selectionEpoch++;by('v33Recovery').replaceChildren();by('v33Find').value='';clearTimeout(timer);scope=null;session='';base=null;rows=[];pending=null;savedReceipt=null;registry=null;body.replaceChildren();agents.replaceChildren();station.value='';reason.value='';zero.checked=false;dirty=false;dialog.close();}
+ function clear(){stopWatching();selectionEpoch++;by('v33Recovery').replaceChildren();by('v33Find').value='';clearTimeout(timer);scope=null;session='';base=null;rows=[];pending=null;savedReceipt=null;registry=null;body.replaceChildren();agents.replaceChildren();station.value='';reason.value='';zero.checked=false;dirty=false;dialog.close();}
  async function open(){if(dialog.open)return;const d=admin?dirControl.value||dirs[0]:currentDir(),t=admin?dateControl.value||today():currentDate();
   if(!validScope(d,t)){showToast('حدد المديرية والتاريخ أولاً','⚠️');return;}
   if(!token(d)&&!admin&&navigator.onLine){await window.promptCloudPinBeforeSubmit(d,'توثيق المديرية لتحرير كشف الغاز المشترك');}

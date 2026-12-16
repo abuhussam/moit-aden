@@ -61,6 +61,8 @@ module.exports=async(engine,name,origin,out,dir)=>{
   result.stage='offline boot';await ready();result.stage='offline selection';
   await select();await wait();assert(await p.evaluate(()=>!navigator.onLine&&!!navigator.serviceWorker.controller));
   result.checks.push('offline worker navigation, 89 prices and matching public agent');
+  assert(await p.evaluate(()=>getGasAgentsForDirectorate('صيرة (كريتر)').some(a=>a.agentId==='TEST-SW-01'&&a.phone==='770000012'&&a.addr==='موقع اختباري')),'business projection offline');
+  result.checks.push('authorized business fields via offline worker');
   assert.deepEqual(result.errors,[]);result.status='PASS';
  }catch(e){result.status='FAIL';result.error=String(e.stack);if(p)result.state=await p.evaluate(()=>({online:navigator.onLine,sw:!!navigator.serviceWorker.controller,ready:document.readyState,primary:window.MoitV3Primary?.info().phase,scope:document.getElementById('directorateSelect')?.value,count:document.getElementById('gasDirAgentsDatalist')?.options.length})).catch(()=>null);throw e;}
  finally{fs.writeFileSync(path.join(out,name+'-sw.json'),JSON.stringify(result));if(ctx)await ctx.close();if(server&&server.exitCode===null){const closed=new Promise(r=>server.once('close',r));server.kill();await closed;}fs.rmSync(tmp,{recursive:true,force:true});}

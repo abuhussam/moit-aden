@@ -9,7 +9,7 @@ def isolated(endpoint,raw):
         return 503,{'status':'error','code':'OFFLINE'}
     d=json.loads(raw)
     if set(d)=={'action','directorate'} and d['action']=='agent_registry_choices_v3':
-        return 200,dict(status='success',enabled=True,contract='agent-choices-v3',rows=[dict(agentId='TEST-SW-01',directorate=d['directorate'],name='اختبار عامل الخدمة',type='showroom',revision=2,status='ACTIVE')])
+        return 200,dict(status='success',enabled=True,contract='agent-choices-v3-business',rows=[dict(addr='موقع اختباري',phone='770000012',agentId='TEST-SW-01',directorate=d['directorate'],name='اختبار عامل الخدمة',type='showroom',revision=2,status='ACTIVE')])
     return 403,dict(status='error',code='UNEXPECTED_REQUEST')
 get=m.Handler.do_GET
 def restricted(self):

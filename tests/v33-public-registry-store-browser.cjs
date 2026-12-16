@@ -162,7 +162,22 @@ async function qualify(name,engine,origin){
   // via an injected IDB factory, not an assertion of native onblocked.
   const blocked=M.create({namespace:'blocked_fixture',indexedDB:{open(){const req={};queueMicrotask(()=>req.onblocked());return req;}}});
   assert('blocked-open-fails-closed',(await blocked.read(A)).code==='IDB_BLOCKED');blocked.close();
-  store.close();return ids;
+  store.close();
+  // Use a unique, disposable database, never upgrade the application DB.
+  const name='test-upgrade-'+crypto.randomUUID();
+  const open=v=>new Promise((resolve,reject)=>{const r=indexedDB.open(name,v);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+  const incumbent=await open(1);let notice=0;
+  incumbent.onversionchange=()=>notice++;
+  const waiting=M.create({namespace:'realblocked',indexedDB:{open:()=>indexedDB.open(name,2)}});
+  const refusal=await waiting.read(A);incumbent.close();waiting.close();
+  assert('native-onsite-blocked',notice===1&&refusal.code==='IDB_BLOCKED');
+  const upgraded=await open(2);upgraded.close();
+  const independent='test-upgrade-'+crypto.randomUUID();
+  const v1=M.create({namespace:'versioncheck',indexedDB:{open:()=>indexedDB.open(independent,1)}});
+  const wasEmpty=await v1.read(A);
+  const v2=await new Promise((resolve,reject)=>{const r=indexedDB.open(independent,2);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('connection not released on versionchange'));});
+  assert('native-versionchange-releases-and-refuses-downgrade',wasEmpty.status==='NO_CACHE'&&v2.version===2&&(await v1.read(A)).status==='CACHE_UNAVAILABLE');v2.close();v1.close();
+  return ids;
  });
  checks.push(...faultChecks);
  const performanceRows=await p.evaluate(async()=>{

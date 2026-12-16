@@ -2,9 +2,9 @@
   "baselineSha": "dfbf83c21290ece44a557a4989e7a15b2ab49db5",
   "backupRef": "backup/v3.3-before-integrated-20261215-dfbf83c",
   "workRef": "feature/v3-integrated-operations-turbocore-20261215",
-  "sourceSha": "129f9c709bd5a40822a73ba0628344865c8256a7",
-  "phase": "V33_F1_F5_INTEGRATION",
-  "gate": "CI_AND_FIELD_PENDING",
+  "sourceSha": "7938b2f301b9e98fa2e56efa2e48eb8d831415ee",
+  "phase": "V33_AUTHORIZED_BUSINESS_OFFLINE",
+  "gate": "RECHECK_CURRENT_HEAD",
   "qualification": "RC_WITH_BLOCKERS",
   "productionApproved": false,
   "deploymentPerformed": false,
@@ -158,7 +158,7 @@
     "Explicit durable business contact authorization and field tests pending",
     "G3-C classified candidate needs actual export evidence and visual comparison"
   ],
-  "next": "Review shared editor browser gate; native GAS and legacy import/report handoff remain blocked; no release or deploy.",
+  "next": "Resolve branch HEAD, inspect current 17 jobs, native IDB, offline business and revocation, real PDF geometry. Full script private to owner.",
   "g1": {
     "status": "STANDALONE_82_OF_82_PASS",
     "module": "v33-public-registry-store.js",
@@ -414,5 +414,18 @@
     "firefox": "PASS controlled navigation, offline reload with 503 origin and matching bytes",
     "chromium": "ERR_PROXY_CONNECTION_FAILED on initial loopback request. Use native Chromium loopback bypass.",
     "next": "Verify current run and ZIP from current HEAD, then native field and remaining 164 criteria. No production permission."
+  },
+  "ownerApproval": {
+    "durableBusinessContacts": true,
+    "publicProjectionOnly": true,
+    "date": "2026-12-16",
+    "productionDeployment": false
+  },
+  "previousVerified": {
+    "sha": "7938b2f301b9e98fa2e56efa2e48eb8d831415ee",
+    "runId": 49737703932,
+    "ci": "17/17",
+    "pass": 45,
+    "total": 164
   }
 }

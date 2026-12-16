@@ -39,6 +39,14 @@ const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x==
  await page.locator('#v33OpenGasEditor').evaluate(e=>e.click());
  const ready=async(p,state)=>p.waitForFunction(s=>document.getElementById('v33GasStatus').dataset.state===s&&!document.getElementById('v33GasCommit').disabled,state,{timeout:30000});
  await ready(page,'NOT_FOUND_CONFIRMED');
+ const historic=await page.evaluate(()=>{
+  const base={directorate:'التواهي',visitDate:'2026-12-01'};
+  const map={v1:'2',v18:'3'},test=normalizeReport({...base,extraDataJson:JSON.stringify({violations:map}),violationsTotal:5});
+  const old=normalizeReport({...base,violations:{v17:2},violationsTotal:2});
+  const zero=normalizeReport({...base,extraData:{violations:{v18:0}},violationsTotal:0});
+  return test.violations.v18==='3'&&test.violTotal===5&&old.violations.v17===2&&!('v18' in old.violations)&&zero.violations.v18===0&&MoitAnalytics.metric(zero,'violTotal').state==='observedZero';
+ });
+ add('ops-v18-new-old-and-zero',historic);
  add('admin-opens-manual-editor',await page.locator('#v33GasEditor').isVisible());
  add('eight-scopes',await page.locator('#v33GasDir option').count()===8);
  await page.locator('#v33GasDir').selectOption(D);await ready(page,'NOT_FOUND_CONFIRMED');await page.locator('#v33GasDate').fill(T);await page.locator('#v33GasDate').dispatchEvent('change');await ready(page,'NOT_FOUND_CONFIRMED');

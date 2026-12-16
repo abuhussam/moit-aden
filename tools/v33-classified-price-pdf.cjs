@@ -22,7 +22,9 @@ function classifyPriceHtml(source,items,wide){
  if(tables.length!==1)throw Error('V33_CLASSIFIED_PRICE_TABLE_COUNT');
  const table=tables[0],rows=Array.from(table.tBodies[0]?.rows||[]),head=table.tHead?.rows[0],cols=Array.from(table.querySelectorAll(':scope > colgroup > col'));
  if(rows.length!==items.length||!head||head.cells[0]?.textContent.trim()!=='#'||cols.length!==head.cells.length||new Set(items.map(i=>i.id)).size!==items.length)throw Error('V33_CLASSIFIED_PRICE_SHAPE');
- const widths=wide?[8.5,12,...Array(8).fill(6.4),7.5,7.5,5.3,8]:[10.8,18.8,...Array(8).fill(8.8)];
+ // Keep the original 20% product column. A 1.2 point reduction wraps
+ // item 83 onto another line and pushes the final signatures down.
+ const widths=wide?[8.5,12,...Array(8).fill(6.4),7.5,7.5,5.3,8]:[9.6,20,...Array(8).fill(8.8)];
  if(widths.length!==cols.length)throw Error('V33_CLASSIFIED_PRICE_WIDTHS');
  cols.forEach((col,i)=>col.style.width=widths[i]+'%');
  head.cells[0].textContent='التصنيف';

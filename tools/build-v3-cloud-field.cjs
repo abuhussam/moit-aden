@@ -114,7 +114,7 @@ function applyV33(index,ops){
  const anchor='    function destroyChart(key) {';
  ops=once(ops.replaceAll('new Chart(', 'v33ChartOrNotice('),anchor,'    const v33ChartOrNotice='+chartOrNotice.toString()+';\n'+anchor);
 
- index=require('./v33-connected-registry.cjs').enhance(index);index=require('./v33-showroom-insertion.cjs').enhance(index);index=require('./v33-violation-registration.cjs').enhance(index);ops=require('./v33-classified-price-pdf.cjs').enhance(ops);ops=require('./v33-admin-showroom.cjs').enhance(ops);({index,ops}=require('./v33-gas-editor.cjs').enhance(index,ops));
+ index=require('./v33-connected-registry.cjs').enhance(index);index=require('./v33-showroom-insertion.cjs').enhance(index);index=require('./v33-violation-registration.cjs').enhance(index);ops=require('./v33-violation-registration.cjs').enhanceOps(ops);ops=require('./v33-classified-price-pdf.cjs').enhance(ops);ops=require('./v33-admin-showroom.cjs').enhance(ops);({index,ops}=require('./v33-gas-editor.cjs').enhance(index,ops));
  return {index,ops};
 }
 // In-memory compatibility check only. No output folder or deploy hook.

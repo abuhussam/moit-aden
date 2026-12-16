@@ -57,7 +57,7 @@ const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التوا
   for(const d of dirs){
    await p.locator('#ga2Filter').selectOption(d);
    await p.locator('#ga2NewShowroom').click();assert.equal(await p.locator('#ga2Edit_type').inputValue(),'showroom');assert.equal(await p.locator('#ga2EditDir').inputValue(),d);
-   const name='معرض الشركة اختبار '+d;await p.locator('#ga2Edit_name').fill(name);await saveAndConfirm({directorate:d,name,status:'ACTIVE'});
+   const name='معرض الشركة اختبار '+d;await p.locator('#ga2Edit_name').fill(name);if(!writes.length)await p.screenshot({path:path.join(out,p.context().browser().browserType().name()+'-showroom-editor.png')});await saveAndConfirm({directorate:d,name,status:'ACTIVE'});
   }
   add('create-all-eight-using-existing-receipt',writes.length===8&&new Set(writes.map(x=>x.directorate)).size===8);
   await p.locator('#ga2Filter').selectOption(dirs[0]);await p.locator('#ga2StatusFilter').selectOption('INACTIVE');
