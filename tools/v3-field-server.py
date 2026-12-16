@@ -122,6 +122,20 @@ def verify_bundle(root):
                 raise ValueError("FIELD_EMBEDDED_SCRIPT_INTEGRITY: "+asset)
     if not (root/"sw.js").is_file():
         raise ValueError("FIELD_WORKER_MISSING")
+    # Verify ancillary assets including the worker and launcher on Windows.
+    # The archive hash must also be checked independently before running.
+    listed=set()
+    for entry in (root/"FILES_SHA256.txt").read_text(encoding="utf-8").splitlines():
+        match=re.fullmatch(r"([0-9a-f]{64})  ([A-Za-z0-9_.-]+)",entry)
+        if not match or match[2] in listed:
+            raise ValueError("FIELD_LIST_INVALID")
+        digest,name=match.groups()
+        target=root/name
+        if not target.is_file() or target.is_symlink() or hashlib.sha256(target.read_bytes()).hexdigest()!=digest:
+            raise ValueError("FIELD_ASSET_HASH_MISMATCH: "+name)
+        listed.add(name)
+    if not (CORE | {"sw.js","moit-build.json","START_FIELD.py","SOURCE_SHA.txt","QUALIFICATION_STATUS.json","START_PREVIEW.bat"}).issubset(listed):
+        raise ValueError("FIELD_LIST_INCOMPLETE")
     return m["id"]
 
 def main():

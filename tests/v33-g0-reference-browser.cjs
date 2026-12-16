@@ -27,7 +27,14 @@ async function qualify(browserName,engine){
  }
  async function navigateFresh(reload){
   const nonce='g0-doc-'+Date.now()+'-'+Math.random();
-  if(reload)await p.evaluate(n=>window.__v33ReferenceOldDocument=n,nonce);
+  if(reload){
+   evidence.reloadDurable=await p.evaluate(async n=>{
+    window.__v33ReferenceOldDocument=n;
+    const ok=await MoitV3Primary.flushCurrent();
+    return !!ok&&MoitV3Primary.isCurrentDurable(collectFullFormState());
+   },nonce);
+   assert.equal(evidence.reloadDurable,true,'durable scope before reload');
+  }
   const started=Date.now();
   // Commit proves a new navigation. DOMContentLoaded and the actual app
   // boot gate prove the editor is initialized; unrelated image/font load
@@ -66,7 +73,12 @@ async function qualify(browserName,engine){
    if(b.action==='read_data')return route.fulfill({status:200,json:{status:'success',schemaVersion:'v53-integrity',syncMeta:{days:String(b.days),truncated:false},reports:[],evidenceRows:[]}});
    return route.fulfill({status:200,json:{status:'error',code:'FIXTURE_READ_ONLY'}});
   });
-  p=ctx.pages()[0]||await ctx.newPage();p.on('pageerror',e=>evidence.pageErrors.push(String(e)));p.on('dialog',d=>d.dismiss());
+  p=ctx.pages()[0]||await ctx.newPage();p.on('pageerror',e=>evidence.pageErrors.push(String(e)));p.on('dialog',d=>{
+   (evidence.dialogTypes??=[]).push(d.type());
+   // Dismissing a beforeunload prompt cancels a user-requested reload.
+   // Only confirm navigation after verified persistence. Other prompts stay denied.
+   return d.type()==='beforeunload'&&evidence.reloadDurable===true?d.accept():d.dismiss();
+  });
   p.on('request',q=>traceEvent('start',q));p.on('requestfinished',q=>traceEvent('finish',q));p.on('requestfailed',q=>traceEvent('failed',q));
   await navigateFresh(false);
  }

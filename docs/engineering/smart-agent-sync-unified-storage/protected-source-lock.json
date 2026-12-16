@@ -231,7 +231,7 @@
     },
     {
       "path": "v3-draft-store.js",
-      "gitBlob": "3b975c4d12930c49b5907ea65dcac5ea169bc37e"
+      "gitBlob": "69f1bc01baf6bbcb53e32b36eed0ee98b5552246"
     },
     {
       "path": "v3-primary-store.js",
@@ -265,6 +265,13 @@
       "newGitBlob": "387993f48c28c5e5231d3431e26a1eb990660c6c",
       "commit": "596c84dc12b9c8d447f6d0e8f6e86bd87c4f699d",
       "reason": "CI 49561704018 native trace proves Chromium target installed and waiting while legacy controller stayed activated. Explicit verified handoff; no forced navigation, no clearing data, compatible v6 protocol, same scope, no storage/backend modifications."
+    },
+    {
+      "path": "v3-draft-store.js",
+      "originalGitBlob": "3b975c4d12930c49b5907ea65dcac5ea169bc37e",
+      "newGitBlob": "69f1bc01baf6bbcb53e32b36eed0ee98b5552246",
+      "commit": "b023eb07c9b500d3248113bc5bb0251e46f0e657",
+      "reason": "49734438235 job 153208000753 measured 595.7ms at 4x. Reviewed bounded readback scheduling change only. See docs/engineering/v33/READBACK_CHANGE_AR.md. Retain all thresholds and integrity checks."
     }
   ]
 }

@@ -79,6 +79,30 @@ const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x==
  add('import-review-no-write',stage==='REVIEW'&&writes.length===2);
  await page.locator('#v33GasCommit').click();await ready(page,'FOUND');
  add('import-is-scoped-update',writes.length===3&&writes[2].p.changes.length===1&&writes[2].p.changes[0].kind==='update'&&head(D,T).gasTotal===40);
+ const samples=[];
+ for(const size of [30,100,500]){
+  const prior=head(D,T);
+  reports.set(D+'|'+T,{...prior,revision:prior.revision+1,gasRows:Array.from({length:size},(_,i)=>({agent:'وكيل اختبار '+i,qty:1,gasRowId:'SAMPLE-'+i,status:'صرف طبيعي'})),gasHash:hash([size]),gasTotal:size});
+  await page.locator('#v33GasRead').click();await ready(page,'FOUND');
+  const times=await page.evaluate(n=>{
+   const a=document.querySelectorAll('#v33GasRows [data-field=qty]'),times=[];
+   if(a.length!==n)throw Error('invalid fixture rows');
+   for(let i=0;i<30;i++){
+    const t=performance.now();a[n-1].value=String(i);a[n-1].dispatchEvent(new Event('input',{bubbles:true}));
+    if(!document.getElementById('v33GasTotal').textContent.endsWith(String(n-1+i)))throw Error('wrong total');
+    times.push(performance.now()-t);
+   }
+   return times;
+  },size);
+  samples.push({size,times,p95:[...times].sort((a,b)=>a-b)[28]});
+  if(size===30)for(const width of [360,390,768,1024,1366]){
+   await page.setViewportSize({width,height:850});
+   await page.locator('#v33GasEditor').screenshot({path:path.join(out,name+'-gas-'+width+'.png')});
+  }
+  await page.locator('#v33GasRead').click();await ready(page,'FOUND');
+ }
+ fs.writeFileSync(path.join(out,name+'-totals.json'),JSON.stringify({sourceSha:process.env.GITHUB_SHA,samples}));
+ add('quantity-correct-and-p95-under-100ms',samples.every(x=>x.p95<=100));
  assert.deepEqual(errors,[]);console.log('V33_SHARED_GAS_PASS '+name+' '+checks.length);
  }finally{fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({name,checks,writes,errors,scope:'real browser, synthetic server only'},null,2));await ctx.close();await browser.close();}
 }})().catch(e=>{console.error(e);process.exitCode=1});

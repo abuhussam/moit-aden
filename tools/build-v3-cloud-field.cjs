@@ -69,8 +69,8 @@ function v3ApplySelectedAgentContact(tr,a){
  tr._v3ContactSelection={identity,addr:String(a.addr||''),phone:String(a.phone||'')};
  if(a.source==='central'&&a.agentId)tr._gasSnapshot={...(tr._gasSnapshot||{}),agent:a.name,agentId:a.agentId,agentRevision:a.revision};
 }
-function district(s){
- s=injectBridge(s);
+function district(s,{field=true}={}){
+ if(field)s=injectBridge(s);
  s=once(s,"if(!['verify_dir_pin','change_dir_pin'].includes(body.action)){","if(body.action==='agent_registry_choices_v3'){\n  if(!dir||Object.keys(body).some(k=>!['action','directorate'].includes(k)))return new Response(JSON.stringify({status:'error',code:'INVALID_PUBLIC_CHOICES_REQUEST'}),{status:400,headers:{'Content-Type':'application/json'}});\n  body={action:'agent_registry_choices_v3',directorate:dir};\n }else if(!['verify_dir_pin','change_dir_pin'].includes(body.action)){");
  s=once(s,"if(!body.sessionToken&&!['verify_dir_pin','change_dir_pin'].includes(body.action))","if(!body.sessionToken&&!['verify_dir_pin','change_dir_pin','agent_registry_choices_v3'].includes(body.action))");
  s=once(s,'    async function refreshCentralGasAgents(authenticate=false) {',publicRead+'\n    async function refreshCentralGasAgents(authenticate=false) {');
@@ -103,13 +103,37 @@ function embedVerifiedFieldModules(html,read,m,admin){
  assert.equal(seen.size,required.length,'required field modules absent');
  return output;
 }
+// In disconnected mode a missing chart library must not abort the data tables.
+function chartOrNotice(ctx,config){
+ const id=ctx.canvas.id+'-offline-note',old=document.getElementById(id);
+ if(typeof Chart==='function'){old?.remove();return new Chart(ctx,config);}
+ if(!old){const note=document.createElement('p');note.id=id;note.textContent='تعذر تحميل مكتبة الرسوم. تظل الجداول متاحة.';note.setAttribute('role','status');ctx.canvas.before(note);}
+ return null;
+}
+function applyV33(index,ops){
+ const anchor='    function destroyChart(key) {';
+ ops=once(ops.replaceAll('new Chart(', 'v33ChartOrNotice('),anchor,'    const v33ChartOrNotice='+chartOrNotice.toString()+';\n'+anchor);
+
+ index=require('./v33-connected-registry.cjs').enhance(index);index=require('./v33-showroom-insertion.cjs').enhance(index);index=require('./v33-violation-registration.cjs').enhance(index);ops=require('./v33-classified-price-pdf.cjs').enhance(ops);ops=require('./v33-admin-showroom.cjs').enhance(ops);({index,ops}=require('./v33-gas-editor.cjs').enhance(index,ops));
+ return {index,ops};
+}
+// In-memory compatibility check only. No output folder or deploy hook.
+function previewHosting(index,ops){
+ const station=require('./v3-shared-stations.cjs');
+ return applyV33(station.enhance(district(index,{field:false}),false),station.enhance(ops,true));
+}
 function packageField(dir,{v33=false}={}){
  const read=n=>fs.readFileSync(path.join(dir,n)),write=(n,s)=>fs.writeFileSync(path.join(dir,n),s),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
  const m=JSON.parse(read('moit-build.json')),old=m.id;
  for(const [n,d] of Object.entries(m.files))assert.equal(sha(read(n)),d,'input mismatch '+n);
  const station=require('./v3-shared-stations.cjs');
  let index=embedVerifiedFieldModules(station.enhance(district(read('index.html').toString()),false),read,m,false);let ops=embedVerifiedFieldModules(station.enhance(injectBridge(read('ops.html').toString()),true),read,m,true);
- if(v33){index=require('./v33-connected-registry.cjs').enhance(index);index=require('./v33-showroom-insertion.cjs').enhance(index);index=require('./v33-violation-registration.cjs').enhance(index);ops=require('./v33-classified-price-pdf.cjs').enhance(ops);ops=require('./v33-admin-showroom.cjs').enhance(ops);({index,ops}=require('./v33-gas-editor.cjs').enhance(index,ops));}
+ if(v33){
+  // Verify that the SAME transforms work without the local field proxy.
+  const preview=previewHosting(read('index.html').toString(),read('ops.html').toString());
+  assert(![preview.index,preview.ops].some(s=>s.includes('__moit_field_cloud')||s.includes('moit-connected-field-transport')),'field bridge in hosting preview');
+  ({index,ops}=applyV33(index,ops));
+ }
  const id=sha(index+'\n'+ops).slice(0,16);assert.notEqual(id,old);
  for(const [n,s] of [['index.html',index],['ops.html',ops]]){assert(s.includes(old),'old generation marker missing');write(n,s.replaceAll(old,id));}
  m.id=id;for(const n of Object.keys(m.files))m.files[n]=sha(read(n));write('moit-build.json',JSON.stringify(m)+'\n');
@@ -141,5 +165,5 @@ async function selfTest(){
  const stale=f.v3ReadPublicGasAgents('A');dir='B';requests[4].resolve(res([row]));await assert.rejects(stale,/REGISTRY_SCOPE_CHANGED/);
  token='t';await assert.rejects(f.v3ReadPublicGasAgents('B'),/REGISTRY_SCOPE_CHANGED/);assert.equal(requests.length,5);assert(published>0);console.log('PASS public projection coalescing, no token, private-field rejection, stale scope, session guard');
 }
-module.exports={district,injectBridge,packageField,selfTest};
+module.exports={previewHosting,district,injectBridge,packageField,selfTest};
 if(require.main===module){if(process.argv[2]==='--test')selfTest().catch(e=>{console.error(e);process.exitCode=1});else packageField(process.argv[2]||'v3-connected-field',{v33:process.argv.includes('--v33')});}

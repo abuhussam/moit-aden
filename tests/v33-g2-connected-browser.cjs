@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process'),{chromium,firefox}=require('playwright');
 const dir=path.resolve(process.argv[2]),origin='http://127.0.0.1:8765',out='v33-g2-evidence',A='صيرة (كريتر)',B='التواهي';
 fs.mkdirSync(out,{recursive:true});
-const server=cp.spawn('python3',['START_FIELD.py','--no-browser'],{cwd:dir,stdio:'ignore'});
+const server=cp.spawn('python3',['-c',"import sys, START_FIELD as m; m.Handler.transport=staticmethod(lambda *_:(503,{'status':'error','code':'TEST_NETWORK_BLOCKED'})); sys.exit(m.main())",'--no-browser'],{cwd:dir,stdio:'ignore'});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function qualify(name,engine){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'moit-v33-g2-')),checks=[],posts=[],errors=[];
@@ -134,4 +134,4 @@ async function qualify(name,engine){
  }catch(e){console.error('G2_CONNECTED_FAILURE',name,String(e));throw e;}
  finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({sourceSha:process.env.GITHUB_SHA,browser:name,checks,posts,errors},null,2));}
 }
-(async()=>{try{let ready=false;for(let i=0;i<80;i++){try{const r=await fetch(origin+'/__moit_field_health');if(r.ok){ready=true;break;}}catch{}await delay(100);}assert(ready,'gateway startup');const errors=[];for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){try{await qualify(name,engine);await require('./v33-extended.cjs').measure(engine,name,origin,out);}catch(e){errors.push(name+': '+e);}}assert.deepEqual(errors,[]);}finally{server.kill();}})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{try{let ready=false;for(let i=0;i<80;i++){try{const r=await fetch(origin+'/__moit_field_health');if(r.ok){ready=true;break;}}catch{}await delay(100);}assert(ready,'gateway startup');const errors=[];for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){try{await qualify(name,engine);await require('./v33-extended.cjs').measure(engine,name,origin,out);await require('./v33-sw-field.cjs')(engine,name,origin,out,dir);}catch(e){errors.push(name+': '+e);}}assert.deepEqual(errors,[]);}finally{server.kill();}})().catch(e=>{console.error(e);process.exitCode=1});

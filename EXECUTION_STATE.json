@@ -375,5 +375,24 @@
     "native GAS and isolated Sheets with authenticated owner consent",
     "164 full acceptance, protected hosting, masked PDF comparison, isolated rollback and field acceptance",
     "no permanent contacts authorization"
-  ]
+  ],
+  "lastIntegration": {
+    "sha": "31541c176b7544a6b9c6533671518d2ed71690e6",
+    "run": 49734438235,
+    "connectedJob": 153208000656,
+    "zipArtifact": 16969701349,
+    "status": "not qualified",
+    "failures": [
+      "G0 chromium reload (no document request)",
+      "4x autosave cycle 1 p95 595.7 ms"
+    ],
+    "corrections": "READBACK_CHANGE_AR.md; fetch current run for proof",
+    "candidateChecksPerEngine": [
+      43,
+      26,
+      8,
+      14
+    ],
+    "server": "23 VM + client canonical/receipt bridge. No native services"
+  }
 }
