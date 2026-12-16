@@ -140,7 +140,7 @@
      const record={key:k,schemaVersion:VERSION,namespace,directorate:scope,contract:projection.contract,rows:projection.rows,lastSuccessfulSyncAt:Date.now(),generation:ticket.generation,confirmedEmpty:projection.rows.length===0,fingerprint,namesFingerprint};
      api.put('snapshots',record);api.done({status:'COMMITTED',snapshot:record,policyChanged:changed});
     };
-    if(mode==='names'&&p.mode==='business')scrubAll(api,'names',save);else save();
+    if(p.mode==='disabled')scrubAll(api,'disabled',save);else if(mode==='names'&&p.mode==='business')scrubAll(api,'names',save);else save();
    })));
    if(result.status==='COMMITTED')publish(result.policyChanged?'policy':'snapshot',scope);
    return result;
@@ -148,12 +148,19 @@
   async function invalidate(scope,ticket,reason){
    if(reason!=='FEATURE_DISABLED'&&reason!=='PUBLIC_ACCESS_REVOKED')throw fail('INVALID_REVOCATION');
    const k=key(scope);checkTicket(ticket,scope);
-   const result=await tx('readwrite',api=>api.get('meta',policyKey,p=>api.get('meta',k,m=>{
+   const revoke=purge=>tx('readwrite',api=>api.get('meta',policyKey,p=>api.get('meta',k,m=>{
     p=validPolicy(policyOf(p));
     if(m?.generation!==ticket.generation||m.settled===true||p.epoch!==ticket.epoch){api.done({status:'STALE_TICKET'});return;}
     const next={key:policyKey,epoch:p.epoch+1,mode:'disabled'};if(!Number.isSafeInteger(next.epoch))throw fail('INVALID_EPOCH');
-    api.put('meta',next);api.put('meta',{key:k,generation:ticket.generation,settled:true});scrubAll(api,'disabled',()=>api.done({status:'INVALIDATED'}));
+    api.put('meta',next);api.put('meta',{key:k,generation:ticket.generation,settled:true});if(!purge){api.done({status:'QUARANTINED'});return;}scrubAll(api,'disabled',()=>api.done({status:'INVALIDATED'}));
    })));
+   // A failed delete aborts ALL stores, including the policy marker.
+   // Retry just the CAS-protected denial. Never re-enable residual snapshots.
+   let result;
+   try{result=await revoke(true);}catch(original){
+    try{result=await revoke(false);}catch(_){publish('policy',scope);throw original;}
+    if(result.status==='QUARANTINED'){publish('policy',scope);throw fail('REVOCATION_PURGE_PENDING');}
+   }
    if(result.status==='INVALIDATED')publish('policy',scope);
    return result;
   }

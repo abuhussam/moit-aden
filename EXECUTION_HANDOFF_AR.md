@@ -1,3 +1,13 @@
+# استئناف V3.3 من رأس فرع التطوير
+المرشح قيد الاختبار RC_WITH_BLOCKERS. اقرأ HEAD الفعلي ونتائج CI على بصمته قبل البدء. آخر تشغيل سابق 49633472840 على 129f9c7 نجح 17/17. لا تنقل نجاحه إلى هذا التعديل.
+تتبع الاختبارات v33-g2-connected وv33-public-registry-store وv33-shared-gas-browser وملفات الأدلة. تحقق من التصدير ومن التسليم الصريح ومن مسار استيراد الصفوف. يلزم اختبار منفصل للخادم الأصلي والجديد والاسترداد والأداء الميداني ومقارنة جميع صفحات PDF. لم تتغير سياسة تخزين جهات الاتصال، ولم يُفعّل النشر. لا دمج أو نشر.
+للتوليد خارج المستودع استخدم الأصل الخاص الذي تبدأ بصمته 2137d5b5، ثم شغّل
+```
+node tools/v33-server/APPLY_CANDIDATE.cjs /private/original.gs /private/test.gs
+node tools/v33-server/TEST_CANDIDATE.cjs /private/test.gs
+```
+لا ترفع الأصل أو الناتج إلى Git أو CI. الاختبارات المعزولة 23 على السكربت الكامل، مع خدمات وهمية. لا تعتبرها إثبات Google. عند غياب موافقة المالك أبقِ المفتاح MOIT_V33_GAS_COLLAB_ENABLED مغلقًا. لا تفعّل ميثاق الكتابة قبل تأهيل المسارات القديمة معًا.
+## سجل المراحل السابقة كما ورد
 # V3.3 checkpoint — G0 reference diagnosis passes; G2 connected candidate
 - Original baseline and backup remain dfbf83c21290ece44a557a4989e7a15b2ab49db5; main untouched. Latest source before this commit: 0eb2b26fac81cd996eb8980cd604b1608ea1e8bf.
 - G1 standalone 82/82 at 9c4c0ab, run 49615980293 job 152797907414 artifact 16916505814. New store server-policy tracking differs; repeat CI required.

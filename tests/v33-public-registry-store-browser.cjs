@@ -149,6 +149,15 @@ async function qualify(name,engine,origin){
   assert('injected-quota-propagates',quotaReached&&quota);
   assert('quota-preserves-exact-snapshot',JSON.stringify(await store.read(A))===before&&events.length===noticeCount);
   assert('fresh-transaction-after-fault',(await store.commit(A,env('RECOVERED'),await store.begin(A))).status==='COMMITTED'&&(await store.read(A)).snapshot.rows[0].agentId==='RECOVERED');
+  const remove=IDBObjectStore.prototype.delete;let fault=false;
+  try{
+   IDBObjectStore.prototype.delete=function(...args){if(this.name==='snapshots')throw Error('INJECT_DELETE');return remove.apply(this,args);};
+   try{await store.invalidate(A,await store.begin(A),'FEATURE_DISABLED');}catch(e){fault=e.code==='REVOCATION_PURGE_PENDING';}
+  }finally{IDBObjectStore.prototype.delete=remove;}
+  const reopened=M.create({namespace:ns});
+  assert('purge-abort-reopen-denied',fault&&(await reopened.read(A)).status==='NO_CACHE');
+  const B=M.SCOPES[1],other=env('OTHER');other.rows[0].directorate=B;
+  assert('reauthorization-purges-other-snapshots',(await reopened.commit(B,other,await reopened.begin(B))).status==='COMMITTED'&&(await reopened.read(A)).status==='NO_CACHE');reopened.close();
   // No destructive reset on unsupported version. Test a blocked-open signal
   // via an injected IDB factory, not an assertion of native onblocked.
   const blocked=M.create({namespace:'blocked_fixture',indexedDB:{open(){const req={};queueMicrotask(()=>req.onblocked());return req;}}});

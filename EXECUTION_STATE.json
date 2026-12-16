@@ -2,9 +2,9 @@
   "baselineSha": "dfbf83c21290ece44a557a4989e7a15b2ab49db5",
   "backupRef": "backup/v3.3-before-integrated-20261215-dfbf83c",
   "workRef": "feature/v3-integrated-operations-turbocore-20261215",
-  "sourceSha": "dfbf83c21290ece44a557a4989e7a15b2ab49db5",
-  "phase": "G2_G3_S_CANDIDATE",
-  "gate": "G0_REFERENCE_EVIDENCE_VERIFIED_G2_OPT_IN_CANDIDATE_PENDING",
+  "sourceSha": "129f9c709bd5a40822a73ba0628344865c8256a7",
+  "phase": "V33_F1_F5_INTEGRATION",
+  "gate": "CI_AND_FIELD_PENDING",
   "qualification": "RC_WITH_BLOCKERS",
   "productionApproved": false,
   "deploymentPerformed": false,
@@ -349,5 +349,31 @@
       "jobsPassed": 17,
       "jobsTotal": 17
     }
-  }
+  },
+  "sourceShaMeaning": "last fully checked parent at authoring; resolve HEAD and GITHUB_SHA for new evidence",
+  "previousRun": {
+    "id": 49633472840,
+    "passed": 17,
+    "appliesToNewSource": false
+  },
+  "currentChanges": [
+    "OCR diff to scoped editor",
+    "full read and explicit district handoff",
+    "role-bound recovery, registry return, search and duplicate protection",
+    "durable revocation retry",
+    "V18 file checks and UI workload",
+    "server generator + protected owner input"
+  ],
+  "serverVM": {
+    "sha256": "8ca7cd901827681e4486e208a08cdfac2715475eb4d9ab32c4510175979ef15a",
+    "passed": 23,
+    "native": false,
+    "published": false
+  },
+  "openGates": [
+    "Confirm all CI jobs and artifacts on HEAD three independent runs",
+    "native GAS and isolated Sheets with authenticated owner consent",
+    "164 full acceptance, protected hosting, masked PDF comparison, isolated rollback and field acceptance",
+    "no permanent contacts authorization"
+  ]
 }

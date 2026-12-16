@@ -128,9 +128,10 @@ async function qualify(name,engine){
   await ctx.close();ctx=null;await launch();await select(B);
   add('revocation-survives-reopen',(await choice()).length===0);
   add('no-management-auth-or-production-write',posts.every(x=>['read_data','agent_registry_choices_v3','gas_station_read_v1'].includes(x.action))&&posts.filter(x=>x.action==='agent_registry_choices_v3').every(x=>!x.hasSession));
+  await require('./v33-extended.cjs').exportsCheck(p,out,name);add('v18-word-excel-share-files',true);
   assert.deepEqual(errors,[]);
   console.log('G2_CONNECTED_PASS '+name+' '+checks.length+' checks');
  }catch(e){console.error('G2_CONNECTED_FAILURE',name,String(e));throw e;}
  finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({sourceSha:process.env.GITHUB_SHA,browser:name,checks,posts,errors},null,2));}
 }
-(async()=>{try{let ready=false;for(let i=0;i<80;i++){try{const r=await fetch(origin+'/__moit_field_health');if(r.ok){ready=true;break;}}catch{}await delay(100);}assert(ready,'gateway startup');const errors=[];for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){try{await qualify(name,engine);}catch(e){errors.push(name+': '+e);}}assert.deepEqual(errors,[]);}finally{server.kill();}})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{try{let ready=false;for(let i=0;i<80;i++){try{const r=await fetch(origin+'/__moit_field_health');if(r.ok){ready=true;break;}}catch{}await delay(100);}assert(ready,'gateway startup');const errors=[];for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){try{await qualify(name,engine);await require('./v33-extended.cjs').measure(engine,name,origin,out);}catch(e){errors.push(name+': '+e);}}assert.deepEqual(errors,[]);}finally{server.kill();}})().catch(e=>{console.error(e);process.exitCode=1});

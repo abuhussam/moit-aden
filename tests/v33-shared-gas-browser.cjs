@@ -12,6 +12,9 @@ const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x==
  await ctx.route('**/*',async route=>{
  const q=route.request(),u=new URL(q.url());if(q.method()==='POST'&&u.hostname==='script.google.com'){
  const b=q.postDataJSON(),role=b.sessionToken==='navigation-fixture'?'admin':b.sessionToken==='district-fixture'?'directorate':'';
+ if(b.action==='read_data'&&role==='directorate'){
+ const h=head(D,T);return route.fulfill({json:{status:'success',schemaVersion:'v53-integrity',reports:[{directorate:D,visitDate:T,reportId:h.reportId,revision:h.revision,prices:{f1:200},gasRows:h.gasRows,gasStation:h.gasStation,gasTotal:h.gasTotal,extraDataJson:JSON.stringify({priceCatalogRevision:'v54.9',violations:{v18:3},observationStates:{gasTotal:'observedZero'}})}],evidenceRows:[]}});
+ }
  if(b.action==='verify_dir_pin')return route.fulfill({json:{status:'success',valid:true,directorate:b.directorate,sessionToken:'district-fixture'}});
  if(b.action==='agent_registry_choices_v3')return route.fulfill({json:{status:'success',enabled:true,contract:'agent-choices-v3',rows:[]}});
  if(b.action==='agent_registry_read')return route.fulfill({json:{status:'success',enabled:true,centralWriteContract:'gas-agent-v2',rows:[]}});
@@ -63,6 +66,19 @@ const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x==
  add('district-explicit-zero-partial-patch',writes.length===2&&writes[1].role==='directorate'&&writes[1].p.intent==='edit'&&writes[1].p.changes.length===1&&writes[1].p.changes[0].fields.qty===0&&head(D,T).gasTotal===0);
  await district.locator('#v33GasRows [data-field="qty"]').fill('20');await district.locator('#v33GasReason').fill('تعارض اختباري');conflict=true;await district.locator('#v33GasCommit').click();await ready(district,'CONFLICT');
  add('conflict-keeps-draft-and-central-row',await district.locator('#v33GasRows [data-field="qty"]').inputValue()==='20'&&writes.length===2&&head(D,T).gasTotal===0);
+ await district.locator('#v33GasRead').click();await ready(district,'FOUND');
+ await district.locator('#v33Recover').click();await ready(district,'RECOVERED');
+ add('scoped-recovery-after-conflict',await district.locator('#v33GasRows [data-field="qty"]').inputValue()==='20');
+ await district.locator('#v33GasRead').click();await ready(district,'FOUND');
+ await district.locator('#v33GasUseInDistrict').click();
+ await district.waitForFunction(()=>!document.getElementById('v33GasEditor').open);
+ const handoff=await district.evaluate(()=>collectFullFormState());
+ add('current-report-gas-and-v18-handoff',handoff.cloudReportId===head(D,T).reportId&&handoff.cloudRevision===head(D,T).revision&&Number(handoff.prices.f1)===200&&String(handoff.violations.v18)==='3'&&String(handoff.gasRows[0].qty)==='0');
+ conflict=false;
+ const stage=await page.evaluate(async({d,t})=>window.v33ImportReviewedGas(d,t,'محطة اختبار',[{agent:'وكيل اختبار',qty:40,status:'صرف طبيعي'}],()=>true),{d:D,t:T});
+ add('import-review-no-write',stage==='REVIEW'&&writes.length===2);
+ await page.locator('#v33GasCommit').click();await ready(page,'FOUND');
+ add('import-is-scoped-update',writes.length===3&&writes[2].p.changes.length===1&&writes[2].p.changes[0].kind==='update'&&head(D,T).gasTotal===40);
  assert.deepEqual(errors,[]);console.log('V33_SHARED_GAS_PASS '+name+' '+checks.length);
  }finally{fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({name,checks,writes,errors,scope:'real browser, synthetic server only'},null,2));await ctx.close();await browser.close();}
 }})().catch(e=>{console.error(e);process.exitCode=1});
