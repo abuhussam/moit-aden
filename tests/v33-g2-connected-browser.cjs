@@ -50,6 +50,24 @@ async function qualify(name,engine){
   await select(B);await wait('G2_B');releaseA();
   await p.waitForFunction(scope=>v33PublicRuntime.visible(scope)?.rows?.[0]?.revision===2,A);
   add('late-A-response-never-replaces-visible-B',(await choice()).length===1&&(await choice())[0].id==='G2_B');
+  // Hold A while the user changes scope twice. Returning to A must reuse
+  // its one pending request and must never paint an agent from B.
+  await select(A);holdA=true;releaseA=null;revisionA=4;
+  const startCount=posts.filter(x=>x.scope===A&&x.action==='agent_registry_choices_v3').length;
+  await p.evaluate(()=>{void refreshCentralGasAgents(false,true);});
+  for(let i=0;i<100&&!releaseA;i++)await delay(20);assert(releaseA,'delayed ABA');
+  await select(B);await wait('G2_B');
+  await p.evaluate(d=>{const el=document.getElementById('directorateSelect');el.value=d;el._moitPreviousScope=d;el.dispatchEvent(new Event('change',{bubbles:true}));window.finishA=refreshCentralGasAgents(false,true);},A);
+  releaseA();await p.evaluate(()=>window.finishA);
+  await p.waitForFunction(d=>v33PublicRuntime.visible(d)?.rows[0]?.revision===4,A);
+  add('rapid-a-b-a-single-flight',posts.filter(x=>x.scope===A&&x.action==='agent_registry_choices_v3').length===startCount+1&&(await choice()).length===1&&(await choice())[0].id==='G2_A');
+  add('rapid-a-b-a-stored-both',await p.evaluate(async([a,b])=>{
+   const list=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open(MoitV33PublicRegistry.DB);req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{const db=req.result,q=db.transaction('snapshots').objectStore('snapshots').getAll();q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);db.close();};
+   });
+   return [a,b].every((d,i)=>list.some(r=>r.directorate===d&&r.rows.length===1&&r.rows[0].agentId===(i?'G2_B':'G2_A')&&r.rows[0].revision===(i?1:4)));
+  },[A,B]));
   await ctx.setOffline(true);await p.waitForFunction(()=>!navigator.onLine);
   await select(A);await wait('G2_A');add('offline-A-B-A',(await choice()).length===1&&(await choice())[0].id==='G2_A');
   await ctx.setOffline(false);await p.waitForFunction(()=>navigator.onLine);networkDown=true;const before=successful;
@@ -152,7 +170,7 @@ async function qualify(name,engine){
   await p.evaluate(()=>{const t=document.getElementById('gasTbody');t.replaceChildren();appendGasRow(null);document.getElementById('addShowroomGasRowBtn').click();const row=t.rows[0];row.querySelector('.gas-qty').value='123';row.querySelector('.gas-notes').value='ملاحظة يدوية';row.querySelector('.gas-loc').value='عنوان يدوي';});
   const observed=await p.evaluate(()=>collectFullFormState().gasRows);
   add('showroom-live-contacts-and-stable-id',observed.length===1&&observed[0].agentId==='G2_A'&&observed[0].phone==='770000001');
-  nameA='معرض اختبار أ بعد التعديل';revisionA=3;await select(A);await wait('G2_A');
+  nameA='معرض اختبار أ بعد التعديل';revisionA=5;await select(A);await wait('G2_A');
   await p.evaluate(()=>document.getElementById('addShowroomGasRowBtn').click());
   add('renamed-showroom-keeps-exact-observed-row',JSON.stringify(observed)===JSON.stringify(await p.evaluate(()=>collectFullFormState().gasRows)));
   mode='names';await select(B);await wait('G2_B');

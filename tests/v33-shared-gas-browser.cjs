@@ -101,6 +101,13 @@ const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x==
  add('arabic-search',await page.locator('#v33GasAgents option:not([hidden])').count()===1);
  await page.locator('#v33Find').fill('');
  await page.locator('#v33GasAgents').selectOption(['REGISTRY_0','REGISTRY_2']);
+ for(const width of [360,390,768,1024,1366]){
+  await page.setViewportSize({width,height:850});
+  add('selected-details-'+width,await page.locator('#v33SelectedNames').evaluate(e=>
+   !e.hidden&&e.children.length===2&&e.textContent.includes('معرض أول')&&e.textContent.includes('وكيل تجريبي')&&
+   e.scrollWidth<=e.clientWidth+1&&e.clientWidth>0&&e.getBoundingClientRect().right<=innerWidth+1));
+  if(width===360)await page.locator('#v33GasEditor').screenshot({path:path.join(out,name+'-selection.png')});
+ }
  await page.locator('#v33GasAddAgents').click();
  const items=page.locator('#v33GasRows tr');
  add('multiple-agents-selected',await items.count()===3);
@@ -178,7 +185,26 @@ const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x==
  }
  await page.evaluate(()=>window.restoreTransactions());
  await page.locator('#v33GasCommit').click();await ready(page,'FOUND');
+ add('no-prior-scope-selection',await page.locator('#v33SelectedNames').evaluate(e=>e.hidden&&!e.textContent));
  add('single-retry-after-space-recovery',writes.length===4&&head(D,'2026-12-09').gasTotal===12&&head(D,T).gasTotal===500);
+ // Reopen a clean cached report but inject an incomplete current read.
+ await page.locator('#v33GasClose').click();await page.locator('#v33GasEditor').waitFor({state:'hidden'});
+ brokenHead=true;
+ const denied=await page.evaluate(async d=>{
+  try{return await window.v33ImportReviewedGas(d,'2026-12-09','محطة',[{agent:'وكيل يوم سابق',qty:91,status:'صرف طبيعي'}],()=>true);}
+  catch(e){return e.code;}
+ },D);
+ add('failed-read-never-stages-import',denied==='GAS_HEAD_REQUIRED'&&writes.length===4&&(await dump())[0].qty==='12');
+ brokenHead=false;
+ await page.locator('#v33GasClose').click();await page.locator('#v33GasEditor').waitFor({state:'hidden'});
+ const ambiguous=await page.evaluate(async d=>{
+  try{return await window.v33ImportReviewedGas(d,'2026-12-09','محطة',['أحمد','احمد'].map(agent=>({agent,qty:1,status:'صرف طبيعي'})),()=>true);}
+  catch(e){return e.code;}
+ },D);
+ add('ambiguous-import-keeps-report',ambiguous==='AMBIGUOUS_IDENTITY'&&writes.length===4&&(await dump()).length===1&&(await dump())[0].qty==='12');
+ await page.locator('#v33GasClose').click();await page.locator('#v33GasEditor').waitFor({state:'hidden'});
+ await page.locator('#v33OpenGasEditor').evaluate(e=>e.click());await ready(page,'FOUND');
+ add('authorized-readback-previous-day',(await dump())[0].agent==='وكيل يوم سابق'&&(await dump())[0].qty==='12'&&await page.locator('#v33GasStation').inputValue()==='محطة');
  assert.deepEqual(errors,[]);console.log('V33_SHARED_GAS_PASS '+name+' '+checks.length);
  }finally{fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({name,checks,writes,errors,scope:'real browser, synthetic server only'},null,2));await ctx.close();await browser.close();}
 }})().catch(e=>{console.error(e);process.exitCode=1});

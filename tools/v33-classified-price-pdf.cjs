@@ -27,6 +27,8 @@ function classifyPriceHtml(source,items,wide){
  const widths=wide?[8.5,12,...Array(8).fill(6.4),7.5,7.5,5.3,8]:[9.6,20,...Array(8).fill(8.8)];
  if(widths.length!==cols.length)throw Error('V33_CLASSIFIED_PRICE_WIDTHS');
  cols.forEach((col,i)=>col.style.width=widths[i]+'%');
+ const missing=items.filter(item=>!map[item.id]).length;
+ if(missing&&typeof showToast==='function')showToast('عدد الأصناف غير المصنفة في الكشف '+missing+'، راجع تصنيفات الكتالوج قبل الاعتماد','⚠️');
  head.cells[0].textContent='التصنيف';
  head.cells[0].style.textAlign='center';
  for(let i=0;i<rows.length;i++){
