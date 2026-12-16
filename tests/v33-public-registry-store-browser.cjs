@@ -180,6 +180,7 @@ async function qualify(name,engine,origin){
   return ids;
  });
  checks.push(...faultChecks);
+ await require('./v33-two-tabs.cjs')(ctx,p,origin,checks);
  const performanceRows=await p.evaluate(async()=>{
   const M=MoitV33PublicRegistry,results=[];
   const stats=xs=>{const s=[...xs].sort((a,b)=>a-b);return {p50:s[Math.ceil(s.length*.5)-1],p95:s[Math.ceil(s.length*.95)-1],max:s[s.length-1],samples:s.length};};

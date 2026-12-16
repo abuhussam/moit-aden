@@ -5,7 +5,7 @@ const out='v33-shared-gas-evidence';fs.mkdirSync(out,{recursive:true});
 const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(stable).join(',')+']':'{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}',hash=x=>crypto.createHash('sha256').update(stable(x)).digest('hex');
 (async()=>{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
  const browser=await engine.launch(),ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1366,height:900}}),checks=[],writes=[],errors=[],journal=new Map(),reports=new Map();
- let dropResponse=false,conflict=false;
+ let brokenHead=false,checksBeforeWrite=0,dropResponse=false,conflict=false;
  const add=(id,x)=>{assert(x,id);checks.push(id)};
  const head=(d,t)=>reports.get(d+'|'+t)||{status:'success',contract:C,directorate:d,visitDate:t,reportFound:false,reportId:null,revision:0,gasFound:false,gasState:'NOT_FOUND_CONFIRMED',gasRows:[],gasStation:'',gasTotal:null,observation:null,gasHash:hash([d,t]),authority:null,metadata:null};
  try{
@@ -17,10 +17,18 @@ const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x==
  }
  if(b.action==='verify_dir_pin')return route.fulfill({json:{status:'success',valid:true,directorate:b.directorate,sessionToken:'district-fixture'}});
  if(b.action==='agent_registry_choices_v3')return route.fulfill({json:{status:'success',enabled:true,contract:'agent-choices-v3',rows:[]}});
- if(b.action==='agent_registry_read')return route.fulfill({json:{status:'success',enabled:true,centralWriteContract:'gas-agent-v2',rows:[]}});
+ if(b.action==='agent_registry_read'){
+ const rows=['معرض أول','معرض ثان','وكيل تجريبي','معرض متوقف','معرض آخر'].map((name,i)=>({name,directorate:i===4?'التواهي':D,agentId:'REGISTRY_'+i,type:i===2?'agent':'showroom',status:i===3?'INACTIVE':'ACTIVE',revision:3,addr:'عنوان '+i,phone:'77000000'+i}));
+ return route.fulfill({json:{status:'success',enabled:true,centralWriteContract:'gas-agent-v2',rows}});
+ }
  if(b.action==='gas_section_read_v33'||b.action==='gas_section_patch_v33'||b.action==='operation_status'){
  assert(role,'authenticated gas request');
  if(role==='directorate'&&b.directorate)assert.equal(b.directorate,D);
+ if(b.action==='operation_status')checksBeforeWrite++;
+ if(b.action==='gas_section_read_v33'&&brokenHead){
+  const h={...head(b.directorate,b.visitDate)};delete h.gasTotal;
+  return route.fulfill({json:h});
+ }
  if(b.action==='gas_section_read_v33')return route.fulfill({json:head(b.directorate,b.visitDate)});
  if(b.action==='operation_status')return route.fulfill({json:journal.has(b.operationId)?{status:'success',found:true,state:'COMMITTED',receipt:journal.get(b.operationId)}:{status:'success',found:false,state:'NOT_FOUND'}});
  const {sessionToken,operationId,...p}=b,old=head(p.directorate,p.visitDate);
@@ -87,6 +95,39 @@ const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x==
  add('import-review-no-write',stage==='REVIEW'&&writes.length===2);
  await page.locator('#v33GasCommit').click();await ready(page,'FOUND');
  add('import-is-scoped-update',writes.length===3&&writes[2].p.changes.length===1&&writes[2].p.changes[0].kind==='update'&&head(D,T).gasTotal===40);
+ // Verify the real controls with a mixed, scoped synthetic registry.
+ await page.waitForFunction(()=>document.getElementById('v33GasAgents').options.length===3);
+ await page.locator('#v33Find').fill('اول');
+ add('arabic-search',await page.locator('#v33GasAgents option:not([hidden])').count()===1);
+ await page.locator('#v33Find').fill('');
+ await page.locator('#v33GasAgents').selectOption(['REGISTRY_0','REGISTRY_2']);
+ await page.locator('#v33GasAddAgents').click();
+ const items=page.locator('#v33GasRows tr');
+ add('multiple-agents-selected',await items.count()===3);
+ await items.nth(1).locator('[data-field=loc]').fill('عنوان يدوي');
+ await items.nth(1).locator('[data-field=phone]').fill('770123456');
+ for(let i=0;i<2;i++)await page.locator('#v33GasInsertShowrooms').click();
+ const dump=()=>page.locator('#v33GasRows tr').evaluateAll(rs=>rs.map(r=>Object.fromEntries([...r.querySelectorAll('[data-field]')].map(e=>[e.dataset.field,e.value]))));
+ const observed=await dump();
+ add('only-active-scope-showrooms-once',observed.length===4&&observed[3].agent==='معرض ثان'&&observed[3].status==='معرض الشركة'&&observed[3].qty===''&&observed[3].loc==='عنوان 1'&&observed[3].phone==='770000001');
+ add('manual-contact-and-history-unchanged',observed[1].loc==='عنوان يدوي'&&observed[1].phone==='770123456'&&observed[0].qty==='40');
+ await items.last().getByRole('button',{name:'200',exact:true}).click();
+ add('explicit-showroom-quantity',(await dump())[3].qty==='200');
+ await page.locator('#v33GasSaveLocal').click();await ready(page,'LOCAL_DURABLE');
+ const savedRows=await dump();
+ // Simulate storage refusing writes until the operator has freed space.
+ await page.evaluate(()=>{
+  const original=IDBDatabase.prototype.transaction;
+  window.restoreTransactions=()=>{IDBDatabase.prototype.transaction=original;};
+  IDBDatabase.prototype.transaction=function(stores,mode,...rest){
+   if(this.name.startsWith('MOIT_V33_GasEditor_Protected_')&&mode==='readwrite')throw new DOMException('test','QuotaExceededError');
+   return original.call(this,stores,mode,...rest);
+  };
+ });
+ await page.locator('#v33GasDir').selectOption('التواهي');await ready(page,'ERROR');
+ add('failed-switch-restores-scope',await page.locator('#v33GasDir').inputValue()===D&&await page.locator('#v33GasDate').inputValue()===T&&JSON.stringify(savedRows)===JSON.stringify(await dump()));
+ await page.evaluate(()=>window.restoreTransactions());
+ await page.locator('#v33GasRead').click();await ready(page,'FOUND');
  const samples=[];
  for(const size of [30,100,500]){
   const prior=head(D,T);
@@ -111,6 +152,33 @@ const D='المعلا',T='2026-12-10',C='v33-gas-collaboration-v1',stable=x=>x==
  }
  fs.writeFileSync(path.join(out,name+'-totals.json'),JSON.stringify({sourceSha:process.env.GITHUB_SHA,samples}));
  add('quantity-correct-and-p95-under-100ms',samples.every(x=>x.p95<=100));
+ await page.setViewportSize({width:1366,height:900});
+ const previous=await dump();brokenHead=true;
+ await page.locator('#v33GasRead').click();await ready(page,'ERROR');
+ add('incomplete-head-refused',JSON.stringify(await dump())===JSON.stringify(previous)&&writes.length===3);
+ brokenHead=false;
+ await page.locator('#v33GasDate').fill('2026-12-09');await page.locator('#v33GasDate').dispatchEvent('change');await ready(page,'NOT_FOUND_CONFIRMED');
+ await page.locator('#v33GasAdd').click();
+ await items.first().locator('[data-field=agent]').fill('وكيل يوم سابق');
+ await items.first().locator('[data-field=qty]').fill('١٢');
+ await page.locator('#v33GasReason').fill('اختبار حفظ');
+ await page.locator('#v33GasStation').fill('محطة');
+ const n=checksBeforeWrite;
+ await page.evaluate(()=>{
+  const orig=IDBDatabase.prototype.transaction;
+  window.restoreTransactions=()=>{IDBDatabase.prototype.transaction=orig;};
+  IDBDatabase.prototype.transaction=function(s,m,...rest){
+   if(this.name.startsWith('MOIT_V33_GasEditor_Protected_')&&m==='readwrite')throw new DOMException('test','QuotaExceededError');
+   return orig.call(this,s,m,...rest);
+  };
+ });
+ for(let i=0;i<2;i++){
+  await page.locator('#v33GasCommit').click();await ready(page,'PENDING');
+  add('no-dispatch-without-durable-pending-'+i,n===checksBeforeWrite&&writes.length===3);
+ }
+ await page.evaluate(()=>window.restoreTransactions());
+ await page.locator('#v33GasCommit').click();await ready(page,'FOUND');
+ add('single-retry-after-space-recovery',writes.length===4&&head(D,'2026-12-09').gasTotal===12&&head(D,T).gasTotal===500);
  assert.deepEqual(errors,[]);console.log('V33_SHARED_GAS_PASS '+name+' '+checks.length);
  }finally{fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({name,checks,writes,errors,scope:'real browser, synthetic server only'},null,2));await ctx.close();await browser.close();}
 }})().catch(e=>{console.error(e);process.exitCode=1});

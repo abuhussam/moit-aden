@@ -44,6 +44,11 @@ function editor(admin,showroomPlan){
  }
  function checkHead(j){
   if(j.contract!==contract||j.directorate!==scope.directorate||j.visitDate!==scope.date||!Number.isSafeInteger(j.revision)||j.revision<0||typeof j.reportFound!=='boolean'||j.reportFound!==(j.revision>0)||j.reportFound!==Boolean(j.reportId)||!['FOUND','NOT_FOUND_CONFIRMED','UNKNOWN'].includes(j.gasState)||!Array.isArray(j.gasRows)||j.gasRows.length>500||typeof j.gasStation!=='string'||!(/^[a-f0-9]{64}$/.test(j.gasHash))||j.gasFound!==(j.gasState==='UNKNOWN'?null:j.gasState==='FOUND')||j.gasRows.some(r=>!r||typeof r.gasRowId!=='string'||!r.gasRowId||!(r.qty===null||Number.isSafeInteger(r.qty)&&r.qty>=0))||new Set(j.gasRows.map(r=>r.gasRowId)).size!==j.gasRows.length)throw err('INVALID_GAS_HEAD');
+  // A partial response cannot authorize a create, or replace a local draft.
+  if(!(j.gasTotal===null||Number.isSafeInteger(j.gasTotal)&&j.gasTotal>=0)
+    ||j.gasState==='NOT_FOUND_CONFIRMED'&&(j.gasRows.length||j.gasStation.trim()||j.gasTotal!==null)
+    ||j.gasState==='FOUND'&&!j.reportFound
+    ||j.gasRows.some(r=>typeof r.agent!=='string'||!r.agent.trim()))throw err('INVALID_GAS_HEAD');
   return j;
  }
  function fromHead(j){const receipt=savedReceipt?.reportId===j.reportId&&savedReceipt?.revision<=j.revision?savedReceipt:null;base=clone(j);rows=clone(j.gasRows);station.value=j.gasStation;zero.checked=j.gasState==='FOUND'&&j.gasRows.length===0&&j.gasTotal===0&&j.observation==='observedZero';reason.value='';pending=null;savedReceipt=receipt;dirty=false;render();}
@@ -53,9 +58,15 @@ function editor(admin,showroomPlan){
  }
  async function persist(){
   if(!authorized())throw err('AUTH_REQUIRED');
-  if(saving)await saving;
-  const key=scope,state=draftState(),store=await ensureCore(),revision=localRevision,generation=localGeneration+1;
-  const task=(async()=>{await store.save({scope:key,draftId,expectedRevision:revision,generation,state});const back=await store.restore(key,draftId);if(!back||stable(back.state)!==stable(state)||back.revision!==revision+1)throw err('LOCAL_READBACK_MISMATCH');if(scope===key){localRevision=back.revision;localGeneration=back.generation;}return true;})();
+  const key=scope,previous=saving;
+  // Reserve the queue position before opening IDB. Two callers must never
+  // snapshot the same expected revision while the previous save is finishing.
+  const task=(async()=>{
+   if(previous)await previous;
+   const store=await ensureCore();
+   if(!authorized()||key!==scope)throw err('SCOPE_CHANGED');
+   const state=draftState(),revision=localRevision,generation=localGeneration+1;
+   await store.save({scope:key,draftId,expectedRevision:revision,generation,state});const back=await store.restore(key,draftId);if(!back||stable(back.state)!==stable(state)||back.revision!==revision+1)throw err('LOCAL_READBACK_MISMATCH');if(scope===key){localRevision=back.revision;localGeneration=back.generation;}return true;})();
   saving=task;try{return await task;}finally{if(saving===task)saving=null;}
  }
  async function loadLocal(){
@@ -63,16 +74,16 @@ function editor(admin,showroomPlan){
   if(!r)return false;const d=r.state;if(d.directorate!==scope.directorate||d.visitDate!==scope.date||d.shift!==scope.shift||d.role!==role||!Array.isArray(d.rows)||d.rows.length>500)throw err('LOCAL_SCOPE_MISMATCH');
   base=d.base?checkHead(d.base):null;rows=clone(d.rows);station.value=d.gasStation||'';zero.checked=d.zero===true;reason.value=d.reason||'';dirty=!!d.dirty;pending=d.pending||null;savedReceipt=d.receipt||null;render();return true;
  }
- let publicWatch=null;
+ let publicWatch=null,choiceVersion=0;
  function stopWatching(){publicWatch?.close();publicWatch=null;}
  async function refreshChoices(){
   stopWatching();
-  const epoch=selectionEpoch,dir=scope?.directorate;registry=null;agents.replaceChildren();if(!authorized())return;
-  const display=r=>{if(!authorized()||epoch!==selectionEpoch||dir!==scope.directorate||!r||r.dir!==dir||r.enabled!==true||!Array.isArray(r.rows))return;registry=r;const selected=new Set([...agents.selectedOptions].map(o=>o.value));agents.replaceChildren(...r.rows.filter(a=>a.directorate===dir&&a.status==='ACTIVE').map(a=>{const o=new Option(a.name+' — '+(a.type==='showroom'?'معرض الشركة':'وكيل')+' — '+(a.addr||'')+' ['+a.agentId.slice(-8)+']',a.agentId);o.selected=selected.has(a.agentId);return o;}));filterChoices();};
+  const version=++choiceVersion,epoch=selectionEpoch,dir=scope?.directorate;registry=null;agents.replaceChildren();if(!authorized())return;
+  const display=r=>{if(version!==choiceVersion||!authorized()||epoch!==selectionEpoch||dir!==scope.directorate||!r||r.dir!==dir||r.enabled!==true||!Array.isArray(r.rows))return;registry=r;const selected=new Set([...agents.selectedOptions].map(o=>o.value));agents.replaceChildren(...r.rows.filter(a=>a.directorate===dir&&a.status==='ACTIVE').map(a=>{const o=new Option(a.name+' — '+(a.type==='showroom'?'معرض الشركة':'وكيل')+' — '+(a.addr||'')+' ['+a.agentId.slice(-8)+']',a.agentId);o.selected=selected.has(a.agentId);return o;}));filterChoices();};
   if(!admin){display(v33PublicRuntime.visible(dir));try{await v33PublicRuntime.hydrate(dir);display(v33PublicRuntime.visible(dir));if(navigator.onLine){await refreshCentralGasAgents(false,true);display(v33PublicRuntime.visible(dir));}}catch(_){}return;}
   if(v54AgentRegistry.token===session&&v54AgentRegistry.enabled)display({dir,enabled:true,contract:'gas-agent-v2',readAt:v54AgentRegistry.receivedAt,rows:v54AgentRegistry.rows.filter(a=>a.directorate===dir)});
   // Reuse same public store namespace. Only the server-authorized public projection. Never write administrative data.
-  let store=null;try{const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(endpoint())),ns='moit-aden-v33-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('').slice(0,32);store=MoitV33PublicRegistry.create({namespace:ns,allowBusinessContacts:true});if(!registry&&authorized()&&epoch===selectionEpoch){
+  let store=null;try{const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(endpoint())),ns='moit-aden-v33-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('').slice(0,32);store=MoitV33PublicRegistry.create({namespace:ns,allowBusinessContacts:true});if(!registry&&version===choiceVersion&&authorized()&&epoch===selectionEpoch){
    publicWatch=store;
    store.subscribe((notice,source)=>{
     if(source!=='remote'||!authorized()||epoch!==selectionEpoch||publicWatch!==store)return;
@@ -104,7 +115,10 @@ function editor(admin,showroomPlan){
  }
  async function commit(){
   if(!authorized())throw err('AUTH_REQUIRED');if(!navigator.onLine)throw err('OFFLINE');
-  if(!pending){const p=plan();if(!confirm('اعتماد التغييرات المحددة لكشف '+p.directorate+' / '+p.visitDate+'؟'))return;pending={payload:p,hash:await payloadHash(p)};dirty=true;await persist();}
+  if(!pending){const p=plan();if(!confirm('اعتماد التغييرات المحددة لكشف '+p.directorate+' / '+p.visitDate+'؟'))return;pending={payload:p,hash:await payloadHash(p)};dirty=true;}
+  // A retry after a failed local transaction must also pass durable readback.
+  // Reuse the exact operation id and payload on every attempt.
+  await persist();
   const {payload:p,hash:h}=pending;if(await payloadHash(p)!==h||p.directorate!==scope.directorate||p.visitDate!==scope.date)throw err('PENDING_HASH_MISMATCH');
   say('SENDING','جارٍ التحقق من العملية نفسها…');
   let receipt;
@@ -144,7 +158,10 @@ function editor(admin,showroomPlan){
  by('v33GasSaveLocal').addEventListener('click',()=>void run(async()=>{await persist();say('LOCAL_DURABLE','تم حفظ المسودة محليًا فقط — لم تعتمد سحابيًا');}));
  by('v33GasClose').addEventListener('click',()=>void run(async()=>{if(dirty||pending)await persist();clear();}));
  dialog.addEventListener('cancel',e=>{e.preventDefault();by('v33GasClose').click();});
- for(const e of [dirControl,dateControl])e.addEventListener('change',()=>void run(()=>switchScope(dirControl.value,dateControl.value)));
+ for(const e of [dirControl,dateControl])e.addEventListener('change',()=>void run(async()=>{
+  try{await switchScope(dirControl.value,dateControl.value);}
+  finally{if(scope){dirControl.value=scope.directorate;dateControl.value=scope.date;}}
+ }));
  for(const e of [station,reason,zero])e.addEventListener('input',()=>{if(authorized()&&!pending&&!busy)changed();});
  by('v33GasAdd').addEventListener('click',()=>{if(!authorized()||busy||pending||zero.checked||rows.length>=500)return;rows.push(emptyRow());render();changed();});
  by('v33GasAddAgents').addEventListener('click',()=>{if(!authorized()||busy||pending||zero.checked||!registry)return;const ids=[...agents.selectedOptions].map(o=>o.value),chosen=ids.map(id=>registry.rows.find(a=>a.agentId===id&&a.directorate===scope.directorate&&a.status==='ACTIVE')).filter(Boolean);
