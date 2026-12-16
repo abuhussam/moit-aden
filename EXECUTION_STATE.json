@@ -394,5 +394,17 @@
       14
     ],
     "server": "23 VM + client canonical/receipt bridge. No native services"
+  },
+  "workerCheckpoint": {
+    "sourceSha": "3795cae4ac712c7f0f25551417f4cef65499e7f7",
+    "run": 49735800056,
+    "fourTimesP95": [
+      387.4,
+      371.3,
+      336.1
+    ],
+    "g0Reload": "passed",
+    "additionalWorker": "Firefox timed out after controller; isolate via real local transport, verify extracted offline response bytes and retain 30s timeout",
+    "qualification": "RC_WITH_BLOCKERS"
   }
 }

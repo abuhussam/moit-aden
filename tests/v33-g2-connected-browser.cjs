@@ -134,4 +134,9 @@ async function qualify(name,engine){
  }catch(e){console.error('G2_CONNECTED_FAILURE',name,String(e));throw e;}
  finally{if(ctx)await ctx.close();fs.rmSync(profile,{recursive:true,force:true});fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify({sourceSha:process.env.GITHUB_SHA,browser:name,checks,posts,errors},null,2));}
 }
-(async()=>{try{let ready=false;for(let i=0;i<80;i++){try{const r=await fetch(origin+'/__moit_field_health');if(r.ok){ready=true;break;}}catch{}await delay(100);}assert(ready,'gateway startup');const errors=[];for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){try{await qualify(name,engine);await require('./v33-extended.cjs').measure(engine,name,origin,out);await require('./v33-sw-field.cjs')(engine,name,origin,out,dir);}catch(e){errors.push(name+': '+e);}}assert.deepEqual(errors,[]);}finally{server.kill();}})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{try{let ready=false;for(let i=0;i<80;i++){try{const r=await fetch(origin+'/__moit_field_health');if(r.ok){ready=true;break;}}catch{}await delay(100);}assert(ready,'gateway startup');const errors=[];for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){try{await qualify(name,engine);await require('./v33-extended.cjs').measure(engine,name,origin,out);}catch(e){errors.push(name+': '+e);}}assert.deepEqual(errors,[]);
+ const stopped=new Promise(r=>server.once('close',r));server.kill();await stopped;
+ for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
+  try{await require('./v33-sw-field.cjs')(engine,name,origin,out,dir);}catch(e){errors.push(name+': '+e.stack);}
+ }
+ assert.deepEqual(errors,[]);}finally{if(!server.killed)server.kill();}})().catch(e=>{console.error(e);process.exitCode=1});
