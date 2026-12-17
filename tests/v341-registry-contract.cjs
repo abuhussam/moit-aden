@@ -23,6 +23,60 @@ test('A17-optional-fields',()=>{const a=assess([row(1,{addr:null,phone:undefined
 test('A18-quantities',()=>{const s=A.gasRegistryV24Snapshot(null),d=A.gasRegistryV24Analytics([{directorate:D,visitDate:'2026-12-17',reportId:'FIX-REP',gasTotal:10,gasRows:[{agentId:'BAD',agent:'اسم تجريبي',qty:10},{agent:'وكيل ناقص',qty:null}]}],s);assert.equal(d.totCyl,10);assert.equal(d.reconciliation.period.rawTotal,10);assert.equal(d.reconciliation.period.amounts.unresolved,10);assert.equal(d.reconciliation.period.missing,1);});
 test('A19-counts',()=>{const a=A.v341Redacted(assess([row(1),row(2,{name:'غير مسمى'})]));assert.deepEqual([a.receivedRows,a.acceptedRows,a.quarantinedRows,a.officialReady],[2,1,1,false]);});
 test('A21-completeness',()=>{const e=env([row(1)]);assert(!A.v341Assess(e,false).officialReady);assert(!assess(e.rows,{complete:false}).officialReady);assert(!assess(e.rows,{scope:'directorate'}).officialReady);assert(!assess(e.rows,{totalRows:2}).officialReady);assert(!assess(e.rows,{nextPageToken:'next'}).officialReady);assert.equal(assess(e.rows,{complete:true,totalRows:1}).completionEvidence,'EXPLICIT_COUNT');});
+// The field case is a synthetic reconstruction of row 218, not a copy of the live registry.
+test('V342-440-row-field-reproduction',()=>{
+ const rows=Array.from({length:440},(_,i)=>row(i+1));
+ rows[217]=row(218,{directorate:'الشيخ عثمان',name:'الشيخ عثمان',type:'showroom'});
+ const before=JSON.stringify(rows),a=assess(rows),s=A.gasRegistryV24Snapshot(env(rows));
+ assert(a.officialReady);assert.equal(a.state,'COMPLETE');assert.equal(a.acceptedRows.length,440);assert.equal(a.quarantined.length,0);assert(s.ready);assert.equal(s.count,440);
+ assert.equal(s.resolve('الشيخ عثمان',{agent:'الشيخ عثمان',status:'معرض الشركة'}).agent.agentId,'FIX-218');
+ assert.equal(s.resolve('الشيخ عثمان',{agentId:'FIX-218',agent:'الشيخ عثمان',agentType:'showroom'}).agent.agentId,'FIX-218');
+ assert.equal(JSON.stringify(rows),before);
+});
+test('V342-all-districts-typed-only',()=>{
+ const dirs=A.gasRegistryV24Snapshot(null).dirs;
+ for(const [i,dir] of dirs.entries()){
+  const r=row(i+1,{directorate:dir,name:dir,type:'showroom'});
+  assert(assess([r]).officialReady,dir);
+  assert(!assess([{...r,type:'agent'}]).officialReady,dir);
+  const s=A.gasRegistryV24Snapshot(env([r]));
+  assert(s.ready);assert.equal(s.resolve(dir,{agent:dir,status:'معرض الشركة'}).agent.agentId,r.agentId);
+  assert.equal(s.resolve(dir,{agent:dir,status:'صرف طبيعي'}).agent,null);
+  assert.equal(s.resolve(dir,{agentId:r.agentId,agent:dir,agentType:'agent'}).agent,null);
+  const other=dirs[(i+1)%dirs.length];
+  assert(!assess([{...r,directorate:other}]).officialReady);
+  assert.equal(s.resolve(other,{agentId:r.agentId,agent:dir,agentType:'showroom'}).agent,null);
+  assert.equal(s.resolve(dir,{agentId:r.agentId,agent:other,agentType:'showroom'}).agent,null);
+ }
+ for(const name of ['صيرة','كريتر','صيرة(كريتر)']){
+  const r=row(1,{directorate:'صيرة (كريتر)',name,type:'showroom'});assert(assess([r]).officialReady);assert(!assess([{...r,type:'agent'}]).officialReady);
+ }
+});
+test('V342-no-relaxation-or-unsafe-label',()=>{
+ for(const name of ['غير مسمى','غير متوفر','مجهول','وكيل','=الشيخ عثمان','الشيخ\tعثمان','الشيخ عثمان\u0000']){
+  const r=row(1,{directorate:'الشيخ عثمان',name,type:'showroom'});
+  assert(!assess([r]).officialReady,name);assert(!A.gasRegistryV24Snapshot(env([r])).ready||!assess([r]).officialReady);
+ }
+ const r=row(1,{directorate:'الشيخ عثمان',name:'الشيخ عثمان',type:'showroom'});
+ const a=assess([r,r]);assert.equal(a.reasonCounts.DUPLICATE_ID,2);assert(!a.officialReady);
+ const s=A.gasRegistryV24Snapshot(env([r,{...r,agentId:'SECOND'}]));
+ assert(s.ready);assert.equal(s.resolve(r.directorate,{agent:r.name,status:'معرض الشركة'}).kind,'IDENTITY_CONFLICT');
+ assert.equal(s.resolve(r.directorate,{agentId:r.agentId,agent:r.name,agentType:'showroom'}).agent.agentId,r.agentId);
+});
+test('V342-historical-quantity-conservation',()=>{
+ const dir='الشيخ عثمان',name=dir,r=row(218,{directorate:dir,name,type:'showroom'});
+ const other=row(219,{directorate:dir,name:'وكيل تجريبي'});
+ const reports=[{directorate:dir,visitDate:'2026-12-17',reportId:'V342-FIXTURE',gasTotal:350,gasRows:[
+ {agent:name,qty:200,status:'معرض الشركة'},
+ {agentId:r.agentId,agent:name,agentType:'showroom',qty:100,status:'معرض الشركة'},
+ {agent:name,qty:30,status:'صرف طبيعي'},
+ {agentId:other.agentId,agent:other.name,qty:20,status:'صرف طبيعي'}
+ ]}];
+ const before=JSON.stringify(reports),d=A.gasRegistryV24Analytics(reports,A.gasRegistryV24Snapshot(env([r,other])));
+ assert.equal(d.totCyl,350);assert.equal(d.reconciliation.period.rawTotal,350);assert.equal(d.reconciliation.period.amounts.matched,320);assert.equal(d.reconciliation.period.amounts.unresolved,30);
+ assert.equal(d.agentLedger.find(a=>a.agentId===r.agentId).totalCyl,300);
+ assert.equal(d.agentLedger.find(a=>a.agentId===other.agentId).totalCyl,20);assert.equal(JSON.stringify(reports),before);
+});
 const metrics=[];
 function bench(label,fn){for(let i=0;i<5;i++)fn();const ts=[];for(let i=0;i<30;i++){const t=performance.now();fn();ts.push(performance.now()-t);}ts.sort((a,b)=>a-b);return {label,samples:30,p50:ts[14],p95:ts[28],max:ts[29]};}
 for(const [n,nReports,rowsPer] of [[433,94,30],[1500,1000,50]]){
