@@ -6,7 +6,10 @@ const a=R([row(47700,51400)]);assert.equal(a.period.declaredDelta,-3700);assert.
 const b=R([row(200,100),row(100,200)]);assert.equal(b.period.declaredDelta,0);assert.equal(b.period.absoluteDelta,200);assert.equal(b.period.differentReports,2);assert.equal(b.period.declaredStatus,'DIFFERENCE');
 assert.equal(R([row(null,0)]).period.declaredStatus,'UNKNOWN');assert.equal(R([row(0,null)]).period.declaredStatus,'UNKNOWN');assert.equal(R([row(0,0,1)]).period.declaredStatus,'UNKNOWN');assert.equal(R([row(0,0)]).period.declaredStatus,'MATCH');
 const meta={days:'30',cutoff:'2026-11-18',truncated:false,asOf:'2026-12-16T21:05:00Z'},today='2026-12-17';
-assert(C(meta,{f:'2026-11-18',t:today},today,true).complete);assert(!C(meta,{f:'2026-11-17',t:today},today,true).complete);assert(!C(meta,{f:'',t:today},today,true).complete);
+assert(C(meta,{f:'2026-11-18',t:today},today,true).complete);
+assert(C({...meta,asOf:'2026-12-17T00:05:00+03:00'},{f:'2026-11-18',t:today},today,true).complete,'Aden offset equivalent to UTC');
+assert(!C({...meta,asOf:'2026-12-16T23:59:59+03:00'},{f:'2026-11-18',t:today},today,true).complete,'before Aden midnight');
+assert(!C({...meta,asOf:'2026-12-17T00:05:00'},{f:'2026-11-18',t:today},today,true).complete,'reject ambiguous timezone');assert(!C(meta,{f:'2026-11-17',t:today},today,true).complete);assert(!C(meta,{f:'',t:today},today,true).complete);
 assert(!C({...meta,truncated:true},{f:'2026-11-18',t:today},today,true).complete);assert(!C({...meta,asOf:null},{f:'2026-11-18',t:today},today,true).complete);assert(!C(meta,{f:'2026-11-18',t:today},today,false).complete);
 assert(C({...meta,days:'all'},{f:'',t:today},today,true).complete);assert(!C(meta,{f:'2026-12-18',t:today},today,true).complete);assert(!C(meta,{f:'2026-11-31',t:today},today,true).complete);
 const data={rows:[{qty:250}]},snap=F(data);data.rows[0].qty=0;assert.equal(snap.rows[0].qty,250);assert(Object.isFrozen(snap.rows[0]));
