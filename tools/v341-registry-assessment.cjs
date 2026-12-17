@@ -21,8 +21,8 @@ function v341AssessRegistry(input,snapshotFactory,serverName,authorizedFullRead=
    if(!['agent','showroom'].includes(a.type))reasons.push('INVALID_TYPE');
    if(!['ACTIVE','INACTIVE'].includes(a.status))reasons.push('INVALID_STATUS');
    if(!Number.isSafeInteger(a.revision)||a.revision<1)reasons.push('INVALID_REVISION');
-   const showroom=a.type==='showroom'&&typeof a.name==='string'&&/^(?:معرض|معرض الشركة|معرض الشركه)$/u.test(base.strict(a.name));
-   const front=base.validName(a.name)||showroom,back=serverName(a.name);
+   // Reuse the snapshot's exact typed name predicate; backend policy remains mandatory.
+   const front=base.validRegistryName(a.name,a.directorate,a.type),back=serverName(a.name);
    if(!front||!back)reasons.push(front!==back?'NAME_POLICY_MISMATCH':'INVALID_NAME');
   }
   if(reasons.length){reasons.forEach(bump);quarantined.push({row:i+1,reasons});}
