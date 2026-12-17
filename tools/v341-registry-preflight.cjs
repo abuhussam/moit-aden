@@ -2,6 +2,15 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {v341AssessRegistry,v341Redacted}=require('./v341-registry-assessment.cjs');
 function enhanceAnalytics(s){
+ // V3.4.2: the production field diagnostic proved a showroom whose registered
+ // name equals its own directorate. Apply the same typed policy in both the
+ // snapshot and assessment. Do not change ordinary agent-name eligibility.
+ const swap=(a,b)=>{assert.equal(s.split(a).length,2,'V342 anchor '+a.slice(0,100));s=s.replace(a,()=>b);};
+ swap("const showroomName=v=>typeof v==='string'&&/^(?:معرض|معرض الشركة|معرض الشركه)$/u.test(strict(v));", "const showroomName=(v,d)=>typeof v==='string'&&strict(v).length<=160&&!/^[=+@-]|[\\u0000-\\u001f\\u007f]/.test(str(v))&&(/^(?:معرض|معرض الشركة|معرض الشركه)$/u.test(strict(v))||!!dir(v)&&dir(v)===dir(d));\n const validRegistryName=(v,d,type)=>validName(v)||type==='showroom'&&showroomName(v,d);");
+ swap("!(validName(a?.name)||type==='showroom'&&showroomName(a?.name))","!validRegistryName(a?.name,d,type)");
+ swap("const named=validName(name)||type==='showroom'&&showroomName(name),matches=named?","const labelScope=dir(name);if(labelScope&&labelScope!==scope)return result('IDENTITY_CONFLICT','SHOWROOM_LABEL_SCOPE_MISMATCH');\n  const named=validRegistryName(name,scope,type),matches=named?");
+ swap("if(!a||a.dir!==scope||(type&&a.type!==type)||matches.length&&!matches.some(x=>x.agentId===a.agentId)||phoneConflict(a))","if(!a||a.dir!==scope||(type&&a.type!==type)||labelScope&&a.type!=='showroom'||matches.length&&!matches.some(x=>x.agentId===a.agentId)||phoneConflict(a))");
+ swap("dirs,dir,str,strict,validName,generic,resolve};","dirs,dir,str,strict,validName,validRegistryName,generic,resolve};");
  const recovery=fs.readFileSync(path.join(__dirname,'../backend-patches/gas-agent-recovery-v2.js'),'utf8');
  const predicates=['str','strict','absent','safe','personName'].map(k=>{const line=recovery.split('\n').filter(x=>x.startsWith('const '+k+'='));assert.equal(line.length,1,'server name predicate '+k);return line[0];});
  const code='const v341ServerName=(()=>{\n'+predicates.join('\n')+'\nreturn personName;})();\n'+v341AssessRegistry.toString()+'\n'+v341Redacted.toString()+'\nfunction v341Assess(input,authorized){return v341AssessRegistry(input,gasRegistryV24Snapshot,v341ServerName,authorized);}\n';
