@@ -3,8 +3,8 @@
   "backupRef": "backup/v3.3-before-integrated-20261215-dfbf83c",
   "workRef": "feature/v3-integrated-operations-turbocore-20261215",
   "sourceSha": "7938b2f301b9e98fa2e56efa2e48eb8d831415ee",
-  "phase": "V33_AUTHORIZED_BUSINESS_OFFLINE",
-  "gate": "RECHECK_CURRENT_HEAD",
+  "phase": "V34_RC_WITH_BLOCKERS",
+  "gate": "RECHECK_V34_CODE_AND_CURRENT_HEAD",
   "qualification": "RC_WITH_BLOCKERS",
   "productionApproved": false,
   "deploymentPerformed": false,
@@ -427,5 +427,370 @@
     "ci": "17/17",
     "pass": 45,
     "total": 164
+  },
+  "v34": {
+    "release": "MOIT Aden V3.4",
+    "codeSha": "e8b6151293678ebca8747c81087111c3d71be628",
+    "baselineMainSha": "223aef290e1d6346e7e65c37df4be66f0c85ec51",
+    "repairSha": "98a6e9d934a85e4348be820e10fe2e24165718e7",
+    "workRef": "feature/v34-enterprise-reliability-reporting-20261217",
+    "rollbackRef": "backup/main-before-v34-20261217-223aef2",
+    "status": "RC_WITH_BLOCKERS",
+    "approval": {
+      "merge": false,
+      "deploy": false,
+      "gasUpdate": false,
+      "indexedDbCutover": false,
+      "legacyStorageDeletion": false
+    },
+    "priorVerified": {
+      "sha": "513e9bd56c3f2ee7a2118ae9cc5bb30394c90550",
+      "runId": 50034746086,
+      "artifactId": 17106496328,
+      "sha256": "fc6d77534dfbbf1b21a81b9b34fa1659dd657c3e16a7ca043745ab72524c9bbb",
+      "scope": "synthetic browser PDF DOCX XLSX and hosting regression; not current head or field"
+    },
+    "latestCodeRuns": [
+      50036787265,
+      50036787340
+    ],
+    "acceptance": {
+      "PASS": 12,
+      "FAIL": 0,
+      "BLOCKED": 2,
+      "NOT_RUN": 50,
+      "criteria": [
+        {
+          "id": "V34-A01",
+          "status": "PASS",
+          "evidence": "verified refs and no deployment"
+        },
+        {
+          "id": "V34-A02",
+          "status": "PASS",
+          "evidence": "verified refs and no deployment"
+        },
+        {
+          "id": "V34-A03",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A04",
+          "status": "PASS",
+          "evidence": "deterministic assertions on exact transformed e8b6151 source"
+        },
+        {
+          "id": "V34-A05",
+          "status": "PASS",
+          "evidence": "deterministic assertions on exact transformed e8b6151 source"
+        },
+        {
+          "id": "V34-A06",
+          "status": "PASS",
+          "evidence": "deterministic assertions on exact transformed e8b6151 source"
+        },
+        {
+          "id": "V34-A07",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A08",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A09",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A10",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A11",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A12",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A13",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A14",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A15",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A16",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A17",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A18",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A19",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A20",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A21",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A22",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A23",
+          "status": "PASS",
+          "evidence": "deterministic assertions on exact transformed e8b6151 source"
+        },
+        {
+          "id": "V34-A24",
+          "status": "PASS",
+          "evidence": "deterministic assertions on exact transformed e8b6151 source"
+        },
+        {
+          "id": "V34-A25",
+          "status": "PASS",
+          "evidence": "deterministic assertions on exact transformed e8b6151 source"
+        },
+        {
+          "id": "V34-A26",
+          "status": "PASS",
+          "evidence": "deterministic assertions on exact transformed e8b6151 source"
+        },
+        {
+          "id": "V34-A27",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A28",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A29",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A30",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A31",
+          "status": "PASS",
+          "evidence": "deterministic assertions on exact transformed e8b6151 source"
+        },
+        {
+          "id": "V34-A32",
+          "status": "PASS",
+          "evidence": "deterministic assertions on exact transformed e8b6151 source"
+        },
+        {
+          "id": "V34-A33",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A34",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A35",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A36",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A37",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A38",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A39",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A40",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A41",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A42",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A43",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A44",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A45",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A46",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A47",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A48",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A49",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A50",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A51",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A52",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A53",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A54",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A55",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A56",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A57",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A58",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A59",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A60",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A61",
+          "status": "NOT_RUN",
+          "evidence": null
+        },
+        {
+          "id": "V34-A62",
+          "status": "BLOCKED",
+          "evidence": null
+        },
+        {
+          "id": "V34-A63",
+          "status": "BLOCKED",
+          "evidence": null
+        },
+        {
+          "id": "V34-A64",
+          "status": "PASS",
+          "evidence": "verified refs and no deployment"
+        }
+      ]
+    },
+    "previousAcceptance": "164 criteria not requalified; retain historical V33 evidence below",
+    "fieldGates": [
+      "FIELD-01 live authenticated contract read not available",
+      "FIELD-02 actual registry count not independently verified",
+      "FIELD-03 live report comparison not available",
+      "FIELD-04 no device qualification",
+      "FIELD-05 no approval"
+    ],
+    "next": "Resolve current HEAD and run results, complete all unverified matrix items and actual-hosting archive on same SHA; no merge, deploy or storage changes.",
+    "gapStatus": "G0 baseline evidence and rollback; partial implementations G1-G6; G7 existing regression only, field cutover blocked; G8 ongoing CI; G9 intermediate package only"
   }
 }
