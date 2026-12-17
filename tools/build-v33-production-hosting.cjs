@@ -17,8 +17,9 @@ function build(dir){
  const gasQuality=require('./v33-gas-report-quality.cjs');
  let {index,ops}=previewHosting(read('index.html').toString('utf8'),read('ops.html').toString('utf8'));
  ({index,ops}=display.fieldMessages(index,display.reports(ops)));
- ops=gasQuality.enhance(ops);
- const analytics=Buffer.from(gasQuality.enhanceAnalytics(originalAnalytics.toString('utf8')),'utf8');
+ const v341=require('./v341-registry-preflight.cjs');
+ ops=v341.enhance(gasQuality.enhance(ops));
+ const analytics=Buffer.from(v341.enhanceAnalytics(gasQuality.enhanceAnalytics(originalAnalytics.toString('utf8'))),'utf8');
  const hybrid=Buffer.from(display.hybrid(originalHybrid.toString('utf8')),'utf8');
  const changed={'hybrid-v54.js':{old:sri(originalHybrid),next:sri(hybrid)},'analytics-v54.js':{old:sri(originalAnalytics),next:sri(analytics)}};
  for(const [name,h] of Object.entries(changed))assert.notEqual(h.old,h.next,'module not transformed '+name);
