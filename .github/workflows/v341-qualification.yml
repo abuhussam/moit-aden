@@ -1,7 +1,7 @@
 name: V341 registry and preflight qualification
 on:
   push:
-    branches: [feature/v341-registry-preflight-20261217]
+    branches: [feature/v341-registry-preflight-20261217, fix/v342-showroom-identity-20261217]
 permissions:
   contents: read
 jobs:
