@@ -15,7 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # V3.3 release candidate must use the same verified hosting path as qualification.
-      - run: bash prepare-hosting.sh --v33-production
+      - run: bash prepare-hosting.sh
+      - run: node tools/build-v33-production-hosting.cjs hosting-dist
       - name: Verify build is still the latest main commit
         id: freshness
         shell: bash
