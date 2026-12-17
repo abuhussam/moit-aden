@@ -104,12 +104,6 @@ const files=Object.fromEntries(names.filter(n=>n!=='sw.js').map(n=>[n,sha(fs.rea
 fs.writeFileSync(path.join(dir,'moit-build.json'),JSON.stringify({id,files})+'\n');
 console.log('MOIT verified build:',id);
 MOIT_BUILD
-# Explicit hosting-shaped V3.3 qualification; existing default remains unchanged.
-case "${1:-}" in
-  --v33-production) node tools/build-v33-production-hosting.cjs hosting-dist ;;
-  '') ;;
-  *) echo "Unknown hosting build mode: $1" >&2; exit 2 ;;
-esac
 echo "Hosting files:"
 ls -1 hosting-dist
 echo "Total files: $(ls -1 hosting-dist | wc -l)"
