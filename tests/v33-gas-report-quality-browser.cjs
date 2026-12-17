@@ -54,6 +54,7 @@ const cells=(wb,n)=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,def
  },{registry,sh,district});
  assert.deepEqual(checks,{ready:true,showroom:'S1',ordinary:null,invalid:false});
 
+ await p.evaluate(()=>{window.__OPS_SYNC_META={days:'all',truncated:false,asOf:new Date().toISOString()};document.getElementById('gxCoverage').dataset.state='ready';});
  const opts=await p.evaluate(()=>{
   const d=computeGasAnalyticsData(),base={summary:true,districts:true,ledger:true,events:true,showrooms:true};
   return {official:gasExportHtml(d,base),audit:gasExportHtml(d,{audit:true}),recon:gasExportHtml(d,{reconcile:true})};
@@ -72,7 +73,7 @@ const cells=(wb,n)=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,def
  }
  const [xd]=await Promise.all([p.waitForEvent('download',{timeout:90000}),choose('#gasRepExcelBtn')]);assert.equal(await xd.failure(),null);const xp=path.join(out,name+'-gas.xlsx');await xd.saveAs(xp);
  const wb=XLSX.readFile(xp),ledger=cells(wb,'كشف_صرف_الوكلاء'),kpis=cells(wb,'مؤشرات_الغاز');
- assert.equal(ledger.find(r=>r[1]===a)[6],250);assert.equal(kpis.find(r=>r[0]==='إجمالي السجل المركزي للوكلاء والمعارض')[1],4);
+ assert.equal(ledger.find(r=>r[1]===a)[6],250);const registryKpi=kpis.find(r=>r[0]==='إجمالي السجل المركزي للوكلاء والمعارض');assert(registryKpi,'missing exact registry KPI label in actual workbook');assert.equal(registryKpi[1],4);
  assert(!wb.SheetNames.includes('جودة_بيانات_الغاز')&&!wb.SheetNames.includes('قاعدة_بيانات_الوكلاء')&&!wb.SheetNames.includes('مراجع_التقارير'));
  await p.waitForFunction(()=>!window.MoitVisual551.busy());
  const [ad]=await Promise.all([p.waitForEvent('download',{timeout:90000}),choose('#gasRepExcelBtn',['audit','registry','reconcile'])]);const ap=path.join(out,name+'-audit.xlsx');await ad.saveAs(ap);
