@@ -4,7 +4,7 @@ const {chromium,firefox}=require('playwright'),{PDFDocument}=require('pdf-lib'),
 const {fixture,origin}=require('./protected-navigation-browser.cjs');
 const out=path.resolve('gas-v33-quality-evidence');fs.mkdirSync(out,{recursive:true});
 const deps={'html2canvas.min.js':require.resolve('html2canvas/dist/html2canvas.min.js'),'jspdf.umd.min.js':require.resolve('jspdf/dist/jspdf.umd.min.js'),'xlsx.bundle.js':require.resolve('xlsx-js-style/dist/xlsx.bundle.js'),'chart.umd.min.js':path.join(path.dirname(require.resolve('chart.js')),'chart.umd.js')};
-const district='المعلا',a='أحمد سالم اختبار',b='محمد صالح اختبار',sh='معرض تجريبي الشركة';
+const district='المعلا',a='أحمد سالم اختبار',b='محمد صالح اختبار',sh='معرض الشركة';
 const registry={enabled:true,centralWriteContract:'gas-agent-v2',rows:[
  {agentId:'A1',directorate:district,name:a,addr:'العنوان المركزي',phone:'770000001',phone2:'770000002',type:'agent',status:'ACTIVE',revision:2},
  {agentId:'A2',directorate:district,name:b,addr:'',phone:'',type:'agent',status:'INACTIVE',revision:1},
@@ -47,6 +47,13 @@ const cells=(wb,n)=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,def
  assert.equal(model.count,4);assert.equal(model.card,'4');assert.equal(model.dbRows,4);assert.equal(model.ledgerRows,3);assert.equal(model.active,2);assert.equal(model.stopped,1);assert.equal(model.dispatches,7);assert.equal(model.declared,305);
  assert.equal(model.recon.rawTotal,301);assert.equal(model.recon.declaredDifference,4);assert.deepEqual(model.recon.amounts,{matched:278,unresolved:16,nonAgent:7});assert.equal(model.ledger.find(x=>x.name===a).qty,250);
  assert(registryReads>=2,'registry retried');
+ const checks=await p.evaluate(({registry,sh,district})=>{
+  const snapshot=MoitAnalytics.gasRegistryV24Snapshot(registry);
+  const invalid=MoitAnalytics.gasRegistryV24Snapshot({...registry,rows:registry.rows.map(x=>x.agentId==='S1'?{...x,type:'agent'}:x)});
+  return {ready:snapshot.ready,showroom:snapshot.resolve(district,{agent:sh,status:'معرض الشركة'}).agent?.agentId,ordinary:snapshot.resolve(district,{agent:sh,status:'صرف طبيعي'}).agent??null,invalid:invalid.ready};
+ },{registry,sh,district});
+ assert.deepEqual(checks,{ready:true,showroom:'S1',ordinary:null,invalid:false});
+
  const opts=await p.evaluate(()=>{
   const d=computeGasAnalyticsData(),base={summary:true,districts:true,ledger:true,events:true,showrooms:true};
   return {official:gasExportHtml(d,base),audit:gasExportHtml(d,{audit:true}),recon:gasExportHtml(d,{reconcile:true})};
