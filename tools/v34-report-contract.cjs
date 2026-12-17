@@ -2,7 +2,7 @@
 // Pure reporting contracts; also embedded into the protected hosting transform.
 function v34Reconcile(rows){
  const integer=x=>Number.isSafeInteger(x)&&x>=0;
- const sum=xs=>xs.length&&xs.every(Number.isSafeInteger)?xs.reduce((a,b)=>a+b,0):null;
+ const sum=xs=>{if(!xs.length||!xs.every(Number.isSafeInteger))return null;const n=xs.reduce((a,b)=>a+b,0);return Number.isSafeInteger(n)?n:null;};
  const reports=rows.map(x=>{
   const declared=integer(x.declared)?x.declared:null,detail=integer(x.rawTotal)?x.rawTotal:null;
   const vals=Object.values(x.amounts||{}),observed=vals.filter(integer);
@@ -14,7 +14,8 @@ function v34Reconcile(rows){
  });
  const aggregate=rs=>{
   const deltas=rs.map(x=>x.declaredDelta).filter(Number.isSafeInteger),differences=rs.filter(x=>x.declaredStatus==='DIFFERENCE').length,unknown=rs.filter(x=>['PARTIAL','UNKNOWN'].includes(x.declaredStatus)).length;
-  return {declaredQty:sum(rs.map(x=>x.declaredQty)),detailQty:sum(rs.map(x=>x.detailQty)),declaredDelta:sum(deltas),absoluteDelta:sum(deltas.map(Math.abs)),differentReports:differences,unknownReports:unknown,declaredStatus:differences?'DIFFERENCE':!rs.length||unknown?'UNKNOWN':'MATCH',classificationStatus:rs.some(x=>x.classificationStatus==='DIFFERENCE')?'DIFFERENCE':!rs.length||rs.some(x=>x.classificationStatus==='UNKNOWN')?'UNKNOWN':'MATCH'};
+  const known=k=>sum(rs.map(x=>x[k]).filter(Number.isSafeInteger));
+  return {declaredQty:known('declaredQty'),detailQty:known('detailQty'),matchedQty:known('matchedQty'),unresolvedQty:known('unresolvedQty'),nonAgentQty:known('nonAgentQty'),missingQtyRows:known('missingQtyRows'),unprovenZeroRows:known('unprovenZeroRows'),placeholderRows:known('placeholderRows'),classificationDelta:known('classificationDelta'),declaredDelta:sum(deltas),absoluteDelta:sum(deltas.map(Math.abs)),differentReports:differences,unknownReports:unknown,comparableReports:deltas.length,totalReports:rs.length,declaredStatus:differences?'DIFFERENCE':!rs.length||unknown?'UNKNOWN':'MATCH',classificationStatus:rs.some(x=>x.classificationStatus==='DIFFERENCE')?'DIFFERENCE':!rs.length||rs.some(x=>x.classificationStatus==='UNKNOWN')?'UNKNOWN':'MATCH'};
  };
  return {reports,period:aggregate(reports),directorates:[...new Set(reports.map(x=>x.dir))].map(dir=>({dir,...aggregate(reports.filter(x=>x.dir===dir))}))};
 }
@@ -23,7 +24,7 @@ function v34Coverage(meta,filters,today,sourceReady){
  const from=filters.f||'',to=filters.t||today;
  const bounded=meta?.days!=='all',cutoff=valid(meta?.cutoff)?meta.cutoff:null;
  const asOf=typeof meta?.asOf==='string'?meta.asOf:null;
- const end=asOf&&Number.isFinite(Date.parse(asOf))?new Date(Date.parse(asOf)+3*3600000).toISOString().slice(0,10):null;
+ const end=asOf&&/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(asOf)&&Number.isFinite(Date.parse(asOf))?new Date(Date.parse(asOf)+3*3600000).toISOString().slice(0,10):null;
  const reasons=[];
  if(!sourceReady)reasons.push('لم يثبت تحديث مصدر التقارير في الجلسة الحالية');
  if(!valid(to)||from&&!valid(from)||from&&from>to||to>today)reasons.push('التواريخ غير صالحة أو خارج الفترة المتاحة');
