@@ -1,0 +1,90 @@
+name: V341 registry and preflight qualification
+on:
+  push:
+    branches: [feature/v341-registry-preflight-20261217]
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/v34-report-contract.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v341-contract-evidence
+          path: v34-evidence/
+  actual-hosting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/v3-source-freeze.cjs
+      - run: bash prepare-hosting.sh
+      - run: node tools/build-v33-production-hosting.cjs hosting-dist
+      - run: node tests/v34-registry-race.cjs
+      - run: node tests/v341-registry-contract.cjs
+      - run: npm install --no-save --package-lock=false playwright@1.51.1 xlsx-js-style@1.2.0 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 chart.js@4.4.4
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Actual hosting exports and regression
+        env:
+          MOIT_DIST: hosting-dist
+          V33_CLASSIFIED_PDF: '1'
+        run: |
+          set -o pipefail
+          mkdir -p v34-evidence
+          result=0
+          for test in v33-gas-report-quality-browser v33-hosting-direct-browser v33-admin-showroom-browser v33-shared-gas-browser directorate-price-register-browser merged-executive-pdf-browser-v56.7.2; do
+            node "tests/$test.cjs" 2>&1 | tee "v34-evidence/$test.log" || result=1
+          done
+          exit "$result"
+      - name: Archive verified hosting bytes, nonproduction
+        if: success()
+        run: |
+          set -euo pipefail
+          mkdir -p v34-package/hosting
+          cp -a hosting-dist/. v34-package/hosting/
+          printf '%s\n' "$GITHUB_SHA" > v34-package/SOURCE_SHA.txt
+          printf '%s\n' 'RC_WITH_BLOCKERS; NOT DEPLOYED; no live writes during testing. Serve hosting on loopback for preview only. Do not use production credentials or submit reports. Legacy storage unchanged.' > v34-package/README.txt
+          (cd v34-package && find hosting -type f -print0 | sort -z | xargs -0 sha256sum > FILES_SHA256.txt)
+          name="MOIT_Aden_V341_RC_WITH_BLOCKERS_${GITHUB_SHA:0:7}.zip"
+          (cd v34-package && zip -qr "../$name" .)
+          unzip -t "$name"
+          sha256sum "$name" > "$name.sha256"
+          mkdir v34-extracted
+          unzip -q "$name" -d v34-extracted
+          (cd v34-extracted && sha256sum -c FILES_SHA256.txt)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: v341-hosting-RC-WITH-BLOCKERS
+          path: |
+            MOIT_Aden_V341_RC_WITH_BLOCKERS_*.zip
+            MOIT_Aden_V341_RC_WITH_BLOCKERS_*.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v341-hosting-evidence
+          path: |
+            v34-evidence/
+            v341-evidence/
+            gas-v33-quality-evidence/
+            qualification-evidence/
+            hosting-dist/moit-build.json
+            v33-hosting-direct-evidence/
+            v33-admin-showroom-evidence/
+            v33-shared-gas-evidence/
+            price-register-acceptance/
+            merged-executive-pdf-acceptance/
