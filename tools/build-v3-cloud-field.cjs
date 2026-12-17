@@ -133,6 +133,10 @@ function packageField(dir,{v33=false}={}){
   const preview=previewHosting(read('index.html').toString(),read('ops.html').toString());
   assert(![preview.index,preview.ops].some(s=>s.includes('__moit_field_cloud')||s.includes('moit-connected-field-transport')),'field bridge in hosting preview');
   ({index,ops}=applyV33(index,ops));
+  // Rebind the verified inline copy to the generated report module.
+  const display=require('./v33-report-display.cjs').enhance(index,ops,read('hybrid-v54.js').toString('utf8'));
+  ({index,ops}=display);
+  write('hybrid-v54.js',display.hybrid);
  }
  const id=sha(index+'\n'+ops).slice(0,16);assert.notEqual(id,old);
  for(const [n,s] of [['index.html',index],['ops.html',ops]]){assert(s.includes(old),'old generation marker missing');write(n,s.replaceAll(old,id));}

@@ -14,6 +14,7 @@ async function main(){
  const page=await ctx.newPage(),errors=[];let nativeWord=false;page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>nativeWord?d.accept():d.dismiss());
  await page.goto(origin+'/ops.html',{waitUntil:'load',timeout:90000});
  await page.waitForFunction(()=>typeof ALL_ITEMS!=='undefined'&&ALL_ITEMS.length===89&&window.XLSX&&window.jspdf&&window.html2canvas);
+ if(process.env.V33_CLASSIFIED_PDF)console.log('Whole rial report tests',name,JSON.stringify(await require('./v33-report-rials.cjs')(page)));
  const fixture=await page.evaluate(()=>{
   const id=ALL_ITEMS[0].id;const mk=(d,date,price)=>normalizeReport({directorate:d,visitDate:date,reportId:d+'-'+date,revision:1,prices:{[id]:price},extraDataJson:JSON.stringify({priceCatalogRevision:'v54.9'})});
   allReports=[mk(ADEN_8_DIRS[0],'2026-12-01',12345),mk(ADEN_8_DIRS[0],'2026-12-02',23456),mk(ADEN_8_DIRS[0],'2026-12-03',0),mk(ADEN_8_DIRS[1],'2026-12-03',34567)];
@@ -24,7 +25,7 @@ async function main(){
   const day=inspect();document.getElementById('prMode').value='all';document.getElementById('prFrom').value='2026-12-01';document.getElementById('prMode').dispatchEvent(new Event('change'));return {day,all:inspect(),details:document.querySelectorAll('#prDetails tbody tr').length,ids:ALL_ITEMS.map(x=>x.id)};
  });
  assert.equal(fixture.day.rows,89);assert.equal(fixture.day.cells,1246);assert.equal(fixture.day.missing,711);assert.equal(fixture.day.first[2],'غير مرصود');assert.match(fixture.day.first[3],/34,567/);
- assert.equal(fixture.all.missing,710);assert.match(fixture.all.first[2],/23,456/);assert.match(fixture.all.first[2],/2026-12-02/);assert.equal(fixture.details,3);assert.match(fixture.all.first[10],/23,456/);assert.match(fixture.all.first[11],/34,567/);assert.match(fixture.all.first[12],/29,011.5/);assert.match(fixture.all.first[13],/تواريخ مختلفة/);
+ assert.equal(fixture.all.missing,710);assert.match(fixture.all.first[2],/23,456/);assert.match(fixture.all.first[2],/2026-12-02/);assert.equal(fixture.details,3);assert.match(fixture.all.first[10],/23,456/);assert.match(fixture.all.first[11],/34,567/);assert.match(fixture.all.first[12],process.env.V33_CLASSIFIED_PDF?/^29,012$/:/^29,011\.5$/);assert.match(fixture.all.first[13],/تواريخ مختلفة/);
  const grab=async(fn,label)=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:180000}),page.evaluate(fn)]);assert.equal(await d.failure(),null);const bytes=fs.readFileSync(await d.path());assert.ok(bytes.length);fs.writeFileSync(path.join(out,name+'-'+label),bytes);await page.waitForFunction(()=>!window.MoitVisual551.busy());return bytes;};
  const bytes=await grab(()=>document.getElementById('prExcel').click(),'register.xlsx');const wb=XLSX.read(bytes,{type:'buffer'}),rows=XLSX.utils.sheet_to_json(wb.Sheets['كشف_الأسعار'],{header:1,defval:null}).slice(3);
  assert.equal(rows.length,89);assert.deepEqual(rows.map(r=>r[0]),fixture.ids);assert.equal(rows[0][4],23456);assert.equal(rows[0][5],34567);assert.equal(rows[0][6],'غير مرصود');assert.match(rows[0][12],/^23456\n/);assert.match(rows[0][13],/^34567\n/);assert.equal(rows[0][14],29011.5);assert.match(rows[0][15],/تواريخ مختلفة/);assert.equal(wb.Sheets['المؤشرات_الرقمية']['E4'].v,23456);assert.equal(XLSX.utils.sheet_to_json(wb.Sheets['جميع_القراءات'],{header:1}).slice(3).length,3);
