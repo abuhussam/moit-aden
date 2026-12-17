@@ -16,6 +16,7 @@ function build(dir){
  const originalHybrid=read('hybrid-v54.js');
  let {index,ops}=previewHosting(read('index.html').toString('utf8'),read('ops.html').toString('utf8'));
  ({index,ops}=display.fieldMessages(index,display.reports(ops)));
+ ops=require('./v33-gas-report-quality.cjs').enhance(ops);
  const hybrid=Buffer.from(display.hybrid(originalHybrid.toString('utf8')),'utf8');
  const oldSri=sri(originalHybrid),newSri=sri(hybrid);
  assert.notEqual(oldSri,newSri,'report module not transformed');
