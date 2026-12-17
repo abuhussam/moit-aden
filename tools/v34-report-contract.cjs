@@ -24,7 +24,7 @@ function v34Coverage(meta,filters,today,sourceReady){
  const from=filters.f||'',to=filters.t||today;
  const bounded=meta?.days!=='all',cutoff=valid(meta?.cutoff)?meta.cutoff:null;
  const asOf=typeof meta?.asOf==='string'?meta.asOf:null;
- const end=asOf&&/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(asOf)&&Number.isFinite(Date.parse(asOf))?new Date(Date.parse(asOf)+3*3600000).toISOString().slice(0,10):null;
+ const end=asOf&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(asOf)&&Number.isFinite(Date.parse(asOf))?new Date(Date.parse(asOf)+3*3600000).toISOString().slice(0,10):null;
  const reasons=[];
  if(!sourceReady)reasons.push('لم يثبت تحديث مصدر التقارير في الجلسة الحالية');
  if(!valid(to)||from&&!valid(from)||from&&from>to||to>today)reasons.push('التواريخ غير صالحة أو خارج الفترة المتاحة');
