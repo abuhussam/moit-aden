@@ -1,10 +1,51 @@
 name: V3 isolated regression qualification
 on:
   push:
-    branches: [feature/smart-agent-sync-unified-storage-20261214, feature/v3-integrated-operations-turbocore-20261215]
+    branches: [feature/smart-agent-sync-unified-storage-20261214, feature/v3-integrated-operations-turbocore-20261215, release/v33-production-wiring-20261217]
 permissions:
   contents: read
 jobs:
+  v33-production-hosting:
+    if: github.ref == 'refs/heads/release/v33-production-wiring-20261217'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check tools/build-v33-production-hosting.cjs
+      - run: bash prepare-hosting.sh --v33-production
+      - run: npm install --no-save --package-lock=false playwright@1.51.1 xlsx-js-style@1.2.0 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 chart.js@4.4.4
+      - run: bash tools/v33-ci-install-playwright.sh chromium firefox
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Direct hosting public registry and shared editor synthetic server tests
+        env:
+          MOIT_DIST: hosting-dist
+        run: |
+          node tests/v33-hosting-direct-browser.cjs
+          node tests/v33-admin-showroom-browser.cjs
+          node tests/v33-shared-gas-browser.cjs
+      - name: Actual report export tests against hosting generation
+        env:
+          MOIT_DIST: hosting-dist
+          V33_CLASSIFIED_PDF: '1'
+        run: |
+          node tests/directorate-price-register-browser.cjs
+          node tests/merged-executive-pdf-browser-v56.7.2.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v33-production-hosting-evidence
+          path: |
+            hosting-dist/moit-build.json
+            v33-hosting-direct-evidence/
+            v33-admin-showroom-evidence/
+            v33-shared-gas-evidence/
+            price-register-acceptance/
+            merged-executive-pdf-acceptance/
   v33-classified-price-pdf:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
