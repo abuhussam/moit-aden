@@ -75,7 +75,13 @@ function reports(s){
  return s;
 }
 function fieldMessages(index,ops){
- const gas=s=>swap(s,"code(e)==='GAS_ALREADY_EXISTS'?'يوجد كشف معتمد لهذا التاريخ","code(e)==='UNKNOWN_ACTION'?'خدمة كشف الغاز المشترك غير متاحة في السكربت المتصل. تحقق من رابط الربط والإصدار المنشور قبل الاعتماد. لا يُعد الكشف فارغًا.':code(e)==='GAS_ALREADY_EXISTS'?'يوجد كشف معتمد لهذا التاريخ");
+ const gas=s=>{
+  const unavailable="code(e)==='UNKNOWN_ACTION'?'خدمة كشف الغاز المشترك غير متاحة في السكربت المتصل. تحقق من رابط الربط والإصدار المنشور قبل الاعتماد. تعذر التأكد من وجود كشف سابق.':";
+  const open="say('ERROR','تعذر تحميل الكشف: '+code(e)";
+  s=swap(s,open,"say('ERROR',"+unavailable+"'تعذر تحميل الكشف: '+code(e)");
+  const action="code(e)==='GAS_ALREADY_EXISTS'?'يوجد كشف معتمد لهذا التاريخ";
+  return swap(s,action,unavailable+action);
+ };
  index=swap(index,"x.phase==='BLOCKED'?'الحفظ موقوف — '+x.error","x.phase==='BLOCKED'?(x.error==='MULTIPLE_HEADS_REQUIRE_EXPLICIT_RECOVERY'?'الحفظ معلّق حتى تختار مسودة':'الحفظ موقوف — '+x.error)");
  index=swap(index,"b.setAttribute('role','alert');b.textContent='تعذر تفعيل محرك الحفظ التجريبي",`const choose=code==='MULTIPLE_HEADS_REQUIRE_EXPLICIT_RECOVERY';
  if(choose){b.style.cssText='background:#12395b;color:white;padding:16px;max-height:70vh;overflow:auto;box-shadow:0 8px 22px #0003';}

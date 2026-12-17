@@ -75,7 +75,14 @@ async function qualify(name,engine){
   // new document and a closed/reopened profile, then exercise the original
   // names-only assertions under an explicit server downgrade.
   const contact=async id=>{const a=await choice();return a.length===1&&a[0].id===id&&a[0].addr==='عنوان اصطناعي'&&a[0].phone==='770000001';};
-  await p.reload({waitUntil:'domcontentloaded'});await boot();await select(A);await wait('G2_A');
+  // select() dispatches change, which schedules a real IndexedDB transaction.
+  // A cached choice can be ready before that transaction. Do not race the
+  // beforeunload guard or accept a prompt to discard an unsaved form.
+  await p.waitForFunction(()=>MoitV3Primary.info().confirmed);
+  add('business-scope-autosave-before-reload',await p.evaluate(()=>MoitV3Primary.isCurrentDurable(collectFullFormState())));
+  const businessResponse=await p.reload({waitUntil:'domcontentloaded'});
+  assert(businessResponse?.ok()&&businessResponse.request().isNavigationRequest());
+  await boot();await select(A);await wait('G2_A');
   add('authorized-business-reload',await contact('G2_A'));
   await ctx.close();ctx=null;await launch();await ctx.setOffline(true);await p.waitForFunction(()=>!navigator.onLine);
   for(const [dir,id] of [[B,'G2_B'],[A,'G2_A'],[B,'G2_B']]){
@@ -109,6 +116,7 @@ async function qualify(name,engine){
   });
   add('names-downgrade-scrubs-disk',noStoredContacts);
   const nonce='old-'+Date.now();await p.evaluate(n=>window.__g2Old=n,nonce);
+  await p.waitForFunction(()=>MoitV3Primary.info().confirmed);
   const response=await p.reload({waitUntil:'domcontentloaded'});assert(response?.ok()&&response.request().isNavigationRequest());await boot();assert.equal(await p.evaluate(n=>window.__g2Old===n,nonce),false);
   await select(A);await wait('G2_A');add('real-reload-local-names-no-contacts',(await choice())[0].phone===''&&(await choice())[0].addr==='');
   await ctx.close();ctx=null;await launch();await select(B);await wait('G2_B');
