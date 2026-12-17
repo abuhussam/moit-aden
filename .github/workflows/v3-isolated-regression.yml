@@ -1,7 +1,7 @@
 name: V3 isolated regression qualification
 on:
   push:
-    branches: [feature/smart-agent-sync-unified-storage-20261214, feature/v3-integrated-operations-turbocore-20261215, release/v33-production-wiring-20261217, feature/v34-enterprise-reliability-reporting-20261217]
+    branches: [feature/smart-agent-sync-unified-storage-20261214, feature/v3-integrated-operations-turbocore-20261215, release/v33-production-wiring-20261217, feature/v34-enterprise-reliability-reporting-20261217, feature/v341-registry-preflight-20261217]
 permissions:
   contents: read
 jobs:
