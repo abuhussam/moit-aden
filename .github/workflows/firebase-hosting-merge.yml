@@ -14,7 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: bash prepare-hosting.sh
+      # V3.3 release candidate must use the same verified hosting path as qualification.
+      - run: bash prepare-hosting.sh --v33-production
       - name: Verify build is still the latest main commit
         id: freshness
         shell: bash
