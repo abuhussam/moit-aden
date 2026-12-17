@@ -33,6 +33,7 @@ jobs:
       - run: node tests/v3-source-freeze.cjs
       - run: bash prepare-hosting.sh
       - run: node tools/build-v33-production-hosting.cjs hosting-dist
+      - run: node tests/v34-registry-race.cjs
       - run: npm install --no-save --package-lock=false playwright@1.51.1 xlsx-js-style@1.2.0 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 chart.js@4.4.4
       - run: bash tools/v33-ci-install-playwright.sh chromium firefox
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
