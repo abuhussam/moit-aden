@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.resolve(process.env.MOIT_DIST||'hosting-dist'),html=fs.readFileSync(path.join(root,'ops.html'),'utf8'),A=require(path.join(root,'analytics-v54.js'));
+const slice=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert(i>=0&&j>i);return html.slice(i,j);};
+const core=slice('    let v54AgentRegistry=','    function v54AgentNameKey')+'\n'+slice('let v34RegistryFlight=','function gasChooseExport()')+'\n';
+const req=[],window={__moitOpsToken:'fixture-session-1'},ctx=vm.createContext({window,MoitAnalytics:A,navigator:{onLine:true},Date,Map,AbortController,setTimeout,clearTimeout,console,getBakedUrl:()=>'/fixture',renderGasAnalyticsPanel(){},fetch:(_url,init)=>new Promise((resolve,reject)=>{const q={resolve,reject,signal:init.signal};req.push(q);q.signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true});})});
+vm.runInContext(core+';globalThis.api={read:v34ReadRegistry,set:v54SetAgentRegistry,snapshot:v54GasSnapshot,seq:()=>++v54RegistryReadSeq,state:()=>({...v54AgentRegistry,rows:undefined,token:undefined})}',ctx);
+const {read,set,snapshot,seq,state}=ctx.api;
+const rows=[{agentId:'A1',directorate:'المعلا',name:'وكيل اختبار',addr:'عنوان اصطناعي',phone:'770000001',type:'agent',status:'ACTIVE',revision:1},{agentId:'S1',directorate:'المعلا',name:'معرض الشركة',type:'showroom',status:'ACTIVE',revision:1}];
+const envelope=rows=>({status:'success',enabled:true,centralWriteContract:'gas-agent-v2',rows});
+const resolve=(q,j)=>q.resolve({ok:true,json:async()=>j});
+(async()=>{
+ const first=read(),same=read();assert.equal(first,same);assert.equal(req.length,1);resolve(req[0],envelope(rows));await first;assert.equal(snapshot().count,2);
+ const older=seq(),newer=seq();assert(set(envelope(rows.map(x=>({...x,revision:2}))),newer));assert(!set(envelope(rows),older));assert.equal(snapshot().rows[0].revision,2);assert(!state().stale);
+ const pending=read();assert.equal(req.length,2);resolve(req[1],envelope([rows[0]]));await assert.rejects(pending);assert.equal(snapshot().count,2);assert(state().stale);
+ const refresh=read();assert.equal(req.length,3);resolve(req[2],envelope(rows.map(x=>({...x,revision:3}))));await refresh;assert(!state().stale);
+ const stale=read();assert.equal(req.length,4);const rejected=assert.rejects(stale);set(null);window.__moitOpsToken='fixture-session-2';await rejected;assert(req[3].signal.aborted);assert.equal(snapshot().count,null);
+ const next=read();assert.equal(req.length,5);resolve(req[4],envelope(rows));await next;assert.equal(snapshot().count,2);
+ const explicit=A.gasRegistryV24Snapshot(envelope(rows));
+ assert.equal(explicit.resolve('المعلا',{agentId:'S1',agentType:'agent',agent:'معرض الشركة'}).kind,'IDENTITY_CONFLICT');
+ assert.equal(explicit.resolve('المعلا',{agentId:'S1',agentType:'showroom',agent:'معرض الشركة'}).agent.agentId,'S1');
+ assert.equal(explicit.resolve('التواهي',{agentId:'S1',agentType:'showroom'}).kind,'IDENTITY_CONFLICT');
+ console.log('V34 registry race PASS: exact hosting source, one flight, monotonic revisions, partial rejection, logout abort, typed identity; synthetic transport');
+})().catch(e=>{console.error(e);process.exitCode=1});
