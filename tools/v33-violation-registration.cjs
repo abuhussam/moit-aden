@@ -32,9 +32,11 @@ function enhanceOps(html){
       const declaredViolations=(()=>{
         let e=r.extraDataJson??r.extraData??r.reportExtra;
         if(typeof e==='string'){try{e=JSON.parse(e);}catch(_){e=null;}}
-        const counts=e?.violations??r.violations;
-        if(!counts||typeof counts!=='object'||Array.isArray(counts))return undefined;
-        return Object.fromEntries(Object.entries(counts).filter(([key])=>/^v(?:[1-9]|1[0-8])$/.test(key)));
+        // A partial extra map must not erase other counters, especially v18.
+        // For a shared key the extra map remains authoritative, including zero.
+        const maps=[r.violations,e?.violations].filter(x=>x&&typeof x==='object'&&!Array.isArray(x));
+        if(!maps.length)return undefined;
+        return Object.fromEntries(maps.flatMap(x=>Object.entries(x)).filter(([key])=>/^v(?:[1-9]|1[0-8])$/.test(key)));
       })();`)+tail.replace(slot,slot+'\n        ...(declaredViolations?{violations:declaredViolations}:{}),');
 }
 module.exports={NEW,enhance,enhanceOps};

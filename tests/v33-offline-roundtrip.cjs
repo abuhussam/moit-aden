@@ -106,6 +106,16 @@ module.exports=async function roundtrip(engine,name,origin,out){
     return r?.rows.length===3&&r.rows.every(a=>a.directorate===d&&a.agentId.startsWith('ID_'+d+'_')&&a.phone)&&document.getElementById('gasDirAgentsDatalist').options.length===3;
    },d));
   }
+  stage='offline showroom repeat and identity';
+  for(const d of [dirs[0],dirs[3]]){
+   await select(d);
+   verify('offline-showroom-'+dirs.indexOf(d),await p.evaluate(d=>{
+    const b=document.getElementById('addShowroomGasRowBtn');
+    b.click();b.click();
+    const active=collectFullFormState().gasRows.filter(r=>r.agentId==='ID_'+d+'_2');
+    return active.length===1&&active[0].agent==='معرض '+d&&active[0].qty==='';
+   },d));
+  }
   verify('read-only-requests',calls.every(c=>['agent_registry_choices_v3','read_data','gas_station_read_v1'].includes(c)));
   assert.deepEqual(errors,[]);console.log('ROUNDTRIP_PASS',name,checks.length);
  }catch(e){console.error('ROUNDTRIP_FAILED',name,stage,e.message.slice(0,350));throw e;}
