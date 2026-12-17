@@ -32,10 +32,52 @@ function enhance(html){
  swap("a.source==='central'?(a.status==='ACTIVE'?'مركزي — نشط':'مركزي — غير نشط'):'مرشح غير معتمد'","a.source==='central'?(a.status==='ACTIVE'?'مركزي — نشط':'مركزي — غير نشط'):a.source==='partial'?'مقبول للعرض الجزئي فقط':'مرشح غير معتمد'");
  swap("d.registryCount===null?'السجل المركزي غير متاح.':'السجل: '","d.registryCount===null?(d.allDb.length?'سجل جزئي — '+d.allDb.length+' صفاً للعرض فقط؛ الإجمالي الرسمي غير متاح.':'السجل المركزي غير متاح.'):'السجل: '");
  swap("v54SetAgentRegistry(undefined,seq);throw e;","v54SetAgentRegistry(undefined,seq);throw e;");
- // Read diagnostics do not emit server errors or raw records into shared output.
- swap("const j=await res.json();\n   if(token!==window.__moitOpsToken)throw Error('تغيرت الجلسة');","const j=await res.json();\n   if(token!==window.__moitOpsToken)throw Error('تغيرت الجلسة');");
- swap("if(!res.ok||j.status!=='success'||j.centralWriteContract!=='gas-agent-v2'||j.enabled!==true||!Array.isArray(j.rows))throw Error('تعذر قبول عقد قراءة السجل');","if(!res.ok||j.status!=='success'||j.centralWriteContract!=='gas-agent-v2'||j.enabled!==true||!Array.isArray(j.rows)){v54SetAgentRegistry(j,seq);throw Error('تعذر قبول عقد قراءة السجل');}");
- swap("seq>=v34RegistryAcceptedSeq&&v54AgentRegistry.lastIssue!=='INVALID_REGISTRY'","seq>=v34RegistryAcceptedSeq&&v341Assessment===null&&v54AgentRegistry.lastIssue!=='INVALID_REGISTRY'");
+ // The admin full read is authoritative; embedded read_data registries lack
+ // the dedicated response contract and cannot replace or invalidate it.
+ const embedded="if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(data.agentRegistry,registrySeq);";
+ assert.equal(html.split(embedded).length,3);html=html.replaceAll(embedded,"if(typeof v34ReadRegistry==='function'&&window.__moitOpsToken)void v34ReadRegistry().catch(()=>{});");
+ swap('        v54SetAgentRegistry(undefined,registrySeq);','        /* report transport failure is not a registry response */');
+ const readStart=html.indexOf('function v34ReadRegistry(){'),readEnd=html.indexOf('async function gasEnsureRegistryForExport',readStart);
+ assert(readStart>=0&&readEnd>readStart,'V341 registry coordinator');
+ html=html.slice(0,readStart)+String.raw`function v34ReadRegistry(){
+ const token=window.__moitOpsToken;
+ if(!token)return Promise.reject(Error('AUTH_REQUIRED'));
+ if(v34RegistryFlight?.token===token)return v34RegistryFlight.promise;
+ if(v34RegistryFlight)v34RegistryFlight.controller.abort();
+ const seq=++v54RegistryReadSeq,controller=new AbortController(),started=Date.now(),timer=setTimeout(()=>controller.abort(),25000);
+ const entry={token,controller,promise:null};
+ entry.promise=(async()=>{
+  let processed=false,reason='READ_UNAVAILABLE';
+  const current=()=>token===window.__moitOpsToken&&!controller.signal.aborted&&seq>=v34RegistryAcceptedSeq;
+  const delay=ms=>new Promise((resolve,reject)=>{if(controller.signal.aborted)return reject(Error('ABORTED'));let handle;const abort=()=>{clearTimeout(handle);reject(Error('ABORTED'));};controller.signal.addEventListener('abort',abort,{once:true});handle=setTimeout(()=>{controller.signal.removeEventListener('abort',abort);resolve();},ms);});
+  try{
+   for(let attempt=0;attempt<3;attempt++){
+    if(!current())throw Error('SESSION_OR_ABORT');
+    let res,j;
+    try{res=await fetch(getBakedUrl(),{method:'POST',signal:controller.signal,body:JSON.stringify({action:'agent_registry_read'})});}
+    catch(e){reason=controller.signal.aborted?'TIMEOUT_OR_ABORT':'NETWORK';if(!current()||attempt===2||!(e instanceof TypeError))throw e;await delay(150*(2**attempt)+Math.floor(Math.random()*100));continue;}
+    if(!current())throw Error('SESSION_OR_ABORT');
+    if((res.status===429||res.status>=500)&&attempt<2){reason='TRANSIENT_HTTP';await delay(150*(2**attempt)+Math.floor(Math.random()*100));continue;}
+    try{j=await res.json();}catch(e){reason='INVALID_ENVELOPE';throw e;}
+    if(!current())throw Error('SESSION_OR_ABORT');
+    if(!res.ok){reason=j?.code==='AUTH_REQUIRED'?'AUTH_REQUIRED':'INVALID_ENVELOPE';throw Error(reason);}
+    processed=true;
+    if(!v54SetAgentRegistry(j,seq)){if(v341Assessment)v341Assessment.elapsedMs=Date.now()-started;throw Error('REGISTRY_NOT_COMPLETE');}
+    if(v341Assessment)v341Assessment.elapsedMs=Date.now()-started;
+    return j;
+   }
+   throw Error('READ_UNAVAILABLE');
+  }catch(e){
+   if(!processed&&token===window.__moitOpsToken&&seq>=v34RegistryAcceptedSeq){
+    v54SetAgentRegistry(undefined,seq);if(v341Assessment){v341Assessment.reasonCounts={[reason]:1};v341Assessment.elapsedMs=Date.now()-started;}
+   }
+   throw e;
+  }finally{clearTimeout(timer);if(v34RegistryFlight===entry)v34RegistryFlight=null;}
+ })();
+ v34RegistryFlight=entry;
+ return entry.promise;
+}
+`+html.slice(readEnd);
  // Keep a masked diagnostics summary available only in the authenticated page.
  swap('let gasRegistryRefreshFlight=null;',String.raw`let gasRegistryRefreshFlight=null;
 function v341DiagnosticSummary(){
