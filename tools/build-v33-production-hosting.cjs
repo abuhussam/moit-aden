@@ -13,25 +13,28 @@ function build(dir){
  const expected=Object.keys(old.files).sort();
  assert.deepEqual(fs.readdirSync(dir).sort(),[...expected,'moit-build.json','sw.js'].sort(),'unexpected hosting files');
  for(const n of expected)assert.equal(sha(read(n)),old.files[n],'base asset mismatch '+n);
- const originalHybrid=read('hybrid-v54.js');
+ const originalHybrid=read('hybrid-v54.js'),originalAnalytics=read('analytics-v54.js');
+ const gasQuality=require('./v33-gas-report-quality.cjs');
  let {index,ops}=previewHosting(read('index.html').toString('utf8'),read('ops.html').toString('utf8'));
  ({index,ops}=display.fieldMessages(index,display.reports(ops)));
- ops=require('./v33-gas-report-quality.cjs').enhance(ops);
+ ops=gasQuality.enhance(ops);
+ const analytics=Buffer.from(gasQuality.enhanceAnalytics(originalAnalytics.toString('utf8')),'utf8');
  const hybrid=Buffer.from(display.hybrid(originalHybrid.toString('utf8')),'utf8');
- const oldSri=sri(originalHybrid),newSri=sri(hybrid);
- assert.notEqual(oldSri,newSri,'report module not transformed');
- const id=sha(JSON.stringify({base:old.id,index:sha(index),ops:sha(ops),hybrid:sha(hybrid),mode:'v33-hosting-v1'})).slice(0,16);
+ const changed={'hybrid-v54.js':{old:sri(originalHybrid),next:sri(hybrid)},'analytics-v54.js':{old:sri(originalAnalytics),next:sri(analytics)}};
+ for(const [name,h] of Object.entries(changed))assert.notEqual(h.old,h.next,'module not transformed '+name);
+ const id=sha(JSON.stringify({base:old.id,index:sha(index),ops:sha(ops),hybrid:sha(hybrid),analytics:sha(analytics),mode:'v33-hosting-v2'})).slice(0,16);
  assert.notEqual(id,old.id);
- const outputs={'hybrid-v54.js':hybrid};
+ const outputs={'hybrid-v54.js':hybrid,'analytics-v54.js':analytics};
  for(const [name,html] of [['index.html',index],['ops.html',ops]]){
   assert(html.includes(old.id),'base generation missing '+name);
   assert(!/moit-connected-field-transport|__moit_field_cloud|data-moit-field-module/.test(html),'field-only transport/module in '+name);
   assert(html.includes('v33OpenGasEditor')&&html.includes('v33-shared-gas-editor'),'gas editor missing '+name);
-  let count=0;
-  const bound=html.replace(/(<script\b[^>]*\bsrc="\.\/hybrid-v54\.js\?moit_build=)([a-f0-9]{16})("[^>]*\bintegrity="sha256-)([^"]+)(")/g,(_,a,g,b,s,c)=>{
-   assert.equal(g,old.id);assert.equal(s,oldSri);count++;return a+g+b+newSri+c;
+  const counts={};
+  const bound=html.replace(/(<script\b[^>]*\bsrc="\.\/((?:hybrid|analytics)-v54\.js)\?moit_build=)([a-f0-9]{16})("[^>]*\bintegrity="sha256-)([^"]+)(")/g,(_,a,asset,g,b,s,c)=>{
+   const h=changed[asset];assert.equal(g,old.id);assert.equal(s,h.old);counts[asset]=(counts[asset]||0)+1;return a+g+b+h.next+c;
   });
-  assert.equal(count,name==='ops.html'?1:0,'hybrid integrity anchor '+name);
+  assert.equal(counts['hybrid-v54.js']||0,name==='ops.html'?1:0,'hybrid integrity anchor '+name);
+  assert.equal(counts['analytics-v54.js']||0,1,'analytics integrity anchor '+name);
   outputs[name]=Buffer.from(bound.replaceAll(old.id,id),'utf8');
  }
  const bytes=n=>outputs[n]||read(n);
