@@ -23,10 +23,10 @@ const cells=(wb,n)=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,def
 (async()=>{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
  const browser=await engine.launch();try{
  const ctx=await browser.newContext({viewport:{width:1366,height:900},serviceWorkers:'block',acceptDownloads:true,reducedMotion:'reduce'});
- let providerCalls=0,registryAvailable=false,registryReads=0;
+ let providerCalls=0,registryAvailable=false,registryReads=0,scopeRead=false,scopeReads=0;
  await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url()),f=deps[u.pathname.split('/').pop()];
   if(req.method()==='GET'&&f&&['cdn.jsdelivr.net','cdnjs.cloudflare.com'].includes(u.hostname))return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(f)});
-  if(req.method()==='POST'&&u.hostname==='script.google.com'){let body={};try{body=JSON.parse(req.postData()||'{}')}catch{}if(/gemini|provider|ai_generate/i.test(String(body.action||'')))providerCalls++;if(body.action==='agent_registry_read'){registryReads++;return route.fulfill({json:registryAvailable?{status:'success',...registry}:{status:'error',code:'FIXTURE_UNAVAILABLE'}});}}
+  if(req.method()==='POST'&&u.hostname==='script.google.com'){let body={};try{body=JSON.parse(req.postData()||'{}')}catch{}if(/gemini|provider|ai_generate/i.test(String(body.action||'')))providerCalls++;if(body.action==='read_data'&&scopeRead){scopeReads++;return route.fulfill({json:{status:'success',schemaVersion:'v53-integrity',reports:[report],syncMeta:{days:String(body.days),truncated:false,asOf:new Date().toISOString()}}});}if(body.action==='agent_registry_read'){registryReads++;return route.fulfill({json:registryAvailable?{status:'success',...registry}:{status:'error',code:'FIXTURE_UNAVAILABLE'}});}}
   return fixture(route);
  });
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.type()==='confirm'&&d.message().includes('DOCX')?d.accept():d.dismiss());
@@ -54,6 +54,41 @@ const cells=(wb,n)=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,def
  },{registry,sh,district});
  assert.deepEqual(checks,{ready:true,showroom:'S1',ordinary:null,invalid:false});
 
+ // Test the four profile choices, persistence, reset, cancel and no export with no sections.
+ const dialog=p.locator('#v33GasExportOptions');
+ await p.locator('#gasRepExcelBtn').click();await dialog.waitFor({state:'visible'});
+ const checked=()=>dialog.locator('input[type=checkbox]:checked').evaluateAll(es=>es.map(e=>e.name));
+ for(const [profile,expected] of [['executive',['summary','districts']],['company',['ledger','events','showrooms']],['technical',['summary','reconcile','audit']],['operational',['summary','districts','ledger','events','showrooms']]]){
+  await dialog.locator('select[name=profile]').selectOption(profile);assert.deepEqual(await checked(),expected);
+ }
+ await dialog.locator('select[name=profile]').selectOption('company');await dialog.locator('[data-v34-save]').click();await dialog.press('Escape');await dialog.waitFor({state:'hidden'});
+ await p.locator('#gasRepExcelBtn').click();await dialog.waitFor({state:'visible'});assert.deepEqual(await checked(),['ledger','events','showrooms']);
+ await dialog.locator('[data-v34-reset]').click();assert.deepEqual(await checked(),['summary','districts','ledger','events','showrooms']);
+ await dialog.press('Escape');await dialog.waitFor({state:'hidden'});
+ // Real report-only read through the existing wrapper, no report or filter replacement.
+ scopeRead=true;
+ const isolated=await p.evaluate(async()=>{
+  const prev=allReports,meta=window.__OPS_SYNC_META,filters=v34GasFilters();
+  const result=await v34LoadReportScope({...filters,f:'',t:''},window.__moitOpsToken);
+  return {sameReports:prev===allReports,sameMeta:meta===window.__OPS_SYNC_META,sameFilters:JSON.stringify(filters)===JSON.stringify(v34GasFilters()),count:result.reports.length,coverage:result.coverage.complete};
+ });
+ scopeRead=false;assert.equal(scopeReads,1);assert.deepEqual(isolated,{sameReports:true,sameMeta:true,sameFilters:true,count:1,coverage:true});
+ // Verify the same explicit partial warning reaches all three format-specific renderer calls.
+ const exportGuard=await p.evaluate(async()=>{
+  const captures=[],saved=[saveStyledWorkbook,downloadWordDoc,openPdfPreview],oldMeta=window.__OPS_SYNC_META,card=document.getElementById('gxCoverage'),oldState=card.dataset.state;
+  saveStyledWorkbook=(s)=>captures.push({kind:'excel',value:s[0].scopeNote});
+  downloadWordDoc=(t,sub,body)=>captures.push({kind:'word',value:t+' '+sub+' '+body});
+  openPdfPreview=(t,sub,body)=>captures.push({kind:'pdf',value:t+' '+sub+' '+body});
+  try{
+   window.__OPS_SYNC_META={days:'30',truncated:true,asOf:new Date().toISOString()};card.dataset.state='ready';
+   await gasExport('excel',{summary:true},window.__moitOpsToken);
+   await gasExport('word',{limited:true},window.__moitOpsToken);
+   const blocked=captures.length===0;
+   for(const k of ['excel','word','pdf'])await gasExport(k,{summary:true,limited:true},window.__moitOpsToken);
+   return {blocked,captures:captures.map(x=>({kind:x.kind,warning:x.value.includes('بيانات جزئية / غير معتمدة'),scope:x.value.includes('المطلوب')}))};
+  }finally{[saveStyledWorkbook,downloadWordDoc,openPdfPreview]=saved;window.__OPS_SYNC_META=oldMeta;card.dataset.state=oldState;}
+ });
+ assert(exportGuard.blocked);assert.deepEqual(exportGuard.captures,['excel','word','pdf'].map(kind=>({kind,warning:true,scope:true})));
  await p.evaluate(()=>{window.__OPS_SYNC_META={days:'all',truncated:false,asOf:new Date().toISOString()};document.getElementById('gxCoverage').dataset.state='ready';});
  const opts=await p.evaluate(()=>{
   const d=computeGasAnalyticsData(),base={summary:true,districts:true,ledger:true,events:true,showrooms:true};
@@ -86,10 +121,10 @@ const cells=(wb,n)=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,def
  const previewText=await preview.innerText();assert(previewText.includes(a)&&previewText.includes('250')&&!previewText.includes('FIXTURE-24')&&!previewText.includes('مرجع التقرير'));
  await preview.screenshot({path:path.join(out,name+'-pdf-preview.png')});
  const [pd]=await Promise.all([p.waitForEvent('download',{timeout:180000}),p.evaluate(()=>downloadCurrentPdf())]);assert.equal(await pd.failure(),null);const pp=path.join(out,name+'-gas.pdf');await pd.saveAs(pp);
- const pdf=await PDFDocument.load(fs.readFileSync(pp));assert(pdf.getPageCount()>0);assert(pdf.getPage(0).getWidth()>pdf.getPage(0).getHeight());execFileSync('pdftoppm',['-r','90','-png',pp,path.join(out,name+'-page')],{timeout:120000});
+ const pdf=await PDFDocument.load(fs.readFileSync(pp));assert(pdf.getPageCount()>0);for(const page of pdf.getPages()){assert(page.getWidth()>page.getHeight());assert(Math.abs(page.getWidth()-841.89)<2&&Math.abs(page.getHeight()-595.28)<2,'A4 landscape dimensions');}execFileSync('pdftoppm',['-r','90','-png',pp,path.join(out,name+'-page')],{timeout:120000});
  const pages=fs.readdirSync(out).filter(x=>x.startsWith(name+'-page-')&&x.endsWith('.png'));assert.equal(pages.length,pdf.getPageCount());for(const f of pages){const im=PNG.sync.read(fs.readFileSync(path.join(out,f)));let ink=0;for(let y=Math.ceil(im.height*.17);y<Math.floor(im.height*.91);y++)for(let x=0;x<im.width;x++){const k=(y*im.width+x)*4;if(Math.max(im.data[k],im.data[k+1],im.data[k+2])<150)ink++;}assert(ink>im.width*im.height*.0005,'empty body '+f);}
  assert.equal(providerCalls,0);assert.deepEqual(errors,[]);
- fs.writeFileSync(path.join(out,name+'-results.json'),JSON.stringify({model,filter,widths,pages:pages.length,providerCalls,errors},null,2));console.log('PASS '+name+' gas dashboard / real PDF, DOCX, XLSX / '+pages.length+' PDF pages');
+ fs.writeFileSync(path.join(out,name+'-results.json'),JSON.stringify({model,filter,widths,pages:pages.length,providerCalls,errors,isolated,exportGuard,profilesVerified:true},null,2));console.log('PASS '+name+' gas dashboard / real PDF, DOCX, XLSX / '+pages.length+' PDF pages');
  await ctx.close();
  }finally{await browser.close();}
 }})().catch(e=>{console.error(e);process.exitCode=1});
