@@ -32,11 +32,13 @@ jobs:
       - name: Tracking browser and actual exports
         run: node tests/v342-tracking-browser.cjs
       - name: Exact baseline and measured performance
+        if: always() && !cancelled()
         run: |
           git worktree add --detach "$RUNNER_TEMP/v342-main" fc2c89d2d904d0d8dbbe9a0d7bd6424151b5a055
           (cd "$RUNNER_TEMP/v342-main" && bash prepare-hosting.sh && node tools/build-v33-production-hosting.cjs hosting-dist)
           V342_BASE_DIST="$RUNNER_TEMP/v342-main/hosting-dist" node tests/v342-performance-browser.cjs
       - name: Existing browser regression
+        if: always() && !cancelled()
         env:
           MOIT_DIST: hosting-dist
           V33_CLASSIFIED_PDF: '1'
