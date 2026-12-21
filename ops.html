@@ -1489,11 +1489,11 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
     <!-- ========================================================== -->
     <section id="tab-overview" class="tab-panel moit-reveal space-y-5">
     <div id="gxCoverage" class="gx-coverage" data-state="unknown" aria-busy="false">
-      <div class="gx-coverage-head"><div><h2 class="gx-coverage-title">متابعة التقارير الواردة اليوم</h2><p id="gxCoverageDate" class="gx-coverage-note">بتوقيت عدن</p></div><p id="gxCoverageStatus" class="gx-coverage-note" role="status" aria-live="polite">لم يتم التحقق من المصدر بعد</p></div>
-      <div class="gx-coverage-grid">
+      <div class="gx-coverage-head"><div><h2 class="gx-coverage-title">متابعة إرسال التقارير</h2><p id="gxCoverageDate" class="gx-coverage-note">بتوقيت عدن</p></div><p id="gxCoverageStatus" class="gx-coverage-note" role="status" aria-live="polite">لم يتم التحقق من المصدر بعد</p></div>
+      <div class="flex flex-wrap items-end gap-2 my-2 text-xs"><label>تاريخ النزول <input id="v342Day" type="date" class="border rounded-lg p-2"></label><button id="v342Today" type="button" class="border rounded-lg p-2">اليوم</button><label>الترتيب <select id="v342DailySort" class="border rounded-lg p-2"><option value="">المعتاد</option><option value="asc">الأسبق</option><option value="desc">الأحدث</option></select></label></div><p id="v342DailyStats" class="text-xs font-bold my-2" aria-live="polite"></p><div class="gx-coverage-grid">
         <div class="gx-coverage-cell"><strong id="gxReported">—</strong><span>مديريات أرسلت</span></div>
         <div class="gx-coverage-cell"><strong id="gxMissing">—</strong><span>مديريات لم ترسل ضمن النطاق</span></div>
-        <div class="gx-coverage-cell"><strong id="gxReports">—</strong><span>تقارير اليوم الواردة</span></div>
+        <div class="gx-coverage-cell"><strong id="gxReports">—</strong><span>تقارير اليوم المحدد الواردة</span></div>
         <div class="gx-coverage-cell"><strong id="gxPriceDirs">—</strong><span>مديريات لديها أسعار مرصودة</span></div>
       </div><div id="gxDirDailyGrid" aria-label="متابعة المديريات الثماني"></div>
     </div>
@@ -3123,14 +3123,14 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       </div>
 
       <div class="flex items-center justify-between px-1">
-        <span id="arcCountText" class="text-xs font-extrabold text-slate-600">النتائج: 0 تقرير</span>
+        <span id="arcCountText" class="text-xs font-extrabold text-slate-600">النتائج: 0 تقرير</span><label class="text-xs">ترتيب الإرسال <select id="v342ArcSort" class="border rounded-lg p-2"><option value="">الافتراضي</option><option value="asc">الأقدم</option><option value="desc">الأحدث</option></select></label>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 overflow-x-auto">
         <table class="data-table w-full text-right border-collapse">
           <thead>
             <tr>
-              <th>#</th><th>المديرية</th><th>تاريخ النزول</th><th>المنشآت</th><th>الغاز</th>
+              <th>#</th><th>المديرية</th><th>تاريخ النزول</th><th>وقت الإرسال المسجّل</th><th>المنشآت</th><th>الغاز</th>
               <th>المخالفات</th><th>الإجراءات</th><th>الصرف (دولار/سعودي)</th><th>الوضع التمويني</th><th>رئيس الفريق</th><th>عرض وتصدير</th>
             </tr>
           </thead>
@@ -4262,50 +4262,58 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
       toastTimer = setTimeout(() => box.classList.add('hidden'), 3600);
     }
 
-    let gxCoverageTimer=0,gxCoverageToken=null,gxCoverageDate="",gxCoverageAt=null;
-    function gxRenderDailyDirs(reports,complete,known){
-      const box=document.getElementById('gxDirDailyGrid');if(!box)return;
-      const groups=new Map(ADEN_8_DIRS.map(d=>[d,[]]));
-      for(const r of reports||[]){if(groups.has(r.directorate))groups.get(r.directorate).push(r);}
-      const frag=document.createDocumentFragment();
-      for(const dir of ADEN_8_DIRS){const list=groups.get(dir),cell=document.createElement('div');cell.className='gx-dir-daily';
-        const name=document.createElement('strong');name.textContent=dir;const status=document.createElement('span');
-        cell.dataset.state=list.length?'reported':known&&complete?'missing':'unknown';status.textContent=list.length?fmtNum(list.length)+' تقرير وارد':known&&complete?'لم يرد تقرير ضمن النطاق':'غير متحقق';
-        cell.append(name,status);frag.append(cell);}
-      box.replaceChildren(frag);
-    }
-    function gxCoverageState(state) {
-      const card=document.getElementById('gxCoverage');if(!card)return;
-      const status=document.getElementById('gxCoverageStatus');
-      const date=todayIso();document.getElementById('gxCoverageDate').textContent='يوم '+date+' — بتوقيت عدن، مستقل عن فلاتر التقارير';
-      const set=(values)=>['gxReported','gxMissing','gxReports','gxPriceDirs'].forEach((id,i)=>document.getElementById(id).textContent=values[i]);
-      clearTimeout(gxCoverageTimer);
-      const token=window.__moitOpsToken;
-      const known=!!token&&token===gxCoverageToken&&date===gxCoverageDate&&gxCoverageAt!==null;
-      card.setAttribute('aria-busy',String(state==='loading'));
-      if(state==='loading'){
-        card.dataset.state=known?'refreshing':'unknown';status.textContent=known?'جارٍ تحديث الرصد السابق':'جارٍ التحقق من المصدر';
-        if(!known){gxRenderDailyDirs([],false,false);set(['—','—','—','—']);gxCoverageTimer=setTimeout(()=>{if(token===window.__moitOpsToken&&card.getAttribute('aria-busy')==='true')card.dataset.state='loading'},150);}
-        return;
-      }
-      if(state==='success'&&token){
-        gxCoverageToken=token;gxCoverageDate=date;gxCoverageAt=new Date();
-        const today=allReports.filter(r=>r._source==='cloud'&&r.visitDate===date&&ADEN_8_DIRS.includes(r.directorate));
-        const dirs=new Set(today.map(r=>r.directorate));
-        const priced=new Set(today.filter(r=>Object.values(r.prices||{}).some(v=>MoitAnalytics.number(v).value>0)).map(r=>r.directorate));
-        const meta=window.__OPS_SYNC_META||{};
-        const complete=meta.truncated===false||meta.complete===true;
-        const coversToday=complete&&(!meta.cutoff||meta.cutoff<=date);
-        gxRenderDailyDirs(today,coversToday,true);
-        set([fmtNum(dirs.size),coversToday?fmtNum(ADEN_8_DIRS.length-dirs.size):'—',fmtNum(today.length),fmtNum(priced.size)]);
-        card.dataset.state='ready';status.textContent=(coversToday?'آخر تحقق من المصدر: ':'نطاق غير مكتمل؛ الأعداد الواردة فقط — ')+gxCoverageAt.toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'});
-      }else{
-        card.dataset.state=known?'stale':'unknown';if(!known){gxRenderDailyDirs([],false,false);set(['—','—','—','—']);}
-        status.textContent=known?'تعذر التحديث — الأرقام من آخر تحقق '+gxCoverageAt.toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'}):'لم يتم التحقق من المصدر؛ لا يمكن تحديد المديريات المتأخرة';
-      }
-    }
-
-    function gxDeepSource(){
+    /* V342_TRACKING_CORE_BEGIN */
+const V342Tracking = (function core(){
+ const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'],DAY=86400000;
+ const dir=v=>String(v??'').trim().replace(/\s+/g,' ').replace(/^صيرة(?:\s*\(كريتر\))?$/,'صيرة (كريتر)');
+ function day(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return null;const t=Date.parse(v+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===v?t:null}
+ function parse(raw){const s=String(raw??'').trim();if(!s)return {state:'missing',ms:null};const m=s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/);if(!m)return {state:'unverified',ms:null};if(day(m[1])===null||+m[2]>23||+m[3]>59||+m[4]>59||m[5]!=='Z'&&(+m[5].slice(1,3)>23||+m[5].slice(4)>59))return {state:'invalid',ms:null};const t=Date.parse(s);return Number.isFinite(t)?{state:'valid',ms:t}:{state:'invalid',ms:null}}
+ function stamp(r){const a=parse(r?.timestamp),b=parse(r?.sentAt);if(a.ms!==null&&b.ms!==null&&a.ms!==b.ms)return {state:'unverified',ms:null};return a.state==='missing'?b:a}
+ let fmt;function parts(ms){if(!Number.isFinite(ms))return null;if(!fmt)for(const tz of ['Asia/Aden','Asia/Riyadh']){try{fmt=new Intl.DateTimeFormat('en-GB',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});break}catch(_){}}const p=Object.fromEntries(fmt.formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return {date:p.year+'-'+p.month+'-'+p.day,h:+p.hour,m:p.minute,s:p.second}}
+ function label(r,sec=true){const s=stamp(r);if(s.ms===null)return s.state==='unverified'?'وقت غير متحقق':'الوقت غير متاح';const p=parts(s.ms);return String(p.h%12||12).padStart(2,'0')+':'+p.m+(sec?':'+p.s:'')+(p.h<12?' ص':' م')+(p.date!==r.visitDate?' — '+p.date+(day(p.date)-day(r.visitDate)===DAY?' (اليوم التالي)':''):'')}
+ function covered(meta,date,fresh){return !!(fresh&&meta&&meta.truncated!==true&&(meta.complete===true||meta.truncated===false)&&(!meta.cutoff||day(meta.cutoff)!==null&&meta.cutoff<=date))}
+ function index(rows){const m=new Map();for(const r of rows){const d=dir(r.directorate);if(r._source!=='cloud'||!dirs.includes(d)||day(r.visitDate)===null)continue;const k=d+'|'+r.visitDate,old=m.get(k);if(!old||Number(r.revision||1)>=Number(old.revision||1))m.set(k,r)}return m}
+ function cell(idx,d,date,meta,fresh){const r=idx.get(d+'|'+date);const s=r?stamp(r):{ms:null};return {d,date,r,ms:s.ms,state:r?s.ms===null?'untimed':'received':covered(meta,date,fresh)?'missing':'unknown'}}
+ function compare(a,b,order){return a.ms===null?b.ms===null?0:1:b.ms===null?-1:order==='desc'?b.ms-a.ms:a.ms-b.ms}
+ function dates(from,to){const a=day(from),b=day(to);if(a===null||b===null||a>b||b-a>365*DAY)return [];return Array.from({length:(b-a)/DAY+1},(_,i)=>new Date(a+i*DAY).toISOString().slice(0,10))}
+ function delta(c){return c.ms===null?null:c.ms-(day(c.date)-10800000)}
+ function offset(v){if(v===null||!Number.isFinite(v)||v<0)return '—';let sec=Math.floor(v/1000),days=Math.floor(sec/86400),h=Math.floor(sec/3600)%24,m=Math.floor(sec/60)%60;return String(h%12||12).padStart(2,'0')+':'+String(m).padStart(2,'0')+(h<12?' ص':' م')+(days?' + '+days+' يوم':'')}
+ function summary(cells,today,meta,fresh,policy){const vals=cells.map(delta).filter(x=>x!==null&&x>=0).sort((a,b)=>a-b),n=vals.length;const res={received:cells.filter(c=>c.r).length,missing:0,unknown:cells.filter(c=>c.state==='unknown').length,untimed:cells.filter(c=>c.state==='untimed').length,n,avg:n?vals.reduce((a,b)=>a+b,0)/n:null,median:n?(vals[Math.floor((n-1)/2)]+vals[Math.floor(n/2)])/2:null,min:n?vals[0]:null,max:n?vals[n-1]:null,on:0,late:0,den:0,excluded:0};for(const c of cells){const required=policy&&policy.days.includes(new Date(day(c.date)).getUTCDay());if(c.state==='missing'&&c.date<today&&required)res.missing++;if(!required)continue;const v=delta(c);if(c.date>=today||!covered(meta,c.date,fresh)||c.state==='unknown'||c.r&&(v===null||v<0)){res.excluded++;continue}res.den++;if(c.r){if(v<=policy.minutes*60000)res.on++;else res.late++}}return res}
+ return {dirs,dir,day,parse,stamp,parts,label,covered,index,cell,compare,dates,delta,offset,summary};
+})();
+/* V342_TRACKING_CORE_END */
+let gxCoverageTimer=0,gxCoverageToken=null,gxCoverageDate="",gxCoverageAt=null;
+    function v342Fresh(){return !!window.__moitOpsToken&&gxCoverageToken===window.__moitOpsToken&&gxCoverageAt!==null&&document.getElementById('gxCoverage')?.dataset.state==='ready'&&navigator.onLine!==false;}
+function v342Rows(){return window.__moitOpsToken&&gxCoverageToken===window.__moitOpsToken&&gxCoverageAt?allReports:[];}
+function v342Open(d,date){if(!window.__moitOpsToken)return;switchTab('archive');document.getElementById('arcDirFilter').value=d;document.getElementById('arcDateFrom').value=date;document.getElementById('arcDateTo').value=date;document.getElementById('arcSearchInput').value='';renderArchive();}
+function gxRenderDailyDirs(reports,complete,known){
+ const T=V342Tracking,box=document.getElementById('gxDirDailyGrid');if(!box)return;
+ const date=document.getElementById('v342Day').value||todayIso(),idx=T.index(reports),meta=complete?{complete:true}:null;
+ const cells=T.dirs.map(d=>T.cell(idx,d,date,meta,known&&complete)),order=document.getElementById('v342DailySort').value;
+ if(order)cells.sort((a,b)=>T.compare(a,b,order));const frag=document.createDocumentFragment();
+ for(const c of cells){const el=document.createElement(c.r?'button':'div');el.className='gx-dir-daily text-right';if(c.r){el.type='button';el.addEventListener('click',()=>v342Open(c.d,date));}el.dataset.state=c.r?'reported':c.state==='missing'?'missing':'unknown';const n=document.createElement('strong'),s=document.createElement('span'),t=document.createElement('span');n.textContent=c.d;s.textContent=c.r?'1 تقرير وارد':c.state==='missing'?'لم يرد ضمن النطاق':'غير متحقق';t.textContent=c.r?T.label(c.r,false):'';if(c.r)el.title=T.label(c.r,true);el.append(n,s,t);frag.append(el);}
+ box.replaceChildren(frag);const valid=cells.filter(c=>c.ms!==null).sort((a,b)=>T.compare(a,b,'asc')),num=cells.filter(c=>c.r).length;
+ document.getElementById('v342DailyStats').textContent=known?'التغطية المرصودة '+num+'/8 ('+Math.round(num/8*100)+'٪) • '+(valid.length?'الأقدم: '+valid[0].d+' '+T.label(valid[0].r)+' • الأحدث: '+valid.at(-1).d+' '+T.label(valid.at(-1).r)+' • الفارق: '+Math.floor((valid.at(-1).ms-valid[0].ms)/60000)+' دقيقة • عينات '+valid.length:'لا توجد توقيتات موثوقة'):'المصدر غير متحقق';
+}
+function gxCoverageState(state){
+ const card=document.getElementById('gxCoverage');if(!card)return;
+ const T=V342Tracking,status=document.getElementById('gxCoverageStatus'),input=document.getElementById('v342Day'),token=window.__moitOpsToken;
+ if(!input.value||input.value>todayIso())input.value=todayIso();input.max=todayIso();const date=input.value;
+ document.getElementById('gxCoverageDate').textContent='يوم '+date+' — بتوقيت عدن، مستقل عن فلاتر التقارير';
+ clearTimeout(gxCoverageTimer);card.setAttribute('aria-busy',String(state==='loading'));
+ if(state==='success'&&token){gxCoverageToken=token;gxCoverageDate=date;gxCoverageAt=new Date();}
+ const known=!!token&&token===gxCoverageToken&&gxCoverageAt!==null;
+ const fresh=known&&(state==='success'||state==='render'&&card.dataset.state==='ready')&&navigator.onLine!==false;
+ const complete=T.covered(window.__OPS_SYNC_META,date,fresh),rows=known?[...T.index(allReports).values()].filter(r=>r.visitDate===date):[];
+ const dirs=new Set(rows.map(r=>T.dir(r.directorate))),priced=new Set(rows.filter(r=>Object.values(r.prices||{}).some(v=>MoitAnalytics.number(v).value>0)).map(r=>T.dir(r.directorate)));
+ card.dataset.state=state==='loading'?(known?'refreshing':'loading'):fresh?'ready':known?'stale':'unknown';
+ status.textContent=(state==='loading'?'جارٍ التحقق — ':fresh?(complete?'':'نطاق غير مكتمل — '):known?'بيانات قديمة — ':'المصدر غير متحقق — ')+(known?'آخر تحقق من المصدر: '+gxCoverageAt.toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'}):'لا يمكن إثبات عدم الإرسال');
+ gxRenderDailyDirs(rows,complete,known);[known?dirs.size:'—',complete?8-dirs.size:'—',known?rows.length:'—',known?priced.size:'—'].forEach((v,i)=>document.getElementById(['gxReported','gxMissing','gxReports','gxPriceDirs'][i]).textContent=v==='—'?v:fmtNum(v));
+ if(typeof v342Performance==='function')v342Performance();
+}
+function v342Redraw(){const s=document.getElementById('gxCoverage').dataset.state;gxCoverageState(s==='ready'?'render':s==='loading'||s==='refreshing'?'loading':'error');}
+window.addEventListener('DOMContentLoaded',()=>{const by=id=>document.getElementById(id);by('v342Day').value=todayIso();by('v342Day').max=todayIso();by('v342Today').onclick=()=>{by('v342Day').value=todayIso();v342Redraw()};by('v342Day').onchange=v342Redraw;by('v342DailySort').onchange=v342Redraw;by('v342ArcSort').onchange=()=>renderArchive();by('arcResetFiltersBtn').addEventListener('click',()=>{by('v342ArcSort').value='';renderArchive()});window.addEventListener('offline',v342Redraw);});
+function gxDeepSource(){
       const card=document.getElementById('gxCoverage');
       const status=card?.dataset.state||'unknown';
       const meta=window.__OPS_SYNC_META||{},complete=meta.truncated===false||meta.complete===true;
@@ -6214,7 +6222,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
       const dTo = document.getElementById('arcDateTo').value;
       const q = (document.getElementById('arcSearchInput').value || '').trim().toLowerCase();
       return allReports.filter(r => {
-        if (dir !== 'all' && r.directorate !== dir) return false;
+        if (dir !== 'all' && V342Tracking.dir(r.directorate) !== V342Tracking.dir(dir)) return false;
         if (dFrom && r.visitDate && r.visitDate < dFrom) return false;
         if (dTo && r.visitDate && r.visitDate > dTo) return false;
         if (q && !(`${r.directorate} ${r.visitDate} ${r.inspectorName} ${r.directorName} ${r.supplyStatus} ${r.notes}`.toLowerCase().includes(q))) return false;
@@ -6227,6 +6235,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
 
     function renderArchive(keepPage = false) {
       const list = getFilteredArchiveReports();
+const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b)=>V342Tracking.compare(V342Tracking.stamp(a),V342Tracking.stamp(b),order));
       const totalPages = Math.max(1, Math.ceil(list.length / ARC_PAGE_SIZE));
       if (!keepPage) arcCurrentPage = 1;
       if (arcCurrentPage > totalPages) arcCurrentPage = totalPages;
@@ -6257,7 +6266,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
       }
 
       const tbody = document.getElementById('arcTableBody');
-      if (!list.length) { tbody.innerHTML = '<tr><td colspan="11" class="text-center py-8 text-slate-400 font-bold">لا توجد تقارير مطابقة للفلاتر.</td></tr>'; return; }
+      if (!list.length) { tbody.innerHTML = '<tr><td colspan="12" class="text-center py-8 text-slate-400 font-bold">لا توجد تقارير مطابقة للفلاتر.</td></tr>'; return; }
       tbody.innerHTML = pageSlice.map((r, localIdx) => {
         const idx = startIdx + localIdx;
         const keyIdx = allReports.indexOf(r);
@@ -6265,7 +6274,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
           <tr>
             <td class="text-center font-bold text-slate-500">${idx + 1}</td>
             <td class="font-black text-[#102a4e]">${escHtml(r.directorate)}</td>
-            <td class="font-bold text-slate-700 whitespace-nowrap">${escHtml(fmtDateDMY(r.visitDate) || '-')}</td>
+            <td class="font-bold text-slate-700 whitespace-nowrap">${escHtml(fmtDateDMY(r.visitDate) || '-')}</td><td class="text-xs font-bold whitespace-nowrap">${escHtml(V342Tracking.label(r))}</td>
             <td class="text-center font-bold text-emerald-700">${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</td>
             <td class="text-center font-bold text-amber-700">${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</td>
             <td class="text-center font-bold text-rose-700">${fmtNum(MoitAnalytics.metric(r,'violTotal').value)}</td>
@@ -6289,7 +6298,7 @@ selectOptions(by('ga2Filter'),[['','جميع المديريات'],...E.DIRS.map(
       if (!r) return;
       currentViewerReport = r;
       document.getElementById('rvTitle').textContent = `تقرير النزول الميداني — مديرية ${r.directorate}`;
-      document.getElementById('rvSub').textContent = `تاريخ النزول: ${fmtDateDMY(r.visitDate) || '-'} • رئيس الفريق: ${r.inspectorName}`;
+      document.getElementById('rvSub').textContent = `تاريخ النزول: ${fmtDateDMY(r.visitDate) || '-'} • رئيس الفريق: ${r.inspectorName} • وقت الإرسال المسجّل: ${V342Tracking.label(r)}`;
       const priceRows = ALL_ITEMS.map((it, i) => {
         const val = MoitAnalytics.price(r,it.id,isOutlierExcluded).value;
         return `<tr><td class="text-center font-bold text-slate-500">${i + 1}</td><td class="text-xs font-bold text-slate-600">${escHtml(it.groupLabel)}</td><td class="font-extrabold text-[#102a4e]">${escHtml(it.name)}</td><td class="text-xs">${escHtml(it.unit)}</td><td class="font-black text-emerald-700">${val===null?'غير مرصود':fmtNum(val)+' ر.ي'}</td></tr>`;
@@ -12120,7 +12129,8 @@ ${txt}`;
             if (Array.isArray(data.campaigns)) managedCampaigns = data.campaigns.map(c => ({ ...c, createdAt: cleanIsoDate(c.createdAt) }));
             if (Array.isArray(data.campaignRows)) allCampaignRows = data.campaignRows.map(c => ({ ...c, directorate: cleanDirName(c.directorate), date: cleanIsoDate(c.date) }));
             if (typeof saveOpsEmergencySnapshot === 'function') saveOpsEmergencySnapshot();
-            if (typeof refreshAllViews === 'function') refreshAllViews();
+            gxCoverageState('success');
+if (typeof refreshAllViews === 'function') refreshAllViews();
             const dirNames = newlyArrivedDirs.slice(0, 3).join('، ');
             showToast(`🔔 وصل تحديث جديد من: ${dirNames} — تم تحديث لوحة القيادة تلقائياً!`, '📡');
           }
