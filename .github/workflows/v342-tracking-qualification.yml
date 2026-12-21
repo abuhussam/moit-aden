@@ -7,7 +7,7 @@ permissions:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +24,30 @@ jobs:
         run: |
           bash prepare-hosting.sh
           node tools/build-v33-production-hosting.cjs hosting-dist
+      - name: Install isolated browser dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 xlsx-js-style@1.2.0 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 chart.js@4.4.4
+          bash tools/v33-ci-install-playwright.sh chromium firefox
+          sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Tracking browser and actual exports
+        run: node tests/v342-tracking-browser.cjs
+      - name: Existing browser regression
+        env:
+          MOIT_DIST: hosting-dist
+          V33_CLASSIFIED_PDF: '1'
+        run: |
+          set -o pipefail
+          mkdir -p v342-evidence
+          result=0
+          for test in v33-gas-report-quality-browser v33-hosting-direct-browser v33-admin-showroom-browser v33-shared-gas-browser directorate-price-register-browser merged-executive-pdf-browser-v56.7.2; do
+            node "tests/$test.cjs" 2>&1 | tee "v342-evidence/$test.log" || result=1
+          done
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v342-closure-evidence
+          path: v342-evidence/
       - name: Candidate ZIP (not deployed)
         run: |
           mkdir -p v342-package/hosting
@@ -34,6 +58,9 @@ jobs:
           (cd v342-package && find hosting -type f -print0 | sort -z | xargs -0 sha256sum > FILES_SHA256.txt)
           (cd v342-package && zip -qr ../MOIT_Aden_V342_CANDIDATE.zip .)
           unzip -t MOIT_Aden_V342_CANDIDATE.zip
+          mkdir -p v342-extracted
+          unzip -q MOIT_Aden_V342_CANDIDATE.zip -d v342-extracted
+          (cd v342-extracted && sha256sum -c FILES_SHA256.txt)
           sha256sum MOIT_Aden_V342_CANDIDATE.zip > MOIT_Aden_V342_CANDIDATE.zip.sha256
       - uses: actions/upload-artifact@v4
         if: success()

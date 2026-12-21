@@ -30,3 +30,11 @@ assert.equal(T.dates('2025-02-30','2025-03-01').length,0);
 for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){if(!/\bsrc\s*=/.test(m[1])&&!/type=["']application\//.test(m[1]))new vm.Script(m[2]);}
 if(process.env.V342_BASE_HTML){const base=fs.readFileSync(process.env.V342_BASE_HTML,'utf8'),tabs=x=>[...x.matchAll(/<button data-tab="([^"]+)"/g)].map(m=>m[1]);assert.deepEqual(tabs(html),tabs(base));}
 console.log('V342 pure contracts and inline syntax PASS; browser acceptance separate');
+
+assert.equal(T.covered({days:'7',complete:true},'2025-01-01',true),false);
+assert.equal(T.covered({days:'7',complete:true,cutoff:'2025-01-01'},'2025-01-01',true),true);
+assert.equal(T.classify(cells[0],'2025-01-03',{complete:true},true,{minutes:720,days:[0,1,2,3,4,5,6]}),'on');
+assert.equal(T.classify(cells[1],'2025-01-03',{complete:true},true,{minutes:720,days:[0,1,2,3,4,5,6]}),'late');
+assert.equal(T.classify(cells[1],'2025-01-03',{complete:true},true,null),'received');
+assert.equal(T.classify(cells[1],'2025-01-02',{complete:true},true,{minutes:720,days:[0,1,2,3,4,5,6]}),'received');
+assert.equal(T.duration(33546000),'9 ساعة 19 دقيقة 6 ثانية');
