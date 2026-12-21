@@ -7,18 +7,43 @@ const response=(days,reports=records)=>({status:'success',schemaVersion:'v53-int
 (async()=>{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
  const browser=await engine.launch();try{
  const ctx=await browser.newContext({viewport:{width:1366,height:900},serviceWorkers:'block',acceptDownloads:true,reducedMotion:'reduce'});
- let pending=[],hold=false,offline=false,live=records;const errors=[],actions=[];
+ let pending=[],hold=false,offline=false,live=records;const errors=[],actions=[],failedReads=[];
  await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());const local=deps[u.pathname.split('/').pop()];if(req.method()==='GET'&&local)return route.fulfill({path:local,contentType:'application/javascript'});
  if(u.hostname==='script.google.com'&&req.method()==='POST'){const d=req.postDataJSON();actions.push(d.action);if(offline)return route.abort('internetdisconnected');if(d.action==='read_data'){if(hold){await new Promise(resolve=>pending.push({route,days:d.days,resolve}));return;}return route.fulfill({json:response(d.days,live)});}if(d.action==='gas_station_read_v1')return route.fulfill({json:{status:'success',rows:[],stations:[]}});return fixture(route);}
  if(req.method()!=='GET'||u.hostname.endsWith('.googleusercontent.com'))return route.abort();return fixture(route);});
- const p=await ctx.newPage();p.on('pageerror',e=>{errors.push(String(e));console.error(name,'PAGE_ERROR',String(e))});p.on('dialog',async d=>{console.log(name,'DIALOG',d.type(),d.message());await d.dismiss();});await p.goto(origin+'/ops.html',{waitUntil:'load',timeout:90000});await p.waitForFunction(()=>typeof V342Tracking!=='undefined'&&window.XLSX&&window.jspdf&&window.html2canvas);
+ const p=await ctx.newPage();p.on('requestfailed',r=>{if(new URL(r.url()).hostname==='script.google.com'&&r.method()==='POST')failedReads.push({action:(()=>{try{return r.postDataJSON()?.action}catch(_){return null}})(),error:r.failure()?.errorText});});p.on('pageerror',e=>{errors.push(String(e));console.error(name,'PAGE_ERROR',String(e))});p.on('dialog',async d=>{console.log(name,'DIALOG',d.type(),d.message());await d.dismiss();});await p.goto(origin+'/ops.html',{waitUntil:'load',timeout:90000});await p.waitForFunction(()=>typeof V342Tracking!=='undefined'&&window.XLSX&&window.jspdf&&window.html2canvas);
  await p.locator('#opsEntryPinInput').fill('2468');await p.locator('#opsEntryUnlockBtn').click();await p.waitForFunction(()=>window.__moitOpsToken==='navigation-fixture'&&!document.getElementById('btnCloudSync').disabled&&document.getElementById('gxCoverage').dataset.state==='ready');
  await p.locator('#v342Day').fill(dates[0]);await p.waitForFunction(()=>document.querySelectorAll('#gxDirDailyGrid [data-state=reported]').length===2);
- const stamp=await p.evaluate(()=>gxCoverageAt.getTime());
- offline=true;await ctx.setOffline(true);await p.waitForFunction(()=>navigator.onLine===false&&document.getElementById('gxCoverage').dataset.state==='stale');
- assert.equal(await p.locator('#gxDirDailyGrid [data-state=missing]').count(),0);assert.equal(await p.locator('#gxDirDailyGrid [data-state=reported]').count(),2);assert.equal(await p.evaluate(()=>gxCoverageAt.getTime()),stamp);
- await p.evaluate(()=>syncFromCloud());assert.equal(await p.locator('#gxCoverage').getAttribute('data-state'),'stale');
- offline=false;await ctx.setOffline(false);await p.waitForFunction(()=>navigator.onLine===true);await p.evaluate(()=>syncFromCloud());await p.waitForFunction(()=>document.getElementById('gxCoverage').dataset.state==='ready');assert.equal(await p.locator('#gxDirDailyGrid [data-state=missing]').count(),6);console.log('A10 PASS '+name);
+ // Separate browser-native network hint from an actual failed cloud transport.
+ // Firefox automation can leave navigator.onLine true even when transport is blocked.
+ await p.evaluate(()=>{window.__certNetworkEvents=[];for(const kind of ['offline','online'])window.addEventListener(kind,e=>window.__certNetworkEvents.push({kind,trusted:e.isTrusted,online:navigator.onLine}));});
+ const snapshot=()=>p.evaluate(()=>({online:navigator.onLine,events:window.__certNetworkEvents.slice(),state:document.getElementById('gxCoverage').dataset.state,stamp:gxCoverageAt?.getTime()??null,missing:document.querySelectorAll('#gxDirDailyGrid [data-state=missing]').length,reported:document.querySelectorAll('#gxDirDailyGrid [data-state=reported]').length,busy:document.getElementById('btnCloudSync').disabled}));
+ const stale=async stamp=>{const s=await snapshot();assert.equal(s.state,'stale');assert.equal(s.missing,0);assert.equal(s.reported,2);assert.equal(s.stamp,stamp);return s;};
+ const recover=async stamp=>{await p.waitForFunction(s=>document.getElementById('gxCoverage').dataset.state==='ready'&&!document.getElementById('btnCloudSync').disabled&&gxCoverageAt?.getTime()>s,stamp);assert.equal(await p.locator('#gxDirDailyGrid [data-state=missing]').count(),6);};
+ const stamp=await p.evaluate(()=>gxCoverageAt.getTime()),failedBefore=failedReads.length;
+ offline=true;await ctx.setOffline(true);
+ await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ const nativeOffline=await snapshot();console.log(name,'NATIVE_OFFLINE_OBSERVED',JSON.stringify(nativeOffline));
+ if(nativeOffline.events.some(e=>e.kind==='offline'&&e.trusted))await stale(stamp);
+ // The actual request must fail on both engines, irrespective of the advisory online flag.
+ await p.evaluate(()=>syncFromCloud());await p.waitForFunction(()=>!document.getElementById('btnCloudSync').disabled);
+ const transportOffline=await stale(stamp);assert.ok(failedReads.slice(failedBefore).some(r=>r.action==='read_data'),JSON.stringify(failedReads));console.log(name,'TRANSPORT_FAILURE_PROVEN',JSON.stringify({transportOffline,failed:failedReads.slice(failedBefore)}));
+ offline=false;await ctx.setOffline(false);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ const nativeOnline=await snapshot();console.log(name,'NATIVE_ONLINE_OBSERVED',JSON.stringify(nativeOnline));
+ // If native online was delivered, the existing recovery handler must issue a successful read.
+ // Otherwise explicitly exercise the normal manual recovery path; no false native-event claim.
+ if(!nativeOnline.events.some(e=>e.kind==='online'&&e.trusted))await p.evaluate(()=>syncFromCloud());
+ await recover(stamp);
+ // Also exercise the application's offline event contract independently of browser emulation,
+ // with a real in-flight cloud request. The offline signal must invalidate and cancel it.
+ hold=true;const eventStamp=await p.evaluate(()=>gxCoverageAt.getTime());await p.evaluate(()=>{void syncFromCloud()});
+ for(let i=0;i<100&&!pending.length;i++)await new Promise(r=>setTimeout(r,30));assert.equal(pending.length,1);
+ await p.evaluate(()=>window.dispatchEvent(new Event('offline')));await stale(eventStamp);
+ const interrupted=pending[0];try{await interrupted.route.fulfill({json:response(interrupted.days,[{...records[0],inspectorName:'OFFLINE-STALE-RESPONSE'}])})}catch(_){}finally{interrupted.resolve();}
+ hold=false;pending=[];await p.waitForFunction(()=>!document.getElementById('btnCloudSync').disabled);await stale(eventStamp);
+ assert.equal(await p.evaluate(()=>allReports.some(r=>r.inspectorName==='OFFLINE-STALE-RESPONSE')),false);
+ await p.evaluate(()=>window.dispatchEvent(new Event('online')));await recover(eventStamp);
+ const connectivity={nativeOffline,nativeOnline,transportOffline,failedReads:failedReads.slice(failedBefore),eventRecovery:await snapshot()};console.log('A10 PASS '+name+' native+transport+event-race '+JSON.stringify(connectivity));
  // Two overlapping real syncFromCloud calls: hold the first HTTP response, then let the second win.
  hold=true;await p.evaluate(()=>{void syncFromCloud()});for(let i=0;i<100&&!pending.length;i++)await new Promise(r=>setTimeout(r,30));assert.equal(pending.length,1);
  await p.evaluate(()=>{void syncFromCloud()});for(let i=0;i<100&&pending.length<2;i++)await new Promise(r=>setTimeout(r,30));assert.equal(pending.length,2);
@@ -48,6 +73,6 @@ const response=(days,reports=records)=>({status:'success',schemaVersion:'v53-int
  console.log('A23 geometry PASS '+name);
  // In-flight response after lock cannot repopulate UI.
  hold=true;await p.evaluate(()=>{void syncFromCloud()});for(let i=0;i<100&&!pending.length;i++)await new Promise(r=>setTimeout(r,30));assert.equal(pending.length,1);await p.evaluate(()=>showOpsLockOverlay());const x=pending[0];try{await x.route.fulfill({json:response(x.days,records)})}catch(_){}finally{x.resolve()}await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert.equal(await p.evaluate(()=>allReports.length),0);assert.equal(await p.locator('#gxDirDailyGrid [data-state=reported]').count(),0);assert.equal(await p.locator('#v342Heat button').count(),0);assert.deepEqual(errors,[]);console.log('A12 session lock PASS '+name);
- fs.writeFileSync(path.join(out,name+'-certification.json'),JSON.stringify({A10:'PASS',A12:'PASS',A15:'PASS',A18:'PASS',A21:'PASS',A23:'geometry and keyboard sample PASS',layout,actions,errors},null,2));
+ fs.writeFileSync(path.join(out,name+'-certification.json'),JSON.stringify({A10:'PASS',A12:'PASS',A15:'PASS',A18:'PASS',A21:'PASS',A23:'geometry and keyboard sample PASS',layout,actions,errors,connectivity},null,2));
  }finally{await browser.close()}
 }})().catch(e=>{console.error(e);process.exitCode=1});

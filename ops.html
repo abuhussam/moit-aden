@@ -4312,7 +4312,9 @@ const V342Tracking = (function core(){
 })();
 /* V342_TRACKING_CORE_END */
 let gxCoverageTimer=0,gxCoverageToken=null,gxCoverageDate="",gxCoverageAt=null;
-    function v342Fresh(){return !!window.__moitOpsToken&&gxCoverageToken===window.__moitOpsToken&&gxCoverageAt!==null&&document.getElementById('gxCoverage')?.dataset.state==='ready'&&navigator.onLine!==false;}
+ let v342LinkOffline=false;
+ function v342CanVerify(){return !v342LinkOffline&&navigator.onLine!==false;}
+    function v342Fresh(){return !!window.__moitOpsToken&&gxCoverageToken===window.__moitOpsToken&&gxCoverageAt!==null&&document.getElementById('gxCoverage')?.dataset.state==='ready'&&v342CanVerify();}
 function v342Rows(){return window.__moitOpsToken&&gxCoverageToken===window.__moitOpsToken&&gxCoverageAt?allReports:[];}
 function v342Open(d,date){if(!window.__moitOpsToken)return;switchTab('archive');document.getElementById('arcDirFilter').value=d;document.getElementById('arcDateFrom').value=date;document.getElementById('arcDateTo').value=date;document.getElementById('arcSearchInput').value='';renderArchive();}
 function gxRenderDailyDirs(reports,complete,known){
@@ -4329,10 +4331,11 @@ function gxCoverageState(state){
  const T=V342Tracking,status=document.getElementById('gxCoverageStatus'),input=document.getElementById('v342Day'),token=window.__moitOpsToken;
  if(!input.value||input.value>todayIso())input.value=todayIso();input.max=todayIso();const date=input.value;
  document.getElementById('gxCoverageDate').textContent='يوم '+date+' — بتوقيت عدن، مستقل عن فلاتر التقارير';
+ if(!v342CanVerify())state='error';
  clearTimeout(gxCoverageTimer);card.setAttribute('aria-busy',String(state==='loading'));
  if(state==='success'&&token){gxCoverageToken=token;gxCoverageDate=date;gxCoverageAt=new Date();}
  const known=!!token&&token===gxCoverageToken&&gxCoverageAt!==null;
- const fresh=known&&(state==='success'||state==='render'&&card.dataset.state==='ready')&&navigator.onLine!==false;
+ const fresh=known&&(state==='success'||state==='render'&&card.dataset.state==='ready')&&v342CanVerify();
  const complete=T.covered(window.__OPS_SYNC_META,date,fresh),rows=known?[...T.index(allReports.filter(r=>r.visitDate===date)).values()]:[];
  const dirs=new Set(rows.map(r=>T.dir(r.directorate))),priced=new Set(rows.filter(r=>Object.values(r.prices||{}).some(v=>MoitAnalytics.number(v).value>0)).map(r=>T.dir(r.directorate)));
  card.dataset.state=state==='loading'?(known?'refreshing':'loading'):fresh?'ready':known?'stale':'unknown';
@@ -4341,7 +4344,7 @@ function gxCoverageState(state){
  if(typeof v342Performance==='function')v342Performance();
 }
 function v342Redraw(){const s=document.getElementById('gxCoverage').dataset.state;gxCoverageState(s==='ready'?'render':s==='loading'||s==='refreshing'?'loading':'error');}
-window.addEventListener('DOMContentLoaded',()=>{const by=id=>document.getElementById(id);by('v342Day').value=todayIso();by('v342Day').max=todayIso();by('v342Today').onclick=()=>{by('v342Day').value=todayIso();v342Redraw()};by('v342Day').onchange=v342Redraw;by('v342DailySort').onchange=v342Redraw;by('v342ArcSort').onchange=()=>renderArchive();by('arcResetFiltersBtn').addEventListener('click',()=>{by('v342ArcSort').value='';renderArchive()});window.addEventListener('offline',v342Redraw);by('opsSyncDaysSelect').addEventListener('change',()=>gxCoverageState('error'));});
+window.addEventListener('DOMContentLoaded',()=>{const by=id=>document.getElementById(id);by('v342Day').value=todayIso();by('v342Day').max=todayIso();by('v342Today').onclick=()=>{by('v342Day').value=todayIso();v342Redraw()};by('v342Day').onchange=v342Redraw;by('v342DailySort').onchange=v342Redraw;by('v342ArcSort').onchange=()=>renderArchive();by('arcResetFiltersBtn').addEventListener('click',()=>{by('v342ArcSort').value='';renderArchive()});window.addEventListener('offline',()=>{v342LinkOffline=true;gxCoverageState('error');_cloudReadActive?.controller.abort();});window.addEventListener('online',()=>{v342LinkOffline=false;});by('opsSyncDaysSelect').addEventListener('change',()=>gxCoverageState('error'));});
 
 function v342Policy(){
  const e=document.getElementById('v342Deadline'),days=[...document.querySelectorAll('#v342Weekdays input:checked')].map(x=>Number(x.value)),m=e.value.match(/^(\d{2}):(\d{2})$/);
