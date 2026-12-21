@@ -1443,7 +1443,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         </button>
         <button data-tab="reports" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0">
           <span>📑</span><span>مركز التقارير الموسعة</span>
-          <span class="bg-amber-100 text-amber-900 text-[10px] px-1.5 py-0.5 rounded-full font-black">10 تقارير</span>
+          <span class="bg-amber-100 text-amber-900 text-[10px] px-1.5 py-0.5 rounded-full font-black">11 تقارير</span>
         </button>
         <button data-tab="archive" class="tab-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0">
           <span>📁</span><span>أرشيف التقارير</span>
@@ -2029,7 +2029,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-base sm:text-lg font-black">📑 مركز التقارير التحليلية الموسعة والحقيبة التنفيذية</h2>
-            <p class="text-xs text-slate-200 mt-0.5">10 تقارير متخصصة برسوم بيانية متنوعة (راداري، خطي مزدوج، دائري، أفقي للتفاوت، ومقارن فترتين) مع تصدير فوري.</p>
+            <p class="text-xs text-slate-200 mt-0.5">11 تقارير متخصصة برسوم بيانية متنوعة (راداري، خطي مزدوج، دائري، أفقي للتفاوت، ومقارن فترتين) مع تصدير فوري.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             <button id="repMasterExcelBtn" type="button" class="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs px-3.5 py-2 rounded-xl shadow">📊 الحقيبة التنفيذية إكسل (6 أوراق)</button>
@@ -2053,11 +2053,26 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         <button data-subrep="fx_basket" class="subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-extrabold shrink-0">💱 الصرف وتأثيره على السلة</button>
         <button data-subrep="gas_supply" class="subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-extrabold shrink-0">⛽ الغاز والوضع التمويني</button>
         <button data-subrep="period_cmp" class="subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-extrabold shrink-0">📅 مقارنة فترتين زمنيتين</button>
+<button data-subrep="tracking342" class="subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-extrabold shrink-0">متابعة أداء المديريات</button>
         </div>
         <button id="subtabsScrollLeftBtn" type="button" title="تمرير لليسار" class="shrink-0 h-9 w-8 rounded-xl bg-white hover:bg-[#102a4e] hover:text-white border border-slate-300 text-[#102a4e] font-black text-xs shadow-sm transition">◀</button>
       </div>
 
-      <!-- SUB-REPORT 0: HYBRID AI CONSOLIDATED EXECUTIVE REPORT FOR GENERAL DIRECTOR -->
+      <div id="subrep-tracking342" class="subrep-panel hidden bg-white rounded-2xl border border-slate-200 p-4 space-y-3" dir="rtl">
+<h3 class="font-black text-[#102a4e]">متابعة أداء المديريات — توقيت عدن</h3>
+<div class="flex flex-wrap items-end gap-2 text-xs">
+<label>من <input id="v342From" type="date" class="border rounded-lg p-2"></label><label>إلى <input id="v342To" type="date" class="border rounded-lg p-2"></label>
+<label>المديرية <select id="v342Dir" class="border rounded-lg p-2"></select></label>
+<button type="button" id="v342Seven" class="border rounded-lg p-2">7 أيام</button><button type="button" id="v342Thirty" class="border rounded-lg p-2">30 يومًا</button>
+<label>ترتيب <select id="v342PerfSort" class="border rounded-lg p-2"><option value="">المعتاد</option><option value="avg">متوسط الوقت</option><option value="rate">الالتزام التحليلي</option></select></label>
+</div><fieldset class="border rounded-xl p-3 text-xs"><legend>سياسة تحليلية اختيارية — ليست سياسة مركزية</legend>
+<label><input id="v342Policy" type="checkbox"> تفعيل الموعد التحليلي</label> <label>وقت التسليم <input id="v342Deadline" type="time" class="border p-1 rounded"></label>
+<div id="v342Weekdays" class="flex flex-wrap gap-3 my-2"></div><p>حدد أيام النزول صراحة؛ اليوم الجاري مستبعد من نسبة الالتزام.</p></fieldset>
+<p id="v342PerfNote" class="text-xs font-bold" role="status"></p><div id="v342PerfTable" class="overflow-x-auto" tabindex="0" aria-label="جدول متابعة أداء المديريات"></div>
+<div id="v342Heat" class="overflow-x-auto" tabindex="0" aria-label="الخريطة الحرارية"></div><p id="v342CellDetail" class="text-xs" aria-live="polite"></p>
+<div class="flex flex-wrap gap-2"><button id="v342Excel" type="button" class="bg-emerald-700 text-white rounded-lg p-2">Excel المتابعة</button><button id="v342Pdf" type="button" class="bg-[#102a4e] text-white rounded-lg p-2">PDF المتابعة</button></div>
+</div>
+<!-- SUB-REPORT 0: HYBRID AI CONSOLIDATED EXECUTIVE REPORT FOR GENERAL DIRECTOR -->
       <div id="subrep-merged_exec" class="subrep-panel moit-reveal bg-white rounded-2xl border-2 border-[#c89d3c]/70 shadow-sm p-4 space-y-4">
 <div class="gx-deep-context" data-gx-panel="subrep-merged_exec" data-state="unknown"><div><strong>مراجعة التقرير القيادي</strong><p>راجع الفترة والنص قبل التصدير؛ الصياغة الذكية إجراء اختياري.</p></div><span class="gx-deep-source">المصدر غير متحقق</span></div>
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -4313,6 +4328,43 @@ function gxCoverageState(state){
 }
 function v342Redraw(){const s=document.getElementById('gxCoverage').dataset.state;gxCoverageState(s==='ready'?'render':s==='loading'||s==='refreshing'?'loading':'error');}
 window.addEventListener('DOMContentLoaded',()=>{const by=id=>document.getElementById(id);by('v342Day').value=todayIso();by('v342Day').max=todayIso();by('v342Today').onclick=()=>{by('v342Day').value=todayIso();v342Redraw()};by('v342Day').onchange=v342Redraw;by('v342DailySort').onchange=v342Redraw;by('v342ArcSort').onchange=()=>renderArchive();by('arcResetFiltersBtn').addEventListener('click',()=>{by('v342ArcSort').value='';renderArchive()});window.addEventListener('offline',v342Redraw);});
+
+function v342Policy(){
+ const e=document.getElementById('v342Deadline'),days=[...document.querySelectorAll('#v342Weekdays input:checked')].map(x=>Number(x.value)),m=e.value.match(/^(\d{2}):(\d{2})$/);
+ return document.getElementById('v342Policy').checked&&m&&days.length?{minutes:+m[1]*60+ +m[2],days}:null;
+}
+function v342Performance(){
+ const T=V342Tracking,by=id=>document.getElementById(id),panel=by('subrep-tracking342');if(!panel)return null;
+ const table=by('v342PerfTable'),heat=by('v342Heat'),note=by('v342PerfNote');
+ if(!window.__moitOpsToken){table.replaceChildren();heat.replaceChildren();by('v342CellDetail').textContent='';note.textContent='المصدر غير متحقق';return null;}
+ if(panel.classList.contains('hidden')||by('tab-reports').classList.contains('hidden'))return null;
+ const from=by('v342From').value,to=by('v342To').value,days=T.dates(from,to),today=todayIso(),fresh=v342Fresh(),meta=window.__OPS_SYNC_META,policy=v342Policy(),dir=by('v342Dir').value,sort=by('v342PerfSort').value;
+ by('v342CellDetail').textContent='';table.replaceChildren();heat.replaceChildren();
+ if(!days.length||to>today){note.textContent='حدد فترة صحيحة لا تتجاوز 366 يومًا وحتى اليوم.';return null;}
+ const idx=T.index(v342Rows()),rows=(dir==='all'?T.dirs:T.dirs.filter(d=>d===dir)).map(d=>{const cells=days.map(date=>T.cell(idx,d,date,meta,fresh));return {d,cells,s:T.summary(cells,today,meta,fresh,policy)}});
+ if(sort==='avg')rows.sort((a,b)=>(a.s.avg??Infinity)-(b.s.avg??Infinity));if(sort==='rate')rows.sort((a,b)=>(b.s.den?b.s.on/b.s.den:-1)-(a.s.den?a.s.on/a.s.den:-1));
+ const headers=['المديرية','أيام واردة','مفقودة مطلوبة','غير متحققة','بلا توقيت','عينات','المتوسط','الوسيط','النطاق','في الموعد','متأخر','المقام','مستبعد','الالتزام'];
+ const values=rows.map(({d,s})=>[d,s.received,policy?s.missing:'—',s.unknown,s.untimed,s.n,T.offset(s.avg),T.offset(s.median),s.n?T.offset(s.min)+' — '+T.offset(s.max):'—',policy?s.on:'—',policy?s.late:'—',policy?s.den:'—',policy?s.excluded:'—',policy&&s.den?(s.on/s.den*100).toFixed(1)+'٪':'غير قابل للحساب']);
+ const tbl=(h,vs)=>'<table class="data-table rep w-full text-xs"><thead><tr>'+h.map(x=>'<th scope="col">'+escHtml(x)+'</th>').join('')+'</tr></thead><tbody>'+vs.map(v=>'<tr>'+v.map(x=>'<td>'+escHtml(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ const description='الفترة '+from+' إلى '+to+' | '+(dir==='all'?'المديريات الثماني':dir)+' | توقيت عدن | '+(fresh?'مصدر متصل؛ الأيام خارج نطاق التغطية غير متحققة':'المصدر غير متحقق أو قديم؛ لا استنتاج للغياب')+' | '+(policy?'الالتزام وفق وقت الإرسال المسجّل؛ الموعد '+by('v342Deadline').value+'؛ الأيام '+policy.days.join(','):'لا توجد سياسة مواعيد مفعّلة؛ مؤشرات وصفية فقط')+' | متوسط ووسيط الإزاحة من بداية يوم النزول؛ اليوم الجاري غير مكتمل.';
+ note.textContent=description;table.innerHTML=tbl(headers,values);
+ const labels={received:'وارد',untimed:'وارد بلا توقيت',missing:'لم يرد ضمن نطاق مكتمل',unknown:'غير متحقق'};
+ const color={received:'#e0f2e9',untimed:'#fef3c7',missing:'#fee2e2',unknown:'#e2e8f0'};
+ const ht=document.createElement('table');ht.className='data-table text-xs whitespace-nowrap';const hr=ht.createTHead().insertRow();for(const h of ['المديرية',...days]){const th=document.createElement('th');th.scope='col';th.textContent=h;hr.append(th)}const body=ht.createTBody(),details=[];
+ for(const row of rows){const tr=body.insertRow();tr.insertCell().textContent=row.d;for(const c of row.cells){const td=tr.insertCell(),b=document.createElement('button');b.type='button';b.style.background=color[c.state];b.className='rounded p-2 text-slate-900';const desc=labels[c.state]+(c.r?' — '+T.label(c.r):'');b.textContent=labels[c.state];b.title=desc;b.setAttribute('aria-label',c.d+' '+c.date+' '+desc);b.addEventListener('click',()=>{by('v342CellDetail').textContent=c.d+' '+c.date+' — '+desc;if(c.r)v342Open(c.d,c.date)});td.append(b);details.push([c.d,c.date,labels[c.state],c.r?T.label(c.r):'—']);}}
+ heat.append(ht);
+ return {headers,values,details,description,from,to,body:tbl(headers,values)+tbl(['المديرية','تاريخ النزول','الحالة','وقت الإرسال المسجّل'],details)};
+}
+window.addEventListener('DOMContentLoaded',()=>{
+ const by=id=>document.getElementById(id),T=V342Tracking;
+ by('v342Dir').append(new Option('جميع المديريات','all'),...T.dirs.map(d=>new Option(d,d)));
+ ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].forEach((d,i)=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=i;c.onchange=v342Performance;l.append(c,' '+d);by('v342Weekdays').append(l)});
+ const range=n=>{by('v342From').value=daysAgoIso(n-1);by('v342To').value=todayIso();v342Performance()};range(7);by('v342Seven').onclick=()=>range(7);by('v342Thirty').onclick=()=>range(30);
+ ['v342From','v342To','v342Dir','v342PerfSort','v342Policy','v342Deadline'].forEach(id=>by(id).onchange=v342Performance);
+ by('v342Excel').onclick=()=>{const m=v342Performance();if(!m)return;saveStyledWorkbook([{name:'متابعة_أداء_المديريات',aoa:[[m.description],m.headers,...m.values],headerRowIdx:1},{name:'التوقيتات',aoa:[[m.description],['المديرية','تاريخ النزول','الحالة','وقت الإرسال المسجّل'],...m.details],headerRowIdx:1}],'متابعة_'+m.from+'_'+m.to+'.xlsx')};
+ by('v342Pdf').onclick=()=>{const m=v342Performance();if(m)openPdfPreview('متابعة أداء المديريات',m.description,m.body,'متابعة_'+m.from+'_'+m.to+'.pdf')};
+});
+
 function gxDeepSource(){
       const card=document.getElementById('gxCoverage');
       const status=card?.dataset.state||'unknown';
@@ -8017,6 +8069,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById('tab-' + tabId)?.classList.remove('hidden');
       if(tabId==='price-register')renderPriceRegister();
+       if(tabId==='reports')v342Performance();
       document.querySelectorAll('.tab-btn').forEach(b => {
         const active = b.dataset.tab === tabId;
         b.classList.toggle('active', active);
@@ -8037,7 +8090,8 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         b.classList.toggle('text-slate-700', !active);
       });
       resizeAllCharts();
-      if (subId === 'data_auditor' && typeof renderDataAuditorAndBasket === 'function') setTimeout(renderDataAuditorAndBasket, 30);
+      if(subId==='tracking342')v342Performance();
+       if (subId === 'data_auditor' && typeof renderDataAuditorAndBasket === 'function') setTimeout(renderDataAuditorAndBasket, 30);
       if (subId === 'gas_analytics' && typeof renderGasAnalyticsPanel === 'function') renderGasAnalyticsPanel();
       if (subId === 'ai_analyst' && typeof getAiScopedReports === 'function') getAiScopedReports();
       if (typeof moveOpsLiquidPill === 'function') { const sb = document.querySelector(`#reportsSubtabsTrack .subtab-btn[data-subrep="${subId}"]`); if (sb) setTimeout(() => moveOpsLiquidPill('reportsSubtabsTrack', 'opsSubLiquidPill', sb), 20); }
@@ -11493,7 +11547,7 @@ ${txt}`;
           ]
         },
         reports: {
-          title: '📑 مركز التقارير الموسعة (10 تقارير)',
+          title: '📑 مركز التقارير الموسعة (11 تقارير)',
           status: anomCnt > 0 ? `${anomCnt} تنبيه جودة` : 'جودة سليمة',
           rows: [
             { label: 'مؤشر سلامة البيانات', val: auditInfo.health==null?"—":`${auditInfo.health}%`, cls: auditInfo.health >= 90 ? 'text-emerald-300' : 'text-amber-300' },

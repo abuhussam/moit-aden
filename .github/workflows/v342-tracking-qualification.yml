@@ -1,0 +1,44 @@
+name: V342 tracking qualification (isolated)
+on:
+  push:
+    branches: [feature/v342-smart-report-tracking-20261221]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tracking contracts
+        run: |
+          git show fc2c89d2d904d0d8dbbe9a0d7bd6424151b5a055:ops.html > /tmp/v342-base.html
+          V342_BASE_HTML=/tmp/v342-base.html node tests/v342-tracking.cjs
+      - name: Existing hosting release gates
+        run: |
+          bash prepare-hosting.sh
+          node tools/build-v33-production-hosting.cjs hosting-dist
+      - name: Candidate ZIP (not deployed)
+        run: |
+          mkdir -p v342-package/hosting
+          cp -a hosting-dist/. v342-package/hosting/
+          printf '%s\n' "$GITHUB_SHA" > v342-package/SOURCE_SHA.txt
+          printf '%s\n' 'fc2c89d2d904d0d8dbbe9a0d7bd6424151b5a055' > v342-package/ROLLBACK_SHA.txt
+          cp docs/v342-tracking-execution.md v342-package/
+          (cd v342-package && find hosting -type f -print0 | sort -z | xargs -0 sha256sum > FILES_SHA256.txt)
+          (cd v342-package && zip -qr ../MOIT_Aden_V342_CANDIDATE.zip .)
+          unzip -t MOIT_Aden_V342_CANDIDATE.zip
+          sha256sum MOIT_Aden_V342_CANDIDATE.zip > MOIT_Aden_V342_CANDIDATE.zip.sha256
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: V342-candidate-not-deployed
+          path: |
+            MOIT_Aden_V342_CANDIDATE.zip
+            MOIT_Aden_V342_CANDIDATE.zip.sha256
