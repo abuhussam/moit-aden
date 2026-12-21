@@ -38,3 +38,5 @@ assert.equal(T.classify(cells[1],'2025-01-03',{complete:true},true,{minutes:720,
 assert.equal(T.classify(cells[1],'2025-01-03',{complete:true},true,null),'received');
 assert.equal(T.classify(cells[1],'2025-01-02',{complete:true},true,{minutes:720,days:[0,1,2,3,4,5,6]}),'received');
 assert.equal(T.duration(33546000),'9 ساعة 19 دقيقة 6 ثانية');
+
+assert.equal(T.stamp({_source:'local',timestamp:'2025-01-01T10:00:00Z'}).ms,null);

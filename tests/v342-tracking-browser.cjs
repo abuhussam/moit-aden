@@ -18,12 +18,12 @@ const deps={'xlsx.bundle.js':require.resolve('xlsx-js-style/dist/xlsx.bundle.js'
  set('v342Day',b);const next=by('gxDirDailyGrid').textContent;set('v342Day',a);const preserved=general===by('ovPeriodSelect').value&&stamp===gxCoverageAt.getTime();
  const timings=[];for(let i=0;i<40;i++){const t=performance.now();set('v342Day',i%2?a:b);timings.push(performance.now()-t);}set('v342Day',a);
  by('gxDirDailyGrid').querySelector('button').click();const archive=[by('arcDirFilter').value,by('arcDateFrom').value,by('arcDateTo').value,by('arcTableBody').textContent];
- by('arcTableBody').querySelector('button').click();const viewer=by('rvSub').textContent;
- return {first,cards,missing,next,preserved,archive,viewer,timings};
+ by('arcTableBody').querySelector('button').click();
+ return {first,cards,missing,next,preserved,archive,timings};
  });
- assert.equal(result.cards,8);assert.equal(result.missing,5);assert.match(result.first[0],/التواهي.*01:00/);assert.match(result.first[1],/المعلا.*10:00/);assert.match(result.next,/اليوم التالي/);assert.equal(result.preserved,true);assert.deepEqual(result.archive.slice(0,3),['التواهي','2025-01-01','2025-01-01']);assert.match(result.viewer,/01:00:00/);
+ assert.equal(result.cards,8);assert.equal(result.missing,5);assert.match(result.first[0],/التواهي.*01:00/);assert.match(result.first[1],/المعلا.*10:00/);assert.match(result.next,/اليوم التالي/);assert.equal(result.preserved,true);assert.deepEqual(result.archive.slice(0,3),['التواهي','2025-01-01','2025-01-01']);await p.waitForFunction(()=>!document.getElementById('reportViewerModal').classList.contains('hidden')&&document.getElementById('rvSub').textContent.includes('وقت الإرسال المسجّل'));result.viewer=await p.locator('#rvSub').textContent();assert.match(result.viewer,/01:00:00/);
  // Close report modal by existing controls; programmatic navigation mirrors existing tab handlers.
- await p.evaluate(()=>{const viewer=document.getElementById('rvTitle').closest('[id$="Modal"]');if(viewer){viewer.classList.add('hidden');viewer.classList.remove('flex');}switchTab('overview');});
+ await p.waitForFunction(()=>!window.MoitVisual551.busy());await p.locator('#rvCloseBtn').click();await p.evaluate(()=>switchTab('overview'));
  assert.equal(await p.locator('#v342Day').inputValue(),'2025-01-01');
  const perf=await p.evaluate(()=>{switchTab('reports');switchSubReport('tracking342');const by=id=>document.getElementById(id);by('v342From').value='2025-01-01';by('v342To').value='2025-01-02';by('v342Dir').value='المعلا';let m=v342Performance();const before=m.values[0];by('v342Policy').checked=true;by('v342Deadline').value='22:00';document.querySelectorAll('#v342Weekdays input').forEach(x=>x.checked=true);m=v342Performance();return {before,after:m.values[0],details:m.details,note:m.description};});
  assert.equal(perf.before.at(-1),'غير قابل للحساب');assert.equal(perf.after.at(-1),'0.0٪');assert.equal(perf.details.length,2);assert.match(perf.details[1][3],/اليوم التالي/);assert.match(perf.details[0][2],/متأخر/);

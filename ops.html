@@ -4283,7 +4283,7 @@ const V342Tracking = (function core(){
  const dir=v=>String(v??'').trim().replace(/\s+/g,' ').replace(/^صيرة(?:\s*\(كريتر\))?$/,'صيرة (كريتر)');
  function day(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return null;const t=Date.parse(v+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===v?t:null}
  function parse(raw){const s=String(raw??'').trim();if(!s)return {state:'missing',ms:null};const m=s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/);if(!m)return {state:'unverified',ms:null};if(day(m[1])===null||+m[2]>23||+m[3]>59||+m[4]>59||m[5]!=='Z'&&(+m[5].slice(1,3)>23||+m[5].slice(4)>59))return {state:'invalid',ms:null};const t=Date.parse(s);return Number.isFinite(t)?{state:'valid',ms:t}:{state:'invalid',ms:null}}
- function stamp(r){const a=parse(r?.timestamp),b=parse(r?.sentAt);if(a.ms!==null&&b.ms!==null&&a.ms!==b.ms)return {state:'unverified',ms:null};return a.state==='missing'?b:a}
+ function stamp(r){if(r?._source&&r._source!=='cloud')return {state:'unverified',ms:null};const a=parse(r?.timestamp),b=parse(r?.sentAt);if(a.ms!==null&&b.ms!==null&&a.ms!==b.ms)return {state:'unverified',ms:null};return a.state==='missing'?b:a}
  let fmt;function parts(ms){if(!Number.isFinite(ms))return null;if(!fmt)for(const tz of ['Asia/Aden','Asia/Riyadh']){try{fmt=new Intl.DateTimeFormat('en-GB',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});break}catch(_){}}const p=Object.fromEntries(fmt.formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return {date:p.year+'-'+p.month+'-'+p.day,h:+p.hour,m:p.minute,s:p.second}}
  function label(r,sec=true){const s=stamp(r);if(s.ms===null)return s.state==='unverified'?'وقت غير متحقق':'الوقت غير متاح';const p=parts(s.ms);return String(p.h%12||12).padStart(2,'0')+':'+p.m+(sec?':'+p.s:'')+(p.h<12?' ص':' م')+(p.date!==r.visitDate?' — '+p.date+(day(p.date)-day(r.visitDate)===DAY?' (اليوم التالي)':''):'')}
  function covered(meta,date,fresh){return !!(fresh&&meta&&meta.truncated!==true&&(meta.complete===true||meta.truncated===false)&&(meta.cutoff?day(meta.cutoff)!==null&&meta.cutoff<=date:!meta.days||meta.days==='all'))}
@@ -10641,7 +10641,7 @@ ${txt}`;
       for(const ed of v562Editors.values())ed.clear();window.v564FxClear?.();const v562Dlg=document.getElementById('v562CellDialog');if(v562Dlg?.open)v562Dlg.close();window.__gasPatchOp=null;window.v562ResetGasUI?.();const pendingBar=document.getElementById('v562PendingBar');if(pendingBar)pendingBar.hidden=true;
       opsAiLocalMetrics542.length=0;ai547Clients.clear();
       const adminModal=opsAdminEl('opsPinsModal');adminModal?.classList.add('hidden');adminModal?.classList.remove('flex');opsAdminReset();
-      ++_cloudSyncSeq;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(null);window.__OPS_SYNC_META=null;window.__OPS_STAGING_CONFLICTS=[];currentPdfHtml='';currentPdfFilename='';const preview=document.getElementById('pdfPreviewPaper');if(preview)preview.innerHTML='';if(typeof v54ClearAiSession==='function')v54ClearAiSession();opsSessionAdminPin = ''; const oldToken=window.__moitOpsToken;window.__moitOpsToken='';gxCoverageToken=null;gxCoverageAt=null;gxCoverageState('error');
+      ++_cloudSyncSeq;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(null);window.__OPS_SYNC_META=null;window.__OPS_STAGING_CONFLICTS=[];currentPdfHtml='';currentPdfFilename='';const preview=document.getElementById('pdfPreviewPaper');if(preview)preview.innerHTML='';if(typeof v54ClearAiSession==='function')v54ClearAiSession();opsSessionAdminPin = ''; const oldToken=window.__moitOpsToken;window.__moitOpsToken='';gxCoverageToken=null;gxCoverageAt=null;currentViewerReport=null;document.getElementById('reportViewerModal')?.classList.add('hidden');for(const id of ['rvTitle','rvSub','rvContent']){const node=document.getElementById(id);if(node)node.textContent='';}gxCoverageState('error');
       if(typeof allReports!=='undefined'){allReports=[];allFxObservations=[];allEvidence=[];allCampaignRows=[];managedCampaigns=[];try{refreshAllViews();}catch(_){}}
       try { sessionStorage.removeItem(OPS_ADMIN_SESSION_KEY); } catch (_) {}
       const ov = document.getElementById('opsFullLockOverlay');
@@ -12176,7 +12176,7 @@ ${txt}`;
           });
 
           const fpChanged = Boolean(data.changeFingerprint && data.changeFingerprint !== window.__OPS_CHANGE_FP);
-          const scopeChanged=JSON.stringify(data.syncMeta)!==JSON.stringify(window.__OPS_SYNC_META),countChanged=data.reports.length!==allReports.filter(r=>r._source==='cloud').length;
+          const scopeChanged=['days','complete','truncated','cutoff','totalReportsInSheet'].some(k=>data.syncMeta?.[k]!==window.__OPS_SYNC_META?.[k]),countChanged=data.reports.length!==allReports.filter(r=>r._source==='cloud').length;
           if (newlyArrivedDirs.length > 0 || fpChanged || scopeChanged || countChanged || gxCoverageToken!==token || !gxCoverageAt) {
             if (data.changeFingerprint) window.__OPS_CHANGE_FP = String(data.changeFingerprint);window.__OPS_SYNC_META=data.syncMeta||null;if(typeof v54SetAgentRegistry==='function')v54SetAgentRegistry(data.agentRegistry,registrySeq);
             if (Array.isArray(data.exclusions) && typeof saveExcludedOutliersSet === 'function') {
