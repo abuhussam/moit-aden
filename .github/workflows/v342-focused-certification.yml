@@ -1,0 +1,32 @@
+name: V342 focused certification diagnostic (isolated)
+on:
+  push:
+    branches: [feature/v342-smart-report-tracking-20261221]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact candidate
+        run: |
+          bash prepare-hosting.sh
+          node tools/build-v33-production-hosting.cjs hosting-dist
+      - name: Install isolated browsers
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 xlsx-js-style@1.2.0 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 chart.js@4.4.4
+          bash tools/v33-ci-install-playwright.sh chromium firefox
+      - name: Focused certification with download diagnostics
+        run: node tests/v342-final-certification.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v342-focused-evidence
+          path: v342-evidence/

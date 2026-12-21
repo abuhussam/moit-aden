@@ -7438,8 +7438,9 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         ${disp.map(x => `<tr><td><strong>${escHtml(x.name)}</strong></td><td>${escHtml(x.unit)}</td><td>${fmtNum(x.min)} (${escHtml(x.minDir)})</td><td>${fmtNum(x.max)} (${escHtml(x.maxDir)})</td><td>${fmtNum(x.spread)}</td><td><strong>${fmtNum(x.spreadPct,2)}%</strong></td></tr>`).join('') || '<tr><td colspan="6">لا توجد تفاوتات مسجلة</td></tr>'}</table>`;
     }
 
-    function exportSingleReportExcel(idx) {
-      const original = allReports[idx]; if (!original) return;
+    function exportSingleReportExcel(idx) { return exportArchiveReportExcel(allReports[idx]); }
+    function exportArchiveReportExcel(original) {
+      if (!original) return;
       const snapshot=v54SelectedSnapshot([original],'archive selection');const r=snapshot.reports[0];if(!r)return;
       saveStyledWorkbook([
         { name: 'ملخص_التقرير', aoa: [['البيان', 'القيمة'], ['المديرية', r.directorate], ['التاريخ', fmtDateDMY(r.visitDate)], ['مناطق النزول', r.visitAreas || '-'], ['مقدمة النزول اليومي', r.visitIntro || '-'], ['المنشآت', MoitAnalytics.metric(r,'firmsCovered').value], ['الغاز', MoitAnalytics.metric(r,'gasTotal').value], ['المخالفات', MoitAnalytics.metric(r,'violTotal').value], ['الإجراءات', MoitAnalytics.metric(r,'actTotal').value], ['دولار بيع', MoitAnalytics.metric(r,'usdSell').value], ['سعودي بيع', MoitAnalytics.metric(r,'sarSell').value], ['الوضع التمويني', r.supplyStatus], ['رئيس الفريق', r.inspectorName], ['مدير المكتب بالمديرية', r.directorName || '-'], ['الملاحظات', r.notes]], widths: [24, 52] },
@@ -7474,8 +7475,9 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         ${gas.messages.length?`<p dir="rtl" style="color:#475569;white-space:pre-wrap;">${escHtml(gas.messages.join(' '))}</p>`:''}`;
     }
 
-    function exportSingleReportWord(idx) {
-      const r = allReports[idx]; if (!r) return;
+    function exportSingleReportWord(idx) { return exportArchiveReportWord(allReports[idx]); }
+    function exportArchiveReportWord(r) {
+      if (!r) return;
       downloadWordDoc(`تقرير النزول الميداني — مديرية ${r.directorate}`, `تاريخ النزول: ${fmtDateDMY(r.visitDate) || '-'}`, buildSingleReportHtml(r), `تقرير_${r.directorate}_${r.visitDate || todayIso()}.doc`);
     }
 
@@ -8436,10 +8438,10 @@ ${txt}`;
       moitVisualBind551(document.getElementById('arcBulkWordBtn'),'word', exportArchiveBulkWord);
 
       // Viewer Modal
-      document.getElementById('rvCloseBtn').addEventListener('click', () => document.getElementById('reportViewerModal').classList.add('hidden'));
-      moitVisualBind551(document.getElementById('rvExcelBtn'),'excel', () => { if (currentViewerReport) exportSingleReportExcel(allReports.indexOf(currentViewerReport)); });
-      moitVisualBind551(document.getElementById('rvWordBtn'),'word', () => { if (currentViewerReport) exportSingleReportWord(allReports.indexOf(currentViewerReport)); });
-      moitVisualBind551(document.getElementById('rvPdfBtn'),'pdf', () => { if (currentViewerReport) openPdfPreview(`تقرير مديرية ${currentViewerReport.directorate}`, `تاريخ النزول: ${currentViewerReport.visitDate}`, buildSingleReportHtml(currentViewerReport), `تقرير_${currentViewerReport.directorate}_${currentViewerReport.visitDate || todayIso()}.pdf`); });
+      document.getElementById('rvCloseBtn').addEventListener('click', () => {currentViewerReport=null;const m=document.getElementById('reportViewerModal');m.classList.add('hidden');m.classList.remove('flex');});
+      moitVisualBind551(document.getElementById('rvExcelBtn'),'excel', () => { if(window.__moitOpsToken&&currentViewerReport) return exportArchiveReportExcel(currentViewerReport); });
+      moitVisualBind551(document.getElementById('rvWordBtn'),'word', () => { if(window.__moitOpsToken&&currentViewerReport) return exportArchiveReportWord(currentViewerReport); });
+      moitVisualBind551(document.getElementById('rvPdfBtn'),'pdf', () => { if (window.__moitOpsToken&&currentViewerReport) openPdfPreview(`تقرير مديرية ${currentViewerReport.directorate}`, `تاريخ النزول: ${currentViewerReport.visitDate}`, buildSingleReportHtml(currentViewerReport), `تقرير_${currentViewerReport.directorate}_${currentViewerReport.visitDate || todayIso()}.pdf`); });
 
       // Tab 4 Comparator
       document.getElementById('cmpCategorySelect').addEventListener('change', () => { populateComparatorItems(); renderComparator(); });
