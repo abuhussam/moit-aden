@@ -4344,7 +4344,7 @@ function gxCoverageState(state){
  if(typeof v342Performance==='function')v342Performance();
 }
 function v342Redraw(){const s=document.getElementById('gxCoverage').dataset.state;gxCoverageState(s==='ready'?'render':s==='loading'||s==='refreshing'?'loading':'error');}
-window.addEventListener('DOMContentLoaded',()=>{const by=id=>document.getElementById(id);by('v342Day').value=todayIso();by('v342Day').max=todayIso();by('v342Today').onclick=()=>{by('v342Day').value=todayIso();v342Redraw()};by('v342Day').onchange=v342Redraw;by('v342DailySort').onchange=v342Redraw;by('v342ArcSort').onchange=()=>renderArchive();by('arcResetFiltersBtn').addEventListener('click',()=>{by('v342ArcSort').value='';renderArchive()});window.addEventListener('offline',()=>{v342LinkOffline=true;gxCoverageState('error');_cloudReadActive?.controller.abort();});window.addEventListener('online',()=>{v342LinkOffline=false;});by('opsSyncDaysSelect').addEventListener('change',()=>gxCoverageState('error'));});
+window.addEventListener('DOMContentLoaded',()=>{const by=id=>document.getElementById(id);by('v342Day').value=todayIso();by('v342Day').max=todayIso();by('v342Today').onclick=()=>{by('v342Day').value=todayIso();v342Redraw()};by('v342Day').onchange=v342Redraw;by('v342DailySort').onchange=v342Redraw;by('v342ArcSort').onchange=()=>renderArchive();by('arcResetFiltersBtn').addEventListener('click',()=>{by('v342ArcSort').value='';renderArchive()});by('opsSyncDaysSelect').addEventListener('change',()=>gxCoverageState('error'));});
 
 function v342Policy(){
  const e=document.getElementById('v342Deadline'),days=[...document.querySelectorAll('#v342Weekdays input:checked')].map(x=>Number(x.value)),m=e.value.match(/^(\d{2}):(\d{2})$/);
@@ -11708,11 +11708,35 @@ ${txt}`;
         }
       };
 
-      window.addEventListener('offline', () => showOpsNetState(false));
-      window.addEventListener('online', () => {
+      // Some engines change navigator.onLine without dispatching an event.
+      // Observe only transitions; the fallback performs no network polling.
+      let observedOnline=true,reconnectTimer=0;
+      const readLink=()=>navigator.onLine!==false;
+      const transition=(online)=>{
+        if(online===!v342LinkOffline)return;
+        v342LinkOffline=!online;
+        clearTimeout(reconnectTimer);reconnectTimer=0;
+        if(!online){
+          gxCoverageState('error');
+          _cloudReadActive?.controller.abort();
+          showOpsNetState(false);
+          return;
+        }
         showOpsNetState(true);
-        if (typeof syncFromCloud === 'function') setTimeout(() => syncFromCloud(), 1200);
-      });
+        const token=window.__moitOpsToken,seq=_cloudSyncSeq;
+        if(token)reconnectTimer=setTimeout(()=>{
+          reconnectTimer=0;
+          if(token===window.__moitOpsToken&&seq===_cloudSyncSeq&&v342CanVerify()&&!_cloudReadActive)void syncFromCloud();
+        },1200);
+      };
+      const sampleLink=()=>{const online=readLink();if(online!==observedOnline){observedOnline=online;transition(online);}};
+      window.addEventListener('offline',()=>{observedOnline=readLink();transition(false);});
+      window.addEventListener('online',()=>{observedOnline=readLink();transition(observedOnline);});
+      window.addEventListener('focus',sampleLink);
+      document.addEventListener('visibilitychange',sampleLink);
+      // A cheap boolean read once per second; no DOM work unless state changes.
+      setInterval(sampleLink,1000);
+      sampleLink();
 
       const releaseStuckOpsUi = () => {
         const syncBtn = document.getElementById('btnCloudSync');

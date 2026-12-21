@@ -7,9 +7,9 @@ const response=(days,reports=records)=>({status:'success',schemaVersion:'v53-int
 (async()=>{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){
  const browser=await engine.launch();try{
  const ctx=await browser.newContext({viewport:{width:1366,height:900},serviceWorkers:'block',acceptDownloads:true,reducedMotion:'reduce'});
- let pending=[],hold=false,offline=false,live=records;const errors=[],actions=[],failedReads=[];
+ let pending=[],hold=false,offline=false,transportFault=false,live=records;const errors=[],actions=[],failedReads=[],abortedRoutes=[];
  await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());const local=deps[u.pathname.split('/').pop()];if(req.method()==='GET'&&local)return route.fulfill({path:local,contentType:'application/javascript'});
- if(u.hostname==='script.google.com'&&req.method()==='POST'){const d=req.postDataJSON();actions.push(d.action);if(offline)return route.abort('internetdisconnected');if(d.action==='read_data'){if(hold){await new Promise(resolve=>pending.push({route,days:d.days,resolve}));return;}return route.fulfill({json:response(d.days,live)});}if(d.action==='gas_station_read_v1')return route.fulfill({json:{status:'success',rows:[],stations:[]}});return fixture(route);}
+ if(u.hostname==='script.google.com'&&req.method()==='POST'){const d=req.postDataJSON();actions.push(d.action);if(offline)return route.abort('internetdisconnected');if(d.action==='read_data'){if(transportFault){await route.abort('failed');abortedRoutes.push({action:d.action,days:d.days});return;}if(hold){await new Promise(resolve=>pending.push({route,days:d.days,resolve}));return;}return route.fulfill({json:response(d.days,live)});}if(d.action==='gas_station_read_v1')return route.fulfill({json:{status:'success',rows:[],stations:[]}});return fixture(route);}
  if(req.method()!=='GET'||u.hostname.endsWith('.googleusercontent.com'))return route.abort();return fixture(route);});
  const p=await ctx.newPage();p.on('requestfailed',r=>{if(new URL(r.url()).hostname==='script.google.com'&&r.method()==='POST')failedReads.push({action:(()=>{try{return r.postDataJSON()?.action}catch(_){return null}})(),error:r.failure()?.errorText});});p.on('pageerror',e=>{errors.push(String(e));console.error(name,'PAGE_ERROR',String(e))});p.on('dialog',async d=>{console.log(name,'DIALOG',d.type(),d.message());await d.dismiss();});await p.goto(origin+'/ops.html',{waitUntil:'load',timeout:90000});await p.waitForFunction(()=>typeof V342Tracking!=='undefined'&&window.XLSX&&window.jspdf&&window.html2canvas);
  await p.locator('#opsEntryPinInput').fill('2468');await p.locator('#opsEntryUnlockBtn').click();await p.waitForFunction(()=>window.__moitOpsToken==='navigation-fixture'&&!document.getElementById('btnCloudSync').disabled&&document.getElementById('gxCoverage').dataset.state==='ready');
@@ -21,19 +21,27 @@ const response=(days,reports=records)=>({status:'success',schemaVersion:'v53-int
  const stale=async stamp=>{const s=await snapshot();assert.equal(s.state,'stale');assert.equal(s.missing,0);assert.equal(s.reported,2);assert.equal(s.stamp,stamp);return s;};
  const recover=async stamp=>{await p.waitForFunction(s=>document.getElementById('gxCoverage').dataset.state==='ready'&&!document.getElementById('btnCloudSync').disabled&&gxCoverageAt?.getTime()>s,stamp);assert.equal(await p.locator('#gxDirDailyGrid [data-state=missing]').count(),6);};
  const stamp=await p.evaluate(()=>gxCoverageAt.getTime()),failedBefore=failedReads.length;
+ const countReads=()=>actions.filter(x=>x==='read_data').length;
+ const beforeOffline=countReads();
  offline=true;await ctx.setOffline(true);
- await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
- const nativeOffline=await snapshot();console.log(name,'NATIVE_OFFLINE_OBSERVED',JSON.stringify(nativeOffline));
- if(nativeOffline.events.some(e=>e.kind==='offline'&&e.trusted))await stale(stamp);
- // The actual request must fail on both engines, irrespective of the advisory online flag.
+ // Strictly require stale state without manual sync, even if no native event was delivered.
+ await p.waitForFunction(()=>navigator.onLine===false&&document.getElementById('gxCoverage').dataset.state==='stale',null,{timeout:4000});
+ const nativeOffline=await stale(stamp);assert.equal(countReads(),beforeOffline);console.log(name,'PASSIVE_OFFLINE_PROVEN',JSON.stringify(nativeOffline));
+ offline=false;await ctx.setOffline(false);
+ // Strictly require automatic recovery without manually invoking syncFromCloud.
+ await recover(stamp);const nativeOnline=await snapshot();
+ assert.equal(countReads(),beforeOffline+1,'exactly one automatic reconnect read');
+ console.log(name,'PASSIVE_RECONNECT_PROVEN',JSON.stringify(nativeOnline));
+ // Independent transport failure with an online browser, a real intercepted cloud POST,
+ // and an explicit rejected route. Do not depend on engine-specific requestfailed timing.
+ const transportStamp=await p.evaluate(()=>gxCoverageAt.getTime()),faultBefore=countReads(),abortBefore=abortedRoutes.length;
+ assert.equal(await p.evaluate(()=>navigator.onLine),true);transportFault=true;
  await p.evaluate(()=>syncFromCloud());await p.waitForFunction(()=>!document.getElementById('btnCloudSync').disabled);
- const transportOffline=await stale(stamp);assert.ok(failedReads.slice(failedBefore).some(r=>r.action==='read_data'),JSON.stringify(failedReads));console.log(name,'TRANSPORT_FAILURE_PROVEN',JSON.stringify({transportOffline,failed:failedReads.slice(failedBefore)}));
- offline=false;await ctx.setOffline(false);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
- const nativeOnline=await snapshot();console.log(name,'NATIVE_ONLINE_OBSERVED',JSON.stringify(nativeOnline));
- // If native online was delivered, the existing recovery handler must issue a successful read.
- // Otherwise explicitly exercise the normal manual recovery path; no false native-event claim.
- if(!nativeOnline.events.some(e=>e.kind==='online'&&e.trusted))await p.evaluate(()=>syncFromCloud());
- await recover(stamp);
+ await p.waitForFunction(()=>document.getElementById('syncDot').className.includes('bg-rose-500'));
+ const transportOffline=await stale(transportStamp);assert.equal(transportOffline.online,true);
+ assert.equal(countReads(),faultBefore+1);assert.equal(abortedRoutes.length,abortBefore+1);assert.equal(abortedRoutes.at(-1).action,'read_data');
+ console.log(name,'TRANSPORT_FAILURE_PROVEN',JSON.stringify({transportOffline,abortedRoutes,failedReads}));
+ transportFault=false;await p.evaluate(()=>syncFromCloud());await recover(transportStamp);
  // Also exercise the application's offline event contract independently of browser emulation,
  // with a real in-flight cloud request. The offline signal must invalidate and cancel it.
  hold=true;const eventStamp=await p.evaluate(()=>gxCoverageAt.getTime());await p.evaluate(()=>{void syncFromCloud()});
@@ -42,8 +50,8 @@ const response=(days,reports=records)=>({status:'success',schemaVersion:'v53-int
  const interrupted=pending[0];try{await interrupted.route.fulfill({json:response(interrupted.days,[{...records[0],inspectorName:'OFFLINE-STALE-RESPONSE'}])})}catch(_){}finally{interrupted.resolve();}
  hold=false;pending=[];await p.waitForFunction(()=>!document.getElementById('btnCloudSync').disabled);await stale(eventStamp);
  assert.equal(await p.evaluate(()=>allReports.some(r=>r.inspectorName==='OFFLINE-STALE-RESPONSE')),false);
- await p.evaluate(()=>window.dispatchEvent(new Event('online')));await recover(eventStamp);
- const connectivity={nativeOffline,nativeOnline,transportOffline,failedReads:failedReads.slice(failedBefore),eventRecovery:await snapshot()};console.log('A10 PASS '+name+' native+transport+event-race '+JSON.stringify(connectivity));
+ const eventReads=countReads();await p.evaluate(()=>{window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('online'));});await recover(eventStamp);assert.equal(countReads(),eventReads+1,'duplicate online signal must not duplicate reconnect reads');
+ const connectivity={nativeOffline,nativeOnline,transportOffline,failedReads:failedReads.slice(failedBefore),abortedRoutes,eventRecovery:await snapshot()};console.log('A10 PASS '+name+' native+transport+event-race '+JSON.stringify(connectivity));
  // Two overlapping real syncFromCloud calls: hold the first HTTP response, then let the second win.
  hold=true;await p.evaluate(()=>{void syncFromCloud()});for(let i=0;i<100&&!pending.length;i++)await new Promise(r=>setTimeout(r,30));assert.equal(pending.length,1);
  await p.evaluate(()=>{void syncFromCloud()});for(let i=0;i<100&&pending.length<2;i++)await new Promise(r=>setTimeout(r,30));assert.equal(pending.length,2);
