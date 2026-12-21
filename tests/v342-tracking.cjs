@@ -40,3 +40,11 @@ assert.equal(T.classify(cells[1],'2025-01-02',{complete:true},true,{minutes:720,
 assert.equal(T.duration(33546000),'9 ساعة 19 دقيقة 6 ثانية');
 
 assert.equal(T.stamp({_source:'local',timestamp:'2025-01-01T10:00:00Z'}).ms,null);
+
+const actualScope={days:'30',scope:'all',totalReportsInSheet:200,returnedReports:80,truncated:true,cutoff:'2025-01-01'};
+assert.equal(T.covered(actualScope,'2025-01-02',true),true);
+assert.equal(T.covered(actualScope,'2024-12-31',true),false);
+assert.equal(T.covered({...actualScope,scope:'المعلا'},'2025-01-02',true),false);
+assert.equal(T.covered({...actualScope,returnedReports:200},'2025-01-02',true),false);
+assert.equal(T.covered({...actualScope,days:'all'},'2025-01-02',true),false);
+assert.equal(T.covered({...actualScope,days:'all',cutoff:'',returnedReports:200,truncated:false},'2025-01-02',true),true);
