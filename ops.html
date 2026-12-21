@@ -4364,7 +4364,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].forEach((d,i)=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=i;c.onchange=v342Performance;l.append(c,' '+d);by('v342Weekdays').append(l)});
  const range=n=>{by('v342From').value=daysAgoIso(n-1);by('v342To').value=todayIso();v342Performance()};range(7);by('v342Seven').onclick=()=>range(7);by('v342Thirty').onclick=()=>range(30);
  ['v342From','v342To','v342Dir','v342PerfSort','v342Policy','v342Deadline'].forEach(id=>by(id).onchange=v342Performance);
- by('v342Excel').onclick=()=>{const m=v342Performance();if(!m)return;saveStyledWorkbook([{name:'متابعة_أداء_المديريات',aoa:[[m.description],m.headers,...m.values],headerRowIdx:1},{name:'التوقيتات',aoa:[[m.description],['المديرية','تاريخ النزول','الحالة','وقت الإرسال المسجّل'],...m.details],headerRowIdx:1}],'متابعة_'+m.from+'_'+m.to+'.xlsx')};
+ by('v342Excel').onclick=()=>{const m=v342Performance();if(!m)return;saveStyledWorkbook([{name:'متابعة_أداء_المديريات',aoa:[[m.description],m.headers,...m.values],widths:[24,14,25,18,16,15,12,18,18,30,15,14,12,14,22],headerRowIdx:1},{name:'التوقيتات',aoa:[[m.description],['المديرية','تاريخ النزول','الحالة','وقت الإرسال المسجّل'],...m.details],widths:[24,18,34,42],headerRowIdx:1}],'متابعة_'+m.from+'_'+m.to+'.xlsx')};
  by('v342Pdf').onclick=()=>{const m=v342Performance();if(m)openPdfPreview('متابعة أداء المديريات',m.description,m.body.replace('class="data-table rep w-full text-xs"','class="rep pr-print"'),'متابعة_'+m.from+'_'+m.to+'.pdf')};
 });
 
