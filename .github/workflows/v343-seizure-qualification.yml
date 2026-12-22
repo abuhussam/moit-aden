@@ -55,7 +55,7 @@ jobs:
           cp v342-evidence/*worker* v343-evidence/exact-worker/
       - name: Final certification browser gates
         if: always() && !cancelled()
-        run: node tests/v342-final-certification.cjs
+        run: MOIT_V343_CONNECTIVITY=1 node tests/v342-final-certification.cjs
       - name: Exact production-shaped Service Worker transition
         if: always() && !cancelled()
         run: V342_BASE_DIST="$RUNNER_TEMP/v342-main/hosting-dist" node tests/v342-exact-worker.cjs
