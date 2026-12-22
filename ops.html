@@ -4761,7 +4761,7 @@ function gxDeepSource(){
 
     // V343_SEIZURE_UI_BEGIN
     var v343Engine,v343SessionToken,v343SessionReports;
-    function v343Clear(){v343Engine=null;v343SessionToken=null;v343SessionReports=null;v343CloudGroups=null;v343DrillSaved=null;v343RenderStamp=null;gxOverviewPriceCache=null;v343ChartKeys?.clear();}
+    function v343Clear(){v343Engine=null;v343SessionToken=null;v343SessionReports=null;v343CloudGroups=null;v343DrillSaved=null;v343RenderStamp=null;gxOverviewPriceCache=null;v343OverviewTablePaint=null;v343OverviewCardPaint=null;v343ChartKeys?.clear();}
     function v343Snapshot(reports,scope={}){
       const P=MoitAnalytics.seizureProjection,token=window.__moitOpsToken;
       if(!token||gxCoverageToken!==token)return P.buildSnapshot([],scope,{stale:true});
@@ -4829,10 +4829,12 @@ function gxDeepSource(){
       if(document.getElementById('v343OverviewBody'))v343RenderOverview();
       if(document.getElementById('v343AggDetails'))v343RenderAgg();
     }
+    var v343OverviewCardPaint;
     function v343RenderOverview(){
       const box=document.getElementById('v343OverviewBody');if(!box)return;
       const s=v343OverviewSnapshot(),m=s.summary;
-      box.innerHTML='<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['seizure','بنود التحريز'],['destruction','بنود الإتلاف'],['directoratesWithDetails','مديريات أوردت تفاصيل'],['reportsWithDetails','تقارير أوردت تفاصيل']].map(([k,label])=>'<button type="button" data-v343-drill="'+k+'" class="border rounded-xl p-2 text-right"><strong class="block text-lg">'+v343Count(m,k)+'</strong><span class="text-xs">'+label+'</span></button>').join('')+'</div><p class="text-xs mt-2">'+escHtml(v343LegalNote(s))+'</p><p class="text-xs text-slate-600">'+escHtml(v343Coverage(s))+'</p>';
+      const html='<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['seizure','بنود التحريز'],['destruction','بنود الإتلاف'],['directoratesWithDetails','مديريات أوردت تفاصيل'],['reportsWithDetails','تقارير أوردت تفاصيل']].map(([k,label])=>'<button type="button" data-v343-drill="'+k+'" class="border rounded-xl p-2 text-right"><strong class="block text-lg">'+v343Count(m,k)+'</strong><span class="text-xs">'+label+'</span></button>').join('')+'</div><p class="text-xs mt-2">'+escHtml(v343LegalNote(s))+'</p><p class="text-xs text-slate-600">' +escHtml(v343Coverage(s))+'</p>';
+      if(v343OverviewCardPaint?.box!==box||v343OverviewCardPaint?.html!==html||v343OverviewCardPaint?.first!==box.firstElementChild){box.innerHTML=html;v343OverviewCardPaint={box,html,first:box.firstElementChild};}
     }
     function v343FilteredRows(s){
       const kind=document.getElementById('v343Kind')?.value||'all',q=(document.getElementById('v343Search')?.value||'').trim().toLocaleLowerCase();
@@ -5038,16 +5040,22 @@ function gxDeepSource(){
       }
       return gxOverviewPriceCache.rows;
     }
+    var v343OverviewTablePaint;
     function renderOverviewPricesTable() {
       const cat = document.getElementById('ovPriceCatFilter').value;
       const q = (document.getElementById('ovPriceSearch').value || '').trim().toLowerCase();
-      const rows = gxOverviewPriceRows().filter(it => {
+      const source=gxOverviewPriceRows(),tbody=document.getElementById('ovPricesTableBody');
+      // This table has a single writer. Reuse its rendered nodes only if
+      // source projection, filters and actual table identity are unchanged.
+      const old=v343OverviewTablePaint;
+      if(old?.source===source&&old.cat===cat&&old.q===q&&old.tbody===tbody&&old.first===tbody.firstElementChild&&old.last===tbody.lastElementChild)return;
+      const rows = source.filter(it => {
         if (cat !== 'all' && it.groupKey !== cat) return false;
         if (q && !(`${it.name} ${it.unit} ${it.groupLabel}`.toLowerCase().includes(q))) return false;
         return true;
       });
-      const tbody = document.getElementById('ovPricesTableBody');
-      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="10" class="text-center py-6 text-slate-400 font-bold">لا توجد نتائج مطابقة.</td></tr>'; return; }
+      const remember=()=>{v343OverviewTablePaint={source,cat,q,tbody,first:tbody.firstElementChild,last:tbody.lastElementChild};};
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="10" class="text-center py-6 text-slate-400 font-bold">لا توجد نتائج مطابقة.</td></tr>';remember();return; }
       tbody.innerHTML = rows.map((it, i) => {
         const badge = it.spreadPct === null ? '<span class="text-slate-400">غير قابل للمقارنة</span>' :
           it.spreadPct >= 15 ? `<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-extrabold text-[11px]">${fmtNum(it.spread)} (${fmtNum(it.spreadPct,2)}%)</span>` :
@@ -5077,7 +5085,7 @@ function gxDeepSource(){
               </div>
             </td>
           </tr>`;
-      }).join('');
+      }).join('');remember();
     }
 
     function jumpToDirectorateArchive(dir) {
