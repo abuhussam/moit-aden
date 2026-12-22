@@ -4789,6 +4789,7 @@ function gxDeepSource(){
     function v343Table(headers,rows){
       return '<table class="rep v343-table" dir="rtl" style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;overflow-wrap:anywhere"><thead style="display:table-header-group"><tr>'+headers.map(h=>'<th scope="col">'+escHtml(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr style="break-inside:avoid;page-break-inside:avoid">'+r.map(x=>'<td>'+escHtml(String(x??'—'))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
     }
+    function v343ArchiveScope(){const dir=document.getElementById('arcDirFilter').value;return {from:document.getElementById('arcDateFrom').value,to:document.getElementById('arcDateTo').value,dirs:dir==='all'?ADEN_8_DIRS:[V342Tracking.dir(dir)]};}
     function v343SummaryRows(s){
       const row=(d,label)=>[label,d.reportsWithDetails?d.seizure:null,d.reportsWithDetails?d.destruction:null,d.reportsWithDetails,d.reportsWithDetails+' / '+d.reports+'؛ '+(!d.reports?'لا تقارير متاحة':!d.reportsWithDetails?'لم ترد تفاصيل متاحة':d.invalid+d.missing+d.empty?'تغطية جزئية':'وفق الوارد')+(d.partial+d.reviewRows+d.invalidRows?'؛ بنود تحتاج استكمالاً / مراجعة: '+(d.partial+d.reviewRows+d.invalidRows):'')];
       return [...s.byDir.map(d=>row(d,d.directorate)),row(s.summary,'الإجمالي المرصود')];
@@ -5919,7 +5920,7 @@ function gxDeepSource(){
         });
       }
       lines.push(``);
-      const v343Opts=mergedPdfSectionOptions();if(v343Opts.seizureSummary||v343Opts.seizureDetails){const s=d.seizure.summary;const paragraph=s.reportsWithDetails?'وفق التفاصيل المتاحة، وردت '+s.seizure+' بنود تحريز و'+s.destruction+' بنود إتلاف من '+s.directoratesWithDetails+' مديريات؛ '+s.gaps+' تقارير بها إجراءات دون تفاصيل. الأعداد بنود سلع وليست محاضر.':'لم ترد تفاصيل متاحة للإتلافات والتحريزات في النطاق المحمّل؛ لا يعني ذلك عدم حدوث إجراءات.';const cut=lines.findIndex(x=>x.startsWith('ثانياً: أبرز المتغيرات'));lines.splice(cut<0?lines.length:cut,0,paragraph,'');}
+      const v343Opts=mergedPdfSectionOptions();if(v343Opts.seizureSummary||v343Opts.seizureDetails){const s=d.seizure.summary;const paragraph=s.reportsWithDetails?'وفق التفاصيل المتاحة، وردت '+s.seizure+' بنود تحريز و'+s.destruction+' بنود إتلاف من '+s.directoratesWithDetails+' مديريات؛ '+s.gaps+' تقارير بها إجراءات دون تفاصيل. الأعداد بنود سلع وليست محاضر.':'لم ترد تفاصيل متاحة للإتلافات والتحريزات في النطاق المحمّل؛ لا يعني ذلك عدم حدوث إجراءات.';const cut=lines.findIndex(x=>x.startsWith('ثانياً: أبرز المتغيرات'));lines.splice(cut<0?lines.length:cut,0,paragraph+' '+(d.seizure.sourceState.stale?'المصدر محمّل وغير متحقق الآن.':!d.seizure.sourceState.complete?'قد تكون تغطية المصدر جزئية.':''),'');}
       lines.push(`وتفضلوا بقبول خالص الشكر والتقدير،،،`);
 
       editor.value=lines.join('\n');v54MergedDraftKey=key;v54MergedGeneratedText=editor.value;v56LocalNarrativeText=editor.value;
@@ -6080,7 +6081,7 @@ function gxDeepSource(){
       };
       const item=el('v568Item');for(const x of ALL_ITEMS){const o=document.createElement('option');o.value=x.id;o.textContent=x.name+' — '+x.unit;item.append(o);}
       const set=keys=>controls().forEach(c=>c.checked=keys.includes(c.dataset.mergedPdfSection));
-      const group=root.closest('fieldset');group.addEventListener('change',e=>{if(e.target===el('v568Preset')){const keys=V568_PRESETS[e.target.value];if(Array.isArray(keys))set(keys);status(Array.isArray(keys)?'تم تطبيق القالب تلقائياً':'تخصيص المحتوى');return;}if(e.target.matches('[data-merged-pdf-section]')){el('v568Preset').value='custom';status('تخصيص المحتوى');}});
+      const group=root.closest('fieldset');group.addEventListener('change',e=>{if(e.target===el('v568Preset')){const keys=V568_PRESETS[e.target.value];if(Array.isArray(keys))set(keys);status(Array.isArray(keys)?'تم تطبيق القالب تلقائياً':'تخصيص المحتوى');generateLocalMergedNarrative(false);return;}if(e.target.matches('[data-merged-pdf-section]')){el('v568Preset').value='custom';status('تخصيص المحتوى');generateLocalMergedNarrative(false);}});
       root.addEventListener('click',e=>{const cmd=e.target.closest('[data-v568-command]')?.dataset.v568Command;if(!cmd)return;
         if(cmd==='preview'){el('mergedExportPdfBtn')?.click();return;}
         if(cmd==='expand'||cmd==='collapse'){groups().forEach(g=>g.open=cmd==='expand');return;}
@@ -6091,7 +6092,7 @@ function gxDeepSource(){
           if(cmd==='save'){localStorage.setItem('moit:v568:pdf-preferences',JSON.stringify({keys:controls().filter(c=>c.checked).map(c=>c.dataset.mergedPdfSection),settings:v568Settings()}));}
           if(cmd==='load'){const raw=JSON.parse(localStorage.getItem('moit:v568:pdf-preferences')||'null');if(!raw||!Array.isArray(raw.keys)){status('لا توجد تفضيلات محفوظة');return;}set(raw.keys);const z=raw.settings||{};for(const [k,id] of Object.entries({item:'v568Item',top:'v568Top',rf:'v568RefFrom',rt:'v568RefTo',pr:'v568PriceRef',order:'v568Order'})){if(typeof z[k]==='string'||typeof z[k]==='number')el(id).value=z[k];}el('v568HideEmpty').checked=z.hide===true;el('v568Preset').value='custom';}
         }catch(_){status('تعذر الوصول إلى تفضيلات هذا المتصفح');return;}
-        status(cmd==='save'?'تم الحفظ محلياً':cmd==='load'?'تمت الاستعادة':'تم تحديث الخيارات');
+        status(cmd==='save'?'تم الحفظ محلياً':cmd==='load'?'تمت الاستعادة':'تم تحديث الخيارات');if(cmd!=='save')generateLocalMergedNarrative(false);
       });
       status('القالب الرسمي المعتاد');
     }
@@ -7649,7 +7650,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
       saveStyledWorkbook([
         { name: 'أرشيف_التقارير', aoa: [['#', 'المديرية', 'التاريخ', 'مناطق النزول', 'مقدمة النزول اليومي', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات', 'دولار', 'سعودي', 'الوضع', 'رئيس الفريق', 'الملاحظات'], ...list.map((r, i) => [i + 1, r.directorate, fmtDateDMY(r.visitDate), r.visitAreas || '-', r.visitIntro || '-', MoitAnalytics.metric(r,'firmsCovered').value, MoitAnalytics.metric(r,'gasTotal').value, MoitAnalytics.metric(r,'violTotal').value, MoitAnalytics.metric(r,'actTotal').value, MoitAnalytics.metric(r,'usdSell').value, MoitAnalytics.metric(r,'sarSell').value, r.supplyStatus, r.inspectorName, r.notes]), ['', 'الإجمالي العام', `${list.length} تقرير`, 'العاصمة عدن', '', MoitAnalytics.aggregate(list,'firmsCovered').value, MoitAnalytics.aggregate(list,'gasTotal').value, MoitAnalytics.aggregate(list,'violTotal').value, MoitAnalytics.aggregate(list,'actTotal').value, '-', '-', 'عدن', '', '']], widths: [6, 18, 13, 24, 34, 10, 10, 10, 10, 11, 11, 13, 18, 28] },
         { name: 'مصفوفة_الأسعار', aoa: [['المديرية', 'التاريخ', ...ALL_ITEMS.map(it => `${it.name} (${it.unit})`)], ...list.map(r => [r.directorate, fmtDateDMY(r.visitDate), ...ALL_ITEMS.map(it => MoitAnalytics.price(r,it.id,isOutlierExcluded).value)])], widths: [18, 12, ...ALL_ITEMS.map(() => 14)] }
-        ,v549CatalogSheet(snapshot,'متوسطات_الأرشيف'),v343DetailsSheet(v343Snapshot(list))
+        ,v549CatalogSheet(snapshot,'متوسطات_الأرشيف'),v343DetailsSheet(v343Snapshot(list,v343ArchiveScope()))
       ], `أرشيف_تقارير_عدن_${todayIso()}.xlsx`);
     }
 
@@ -7662,7 +7663,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         { label: 'إجمالي الغاز', value: fmtNum(sG), tone: 'amber' },
         { label: 'المخالفات / الإجراءات', value: `${fmtNum(sV)} / ${fmtNum(sA)}`, tone: 'rose' }
       ])}${buildSecTitle('01', `سجل التقارير المرسلة (${fmtNum(list.length)} تقرير)`)}<table class="rep"><tr><th>#</th><th>المديرية</th><th>التاريخ</th><th>المنشآت</th><th>الغاز</th><th>المخالفات</th><th>الإجراءات</th><th>الصرف</th><th>رئيس الفريق</th></tr>${list.map((r, i) => `<tr><td>${i + 1}</td><td><strong>${escHtml(r.directorate)}</strong></td><td>${escHtml(fmtDateDMY(r.visitDate))}</td><td>${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'violTotal').value)}</td><td>${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}</td><td>${v564FxExact(MoitAnalytics.metric(r,'usdSell').value)} / ${v564FxExact(MoitAnalytics.metric(r,'sarSell').value)}</td><td>${escHtml(r.inspectorName)}</td></tr>`).join('')}<tr class="total-row"><td colspan="3">الإجمالي العام</td><td>${fmtNum(sF)}</td><td>${fmtNum(sG)}</td><td>${fmtNum(sV)}</td><td>${fmtNum(sA)}</td><td colspan="2">العاصمة عدن</td></tr></table>`;
-      downloadWordDoc('أرشيف تقارير النزول الميداني — العاصمة عدن', `عدد التقارير المشمولة: ${fmtNum(list.length)}`, body+buildSecTitle('02','متوسطات أسعار الكتالوج في الأرشيف المحدد')+v549CatalogHtml(v54SelectedSnapshot(list,'archive bulk'))+buildSecTitle('03','بيان الإتلافات والتحريزات')+v343DetailsHtml(v343Snapshot(list)), `أرشيف_تقارير_عدن_${todayIso()}.doc`);
+      downloadWordDoc('أرشيف تقارير النزول الميداني — العاصمة عدن', `عدد التقارير المشمولة: ${fmtNum(list.length)}`, body+buildSecTitle('02','متوسطات أسعار الكتالوج في الأرشيف المحدد')+v549CatalogHtml(v54SelectedSnapshot(list,'archive bulk'))+buildSecTitle('03','بيان الإتلافات والتحريزات')+v343DetailsHtml(v343Snapshot(list,v343ArchiveScope())), `أرشيف_تقارير_عدن_${todayIso()}.doc`);
     }
 
     function buildComparatorDocBody(d, withChart = false) {
