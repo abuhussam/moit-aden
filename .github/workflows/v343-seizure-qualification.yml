@@ -33,6 +33,9 @@ jobs:
           sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: V343 browser integration and Excel
         run: node tests/v343-seizure-browser.cjs
+      - name: V343 actual exports and long table audit
+        if: always() && !cancelled()
+        run: node tests/v343-export-closure.cjs
       - name: Tracking browser and actual exports
         run: node tests/v342-tracking-browser.cjs
       - name: Exact baseline and measured performance
@@ -41,6 +44,15 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/v342-main" fc2c89d2d904d0d8dbbe9a0d7bd6424151b5a055
           (cd "$RUNNER_TEMP/v342-main" && bash prepare-hosting.sh && node tools/build-v33-production-hosting.cjs hosting-dist)
           V342_BASE_DIST="$RUNNER_TEMP/v342-main/hosting-dist" node tests/v342-performance-browser.cjs
+      - name: Exact V342 baseline for V343 performance
+        if: always() && !cancelled()
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/v343-base" 4efae655e43d1fdabb21a1069f8e6636e1ad7943
+          (cd "$RUNNER_TEMP/v343-base" && bash prepare-hosting.sh && node tools/build-v33-production-hosting.cjs hosting-dist)
+          V343_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v343-performance-closure.cjs
+      - name: Exact V342 to V343 Service Worker
+        if: always() && !cancelled()
+        run: V342_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v342-exact-worker.cjs
       - name: Final certification browser gates
         if: always() && !cancelled()
         run: node tests/v342-final-certification.cjs
@@ -60,6 +72,9 @@ jobs:
             node "tests/$test.cjs" 2>&1 | tee "v342-evidence/$test.log" || result=1
           done
           exit "$result"
+      - name: Existing IndexedDB and evidence recovery regression
+        if: always() && !cancelled()
+        run: node tests/v3-primary-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -67,4 +82,30 @@ jobs:
           path: |
             v342-evidence/
             v343-evidence/
+            v3-primary-evidence/
+            merged-executive-pdf-acceptance/
           if-no-files-found: warn
+      - name: Qualified build package (not deployed, pending acceptance review)
+        if: success()
+        run: |
+          mkdir -p v343-package/hosting
+          cp -a hosting-dist/. v343-package/hosting/
+          printf '%s\n' "$GITHUB_SHA" > v343-package/SOURCE_SHA.txt
+          printf '%s\n' 4efae655e43d1fdabb21a1069f8e6636e1ad7943 > v343-package/ROLLBACK_SHA.txt
+          printf '%s\n' 'CI qualification package; not a field certification or deployment approval' > v343-package/STATUS.txt
+          cp -a v343-evidence v342-evidence v3-primary-evidence merged-executive-pdf-acceptance v343-package/
+          (cd v343-package && find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/v343-files)
+          cp /tmp/v343-files v343-package/FILES_SHA256.txt
+          (cd v343-package && zip -qr ../MOIT_Aden_V343_QUALIFICATION.zip .)
+          unzip -t MOIT_Aden_V343_QUALIFICATION.zip
+          mkdir -p v343-extracted
+          unzip -q MOIT_Aden_V343_QUALIFICATION.zip -d v343-extracted
+          (cd v343-extracted && sha256sum -c FILES_SHA256.txt)
+          sha256sum MOIT_Aden_V343_QUALIFICATION.zip > MOIT_Aden_V343_QUALIFICATION.zip.sha256
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: V343-qualification-not-deployed
+          path: |
+            MOIT_Aden_V343_QUALIFICATION.zip
+            MOIT_Aden_V343_QUALIFICATION.zip.sha256
