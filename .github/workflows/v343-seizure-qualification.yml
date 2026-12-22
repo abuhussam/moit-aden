@@ -93,7 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gate: [exports, district, performance, indexeddb, matrix]
+        gate: [exports, district, performance, indexeddb, matrix, legacy-contracts]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,6 +122,14 @@ jobs:
             exports) node tests/v343-export-closure.cjs ;;
             district) node tests/v343-district-closure.cjs ;;
             matrix) node tests/v343-matrix-browser.cjs ;;
+            legacy-contracts)
+              mkdir -p v343-evidence/legacy-contracts
+              set -o pipefail
+              result=0
+              for t in catalog-ocr-v54.9.1 v564-admin-fx v3-primary-transport district-evidence-recovery; do
+                node "tests/$t.cjs" 2>&1 | tee "v343-evidence/legacy-contracts/$t.log" || result=1
+              done
+              exit "$result" ;;
             performance) V343_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v343-performance-closure.cjs ;;
             indexeddb)
               set +e
