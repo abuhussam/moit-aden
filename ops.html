@@ -4761,7 +4761,7 @@ function gxDeepSource(){
 
     // V343_SEIZURE_UI_BEGIN
     var v343Engine,v343SessionToken,v343SessionReports;
-    function v343Clear(){v343Engine=null;v343SessionToken=null;v343SessionReports=null;v343CloudGroups=null;v343DrillSaved=null;v343RenderStamp=null;gxOverviewPriceCache=null;}
+    function v343Clear(){v343Engine=null;v343SessionToken=null;v343SessionReports=null;v343CloudGroups=null;v343DrillSaved=null;v343RenderStamp=null;gxOverviewPriceCache=null;v343ChartKeys?.clear();}
     function v343Snapshot(reports,scope={}){
       const P=MoitAnalytics.seizureProjection,token=window.__moitOpsToken;
       if(!token||gxCoverageToken!==token)return P.buildSnapshot([],scope,{stale:true});
@@ -4894,8 +4894,9 @@ function gxDeepSource(){
       return ALL_ITEMS.map(item=>MoitAnalytics.stats(reports,item,(d,t,id)=>excluded.has(getOutlierKey(d,t,id))));
     }
 
+    var v343OverviewTimer;
     function renderOverview() {
-      setTimeout(() => { if (typeof renderAdenInteractiveMap === 'function') renderAdenInteractiveMap(); if (typeof renderExecutiveDecisionRoom === 'function') renderExecutiveDecisionRoom(); }, 40);
+      clearTimeout(v343OverviewTimer);v343OverviewTimer=setTimeout(() => { if (typeof renderAdenInteractiveMap === 'function') renderAdenInteractiveMap(); if (typeof renderExecutiveDecisionRoom === 'function') renderExecutiveDecisionRoom(); }, 40);
       filteredOvReports = getFilteredOverviewReports();
       v343RenderOverview();
       const hasData = filteredOvReports.length > 0;
@@ -4934,10 +4935,21 @@ function gxDeepSource(){
       renderOverviewPricesTable();
     }
 
+    // Reuse only a chart with identical data/options and live canvas in the
+    // same authorized session. Chart.js retains its normal responsive resize.
+    var v343ChartKeys;
+    function v343OverviewChart(key,canvasId,config){
+      if(!v343ChartKeys)v343ChartKeys=new Map();
+      const canvas=document.getElementById(canvasId),token=window.__moitOpsToken||'';
+      const stamp=JSON.stringify([token,config]);
+      if(charts[key]?.canvas===canvas&&v343ChartKeys.get(key)===stamp)return;
+      destroyChart(key);
+      charts[key]=new Chart(canvas.getContext('2d'),config);
+      v343ChartKeys.set(key,stamp);
+    }
     function renderOverviewCharts() {
       // 1. Grouped Bar: Firms, Violations, Actions by Directorate
-      destroyChart('ovDirs');
-      charts.ovDirs = new Chart(document.getElementById('ovDirectoratesChart').getContext('2d'), {
+      v343OverviewChart('ovDirs','ovDirectoratesChart', {
         type: 'bar',
         data: {
           labels: ADEN_8_DIRS,
@@ -4955,10 +4967,9 @@ function gxDeepSource(){
       });
 
       // 2. Doughnut: Gas Cylinders Distribution
-      destroyChart('ovGas');
       const gasByDir = ADEN_8_DIRS.map(d => MoitAnalytics.aggregate(filteredOvReports.filter(r => r.directorate === d),'gasTotal').value);
       const hasGas = gasByDir.some(v => v > 0);
-      charts.ovGas = new Chart(document.getElementById('ovGasDoughnutChart').getContext('2d'), {
+      v343OverviewChart('ovGas','ovGasDoughnutChart', {
         type: 'doughnut',
         data: {
           labels: hasGas ? ADEN_8_DIRS : ['لا توجد بيانات غاز'],
@@ -4971,7 +4982,6 @@ function gxDeepSource(){
       });
 
       // 3. Dual-Axis Line: USD & SAR Sell over time
-      destroyChart('ovFx');
       const fxRows=v564FxOverviewRows();const dates = [...new Set(fxRows.map(r => r.visitDate).filter(Boolean))].sort().slice(-14);
       const usdSeries = dates.map(dt => {
         return MoitAnalytics.aggregate(fxRows.filter(r=>r.visitDate===dt),'usdSell',true).value;
@@ -4979,7 +4989,7 @@ function gxDeepSource(){
       const sarSeries = dates.map(dt => {
         return MoitAnalytics.aggregate(fxRows.filter(r=>r.visitDate===dt),'sarSell',true).value;
       });
-      charts.ovFx = new Chart(document.getElementById('ovFxLineChart').getContext('2d'), {
+      v343OverviewChart('ovFx','ovFxLineChart', {
         type: 'line',
         data: {
           labels: dates.length ? dates : ['لا توجد تواريخ'],
@@ -4999,11 +5009,10 @@ function gxDeepSource(){
       });
 
       // 4. PolarArea: Top Violation Types
-      destroyChart('ovViols');
       const counts = Object.create(null);
       allEvidence.filter(ev=>filteredOvReports.some(r=>r.directorate===ev.directorate&&r.visitDate===ev.visitDate)).forEach(ev => { const k = (ev.type || 'أخرى').trim(); counts[k] = (counts[k] || 0) + 1; });
       const topTypes = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
-      charts.ovViols = new Chart(document.getElementById('ovViolTypesChart').getContext('2d'), {
+      v343OverviewChart('ovViols','ovViolTypesChart', {
         type: 'polarArea',
         data: {
           labels: topTypes.length ? topTypes.map(x => x[0]) : ['لا توجد سجلات أدلة في النطاق'],
