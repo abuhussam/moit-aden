@@ -1,0 +1,25 @@
+'use strict';
+const P=require('../analytics-v54.js').seizureProjection;
+let count=0;
+function eq(a,b,label){if(JSON.stringify(a)!==JSON.stringify(b))throw Error(label+': '+JSON.stringify(a)+' != '+JSON.stringify(b));count++;}
+const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
+const row={item:'fixture',size:'كجم',firm:'fixture firm',qty:0,action:'تحريز',date:'2025-01-01'};
+const report=(rows,extra={})=>({_source:'cloud',directorate:dirs[0],visitDate:'2025-01-02',reportId:'fixture',revision:1,payloadHash:'x',extraDataJson:JSON.stringify({seizRows:rows,actions:{a5:3,a6:1}}),...extra});
+const run=(r,s={},m={})=>P.buildSnapshot(r,s,m);
+let r=report([row,{...row,qty:'١٫٥',action:'إتلاف'},{action:'تحريز',date:'2025-01-02'},{size:'كرتون'},{...row,qty:-1},{...row,action:'other'}]);
+let s=run([r],{}, {complete:true});
+eq(s.rows.length,5,'meaningful');eq(s.summary.seizure,2,'seizure');eq(s.summary.destruction,1,'destruction');eq(s.summary.review,2,'unknown');eq(s.rows[0].qty,0,'zero');eq(s.rows[1].qty,1.5,'decimal');eq(s.rows[3].qtyState,'invalid','negative');eq(s.rows[0].date,'2025-01-01','action date');eq(s.rows[0].visitDate,'2025-01-02','visit date');eq(s.summary.a5,3,'legal distinct');eq(s.summary.a6,1,'legal distinct');eq(s.byDir.length,8,'all districts');eq(s.byDir[0].seizure,2,'Sira normalization');eq(s.sourceState.complete,true,'complete');
+eq(run([report([])]).summary.gaps,1,'gap');eq(run([report([])]).summary.empty,1,'empty');
+eq(run([report(null,{extraDataJson:'{}'})]).summary.missing,1,'missing');eq(run([report(null,{extraDataJson:'{bad'})]).summary.invalid,1,'invalid json');
+eq(run([report([row,row])]).rows.length,2,'identical rows preserved');
+eq(run([report([row]),report([row,row],{revision:2,payloadHash:'y'})]).rows.length,2,'latest revision');
+eq(run([report([row]),report([row],{reportId:'other'})],{},{complete:true}).sourceState.complete,false,'conflict');
+eq(run([report([row],{_source:'local'})]).rows.length,0,'local excluded');
+eq(run([report([row])],{dirs:[dirs[1]]}).rows.length,0,'district filter');
+eq(run([report([row])],{from:'2025-01-03'}).rows.length,0,'date filter');
+eq(run([report([row])],{},{stale:true}).sourceState.stale,true,'stale');
+eq(P.meaningful({qty:0}),true,'explicit zero');eq(P.meaningful({action:'تحريز',date:'2025-01-02'}),false,'default row');
+const session=P.createSession();let a=session.buildSnapshot([r]),b=session.buildSnapshot([r]);eq(a.reports[0]===b.reports[0],true,'cache reuse');r.extraDataJson='{}';eq(session.buildSnapshot([r]).rows.length,0,'cache invalidation');
+const population=Array.from({length:720},(_,i)=>report(Array.from({length:7},()=>row),{directorate:dirs[i%8],visitDate:new Date(Date.UTC(2025,0,1+Math.floor(i/8))).toISOString().slice(0,10),reportId:'fixture-'+i}));
+const start=Date.now();const large=run(population);eq(large.rows.length,5040,'large rows');eq(large.summary.reports,720,'large reports');eq(large.summary.directoratesWithDetails,8,'large districts');
+console.log('V343_CORE_PASS '+count+' assertions; pure projection 720/5040: '+(Date.now()-start)+'ms (not browser benchmark)');
