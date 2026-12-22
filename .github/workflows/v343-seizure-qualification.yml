@@ -33,12 +33,6 @@ jobs:
           sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: V343 browser integration and Excel
         run: node tests/v343-seizure-browser.cjs
-      - name: V343 actual exports and long table audit
-        if: always() && !cancelled()
-        run: node tests/v343-export-closure.cjs
-      - name: District seizure roundtrip and isolated payload
-        if: always() && !cancelled()
-        run: node tests/v343-district-closure.cjs
       - name: Tracking browser and actual exports
         if: always() && !cancelled()
         run: node tests/v342-tracking-browser.cjs
@@ -48,12 +42,11 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/v342-main" fc2c89d2d904d0d8dbbe9a0d7bd6424151b5a055
           (cd "$RUNNER_TEMP/v342-main" && bash prepare-hosting.sh && node tools/build-v33-production-hosting.cjs hosting-dist)
           V342_BASE_DIST="$RUNNER_TEMP/v342-main/hosting-dist" node tests/v342-performance-browser.cjs
-      - name: Exact V342 baseline for V343 performance
+      - name: Build exact V342 baseline
         if: always() && !cancelled()
         run: |
           git worktree add --detach "$RUNNER_TEMP/v343-base" 4efae655e43d1fdabb21a1069f8e6636e1ad7943
           (cd "$RUNNER_TEMP/v343-base" && bash prepare-hosting.sh && node tools/build-v33-production-hosting.cjs hosting-dist)
-          V343_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v343-performance-closure.cjs
       - name: Exact V342 to V343 Service Worker
         if: always() && !cancelled()
         run: |
@@ -79,35 +72,96 @@ jobs:
             node "tests/$test.cjs" 2>&1 | tee "v342-evidence/$test.log" || result=1
           done
           exit "$result"
-      - name: Existing IndexedDB and evidence recovery regression
-        if: always() && !cancelled()
-        run: |
-          set +e
-          MOIT_PRIMARY_CONNECTED=1 MOIT_PRIMARY_DIST="$RUNNER_TEMP/v343-base/hosting-dist" MOIT_PRIMARY_EVIDENCE=v343-evidence/primary-baseline node tests/v3-primary-browser.cjs
-          base=$?
-          MOIT_PRIMARY_CONNECTED=1 node tests/v3-primary-browser.cjs
-          candidate=$?
-          echo "PRIMARY_PAIRED_EXIT baseline=$base candidate=$candidate"
-          test "$base" = 0 && test "$candidate" = 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v343-isolated-evidence
+          name: v343-regression-evidence
           path: |
             v342-evidence/
             v343-evidence/
-            v3-primary-evidence/
             merged-executive-pdf-acceptance/
           if-no-files-found: warn
-      - name: Qualified build package (not deployed, pending acceptance review)
+      - uses: actions/upload-artifact@v4
         if: success()
+        with:
+          name: v343-built-hosting
+          path: hosting-dist/
+          if-no-files-found: error
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: [exports, district, performance, indexeddb]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build candidate without deployment
         run: |
-          mkdir -p v343-package/hosting
-          cp -a hosting-dist/. v343-package/hosting/
+          bash prepare-hosting.sh
+          node tools/build-v33-production-hosting.cjs hosting-dist
+      - name: Install isolated browser dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 xlsx-js-style@1.2.0 pdf-lib@1.17.1 pngjs@7.0.0 html2canvas@1.4.1 jspdf@2.5.1 chart.js@4.4.4
+          bash tools/v33-ci-install-playwright.sh chromium firefox
+          sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Build exact V342 reference
+        if: matrix.gate == 'performance' || matrix.gate == 'indexeddb'
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/v343-base" 4efae655e43d1fdabb21a1069f8e6636e1ad7943
+          (cd "$RUNNER_TEMP/v343-base" && bash prepare-hosting.sh && node tools/build-v33-production-hosting.cjs hosting-dist)
+      - name: Run focused gate
+        run: |
+          case "${{ matrix.gate }}" in
+            exports) node tests/v343-export-closure.cjs ;;
+            district) node tests/v343-district-closure.cjs ;;
+            performance) V343_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v343-performance-closure.cjs ;;
+            indexeddb)
+              set +e
+              MOIT_PRIMARY_CONNECTED=1 MOIT_PRIMARY_DIST="$RUNNER_TEMP/v343-base/hosting-dist" MOIT_PRIMARY_EVIDENCE=v343-evidence/primary-baseline node tests/v3-primary-browser.cjs
+              base=$?
+              MOIT_PRIMARY_CONNECTED=1 node tests/v3-primary-browser.cjs
+              candidate=$?
+              echo "PRIMARY_PAIRED_EXIT baseline=$base candidate=$candidate"
+              test "$base" = 0 && test "$candidate" = 0 ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v343-focused-${{ matrix.gate }}
+          path: |
+            v343-evidence/
+            v3-primary-evidence/
+          if-no-files-found: warn
+  package:
+    needs: [qualify, focused]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: v343-built-hosting
+          path: v343-package/hosting
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: v343-*-evidence
+          path: v343-package/evidence
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: v343-focused-*
+          path: v343-package/evidence
+      - name: Qualified build package (not deployed, pending acceptance review)
+        run: |
           printf '%s\n' "$GITHUB_SHA" > v343-package/SOURCE_SHA.txt
           printf '%s\n' 4efae655e43d1fdabb21a1069f8e6636e1ad7943 > v343-package/ROLLBACK_SHA.txt
           printf '%s\n' 'CI qualification package; not a field certification or deployment approval' > v343-package/STATUS.txt
-          cp -a v343-evidence v342-evidence v3-primary-evidence merged-executive-pdf-acceptance v343-package/
           (cd v343-package && find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/v343-files)
           cp /tmp/v343-files v343-package/FILES_SHA256.txt
           (cd v343-package && zip -qr ../MOIT_Aden_V343_QUALIFICATION.zip .)
@@ -117,9 +171,9 @@ jobs:
           (cd v343-extracted && sha256sum -c FILES_SHA256.txt)
           sha256sum MOIT_Aden_V343_QUALIFICATION.zip > MOIT_Aden_V343_QUALIFICATION.zip.sha256
       - uses: actions/upload-artifact@v4
-        if: success()
         with:
           name: V343-qualification-not-deployed
           path: |
             MOIT_Aden_V343_QUALIFICATION.zip
             MOIT_Aden_V343_QUALIFICATION.zip.sha256
+          if-no-files-found: error
