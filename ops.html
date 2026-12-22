@@ -1497,6 +1497,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
         <div class="gx-coverage-cell"><strong id="gxPriceDirs">—</strong><span>مديريات لديها أسعار مرصودة</span></div>
       </div><div id="gxDirDailyGrid" aria-label="متابعة المديريات الثماني"></div>
     </div>
+      <section class="rounded-2xl border border-slate-200 bg-white p-3 space-y-2" dir="rtl"><h2 class="font-black text-[#102a4e]">الإتلافات والتحريزات</h2><div id="v343OverviewBody" aria-live="polite">المصدر غير متحقق</div></section>
       <!-- Executive Decision Room (الإيجاز القيادي الفوري — غرفة القرار) -->
       <div id="execDecisionRoomCard" class="rounded-2xl border-2 border-[#c89d3c] bg-gradient-to-l from-[#0b1c36] via-[#102a4e] to-[#163663] text-white shadow-lg p-4 sm:p-5 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
@@ -1857,6 +1858,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       </div>
 
       <!-- 1. Smart Auto-Generated Executive Brief for General Director -->
+      <details id="v343AggPanel" class="rounded-2xl border border-slate-200 bg-white p-3 space-y-2" dir="rtl"><summary class="font-black text-[#102a4e]">ملخص وبيان الإتلافات والتحريزات</summary><p id="v343AggInfo" class="text-xs text-slate-600"></p><button id="v343Back" type="button" hidden class="border rounded p-2 text-xs">العودة إلى لوحة القيادة</button><div id="v343AggSummary" class="overflow-x-auto"></div><div class="flex flex-wrap gap-2 items-center"><label class="text-xs">نوع الإجراء <select id="v343Kind" class="border rounded p-2"><option value="all">الكل</option><option value="seizure">تحريز</option><option value="destruction">إتلاف</option><option value="review">بحاجة مراجعة</option></select></label><label class="text-xs">بحث <input id="v343Search" type="search" class="border rounded p-2" placeholder="السلعة أو المنشأة"></label><button id="v343AggExcel" type="button" class="bg-emerald-700 text-white rounded p-2 text-xs">تصدير البيان Excel</button></div><div id="v343AggDetails" class="overflow-x-auto"></div><div class="flex items-center gap-2 text-xs"><button id="v343Prev" type="button" class="border rounded p-2">السابق</button><span id="v343Page" aria-live="polite"></span><button id="v343Next" type="button" class="border rounded p-2">التالي</button></div></details>
       <div id="aggExecBriefCard" class="rounded-2xl bg-gradient-to-l from-amber-50/90 via-white to-slate-50 border-2 border-[#c89d3c]/70 shadow-sm overflow-hidden">
         <div class="bg-[#0f2942] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
@@ -4340,7 +4342,7 @@ function gxCoverageState(state){
  const dirs=new Set(rows.map(r=>T.dir(r.directorate))),priced=new Set(rows.filter(r=>Object.values(r.prices||{}).some(v=>MoitAnalytics.number(v).value>0)).map(r=>T.dir(r.directorate)));
  card.dataset.state=state==='loading'?(known?'refreshing':'loading'):fresh?'ready':known?'stale':'unknown';
  status.textContent=(state==='loading'?'جارٍ التحقق — ':fresh?(complete?'':'نطاق غير مكتمل — '):known?'بيانات قديمة — ':'المصدر غير متحقق — ')+(known?'آخر تحقق من المصدر: '+gxCoverageAt.toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'}):'لا يمكن إثبات عدم الإرسال');
- gxRenderDailyDirs(rows,complete,known);[known?dirs.size:'—',complete?8-dirs.size:'—',known?rows.length:'—',known?priced.size:'—'].forEach((v,i)=>document.getElementById(['gxReported','gxMissing','gxReports','gxPriceDirs'][i]).textContent=v==='—'?v:fmtNum(v));
+ gxRenderDailyDirs(rows,complete,known);if(document.getElementById('v343OverviewBody'))v343RenderOverview();if(document.getElementById('v343AggDetails'))v343RenderAgg();[known?dirs.size:'—',complete?8-dirs.size:'—',known?rows.length:'—',known?priced.size:'—'].forEach((v,i)=>document.getElementById(['gxReported','gxMissing','gxReports','gxPriceDirs'][i]).textContent=v==='—'?v:fmtNum(v));
  if(typeof v342Performance==='function')v342Performance();
 }
 function v342Redraw(){const s=document.getElementById('gxCoverage').dataset.state;gxCoverageState(s==='ready'?'render':s==='loading'||s==='refreshing'?'loading':'error');}
@@ -4773,6 +4775,58 @@ function gxDeepSource(){
     function v343SummarySheet(s){return {name:'ملخص_الإتلافات_والتحريزات',aoa:[V343_SUM_HEADERS,...v343SummaryRows(s),[v343Coverage(s)],[v343LegalNote(s)]],widths:[20,15,15,20,36]};}
     function v343DetailsSheet(s,rows=s.rows){return {name:'الإتلافات_والتحريزات',aoa:[[...V343_HEADERS,'حالة العدد','مرجع التقرير','المراجعة','ترتيب البند'],...rows.map((r,i)=>[...v343Cells(r,i,true),r.qtyState,r.reportId,r.revision,r.rowIndex+1]),[v343Coverage(s)]],widths:[6,17,15,23,18,12,20,15,35,15,24,10,10]};}
     function v343SelectedSheets(s,options=mergedPdfSectionOptions()){return [...(options.seizureSummary?[v343SummarySheet(s)]:[]),...(options.seizureDetails?[v343DetailsSheet(s)]:[])];}
+
+    var v343Drill=false,v343Page=0;
+    function v343OverviewScope(){
+      const mode=document.getElementById('ovPeriodSelect').value,day=document.getElementById('ovSpecificDate').value,today=todayIso();
+      if(mode==='today')return {from:today,to:today};
+      if(mode==='specific')return {from:day,to:day};
+      if(mode==='week')return {from:daysAgoIso(6),to:today};
+      if(mode==='month')return {from:daysAgoIso(29),to:today};
+      if(mode==='range')return {from:document.getElementById('ovDateFrom').value,to:document.getElementById('ovDateTo').value};
+      return {};
+    }
+    function v343OverviewSnapshot(){return v343Snapshot(getFilteredOverviewReports(),v343OverviewScope());}
+    function v343AggSnapshot(){
+      if(v343Drill)return v343OverviewSnapshot();
+      const dates=allReports.filter(r=>r._source==='cloud'&&MoitAnalytics.validDate(r.visitDate)).map(r=>r.visitDate).sort(),last=dates.at(-1);
+      let from='',to='';
+      if(aggSpecificDate){from=to=aggSpecificDate;}
+      else if(last&&aggActivePeriod==='latest'){from=to=last;}
+      else if(last&&['7d','30d'].includes(aggActivePeriod)){to=last;const n=aggActivePeriod==='7d'?7:30;from=new Date(Date.parse(last+'T00:00:00Z')-n*86400000).toISOString().slice(0,10);}
+      return v343Snapshot(allReports,{from,to});
+    }
+    function v343Count(s,k){return s.reportsWithDetails?fmtNum(s[k]):'—';}
+    function v343RenderOverview(){
+      const box=document.getElementById('v343OverviewBody');if(!box)return;
+      const s=v343OverviewSnapshot(),m=s.summary;
+      box.innerHTML='<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['seizure','بنود التحريز'],['destruction','بنود الإتلاف'],['directoratesWithDetails','مديريات أوردت تفاصيل'],['reportsWithDetails','تقارير أوردت تفاصيل']].map(([k,label])=>'<button type="button" data-v343-drill="'+k+'" class="border rounded-xl p-2 text-right"><strong class="block text-lg">'+v343Count(m,k)+'</strong><span class="text-xs">'+label+'</span></button>').join('')+'</div><p class="text-xs mt-2">'+escHtml(v343LegalNote(s))+'</p><p class="text-xs text-slate-600">'+escHtml(v343Coverage(s))+'</p>';
+    }
+    function v343FilteredRows(s){
+      const kind=document.getElementById('v343Kind')?.value||'all',q=(document.getElementById('v343Search')?.value||'').trim().toLocaleLowerCase();
+      return s.rows.filter(r=>(kind==='all'||r.kind===kind)&&(!q||(r.item+' '+r.firm).toLocaleLowerCase().includes(q)));
+    }
+    function v343RenderAgg(){
+      const box=document.getElementById('v343AggDetails');if(!box)return;
+      const s=v343AggSnapshot(),rows=v343FilteredRows(s),size=50;
+      v343Page=Math.max(0,Math.min(v343Page||0,Math.ceil(rows.length/size)-1));
+      document.getElementById('v343AggInfo').textContent=(v343Drill?'نطاق لوحة القيادة (العودة تحفظ فلاتر المجمّع). ':'نطاق المجمّع؛ بيان كامل الفترة، بخلاف اختيار أحدث تقرير للأسعار. ')+v343Coverage(s);
+      document.getElementById('v343AggSummary').innerHTML=v343SummaryHtml(s);
+      box.innerHTML=v343DetailsHtml(s,rows.slice(v343Page*size,(v343Page+1)*size),v343Page*size);
+      document.getElementById('v343Page').textContent=(rows.length?v343Page*size+1:0)+'–'+Math.min(rows.length,(v343Page+1)*size)+' / '+rows.length;
+      document.getElementById('v343Prev').disabled=v343Page===0;
+      document.getElementById('v343Next').disabled=(v343Page+1)*size>=rows.length;
+      document.getElementById('v343Back').hidden=!v343Drill;
+    }
+    function v343Bind(){
+      const by=id=>document.getElementById(id);
+      by('v343OverviewBody').addEventListener('click',e=>{const key=e.target.closest('[data-v343-drill]')?.dataset.v343Drill;if(!key||!window.__moitOpsToken)return;v343Drill=true;v343Page=0;by('v343Kind').value=['seizure','destruction'].includes(key)?key:'all';by('v343Search').value='';switchTab('aggregator');by('v343AggPanel').open=true;v343RenderAgg();by('v343AggPanel').scrollIntoView({block:'start'});});
+      by('v343Back').addEventListener('click',()=>{v343Drill=false;v343Page=0;by('v343Kind').value='all';by('v343Search').value='';v343RenderAgg();switchTab('overview');});
+      for(const id of ['v343Kind','v343Search'])by(id).addEventListener('input',()=>{v343Page=0;v343RenderAgg();});
+      by('v343Prev').addEventListener('click',()=>{v343Page--;v343RenderAgg();});
+      by('v343Next').addEventListener('click',()=>{v343Page++;v343RenderAgg();});
+      by('v343AggExcel').addEventListener('click',()=>{if(!window.__moitOpsToken)return;const s=v343AggSnapshot();saveStyledWorkbook([v343SummarySheet(s),v343DetailsSheet(s,v343FilteredRows(s))],'بيان_الإتلافات_والتحريزات_'+todayIso()+'.xlsx');});
+    }
     // V343_SEIZURE_UI_END
 
     function getFilteredOverviewReports() {
@@ -4811,6 +4865,7 @@ function gxDeepSource(){
     function renderOverview() {
       setTimeout(() => { if (typeof renderAdenInteractiveMap === 'function') renderAdenInteractiveMap(); if (typeof renderExecutiveDecisionRoom === 'function') renderExecutiveDecisionRoom(); }, 40);
       filteredOvReports = getFilteredOverviewReports();
+      v343RenderOverview();
       gxOverviewPriceCache=null;
       const hasData = filteredOvReports.length > 0;
       ['ovExportExcelBtn', 'ovExportWordBtn', 'ovExportPdfBtn'].forEach(id => { document.getElementById(id).disabled = !hasData; });
@@ -5029,6 +5084,7 @@ function gxDeepSource(){
     }
 
     function renderAggregatorTab() {
+      v343RenderAgg();
       const snapshot=v54SelectedSnapshot(getAggFilteredReports(),'aggregator selection');
       const reports=snapshot.reports;
       const sumFirms=snapshot.metrics.firms.value,sumGas=snapshot.metrics.gas.value,sumViol=snapshot.metrics.violations.value,sumAct=snapshot.metrics.actions.value;
@@ -5307,6 +5363,7 @@ function gxDeepSource(){
       return '<p>لقطة '+escHtml(snapshot.snapshotId)+' | رصد '+snapshot.coverage.items+' من '+snapshot.catalog.length+' صنفاً — المتوسط متوازن بين المديريات الراصدة.</p><table class="rep v549-catalog" dir="rtl"><thead><tr><th>م</th><th>السلعة والعبوة</th><th>الرصد</th><th>أدنى</th><th>أعلى</th><th>المتوسط</th><th>الفارق</th><th>التفاوت %</th></tr></thead><tbody>'+snapshot.prices.map((p,n)=>'<tr class="v549-item-'+escHtml(p.id)+'"><td>'+(n+1)+'</td><td><strong>'+escHtml(p.name)+'</strong> ('+escHtml(p.unit)+')<br><small>'+escHtml(p.groupLabel)+'</small></td><td>'+p.count+'</td><td>'+v549PriceText(p.min)+(p.min===null?'':'<br><small>'+escHtml(p.minDir)+'</small>')+'</td><td>'+v549PriceText(p.max)+(p.max===null?'':'<br><small>'+escHtml(p.maxDir)+'</small>')+'</td><td><strong>'+v549PriceText(p.avg)+'</strong></td><td>'+(p.spread===null?'—':v549PriceText(p.spread))+'</td><td>'+(p.spreadPct===null?'—':fmtNum(p.spreadPct,2)+'%')+'</td></tr>').join('')+'</tbody></table>';
     }
     function buildAggDocBody(withCharts = false) {
+      const seizure=v343AggSnapshot();
       if (!aggLastState) return '<p>لا توجد بيانات</p>';
       const d = aggLastState;
       const briefHtml = document.getElementById('aggExecBriefBody')?.innerHTML || '';
@@ -5330,10 +5387,11 @@ function gxDeepSource(){
           <tr class="total-row"><td colspan="3">الإجمالي العام (${d.reports.length} تقارير)</td><td>${fmtNum(d.sumFirms)}</td><td>${fmtNum(d.sumGas)}</td><td>${fmtNum(d.sumViol)}</td><td>${fmtNum(d.sumAct)}</td><td>$ ${d.avgUsd} | ر.س ${d.avgSar}</td></tr>
         </table>
         ${buildSecTitle('02', 'ملخص أسعار السلع على مستوى العاصمة عدن (أدنى / أعلى / متوسط)')}
-        ${v549CatalogHtml(d.snapshot)}`;
+        ${v549CatalogHtml(d.snapshot)}${buildSecTitle('03','بيان الإتلافات والتحريزات')}${v343SummaryHtml(seizure)}${v343DetailsHtml(seizure,v343FilteredRows(seizure))}`;
     }
 
     function exportAggExcel() {
+      const seizure=v343AggSnapshot();
       if (!aggLastState || !aggLastState.reports.length) { showToast('لا توجد تقارير في النطاق المحدد', '⚠️'); return; }
       const d = aggLastState;
       const s1 = [['م', 'المديرية', 'التاريخ', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات', 'الوضع التمويني', 'معد التقرير'],
@@ -5341,7 +5399,7 @@ function gxDeepSource(){
         ['', `الإجمالي العام (${d.reports.length} تقارير)`, '', d.sumFirms, d.sumGas, d.sumViol, d.sumAct, `$ ${d.avgUsd} | ر.س ${d.avgSar}`, '']];
       saveStyledWorkbook([
         { name: 'مقارنة_المديريات', aoa: s1, widths: [6, 18, 13, 12, 12, 12, 12, 16, 18] },
-        v549CatalogSheet(d.snapshot,'متوسط_أسعار_العاصمة')
+        v549CatalogSheet(d.snapshot,'متوسط_أسعار_العاصمة'),v343SummarySheet(seizure),v343DetailsSheet(seizure,v343FilteredRows(seizure))
       ].map(sh=>({...sh,snapshotId:d.snapshot.snapshotId})), `التقرير_التجميعي_الذكي_عدن_${todayIso()}.xlsx`);
     }
 
@@ -6036,7 +6094,7 @@ function gxDeepSource(){
       if(enabled('activityTrend'))chart('activityTrend','اتجاه النشاط الرقابي خلال الفترة',buckets.map(b=>({label:b.label,values:metrics.slice(0,3).map(([,f])=>MoitAnalytics.aggregate(b.reports,f).value)})),metrics.slice(0,3).map(x=>x[0]),'line',note+' كل نقطة تمثل مجموع فترة متتابعة موضحة في الجدول؛ الفراغات لا توصل بخط.');
       if(enabled('actionTotals')||enabled('actionChart')||enabled('actionMix')){
         const a=mergedPdfActionBreakdown(scoped,dirs),labels=MERGED_PDF_ACTION_TYPES.map(x=>x[1]);
-        if(enabled('actionTotals'))put('actionTotals','ملخص أنواع الإجراءات القانونية',v568Table(['نوع الإجراء','العدد المرصود','التقارير ذات القيمة / الإجمالي'],a.total.cells.map((c,i)=>[labels[i],c.value,c.known+' / '+c.total]),'الإجمالي المصرح به: '+v568Text(a.total.declared.value)+'؛ اختلاف التفاصيل أو نقصها لا يعالج بالافتراض.'),a.total.cells.some(c=>v568Finite(c.value)));
+        if(enabled('actionTotals'))put('actionTotals','ملخص أنواع الإجراءات القانونية',v568Table(['نوع الإجراء','العدد المرصود','التقارير ذات القيمة / الإجمالي'],a.total.cells.map((c,i)=>[labels[i],c.value,c.known+' / '+c.total]),'الإجمالي المصرح به: '+v568Text(a.total.declared.value)+'؛ اختلاف التفاصيل أو نقصها لا يعالج بالافتراض.')+'<p>'+escHtml(v343LegalNote(d.seizure))+'</p>',a.total.cells.some(c=>v568Finite(c.value)));
         chart('actionChart','توزيع الإجراءات القانونية حسب النوع',a.total.cells.map((c,i)=>({label:labels[i],values:[c.value]})),['عدد الإجراءات']);
         // Split the eight types into two readable groups; each table and graphic retains the exact source values.
         if(enabled('actionMix')){let body='';for(let k=0;k<8;k+=4){const rr=a.rows.map(r=>({label:name(r.dir),values:r.cells.slice(k,k+4).map(c=>c.value)})),ss=labels.slice(k,k+4);body+='<div class="merged-chart-group">'+v568Chart(rr,ss)+v568Table(['المديرية',...ss],rr.map(r=>[r.label,...r.values]),note)+'</div>';}put('actionMix','توزيع أنواع الإجراءات لكل مديرية',body,a.total.cells.some(c=>v568Finite(c.value)));}
@@ -8221,6 +8279,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
       // Smart Aggregator Tab Events
       document.querySelectorAll('.agg-period-btn').forEach(btn => {
         btn.addEventListener('click', () => {
+          v343Drill=false;v343Page=0;
           aggActivePeriod = btn.getAttribute('data-agg-period') || 'latest';
           aggSpecificDate = '';
           document.querySelectorAll('.agg-period-btn').forEach(b => {
@@ -8231,6 +8290,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         });
       });
       document.getElementById('aggSpecificDateSelect').addEventListener('change', e => {
+        v343Drill=false;v343Page=0;
         aggSpecificDate = e.target.value || '';
         renderAggregatorTab();
       });
@@ -8255,7 +8315,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
       document.querySelector('[data-merged-pdf-section="prices"]')?.addEventListener('change',e=>{
         for(const id of ['mergedPriceDate','mergedPriceDateReset'])document.getElementById(id).disabled=!e.target.checked;
       });
-      v568BindStudio();
+      v568BindStudio();v343Bind();
       document.getElementById('mergedPriceDate')?.addEventListener('change',()=>refreshMergedPriceDateStatus(computeMergedExecutiveData()));
       document.getElementById('mergedPriceDateReset')?.addEventListener('click',()=>{document.getElementById('mergedPriceDate').value='';refreshMergedPriceDateStatus(computeMergedExecutiveData());});
       moitVisualBind551(document.getElementById('mergedExportWordBtn'),'word', () => {
@@ -10701,7 +10761,7 @@ ${txt}`;
     }
 
     function showOpsLockOverlay() {
-      v343Clear();
+      v343Clear();v343Drill=false;v343Page=0;for(const id of ['v343Kind','v343Search']){const n=document.getElementById(id);if(n)n.value=id==='v343Kind'?'all':'';}
       for(const ed of v562Editors.values())ed.clear();window.v564FxClear?.();const v562Dlg=document.getElementById('v562CellDialog');if(v562Dlg?.open)v562Dlg.close();window.__gasPatchOp=null;window.v562ResetGasUI?.();const pendingBar=document.getElementById('v562PendingBar');if(pendingBar)pendingBar.hidden=true;
       opsAiLocalMetrics542.length=0;ai547Clients.clear();
       const adminModal=opsAdminEl('opsPinsModal');adminModal?.classList.add('hidden');adminModal?.classList.remove('flex');opsAdminReset();
