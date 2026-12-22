@@ -81,7 +81,14 @@ jobs:
           exit "$result"
       - name: Existing IndexedDB and evidence recovery regression
         if: always() && !cancelled()
-        run: node tests/v3-primary-browser.cjs
+        run: |
+          set +e
+          MOIT_PRIMARY_CONNECTED=1 MOIT_PRIMARY_DIST="$RUNNER_TEMP/v343-base/hosting-dist" MOIT_PRIMARY_EVIDENCE=v343-evidence/primary-baseline node tests/v3-primary-browser.cjs
+          base=$?
+          MOIT_PRIMARY_CONNECTED=1 node tests/v3-primary-browser.cjs
+          candidate=$?
+          echo "PRIMARY_PAIRED_EXIT baseline=$base candidate=$candidate"
+          test "$base" = 0 && test "$candidate" = 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
