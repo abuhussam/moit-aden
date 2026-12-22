@@ -4877,8 +4877,10 @@ function gxDeepSource(){
         return Array.from(map.values());
       }
       if (mode === 'today') return allReports.filter(r => r.visitDate === today);
-      if (mode === 'week') return allReports.filter(r => r.visitDate && r.visitDate >= daysAgoIso(6) && r.visitDate<=today);
-      if (mode === 'month') return allReports.filter(r => r.visitDate && r.visitDate >= daysAgoIso(29) && r.visitDate<=today);
+      // The boundary is invariant for a render. Calculating the Aden date
+      // inside Array.filter repeatedly invoked locale/time-zone conversion
+      // for every report, and every consumer of the overview projection.
+      if (mode === 'week'||mode === 'month') {const from=daysAgoIso(mode==='week'?6:29);return allReports.filter(r => r.visitDate && r.visitDate>=from && r.visitDate<=today);}
       if (mode === 'specific') return spec?allReports.filter(r=>r.visitDate===spec):[];
       if (mode === 'range') {
         const dF = document.getElementById('ovDateFrom')?.value || '';
