@@ -4771,7 +4771,7 @@ function gxDeepSource(){
       return [...s.byDir.map(d=>row(d,d.directorate)),row(s.summary,'الإجمالي المرصود')];
     }
     function v343SummaryHtml(s){return '<p dir="rtl">'+escHtml(v343Coverage(s))+'</p>'+v343Table(V343_SUM_HEADERS,v343SummaryRows(s))+'<p dir="rtl">'+escHtml(v343LegalNote(s))+'</p>';}
-    function v343DetailsHtml(s,rows=s.rows,offset=0){return rows.length?v343Table(V343_HEADERS,rows.map((r,i)=>v343Cells(r,offset+i))):'<p dir="rtl">لم ترد بنود تفصيلية متاحة في هذا النطاق؛ لا يعني ذلك عدم حدوث إجراءات.</p>';}
+    function v343DetailsHtml(s,rows=s.rows,offset=0){return '<p dir="rtl">'+escHtml(v343Coverage(s))+'</p>'+(rows.length?v343Table(V343_HEADERS,rows.map((r,i)=>v343Cells(r,offset+i))):'<p dir="rtl">لم ترد بنود تفصيلية متاحة في هذا النطاق؛ لا يعني ذلك عدم حدوث إجراءات.</p>');}
     function v343SummarySheet(s){return {name:'ملخص_الإتلافات_والتحريزات',aoa:[V343_SUM_HEADERS,...v343SummaryRows(s),[v343Coverage(s)],[v343LegalNote(s)]],widths:[20,15,15,20,36]};}
     function v343DetailsSheet(s,rows=s.rows){return {name:'الإتلافات_والتحريزات',aoa:[[...V343_HEADERS,'حالة العدد','مرجع التقرير','المراجعة','ترتيب البند'],...rows.map((r,i)=>[...v343Cells(r,i,true),r.qtyState,r.reportId,r.revision,r.rowIndex+1]),[v343Coverage(s)]],widths:[6,17,15,23,18,12,20,15,35,15,24,10,10]};}
     function v343SelectedSheets(s,options=mergedPdfSectionOptions()){return [...(options.seizureSummary?[v343SummarySheet(s)]:[]),...(options.seizureDetails?[v343DetailsSheet(s)]:[])];}
