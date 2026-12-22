@@ -4342,7 +4342,8 @@ function gxCoverageState(state){
  const dirs=new Set(rows.map(r=>T.dir(r.directorate))),priced=new Set(rows.filter(r=>Object.values(r.prices||{}).some(v=>MoitAnalytics.number(v).value>0)).map(r=>T.dir(r.directorate)));
  card.dataset.state=state==='loading'?(known?'refreshing':'loading'):fresh?'ready':known?'stale':'unknown';
  status.textContent=(state==='loading'?'جارٍ التحقق — ':fresh?(complete?'':'نطاق غير مكتمل — '):known?'بيانات قديمة — ':'المصدر غير متحقق — ')+(known?'آخر تحقق من المصدر: '+gxCoverageAt.toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'}):'لا يمكن إثبات عدم الإرسال');
- gxRenderDailyDirs(rows,complete,known);if(document.getElementById('v343OverviewBody'))v343RenderOverview();if(document.getElementById('v343AggDetails'))v343RenderAgg();[known?dirs.size:'—',complete?8-dirs.size:'—',known?rows.length:'—',known?priced.size:'—'].forEach((v,i)=>document.getElementById(['gxReported','gxMissing','gxReports','gxPriceDirs'][i]).textContent=v==='—'?v:fmtNum(v));
+ gxRenderDailyDirs(rows,complete,known);
+ if(typeof v343RefreshCoverage==='function')v343RefreshCoverage();[known?dirs.size:'—',complete?8-dirs.size:'—',known?rows.length:'—',known?priced.size:'—'].forEach((v,i)=>document.getElementById(['gxReported','gxMissing','gxReports','gxPriceDirs'][i]).textContent=v==='—'?v:fmtNum(v));
  if(typeof v342Performance==='function')v342Performance();
 }
 function v342Redraw(){const s=document.getElementById('gxCoverage').dataset.state;gxCoverageState(s==='ready'?'render':s==='loading'||s==='refreshing'?'loading':'error');}
@@ -4507,15 +4508,35 @@ function gxDeepSource(){
     }
 
     // Preserve the old last-record-wins and insertion order without O(n²) findIndex.
+    // Keep the established one-report-per-district/day result. Preserve the
+    // duplicate evidence for the V343 projection before the legacy collapse.
+    var v343CloudGroups;
     function opsNormalizeCloudReports(rows) {
-      const result = [], index = new Map();
+      const result = [], index = new Map(), groups = new Map(), identities=new Map();
+      if(!v343CloudGroups)v343CloudGroups=new WeakMap();
       for (const raw of rows) {
         const norm = normalizeReport({...raw, _source:'cloud'});
         if (!norm.directorate || norm.directorate === 'غير محدد') continue;
+        const key=JSON.stringify([norm.directorate,norm.visitDate]);
+        const candidate={...norm,revision:raw.revision??null};
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push({norm,candidate});
+        if(norm.reportId){if(!identities.has(norm.reportId))identities.set(norm.reportId,new Set());identities.get(norm.reportId).add(key);}
         let dates = index.get(norm.directorate);
         if (!dates) { dates = new Map(); index.set(norm.directorate, dates); }
         if (dates.has(norm.visitDate)) result[dates.get(norm.visitDate)] = norm;
         else { dates.set(norm.visitDate, result.length); result.push(norm); }
+      }
+      for(let i=0;i<result.length;i++){
+        const last=result[i],key=JSON.stringify([last.directorate,last.visitDate]),group=groups.get(key);
+        const id=group[0].candidate.reportId;
+        // A known same-identity revision can never be replaced by an older response row.
+        if(group.length>1&&id&&group.every(x=>x.candidate.reportId===id&&Number.isSafeInteger(Number(x.candidate.revision))&&Number(x.candidate.revision)>0)){
+          const top=group.reduce((a,b)=>Number(b.candidate.revision)>=Number(a.candidate.revision)?b:a);
+          result[i]=top.norm;
+        }
+        const collision=group.some(x=>x.candidate.reportId&&identities.get(x.candidate.reportId)?.size>1);
+        if(group.length>1||collision)v343CloudGroups.set(result[i],{rows:group.map(x=>x.candidate),collision});
       }
       return result;
     }
@@ -4740,14 +4761,16 @@ function gxDeepSource(){
 
     // V343_SEIZURE_UI_BEGIN
     var v343Engine,v343SessionToken,v343SessionReports;
-    function v343Clear(){v343Engine=null;v343SessionToken=null;v343SessionReports=null;}
+    function v343Clear(){v343Engine=null;v343SessionToken=null;v343SessionReports=null;v343CloudGroups=null;v343DrillSaved=null;v343RenderStamp=null;}
     function v343Snapshot(reports,scope={}){
       const P=MoitAnalytics.seizureProjection,token=window.__moitOpsToken;
-      if(!token)return P.buildSnapshot([],scope,{});
+      if(!token||gxCoverageToken!==token)return P.buildSnapshot([],scope,{stale:true});
       if(!v343Engine||v343SessionToken!==token||v343SessionReports!==allReports){v343Engine=P.createSession();v343SessionToken=token;v343SessionReports=allReports;}
       const meta=window.__OPS_SYNC_META,fresh=v342Fresh(),from=scope.from||'',to=scope.to||todayIso();
       const complete=!!(fresh&&meta&&(from?from<=to&&V342Tracking.covered(meta,from,true)&&V342Tracking.covered(meta,to,true):String(meta.days)==='all'&&V342Tracking.covered(meta,to,true)));
-      return v343Engine.buildSnapshot(reports,scope,{complete,stale:!fresh});
+      const candidates=[],conflicts=[];
+      for(const r of reports){const g=v343CloudGroups?.get(r);if(g?.collision){conflicts.push(JSON.stringify([r.directorate,r.visitDate]));continue;}if(g)candidates.push(...g.rows);else candidates.push(r);}
+      return v343Engine.buildSnapshot(candidates,scope,{complete,stale:!fresh,conflicts});
     }
     const V343_HEADERS=['م','المديرية','تاريخ النزول','نوع السلعة','حجم العبوة','العدد','الإجراء','تاريخ الضبط','اسم المنشأة'];
     const V343_SUM_HEADERS=['المديرية','بنود التحريز','بنود الإتلاف','التقارير ذات التفاصيل','حالة التغطية'];
@@ -4776,7 +4799,7 @@ function gxDeepSource(){
     function v343DetailsSheet(s,rows=s.rows){return {name:'الإتلافات_والتحريزات',aoa:[[...V343_HEADERS,'حالة العدد','مرجع التقرير','المراجعة','ترتيب البند'],...rows.map((r,i)=>[...v343Cells(r,i,true),r.qtyState,r.reportId,r.revision,r.rowIndex+1]),[v343Coverage(s)]],widths:[6,17,15,23,18,12,20,15,35,15,24,10,10]};}
     function v343SelectedSheets(s,options=mergedPdfSectionOptions()){return [...(options.seizureSummary?[v343SummarySheet(s)]:[]),...(options.seizureDetails?[v343DetailsSheet(s)]:[])];}
 
-    var v343Drill=false,v343Page=0;
+    var v343Drill=false,v343Page=0,v343DrillSaved=null,v343RenderStamp=null;
     function v343OverviewScope(){
       const mode=document.getElementById('ovPeriodSelect').value,day=document.getElementById('ovSpecificDate').value,today=todayIso();
       if(mode==='today')return {from:today,to:today};
@@ -4789,7 +4812,7 @@ function gxDeepSource(){
     function v343OverviewSnapshot(){return v343Snapshot(getFilteredOverviewReports(),v343OverviewScope());}
     function v343AggSnapshot(){
       if(v343Drill)return v343OverviewSnapshot();
-      const dates=allReports.filter(r=>r._source==='cloud'&&MoitAnalytics.validDate(r.visitDate)).map(r=>r.visitDate).sort(),last=dates.at(-1);
+      const last=allReports.reduce((a,r)=>r._source==='cloud'&&MoitAnalytics.validDate(r.visitDate)&&r.visitDate>a?r.visitDate:a,'');
       let from='',to='';
       if(aggSpecificDate){from=to=aggSpecificDate;}
       else if(last&&aggActivePeriod==='latest'){from=to=last;}
@@ -4797,6 +4820,15 @@ function gxDeepSource(){
       return v343Snapshot(allReports,{from,to});
     }
     function v343Count(s,k){return s.reportsWithDetails?fmtNum(s[k]):'—';}
+    function v343RefreshCoverage(){
+      // Daily timing/sort controls are independent. Only a change of data,
+      // session, coverage or metadata requires repaint of the seizure views.
+      const stamp=[allReports,window.__moitOpsToken,gxCoverageToken,v342Fresh(),window.__OPS_SYNC_META];
+      if(v343RenderStamp&&stamp.every((v,i)=>v===v343RenderStamp[i]))return;
+      v343RenderStamp=stamp;
+      if(document.getElementById('v343OverviewBody'))v343RenderOverview();
+      if(document.getElementById('v343AggDetails'))v343RenderAgg();
+    }
     function v343RenderOverview(){
       const box=document.getElementById('v343OverviewBody');if(!box)return;
       const s=v343OverviewSnapshot(),m=s.summary;
@@ -4820,8 +4852,8 @@ function gxDeepSource(){
     }
     function v343Bind(){
       const by=id=>document.getElementById(id);
-      by('v343OverviewBody').addEventListener('click',e=>{const key=e.target.closest('[data-v343-drill]')?.dataset.v343Drill;if(!key||!window.__moitOpsToken)return;v343Drill=true;v343Page=0;by('v343Kind').value=['seizure','destruction'].includes(key)?key:'all';by('v343Search').value='';switchTab('aggregator');by('v343AggPanel').open=true;v343RenderAgg();by('v343AggPanel').scrollIntoView({block:'start'});});
-      by('v343Back').addEventListener('click',()=>{v343Drill=false;v343Page=0;by('v343Kind').value='all';by('v343Search').value='';v343RenderAgg();switchTab('overview');});
+      by('v343OverviewBody').addEventListener('click',e=>{const key=e.target.closest('[data-v343-drill]')?.dataset.v343Drill;if(!key||!window.__moitOpsToken)return;if(!v343Drill)v343DrillSaved={kind:by('v343Kind').value,q:by('v343Search').value,page:v343Page,open:by('v343AggPanel').open};v343Drill=true;v343Page=0;by('v343Kind').value=['seizure','destruction'].includes(key)?key:'all';by('v343Search').value='';switchTab('aggregator');by('v343AggPanel').open=true;v343RenderAgg();by('v343AggPanel').scrollIntoView({block:'start'});});
+      by('v343Back').addEventListener('click',()=>{const saved=v343DrillSaved;v343Drill=false;v343DrillSaved=null;v343Page=saved?.page||0;by('v343Kind').value=saved?.kind||'all';by('v343Search').value=saved?.q||'';by('v343AggPanel').open=saved?.open??false;v343RenderAgg();switchTab('overview');});
       for(const id of ['v343Kind','v343Search'])by(id).addEventListener('input',()=>{v343Page=0;v343RenderAgg();});
       by('v343Prev').addEventListener('click',()=>{v343Page--;v343RenderAgg();});
       by('v343Next').addEventListener('click',()=>{v343Page++;v343RenderAgg();});
@@ -5819,7 +5851,7 @@ function gxDeepSource(){
     }
 
     let v54MergedDraftKey=null, v54MergedGeneratedText=null, v56LocalNarrativeText=null;
-    function mergedSnapshotKey(d){const o=mergedPdfSectionOptions();return d.snapshot.key+'|v343:'+Number(!!o.seizureSummary)+Number(!!o.seizureDetails);}
+    function mergedSnapshotKey(d){const o=mergedPdfSectionOptions();return d.snapshot.key+'|v343:'+Number(!!o.seizureSummary)+Number(!!o.seizureDetails)+'|'+JSON.stringify([d.seizure.summary,d.seizure.conflicts,d.seizure.sourceState]);}
     function mergedExportReady(){
       const mf=document.getElementById('mergedDateFrom')?.value||'',mt=document.getElementById('mergedDateTo')?.value||'';if(mf&&mt&&mf>mt){showToast('فترة التقرير غير صالحة','⚠️');return false;}
       generateLocalMergedNarrative(false);
@@ -5866,7 +5898,7 @@ function gxDeepSource(){
         });
       }
       lines.push(``);
-      const v343Opts=mergedPdfSectionOptions();if(v343Opts.seizureSummary||v343Opts.seizureDetails){const s=d.seizure.summary;lines.push(s.reportsWithDetails?'وفق التفاصيل المتاحة، وردت '+s.seizure+' بنود تحريز و'+s.destruction+' بنود إتلاف من '+s.directoratesWithDetails+' مديريات؛ '+s.gaps+' تقارير بها إجراءات دون تفاصيل. الأعداد بنود سلع وليست محاضر.':'لم ترد تفاصيل متاحة للإتلافات والتحريزات في النطاق المحمّل؛ لا يعني ذلك عدم حدوث إجراءات.');lines.push('');}
+      const v343Opts=mergedPdfSectionOptions();if(v343Opts.seizureSummary||v343Opts.seizureDetails){const s=d.seizure.summary;const paragraph=s.reportsWithDetails?'وفق التفاصيل المتاحة، وردت '+s.seizure+' بنود تحريز و'+s.destruction+' بنود إتلاف من '+s.directoratesWithDetails+' مديريات؛ '+s.gaps+' تقارير بها إجراءات دون تفاصيل. الأعداد بنود سلع وليست محاضر.':'لم ترد تفاصيل متاحة للإتلافات والتحريزات في النطاق المحمّل؛ لا يعني ذلك عدم حدوث إجراءات.';const cut=lines.findIndex(x=>x.startsWith('ثانياً: أبرز المتغيرات'));lines.splice(cut<0?lines.length:cut,0,paragraph,'');}
       lines.push(`وتفضلوا بقبول خالص الشكر والتقدير،،،`);
 
       editor.value=lines.join('\n');v54MergedDraftKey=key;v54MergedGeneratedText=editor.value;v56LocalNarrativeText=editor.value;
@@ -8279,7 +8311,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
       // Smart Aggregator Tab Events
       document.querySelectorAll('.agg-period-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          v343Drill=false;v343Page=0;
+          v343Drill=false;v343DrillSaved=null;v343Page=0;
           aggActivePeriod = btn.getAttribute('data-agg-period') || 'latest';
           aggSpecificDate = '';
           document.querySelectorAll('.agg-period-btn').forEach(b => {
@@ -8290,7 +8322,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         });
       });
       document.getElementById('aggSpecificDateSelect').addEventListener('change', e => {
-        v343Drill=false;v343Page=0;
+        v343Drill=false;v343DrillSaved=null;v343Page=0;
         aggSpecificDate = e.target.value || '';
         renderAggregatorTab();
       });
