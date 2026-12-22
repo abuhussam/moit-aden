@@ -4769,7 +4769,7 @@ function gxDeepSource(){
       const meta=window.__OPS_SYNC_META,fresh=v342Fresh(),from=scope.from||'',to=scope.to||todayIso();
       const complete=!!(fresh&&meta&&(from?from<=to&&V342Tracking.covered(meta,from,true)&&V342Tracking.covered(meta,to,true):String(meta.days)==='all'&&V342Tracking.covered(meta,to,true)));
       const candidates=[],conflicts=[];
-      for(const r of reports){const g=v343CloudGroups?.get(r);if(g?.collision){conflicts.push(JSON.stringify([r.directorate,r.visitDate]));continue;}if(g)candidates.push(...g.rows);else candidates.push(r);}
+      for(const r of reports){if(scope.from&&r.visitDate<scope.from||scope.to&&r.visitDate>scope.to||Array.isArray(scope.dirs)&&!scope.dirs.includes(r.directorate))continue;const g=v343CloudGroups?.get(r);if(g?.collision){conflicts.push(JSON.stringify([r.directorate,r.visitDate]));continue;}if(g)candidates.push(...g.rows);else candidates.push(r);}
       return v343Engine.buildSnapshot(candidates,scope,{complete,stale:!fresh,conflicts});
     }
     const V343_HEADERS=['م','المديرية','تاريخ النزول','نوع السلعة','حجم العبوة','العدد','الإجراء','تاريخ الضبط','اسم المنشأة'];
