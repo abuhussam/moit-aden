@@ -359,5 +359,5 @@ function makeSeizureProjection(number,validDate){
  return Object.freeze({meaningful,parseReport,buildSnapshot,createSession,summarize:s=>s.summary,detailRows:s=>s.rows});
 }
 const seizureProjection=makeSeizureProjection(number,validDate);
-return Object.freeze({seizureProjection,VERSION,PRICE_CATALOG_REVISION,catalogPriceReset,catalogPriceMap,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,gasRegistryV24Snapshot,gasRegistryV24Analytics,canonical,fxObservationPayload,fxPopulation,fxMean});
+return Object.freeze({VERSION,PRICE_CATALOG_REVISION,seizureProjection,catalogPriceReset,catalogPriceMap,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,gasRegistryV24Snapshot,gasRegistryV24Analytics,canonical,fxObservationPayload,fxPopulation,fxMean});
 });
