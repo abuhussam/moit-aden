@@ -36,7 +36,11 @@ jobs:
       - name: V343 actual exports and long table audit
         if: always() && !cancelled()
         run: node tests/v343-export-closure.cjs
+      - name: District seizure roundtrip and isolated payload
+        if: always() && !cancelled()
+        run: node tests/v343-district-closure.cjs
       - name: Tracking browser and actual exports
+        if: always() && !cancelled()
         run: node tests/v342-tracking-browser.cjs
       - name: Exact baseline and measured performance
         if: always() && !cancelled()
@@ -52,7 +56,10 @@ jobs:
           V343_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v343-performance-closure.cjs
       - name: Exact V342 to V343 Service Worker
         if: always() && !cancelled()
-        run: V342_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v342-exact-worker.cjs
+        run: |
+          V342_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v342-exact-worker.cjs
+          mkdir -p v343-evidence/exact-worker
+          cp v342-evidence/*worker* v343-evidence/exact-worker/
       - name: Final certification browser gates
         if: always() && !cancelled()
         run: node tests/v342-final-certification.cjs
