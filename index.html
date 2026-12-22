@@ -6481,7 +6481,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             item: tr.querySelector('.seiz-item')?.value || '',
             size: tr.querySelector('.seiz-size')?.value || '',
             qty: tr.querySelector('.seiz-qty')?.value || '',
-            action: tr.querySelector('.seiz-action')?.value || 'تحريز',
+            action: tr.querySelector('.seiz-action')?.value ?? '',
             date: tr.querySelector('.seiz-date')?.value || '',
             firm: tr.querySelector('.seiz-firm')?.value || ''
           });
@@ -6645,8 +6645,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             if (r.item !== undefined) tr.querySelector('.seiz-item').value = r.item;
             if (r.size !== undefined) tr.querySelector('.seiz-size').value = r.size;
             if (r.qty !== undefined) tr.querySelector('.seiz-qty').value = r.qty;
-            if (r.action !== undefined) tr.querySelector('.seiz-action').value = r.action;
-            if (r.date !== undefined) tr.querySelector('.seiz-date').value = r.date;
+            selectHistorical(tr.querySelector('.seiz-action'),r.action??'');
+            tr.querySelector('.seiz-date').value = r.date??'';
             if (r.firm !== undefined) tr.querySelector('.seiz-firm').value = r.firm;
           });
         }
@@ -6884,7 +6884,8 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         merges.push({ s: { r: rSHdr, c: 7 }, e: { r: rSHdr, c: 8 } });
         (st.seizRows.length > 6 ? st.seizRows.filter(MoitAnalytics.seizureProjection.meaningful) : st.seizRows).forEach((item, idx) => {
           const r = rows.length;
-          rows.push([idx + 1, item.item || '', '', item.size || '', item.qty || '', item.item ? (item.action || '') : '', item.item ? (item.date || '') : '', item.firm || '', '']);
+          const used=MoitAnalytics.seizureProjection.meaningful(item);const qty=used?parseNumStrict(item.qty,{nonNegative:true}):{ok:true,value:null};
+          rows.push([idx + 1, item.item || '', '', item.size || '', qty.ok?(qty.value??''):'غير صالح', used?(item.action||'بحاجة مراجعة'):'', used?(item.date||'غير مرصود'):'', item.firm || '', '']);
           merges.push({ s: { r, c: 1 }, e: { r, c: 2 } });
           merges.push({ s: { r, c: 7 }, e: { r, c: 8 } });
         });
