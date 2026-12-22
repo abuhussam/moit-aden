@@ -307,7 +307,7 @@ function makeSeizureProjection(number,validDate){
   return Object.freeze({directorate:report.directorate,visitDate:report.visitDate,reportId:report.reportId||null,revision:report.revision??null,state,rows:Object.freeze(rows),invalidRows,a5:Object.freeze(a5),a6:Object.freeze(a6),gap:!rows.length&&((a5.value??0)>0||(a6.value??0)>0)});
  }
  function summarize(reports){
-  const s={reports:reports.length,reportsWithDetails:0,directoratesWithDetails:0,seizure:0,destruction:0,review:0,partial:0,invalidRows:0,missing:0,empty:0,invalid:0,gaps:0,a5:null,a6:null,a5Known:0,a6Known:0};
+  const s={reports:reports.length,reportsWithDetails:0,directoratesWithDetails:0,seizure:0,destruction:0,review:0,reviewRows:0,partial:0,invalidRows:0,missing:0,empty:0,invalid:0,gaps:0,a5:null,a6:null,a5Known:0,a6Known:0};
   const active=new Set();
   for(const r of reports){
    if(r.rows.length){s.reportsWithDetails++;active.add(r.directorate);}
@@ -315,12 +315,12 @@ function makeSeizureProjection(number,validDate){
    if(r.gap)s.gaps++;
    s.invalidRows+=r.invalidRows;
    for(const k of ['a5','a6'])if(r[k].value!==null){s[k]=(s[k]??0)+r[k].value;s[k+'Known']++;}
-   for(const row of r.rows){s[row.kind]++;if(row.quality==='partial')s.partial++;}
+   for(const row of r.rows){s[row.kind]++;if(row.quality==='partial')s.partial++;if(row.quality==='review')s.reviewRows++;}
   }
   s.directoratesWithDetails=active.size;
   return Object.freeze(s);
  }
- function buildSnapshot(reports,scope={},sourceState={}){
+ function buildSnapshot(reports,scope={},sourceState={},parse=parseReport){
   const selected=Array.isArray(scope.dirs)?dirs.filter(d=>scope.dirs.includes(d)):dirs;
   const grouped=new Map(),conflicts=[];let excluded=0;
   for(const r of reports||[]){
@@ -341,11 +341,22 @@ function makeSeizureProjection(number,validDate){
   const ids=new Map();for(const r of accepted)if(r.reportId)ids.set(r.reportId,(ids.get(r.reportId)||0)+1);
   const clean=accepted.filter(r=>{if(r.reportId&&ids.get(r.reportId)>1){conflicts.push(JSON.stringify([r.directorate,r.visitDate]));return false;}return true;});
   clean.sort((a,b)=>a.visitDate.localeCompare(b.visitDate)||dirs.indexOf(a.directorate)-dirs.indexOf(b.directorate));
-  const parsed=Object.freeze(clean.map(parseReport));
+  const parsed=Object.freeze(clean.map(parse));
   const summary=summarize(parsed);
   return Object.freeze({reports:parsed,rows:Object.freeze(parsed.flatMap(r=>r.rows)),summary,byDir:Object.freeze(selected.map(d=>Object.freeze({directorate:d,...summarize(parsed.filter(r=>r.directorate===d))}))),conflicts:Object.freeze(conflicts),excluded,sourceState:Object.freeze({stale:sourceState.stale===true,complete:sourceState.complete===true&&!conflicts.length}),scope:Object.freeze({from:scope.from||'',to:scope.to||'',dirs:Object.freeze([...selected])})});
  }
- return Object.freeze({meaningful,parseReport,buildSnapshot,summarize:s=>s.summary,detailRows:s=>s.rows});
+ function createSession(){
+  const cache=new WeakMap();
+  const parse=r=>{
+   // Normalized cloud reports use immutable JSON strings; do not cache mutable objects.
+   if(typeof r.extraDataJson!=='string')return parseReport(r);
+   const hit=cache.get(r),key=[r.directorate,r.visitDate,r.reportId,r.revision,r.extraDataJson];
+   if(hit&&key.every((x,i)=>x===hit.key[i]))return hit.value;
+   const value=parseReport(r);cache.set(r,{key,value});return value;
+  };
+  return Object.freeze({buildSnapshot:(reports,scope,state)=>buildSnapshot(reports,scope,state,parse)});
+ }
+ return Object.freeze({meaningful,parseReport,buildSnapshot,createSession,summarize:s=>s.summary,detailRows:s=>s.rows});
 }
 const seizureProjection=makeSeizureProjection(number,validDate);
 return Object.freeze({seizureProjection,VERSION,PRICE_CATALOG_REVISION,catalogPriceReset,catalogPriceMap,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,gasRegistryV24Snapshot,gasRegistryV24Analytics,canonical,fxObservationPayload,fxPopulation,fxMean});
