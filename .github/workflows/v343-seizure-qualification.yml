@@ -50,7 +50,7 @@ jobs:
       - name: Exact V342 to V343 Service Worker
         if: always() && !cancelled()
         run: |
-          V342_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v342-exact-worker.cjs
+          MOIT_V343_DRAFT=1 V342_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v342-exact-worker.cjs
           mkdir -p v343-evidence/exact-worker
           cp v342-evidence/*worker* v343-evidence/exact-worker/
       - name: Final certification browser gates
@@ -93,7 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gate: [exports, district, performance, indexeddb]
+        gate: [exports, district, performance, indexeddb, matrix]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,6 +121,7 @@ jobs:
           case "${{ matrix.gate }}" in
             exports) node tests/v343-export-closure.cjs ;;
             district) node tests/v343-district-closure.cjs ;;
+            matrix) node tests/v343-matrix-browser.cjs ;;
             performance) V343_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v343-performance-closure.cjs ;;
             indexeddb)
               set +e
