@@ -318,15 +318,16 @@ function makeSeizureProjection(number,validDate){
    for(const row of r.rows){s[row.kind]++;if(row.quality==='partial')s.partial++;if(row.quality==='review')s.reviewRows++;}
   }
   s.directoratesWithDetails=active.size;
+  for(const k of ['a5','a6'])if(s[k]!==null&&!Number.isSafeInteger(s[k]))s[k]=null;
   return Object.freeze(s);
  }
  function buildSnapshot(reports,scope={},sourceState={},parse=parseReport){
   const selected=Array.isArray(scope.dirs)?dirs.filter(d=>scope.dirs.includes(d)):dirs;
-  const grouped=new Map(),conflicts=[];let excluded=0;
+  const grouped=new Map(),conflicts=[...new Set(sourceState.conflicts||[])];let excluded=0;
   for(const r of reports||[]){
    if(!r||r._source!=='cloud'||!selected.includes(r.directorate)||!validDate(r.visitDate)){excluded++;continue;}
    if(scope.from&&r.visitDate<scope.from||scope.to&&r.visitDate>scope.to)continue;
-   const key=JSON.stringify([r.directorate,r.visitDate]);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(r);
+   const key=JSON.stringify([r.directorate,r.visitDate]);if(conflicts.includes(key))continue;if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(r);
   }
   const accepted=[];
   for(const [key,group] of grouped){
