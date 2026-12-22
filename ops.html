@@ -1858,7 +1858,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       </div>
 
       <!-- 1. Smart Auto-Generated Executive Brief for General Director -->
-      <details id="v343AggPanel" class="rounded-2xl border border-slate-200 bg-white p-3 space-y-2" dir="rtl"><summary class="font-black text-[#102a4e]">ملخص وبيان الإتلافات والتحريزات</summary><p id="v343AggInfo" class="text-xs text-slate-600"></p><button id="v343Back" type="button" hidden class="border rounded p-2 text-xs">العودة إلى لوحة القيادة</button><div id="v343AggSummary" class="overflow-x-auto"></div><div class="flex flex-wrap gap-2 items-center"><label class="text-xs">نوع الإجراء <select id="v343Kind" class="border rounded p-2"><option value="all">الكل</option><option value="seizure">تحريز</option><option value="destruction">إتلاف</option><option value="review">بحاجة مراجعة</option></select></label><label class="text-xs">بحث <input id="v343Search" type="search" class="border rounded p-2" placeholder="السلعة أو المنشأة"></label><button id="v343AggExcel" type="button" class="bg-emerald-700 text-white rounded p-2 text-xs">تصدير البيان Excel</button></div><div id="v343AggDetails" class="overflow-x-auto"></div><div class="flex items-center gap-2 text-xs"><button id="v343Prev" type="button" class="border rounded p-2">السابق</button><span id="v343Page" aria-live="polite"></span><button id="v343Next" type="button" class="border rounded p-2">التالي</button></div></details>
+      <details id="v343AggPanel" class="rounded-2xl border border-slate-200 bg-white p-3 space-y-2" dir="rtl"><summary class="font-black text-[#102a4e]">ملخص وبيان الإتلافات والتحريزات</summary><p id="v343AggInfo" class="text-xs text-slate-600"></p><button id="v343Back" type="button" hidden class="border rounded p-2 text-xs">العودة إلى لوحة القيادة</button><style>#v343AggPanel,#v343AggSummary,#v343AggDetails{min-width:0;max-width:100%}#v343AggDetails .v343-table{min-width:820px}#v343AggSummary .v343-table{min-width:550px}#v343AggSummary:focus-visible,#v343AggDetails:focus-visible{outline:2px solid #0369a1;outline-offset:2px}</style><div id="v343AggSummary" class="overflow-x-auto" tabindex="0" role="region" aria-label="جدول الملخص؛ تمرير أفقي عند ضيق الشاشة"></div><div class="flex flex-wrap gap-2 items-center"><label class="text-xs">نوع الإجراء <select id="v343Kind" class="border rounded p-2"><option value="all">الكل</option><option value="seizure">تحريز</option><option value="destruction">إتلاف</option><option value="review">بحاجة مراجعة</option></select></label><label class="text-xs">بحث <input id="v343Search" type="search" class="border rounded p-2" placeholder="السلعة أو المنشأة"></label><button id="v343AggExcel" type="button" class="bg-emerald-700 text-white rounded p-2 text-xs">تصدير البيان Excel</button></div><div id="v343AggDetails" class="overflow-x-auto" tabindex="0" role="region" aria-label="جدول البنود؛ تمرير أفقي عند ضيق الشاشة"></div><div class="flex items-center gap-2 text-xs"><button id="v343Prev" type="button" class="border rounded p-2">السابق</button><span id="v343Page" aria-live="polite"></span><button id="v343Next" type="button" class="border rounded p-2">التالي</button></div></details>
       <div id="aggExecBriefCard" class="rounded-2xl bg-gradient-to-l from-amber-50/90 via-white to-slate-50 border-2 border-[#c89d3c]/70 shadow-sm overflow-hidden">
         <div class="bg-[#0f2942] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
@@ -4787,7 +4787,7 @@ function gxDeepSource(){
       return [i+1,r.directorate,r.visitDate,r.item||'—',r.size||'—',r.qty!==null?r.qty:excel?null:r.qtyState==='invalid'?'غير صالح':'غير مرصود',v343Action(r),r.date||(r.dateRaw?'غير صالح':'غير مرصود'),r.firm||'—'];
     }
     function v343Table(headers,rows){
-      return '<table class="rep v343-table" dir="rtl" style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;overflow-wrap:anywhere"><thead style="display:table-header-group"><tr>'+headers.map(h=>'<th scope="col">'+escHtml(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr style="break-inside:avoid;page-break-inside:avoid">'+r.map(x=>'<td>'+escHtml(String(x??'—'))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+      return '<table class="rep v343-table" dir="rtl" style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;overflow-wrap:anywhere"><thead style="display:table-header-group"><tr>'+headers.map((h,i)=>'<th scope="col" style="width:'+((headers.length===9?[4,11,12,13,11,7,11,12,19]:[20,13,13,16,38])[i])+'%">'+escHtml(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr style="break-inside:avoid;page-break-inside:avoid">'+r.map(x=>'<td>'+escHtml(String(x??'—'))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
     }
     function v343ArchiveScope(){const dir=document.getElementById('arcDirFilter').value;return {from:document.getElementById('arcDateFrom').value,to:document.getElementById('arcDateTo').value,dirs:dir==='all'?ADEN_8_DIRS:[V342Tracking.dir(dir)]};}
     function v343SummaryRows(s){
@@ -7231,13 +7231,13 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
       const root=t.content.firstElementChild;
       if(root?.querySelector(':scope > .merged-exec-main'))root.querySelectorAll('.merged-stationery-preview').forEach(el=>el.remove());
       const annex=root?.querySelector(':scope > .merged-exec-annex');
-      if(!annex)return root?.querySelector(':scope > .merged-exec-main')?[{html:root.outerHTML,wide:false}]:null;
+      if(!annex)return root?.querySelector(':scope > .merged-exec-main')?[{html:root.outerHTML,wide:true}]:null;
       const main=root.cloneNode(true);main.querySelector(':scope > .merged-exec-annex').remove();
       main.querySelectorAll(':scope > .moit-report-terminal-footer').forEach(e=>e.remove());
       main.style.paddingBottom='0';
       const wide=root.cloneNode(false);wide.append(annex.cloneNode(true));
       const footer=root.querySelector(':scope > .moit-report-terminal-footer');if(footer)wide.append(footer.cloneNode(true));
-      return [{html:main.outerHTML,wide:false},{html:wide.outerHTML,wide:false}];
+      return [{html:main.outerHTML,wide:true},{html:wide.outerHTML,wide:false}];
     }
     async function downloadMergedMixedPdf(source,filename,token,parts,btn){
       btn.disabled=true;btn.textContent='⏳ جارٍ التوليد...';
