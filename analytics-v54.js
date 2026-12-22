@@ -275,7 +275,7 @@ function auditSnapshot(s){const flags=[];const add=(code,text,refs=[])=>flags.pu
 
 // V343: read-only projection of accepted district report details; no persistence or network.
 function makeSeizureProjection(number,validDate){
- const dirs=Object.freeze(['صيرة','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة']);
+ const dirs=Object.freeze(['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة']);
  const isObject=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const present=x=>x!==null&&x!==undefined&&(typeof x!=='string'||x.trim()!=='');
  const txt=x=>typeof x==='string'?x.trim():typeof x==='number'&&Number.isFinite(x)?String(x):'';
