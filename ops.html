@@ -4780,7 +4780,7 @@ function gxDeepSource(){
     }
     function v343LegalNote(s){
       const m=s.summary,field=k=>m[k]===null?'غير مرصود':fmtNum(m[k])+' ('+m[k+'Known']+'/'+m.reports+' تقرير)';
-      return 'عدادات الإجراءات القانونية منفصلة عن بنود السلع: التحريز/الحفظ '+field('a5')+'، الإتلاف '+field('a6')+'؛ تقارير بإجراءات دون تفاصيل '+m.gaps+'. لا تجمع الأعداد.';
+      return 'عدادات الإجراءات القانونية منفصلة عن بنود السلع: التحريز/الحفظ '+field('a5')+'، الإتلاف '+field('a6')+'؛ بنود السلع وفق التفاصيل المتاحة: تحريز '+v343Count(m,'seizure')+'، إتلاف '+v343Count(m,'destruction')+'؛ تقارير بإجراءات دون تفاصيل '+m.gaps+'. لا تجمع الأعداد.';
     }
     function v343Action(r){return (r.kind==='review'?'بحاجة مراجعة'+(r.action?' ('+r.action+')':''):r.action)+(r.quality==='partial'?' — جزئي':r.quality==='review'&&r.kind!=='review'?' — يحتاج مراجعة':'');}
     function v343Cells(r,i,excel=false){
@@ -4790,7 +4790,7 @@ function gxDeepSource(){
       return '<table class="rep v343-table" dir="rtl" style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;overflow-wrap:anywhere"><thead style="display:table-header-group"><tr>'+headers.map(h=>'<th scope="col">'+escHtml(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr style="break-inside:avoid;page-break-inside:avoid">'+r.map(x=>'<td>'+escHtml(String(x??'—'))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
     }
     function v343SummaryRows(s){
-      const row=(d,label)=>[label,d.reportsWithDetails?d.seizure:null,d.reportsWithDetails?d.destruction:null,d.reportsWithDetails,d.reportsWithDetails+' / '+d.reports+'؛ '+(d.invalid+d.missing?'نقص / تعذر':'وفق الوارد')];
+      const row=(d,label)=>[label,d.reportsWithDetails?d.seizure:null,d.reportsWithDetails?d.destruction:null,d.reportsWithDetails,d.reportsWithDetails+' / '+d.reports+'؛ '+(!d.reports?'لا تقارير متاحة':!d.reportsWithDetails?'لم ترد تفاصيل متاحة':d.invalid+d.missing+d.empty?'تغطية جزئية':'وفق الوارد')+(d.partial+d.reviewRows+d.invalidRows?'؛ بنود تحتاج استكمالاً / مراجعة: '+(d.partial+d.reviewRows+d.invalidRows):'')];
       return [...s.byDir.map(d=>row(d,d.directorate)),row(s.summary,'الإجمالي المرصود')];
     }
     function v343SummaryHtml(s){return '<p dir="rtl">'+escHtml(v343Coverage(s))+'</p>'+v343Table(V343_SUM_HEADERS,v343SummaryRows(s))+'<p dir="rtl">'+escHtml(v343LegalNote(s))+'</p>';}
@@ -7522,6 +7522,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
 
     // ==================== EXPORT HANDLERS ====================
     function buildOverviewDocBody(includeCharts = false,snapshot=v54SelectedSnapshot(filteredOvReports)) {
+      const seizure=v343Snapshot(filteredOvReports,v343OverviewScope());
       const {firms,gas,violations:viols,actions:acts}=Object.fromEntries(Object.entries(snapshot.metrics).map(([k,v])=>[k,v.value]));
       const maxFirms = Math.max(1, ...snapshot.reports.map(r => r.firmsCovered));
       const chartsBlock = includeCharts
@@ -7545,22 +7546,22 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
           return `<tr><td><strong>${escHtml(r.directorate)}</strong></td><td>${escHtml(fmtDateDMY(r.visitDate))}</td><td><strong>${fmtNum(MoitAnalytics.metric(r,'firmsCovered').value)}</strong><div class="pdf-bar-track"><div class="pdf-bar-fill" style="width:${pct}%"></div></div></td><td style="color:#b45309;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'gasTotal').value)}</td><td style="color:#be123c;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'violTotal').value)}</td><td style="color:#047857;font-weight:700;">${fmtNum(MoitAnalytics.metric(r,'actTotal').value)}</td><td>${v564FxExact(MoitAnalytics.metric(r,'usdSell').value)} / ${v564FxExact(MoitAnalytics.metric(r,'sarSell').value)}</td><td><span class="pdf-pill ${stCls}">${escHtml(r.supplyStatus)}</span></td></tr>`;
         }).join('')}
         <tr class="total-row"><td colspan="2">الإجمالي العام (${fmtNum(snapshot.reports.length)} تقرير)</td><td>${fmtNum(firms)}</td><td>${fmtNum(gas)}</td><td>${fmtNum(viols)}</td><td>${fmtNum(acts)}</td><td colspan="2">غرفة العمليات المركزية</td></tr></table>
-        ${buildSecTitle('03','الكتالوج الشامل لأسعار السلع')}${v549CatalogHtml(snapshot)}`;
+        ${buildSecTitle('03','الكتالوج الشامل لأسعار السلع')}${v549CatalogHtml(snapshot)}<h3>ملخص الإتلافات والتحريزات</h3>${v343SummaryHtml(seizure)}<h3>بيان الإتلافات والتحريزات</h3>${v343DetailsHtml(seizure)}`;
     }
 
     function exportOverviewExcel() {
-      const snapshot=v54SelectedSnapshot(filteredOvReports);
+      const snapshot=v54SelectedSnapshot(filteredOvReports),seizure=v343Snapshot(filteredOvReports,v343OverviewScope());
       const sumAoa = [['المديرية', 'التاريخ', 'المنشآت', 'الغاز', 'المخالفات', 'الإجراءات', 'دولار بيع', 'سعودي بيع', 'الوضع التمويني', 'رئيس الفريق'],
         ...snapshot.reports.map(r => [r.directorate, fmtDateDMY(r.visitDate), MoitAnalytics.metric(r,'firmsCovered').value, MoitAnalytics.metric(r,'gasTotal').value, MoitAnalytics.metric(r,'violTotal').value, MoitAnalytics.metric(r,'actTotal').value, MoitAnalytics.metric(r,'usdSell').value, MoitAnalytics.metric(r,'sarSell').value, r.supplyStatus, r.inspectorName]),
         ['الإجمالي العام', `${snapshot.reports.length} تقرير`, snapshot.metrics.firms.value, snapshot.metrics.gas.value, snapshot.metrics.violations.value, snapshot.metrics.actions.value, '-', '-', 'العاصمة عدن', 'غرفة العمليات']];
       saveStyledWorkbook([
         { name: 'ملخص_المديريات', aoa: sumAoa, widths: [18, 13, 12, 12, 12, 12, 12, 12, 14, 18] },
-        v549CatalogSheet(snapshot,'متوسطات_الأسعار_'+snapshot.catalog.length)
+        v549CatalogSheet(snapshot,'متوسطات_الأسعار_'+snapshot.catalog.length),v343SummarySheet(seizure),v343DetailsSheet(seizure)
       ].map(sh=>({...sh,snapshotId:snapshot.snapshotId})), `التقرير_الموحد_العاصمة_عدن_${todayIso()}.xlsx`);
     }
 
     function exportMasterExecutiveExcel() {
-      const snapshot=v54SelectedSnapshot(filteredOvReports);
+      const snapshot=v54SelectedSnapshot(filteredOvReports),seizure=v343Snapshot(filteredOvReports,v343OverviewScope());
       const perf = computeDirectoratesPerformance(snapshot.reports,snapshot.evidence);
       const disp = snapshot.prices.filter(x=>x.uniqueDirCount>=2&&x.spread>0).sort((a,b)=>b.spreadPct-a.spreadPct||String(a.id).localeCompare(String(b.id))).slice(0,10);
       const fx = computeFxBasketSeries(snapshot.reports,snapshot.fxRows||snapshot.reports);
@@ -7571,7 +7572,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         { name: '3_أعلى_التفاوتات', aoa: [['السلعة', 'العبوة', 'أدنى سعر', 'أدنى مديرية', 'أعلى سعر', 'أعلى مديرية', 'الفارق', 'النسبة %'], ...disp.map(x => [x.name, x.unit, x.min, x.minDir, x.max, x.maxDir, x.spread, x.spreadPct])], widths: [20, 12, 12, 16, 12, 16, 12, 10] },
         { name: '4_مسار_الصرف_والسلة', aoa: [['التاريخ', 'عدد التقارير', 'دولار شراء', 'دولار بيع', 'سعودي شراء', 'سعودي بيع', 'مؤشر السلة'], ...fx.map(x => [x.date, x.count, x.usdBuy, x.usdAvg, x.sarBuy, x.sarAvg, x.basket])], widths: [14, 12, 14, 14, 14, 14, 16] },
         { name: '5_ملخص_الحملات', aoa: [['المديرية', 'الضبطيات', 'مجموع الوزن المتوفر (كجم)', 'مجموع الوزن المتوفر (طن)'], ...ADEN_8_DIRS.map(d => [d, snapshot.coverage.directorates.includes(d)?campS.byDir[d].count:null, campS.byDir[d]?.count?campS.byDir[d].kg:null, campS.byDir[d]?.kg!=null?Number((campS.byDir[d].kg/1000).toFixed(3)):null])], widths: [18, 12, 14, 14] },
-        { name: '6_سجل_المخالفات', aoa: [['التاريخ', 'المديرية', 'المنشأة', 'نوع المخالفة', 'الإجراء', 'الحالة المصرح بها','حالة المراجعة الداخلية'], ...snapshot.evidence.map(e => [e.visitDate, e.directorate, e.firm, e.type, e.proc, e.status,e.reviewState||'UNREVIEWED'])], widths: [12, 16, 22, 20, 20, 14,22] }
+        { name: '6_سجل_المخالفات', aoa: [['التاريخ', 'المديرية', 'المنشأة', 'نوع المخالفة', 'الإجراء', 'الحالة المصرح بها','حالة المراجعة الداخلية'], ...snapshot.evidence.map(e => [e.visitDate, e.directorate, e.firm, e.type, e.proc, e.status,e.reviewState||'UNREVIEWED'])], widths: [12, 16, 22, 20, 20, 14,22] },v343SummarySheet(seizure),v343DetailsSheet(seizure)
       ].map(sh=>({...sh,snapshotId:snapshot.snapshotId})), `الحقيبة_التنفيذية_الشاملة_عدن_${todayIso()}.xlsx`);
     }
 
