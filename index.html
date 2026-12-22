@@ -4366,7 +4366,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
         <td class="py-1.5 px-2 text-center font-extrabold text-amber-900 bg-amber-50/40">${idx}</td>
         <td class="py-1.5 px-2"><input type="text" placeholder="نوع السلعة..." class="input-cell text-xs text-right seiz-item" /></td>
         <td class="py-1.5 px-2"><input type="text" placeholder="حجم العبوة..." class="input-cell text-xs seiz-size" /></td>
-        <td class="py-1.5 px-2"><input type="number" min="0" placeholder="0" class="input-cell text-xs seiz-qty" /></td>
+        <td class="py-1.5 px-2"><input type="number" min="0" step="any" placeholder="0" class="input-cell text-xs seiz-qty" /></td>
         <td class="py-1.5 px-2">
           <select class="input-cell text-xs seiz-action">
             <option value="تحريز">🔒 تحريز</option>
@@ -4606,7 +4606,7 @@ section[data-group],#moit567Review{scroll-margin-top:150px}
       window.moitBackupDistrictSnapshot=backupDistrictSnapshot;
       window.moitBackupDistrictSnapshotDurable=async reason=>window.MoitV3Primary?window.MoitV3Primary.saveCheckpoint(collectFullFormState(),reason):backupDistrictSnapshot(reason);
       function hasDistrictObservations() {
-        return [...document.querySelectorAll('.price-input,.gas-agent,.gas-qty,.gas-loc,.gas-phone,.gas-notes,.log-firm,.log-type,.log-proc,.seiz-item,.seiz-firm,.seiz-qty,#usdSell,#usdBuy,#sarSell,#sarBuy,#notesTextarea,#visitIntroTextarea')].some(el=>el.matches('.price-input')?String(el.value||'').trim()!==''&&parseNumStrict(el.value).value!==0:String(el.value||'').trim()) ||
+        return [...document.querySelectorAll('.price-input,.gas-agent,.gas-qty,.gas-loc,.gas-phone,.gas-notes,.log-firm,.log-type,.log-proc,.seiz-item,.seiz-size,.seiz-firm,.seiz-qty,#usdSell,#usdBuy,#sarSell,#sarBuy,#notesTextarea,#visitIntroTextarea')].some(el=>el.matches('.price-input')?String(el.value||'').trim()!==''&&parseNumStrict(el.value).value!==0:String(el.value||'').trim()) ||
           [...document.querySelectorAll('.viol-input,.act-input,#summaryFirmsCovered,#violatingFirmsInput')].some(el=>parseNum(el.value)!==0) ||
           [...document.querySelectorAll('#logTbody tr')].some(tr=>(tr._photos||[]).length) || document.getElementById('v54GasZeroConfirmed').checked;
       }
@@ -6213,7 +6213,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
             poultryStatus: fullState.poultryStatus || {},
             violations: fullState.violations || {},
             actions: fullState.actions || {},
-            seizRows: (fullState.seizRows || []).filter(s => s.item || s.firm || parseNum(s.qty) > 0),
+            seizRows: (fullState.seizRows || []).filter(MoitAnalytics.seizureProjection.meaningful),
             reconciliation: {...(window.__lastViolReconciliation||{}),reason:reconReason}
           }
         };
@@ -6882,7 +6882,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
         rows.push(['م', 'نوع السلعة', '', 'حجم العبوة', 'العدد', 'الإجراء المتخذ', 'تاريخ الضبط', 'اسم المنشأة', '']);
         merges.push({ s: { r: rSHdr, c: 1 }, e: { r: rSHdr, c: 2 } });
         merges.push({ s: { r: rSHdr, c: 7 }, e: { r: rSHdr, c: 8 } });
-        (st.seizRows.length > 6 ? st.seizRows.filter(x => x.item || x.firm || parseNum(x.qty) > 0) : st.seizRows).forEach((item, idx) => {
+        (st.seizRows.length > 6 ? st.seizRows.filter(MoitAnalytics.seizureProjection.meaningful) : st.seizRows).forEach((item, idx) => {
           const r = rows.length;
           rows.push([idx + 1, item.item || '', '', item.size || '', item.qty || '', item.item ? (item.action || '') : '', item.item ? (item.date || '') : '', item.firm || '', '']);
           merges.push({ s: { r, c: 1 }, e: { r, c: 2 } });
@@ -7253,7 +7253,7 @@ window.MoitSmartExcelPriceEngine=(function smartExcel552(){
           zeroConfirmed:original.gasZeroConfirmed===true,declared:snapshot.totals?.gasTotal,station:original.gasStation
         },MoitAnalytics.number);
         const logRows=(original.logRows||[]).filter(r=>[r.firm,r.type,r.proc,r.photo1,r.photo2].some(districtPdfHas)||r.photos?.length||r.cloudPhotoRefs?.some(districtPdfHas)||(districtPdfHas(r.status)&&r.status!=='قيد المتابعة'));
-        const seizRows=(original.seizRows||[]).filter(r=>[r.item,r.size,r.firm].some(districtPdfHas)||(districtPdfHas(r.qty)&&districtPdfGasNumber(r.qty).value!==0)||(districtPdfHas(r.action)&&r.action!=='تحريز'));
+        const seizRows=(original.seizRows||[]).filter(MoitAnalytics.seizureProjection.meaningful);
         return {...snapshot,state:{...original,gasRows:gasDisplay.rows,logRows,seizRows,gasStation:gasDisplay.station,visitIntro:districtPdfNarrative(original.visitIntro),notes:districtPdfNarrative(original.notes),supplyDetails:districtPdfNarrative(original.supplyDetails)},gasDisplay};
       }
       function districtPdfEvidenceSize(w,h,maxW=724,maxH=620){
