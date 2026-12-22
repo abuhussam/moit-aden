@@ -112,7 +112,7 @@ jobs:
           bash tools/v33-ci-install-playwright.sh chromium firefox
           sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Build exact V342 reference
-        if: matrix.gate == 'performance' || matrix.gate == 'indexeddb'
+        if: matrix.gate == 'performance' || matrix.gate == 'indexeddb' || matrix.gate == 'legacy-contracts'
         run: |
           git worktree add --detach "$RUNNER_TEMP/v343-base" 4efae655e43d1fdabb21a1069f8e6636e1ad7943
           (cd "$RUNNER_TEMP/v343-base" && bash prepare-hosting.sh && node tools/build-v33-production-hosting.cjs hosting-dist)
@@ -126,9 +126,11 @@ jobs:
               mkdir -p v343-evidence/legacy-contracts
               set -o pipefail
               result=0
-              for t in catalog-ocr-v54.9.1 v564-admin-fx v3-primary-transport district-evidence-recovery; do
+              for t in catalog-ocr-v54.9.1 v564-admin-fx v3-primary-transport; do
                 node "tests/$t.cjs" 2>&1 | tee "v343-evidence/legacy-contracts/$t.log" || result=1
               done
+              MOIT_EVIDENCE_CONNECTED=1 MOIT_EVIDENCE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" MOIT_EVIDENCE_OUT=v343-evidence/legacy-contracts/recovery-base node tests/district-evidence-recovery.cjs 2>&1 | tee v343-evidence/legacy-contracts/recovery-base.log || result=1
+              MOIT_EVIDENCE_CONNECTED=1 MOIT_EVIDENCE_OUT=v343-evidence/legacy-contracts/recovery-candidate node tests/district-evidence-recovery.cjs 2>&1 | tee v343-evidence/legacy-contracts/recovery-candidate.log || result=1
               exit "$result" ;;
             performance) V343_BASE_DIST="$RUNNER_TEMP/v343-base/hosting-dist" node tests/v343-performance-closure.cjs ;;
             indexeddb)
