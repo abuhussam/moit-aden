@@ -4761,7 +4761,7 @@ function gxDeepSource(){
 
     // V343_SEIZURE_UI_BEGIN
     var v343Engine,v343SessionToken,v343SessionReports;
-    function v343Clear(){v343Engine=null;v343SessionToken=null;v343SessionReports=null;v343CloudGroups=null;v343DrillSaved=null;v343RenderStamp=null;}
+    function v343Clear(){v343Engine=null;v343SessionToken=null;v343SessionReports=null;v343CloudGroups=null;v343DrillSaved=null;v343RenderStamp=null;gxOverviewPriceCache=null;}
     function v343Snapshot(reports,scope={}){
       const P=MoitAnalytics.seizureProjection,token=window.__moitOpsToken;
       if(!token||gxCoverageToken!==token)return P.buildSnapshot([],scope,{stale:true});
@@ -4898,7 +4898,6 @@ function gxDeepSource(){
       setTimeout(() => { if (typeof renderAdenInteractiveMap === 'function') renderAdenInteractiveMap(); if (typeof renderExecutiveDecisionRoom === 'function') renderExecutiveDecisionRoom(); }, 40);
       filteredOvReports = getFilteredOverviewReports();
       v343RenderOverview();
-      gxOverviewPriceCache=null;
       const hasData = filteredOvReports.length > 0;
       ['ovExportExcelBtn', 'ovExportWordBtn', 'ovExportPdfBtn'].forEach(id => { document.getElementById(id).disabled = !hasData; });
 
@@ -5020,8 +5019,13 @@ function gxDeepSource(){
     let gxOverviewPriceCache=null;
     function gxOverviewPriceRows(){
       const exclusions=JSON.stringify([...getExcludedOutliersSet()].sort());
-      if(gxOverviewPriceCache?.reports!==filteredOvReports||gxOverviewPriceCache.exclusions!==exclusions){
-        gxOverviewPriceCache={reports:filteredOvReports,exclusions,rows:computeConsolidatedPrices(filteredOvReports)};
+      // Same accepted prices and selected report identities have the same
+      // catalogue projection. Include values (not just array identity) to
+      // invalidate on in-place price corrections or changed report metadata.
+      const token=window.__moitOpsToken||'';
+      const key=JSON.stringify(filteredOvReports.map(r=>[r.directorate,r.visitDate,r.reportId,r.revision,r.prices]));
+      if(gxOverviewPriceCache?.key!==key||gxOverviewPriceCache?.exclusions!==exclusions||gxOverviewPriceCache?.token!==token){
+        gxOverviewPriceCache={key,exclusions,token,rows:computeConsolidatedPrices(filteredOvReports)};
       }
       return gxOverviewPriceCache.rows;
     }
