@@ -7386,7 +7386,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
       const adaptive=!!host.querySelector('.merged-exec-main'),intervals=[],soft=[];
       const rect=(r,round=Math.round)=>({start:Math.max(0,round(r.top-origin)),end:Math.min(total,round(r.bottom-origin))});
       const add=(r,into=intervals)=>{if(r.end>r.start)into.push(r);};
-      const group=(r)=>add(r,adaptive?soft:intervals);
+      const keepGroup=(r)=>add(r,adaptive?soft:intervals);
       const hardNodes=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,.report-title-band,.report-letterhead,.kpi-tbl,h1,h2,h3,h4,p,li'));
       for(const el of hardNodes){
         const r=rect(el.getBoundingClientRect());
@@ -7410,7 +7410,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
       // A merged chart and its section heading must appear on the same page.
       for(const group of host.querySelectorAll('.merged-chart-group')){
         const r=group.getBoundingClientRect(),start=Math.max(0,Math.floor(r.top-origin)),end=Math.min(total,Math.ceil(r.bottom-origin));
-        if(end>start&&end-start<maxHeight)group({start,end});
+        if(end>start&&end-start<maxHeight)keepGroup({start,end});
       }
       // Keep the two signature fields and the terminal identification footer together.
       const signatures=host.querySelector?.('.merged-exec-signatures');
@@ -7420,7 +7420,6 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         const end=Math.min(total,Math.ceil(Math.max(signatures.getBoundingClientRect().bottom,footer?.getBoundingClientRect().bottom??0)-origin));
         if(end>start&&end-start<maxHeight)intervals.push({start,end});
       }
-      const groupKeep=group;
       // Keep each section title and table heading with its first data row, when possible.
       for(const el of host.querySelectorAll('table.rep')){
         const rows=Array.from(el.rows),count=el.tHead?.rows.length||(rows[0]?.querySelector('th')?1:0);
@@ -7435,19 +7434,19 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
             const bounds=el.getBoundingClientRect();
             const top=Math.max(0,Math.round((title?.matches('h1,h2,h3,h4,.pdf-sec-title')?title.getBoundingClientRect().top:bounds.top)-origin));
             const bottom=Math.min(total,Math.round(bounds.bottom-origin));
-            if(bottom>top&&bottom-top<=maxHeight-8)groupKeep({start:top,end:bottom});
+            if(bottom>top&&bottom-top<=maxHeight-8)keepGroup({start:top,end:bottom});
             else if(rows.length>count+2){
               // On long tables avoid isolated first or last rows, while
               // respecting actual page capacity and repeated table headers.
               const firstEnd=Math.round(rows[count+1].getBoundingClientRect().bottom-origin);
-              if(firstEnd-top<maxHeight/2)groupKeep({start:top,end:firstEnd});
+              if(firstEnd-top<maxHeight/2)keepGroup({start:top,end:firstEnd});
               const lastStart=Math.round(rows[rows.length-2].getBoundingClientRect().top-origin);
-              if(bottom-lastStart<maxHeight/2)groupKeep({start:lastStart,end:bottom});
+              if(bottom-lastStart<maxHeight/2)keepGroup({start:lastStart,end:bottom});
             }
           }
           if(title?.matches('h1,h2,h3,h4,.pdf-sec-title')){
             const start=Math.max(0,Math.round(title.getBoundingClientRect().top-origin));
-            if(group.end-start<maxHeight/2)groupKeep({start,end:group.end});
+            if(group.end-start<maxHeight/2)keepGroup({start,end:group.end});
           }
         }
       }
