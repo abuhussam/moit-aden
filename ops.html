@@ -7271,11 +7271,11 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
       const dl=document.getElementById('pdfDownloadBtn');if(dl){dl.disabled=false;dl.textContent='⬇️ تحميل PDF';}
     }
     function v345PdfStatus(message){const el=document.getElementById('v345PdfStatus');el.hidden=false;el.textContent=message;}
-    function v345CacheValid(source,filename,token){return !!v345PdfCache&&v345PdfCache.source===source&&v345PdfCache.filename===filename&&v345PdfCache.token===token&&v345PdfCache.epoch===v345PdfEpoch&&!!token;}
+    function v345CacheValid(source,filename,token){return !!v345PdfCache&&v345PdfCache.source===source&&v345PdfCache.filename===filename&&v345PdfCache.token===token&&v345PdfCache.epoch===v345PdfEpoch&&token===window.__moitOpsToken&&source===currentPdfHtml&&filename===currentPdfFilename&&!!token&&!document.getElementById('pdfPreviewModal').classList.contains('hidden');}
     function v345ShowExact(cache){
       if(!v345CacheValid(cache.source,cache.filename,cache.token))return;
       const wrap=document.getElementById('v345ExactPreview'),frame=document.getElementById('v345PdfFrame'),link=document.getElementById('v345OpenPdf');
-      frame.src=cache.url;link.href=cache.url;wrap.hidden=false;wrap.style.display='flex';document.getElementById('v345ContentPreview').style.display='none';
+      if(frame.getAttribute('src')!==cache.url)frame.src=cache.url;link.href=cache.url;wrap.hidden=false;wrap.style.display='flex';document.getElementById('v345ContentPreview').style.display='none';
       document.getElementById('v345ExactPreviewBtn').textContent='معاينة المحتوى';
       v345PdfStatus('معاينة PDF النهائية — '+cache.pages+' صفحة؛ نفس الملف الذي سيُنزّل ويُطبع.');
     }
@@ -7644,7 +7644,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
     function printCurrentHtmlViaIframe() {
       const source=currentPdfHtml,token=window.__moitOpsToken;
       if(!source||!token){showToast('لا توجد معاينة موثقة أو جلسة صالحة','⚠️');return;}
-      if(mergedPdfParts(source)){showToast('سيتم تجهيز PDF بالاتجاهين؛ افتح الملف الناتج للطباعة','🖨️');return downloadCurrentPdf();}
+      if(mergedPdfParts(source)){showToast('سيتم تجهيز PDF بالتخطيط المختار؛ افتح الملف الناتج للطباعة','🖨️');return downloadCurrentPdf();}
       const iframe = document.createElement('iframe');
       iframe.style.cssText = 'position:fixed; width:0; height:0; border:0;';
       document.body.appendChild(iframe);
