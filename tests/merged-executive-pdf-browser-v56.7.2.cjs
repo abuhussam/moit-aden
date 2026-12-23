@@ -9,6 +9,7 @@ await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url
 const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.dismiss());
 await p.goto(origin+'/ops.html',{waitUntil:'load'});await p.locator('#opsEntryPinInput').fill('2468');await p.locator('#opsEntryUnlockBtn').click();await p.waitForFunction(()=>window.__moitOpsToken==='navigation-fixture'&&!document.getElementById('btnCloudSync').disabled);
 const result=await p.evaluate(()=>{
+ v345SetLayout('mixed');
  const zeros=()=>Object.fromEntries(Array.from({length:8},(_,n)=>['a'+(n+1),'0']));
  const acts=[2,5,3,2,9,2,0,15],viols=[4,1,3,2,4,1,3,6];
  const first=ALL_ITEMS[0].id,second=ALL_ITEMS[1].id,third=ALL_ITEMS[2].id;
