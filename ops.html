@@ -1858,7 +1858,7 @@ body.dark-mode :where(.tab-panel,.subrep-panel,#gasOcrModal) {
       </div>
 
       <!-- 1. Smart Auto-Generated Executive Brief for General Director -->
-      <details id="v343AggPanel" class="rounded-2xl border border-slate-200 bg-white p-3 space-y-2" dir="rtl"><summary class="font-black text-[#102a4e]">ملخص وبيان الإتلافات والتحريزات</summary><p id="v343AggInfo" class="text-xs text-slate-600"></p><button id="v343Back" type="button" hidden class="border rounded p-2 text-xs">العودة إلى لوحة القيادة</button><style>#v343AggPanel,#v343AggSummary,#v343AggDetails{min-width:0;max-width:100%}#v343AggDetails .v343-table{min-width:820px}#v343AggSummary .v343-table{min-width:550px}#v343AggSummary:focus-visible,#v343AggDetails:focus-visible{outline:2px solid #0369a1;outline-offset:2px}</style><div id="v343AggSummary" class="overflow-x-auto" tabindex="0" role="region" aria-label="جدول الملخص؛ تمرير أفقي عند ضيق الشاشة"></div><div class="flex flex-wrap gap-2 items-center"><label class="text-xs">نوع الإجراء <select id="v343Kind" class="border rounded p-2"><option value="all">الكل</option><option value="seizure">تحريز</option><option value="destruction">إتلاف</option><option value="review">بحاجة مراجعة</option></select></label><label class="text-xs">بحث <input id="v343Search" type="search" class="border rounded p-2" placeholder="السلعة أو المنشأة"></label><button id="v343AggExcel" type="button" class="bg-emerald-700 text-white rounded p-2 text-xs">تصدير البيان Excel</button></div><div id="v343AggDetails" class="overflow-x-auto" tabindex="0" role="region" aria-label="جدول البنود؛ تمرير أفقي عند ضيق الشاشة"></div><div class="flex items-center gap-2 text-xs"><button id="v343Prev" type="button" class="border rounded p-2">السابق</button><span id="v343Page" aria-live="polite"></span><button id="v343Next" type="button" class="border rounded p-2">التالي</button></div></details>
+      <details id="v343AggPanel" class="rounded-2xl border border-slate-200 bg-white p-3 space-y-2" dir="rtl"><summary class="font-black text-[#102a4e]">ملخص وبيان الإتلافات والتحريزات</summary><p id="v343AggInfo" class="text-xs text-slate-600"></p><button id="v343Back" type="button" hidden class="border rounded p-2 text-xs">العودة إلى لوحة القيادة</button><style>#v343AggPanel,#v343AggSummary,#v343AggDetails{min-width:0;max-width:100%}#v343AggDetails .v343-table{min-width:820px}#v343AggSummary .v343-table{min-width:550px}#v343AggSummary:focus-visible,#v343AggDetails:focus-visible{outline:2px solid #0369a1;outline-offset:2px}#v343AggPanel{border-color:#cbd5e1}#v343AggPanel>summary{padding:10px 12px;background:#102a4e;color:#fff;border-radius:8px;font-size:14px;cursor:pointer}#v343AggPanel .v343-table{font-size:13px!important}#v343AggPanel .v343-table th{background:#102a4e;color:#fff;font-weight:800;padding:9px 7px;border:1px solid #39506b;text-align:center}#v343AggPanel .v343-table td{border:1px solid #dbe3ed;padding:8px 7px;text-align:center;vertical-align:middle;line-height:1.6}#v343AggPanel .v343-table tbody tr:nth-child(even){background:#f1f5f9}#v343AggSummary tbody tr:last-child{background:#fff3cd!important;font-weight:bold}#v343AggPanel p{font-size:12px;line-height:1.7;color:#475569;margin:6px 0}#v343AggDetails .v343-table{min-width:960px}</style><div id="v343AggSummary" class="overflow-x-auto" tabindex="0" role="region" aria-label="جدول الملخص؛ تمرير أفقي عند ضيق الشاشة"></div><div class="flex flex-wrap gap-2 items-center"><label class="text-xs">نوع الإجراء <select id="v343Kind" class="border rounded p-2"><option value="all">الكل</option><option value="seizure">تحريز</option><option value="destruction">إتلاف</option><option value="review">بحاجة مراجعة</option></select></label><label class="text-xs">بحث <input id="v343Search" type="search" class="border rounded p-2" placeholder="السلعة أو المنشأة"></label><button id="v343AggExcel" type="button" class="bg-emerald-700 text-white rounded p-2 text-xs">تصدير البيان Excel</button></div><div id="v343AggDetails" class="overflow-x-auto" tabindex="0" role="region" aria-label="جدول البنود؛ تمرير أفقي عند ضيق الشاشة"></div><div class="flex items-center gap-2 text-xs"><button id="v343Prev" type="button" class="border rounded p-2">السابق</button><span id="v343Page" aria-live="polite"></span><button id="v343Next" type="button" class="border rounded p-2">التالي</button></div></details>
       <div id="aggExecBriefCard" class="rounded-2xl bg-gradient-to-l from-amber-50/90 via-white to-slate-50 border-2 border-[#c89d3c]/70 shadow-sm overflow-hidden">
         <div class="bg-[#0f2942] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
@@ -4794,8 +4794,8 @@ function gxDeepSource(){
       const row=(d,label)=>[label,d.reportsWithDetails?d.seizure:null,d.reportsWithDetails?d.destruction:null,d.reportsWithDetails,d.reportsWithDetails+' / '+d.reports+'؛ '+(!d.reports?'لا تقارير متاحة':!d.reportsWithDetails?'لم ترد تفاصيل متاحة':d.invalid+d.missing+d.empty?'تغطية جزئية':'وفق الوارد')+(d.partial+d.reviewRows+d.invalidRows?'؛ بنود تحتاج استكمالاً / مراجعة: '+(d.partial+d.reviewRows+d.invalidRows):'')];
       return [...s.byDir.map(d=>row(d,d.directorate)),row(s.summary,'الإجمالي المرصود')];
     }
-    function v343SummaryHtml(s){return '<p dir="rtl">'+escHtml(v343Coverage(s))+'</p>'+v343Table(V343_SUM_HEADERS,v343SummaryRows(s))+'<p dir="rtl">'+escHtml(v343LegalNote(s))+'</p>';}
-    function v343DetailsHtml(s,rows=s.rows,offset=0){return '<p dir="rtl">'+escHtml(v343Coverage(s))+'</p>'+(rows.length?v343Table(V343_HEADERS,rows.map((r,i)=>v343Cells(r,offset+i))):'<p dir="rtl">لم ترد بنود تفصيلية متاحة في هذا النطاق؛ لا يعني ذلك عدم حدوث إجراءات.</p>');}
+    function v343SummaryHtml(s,coverage=true){return (coverage?'<p dir="rtl">'+escHtml(v343Coverage(s))+'</p>':'')+v343Table(V343_SUM_HEADERS,v343SummaryRows(s))+'<p dir="rtl">'+escHtml(v343LegalNote(s))+'</p>';}
+    function v343DetailsHtml(s,rows=s.rows,offset=0,coverage=true){return (coverage?'<p dir="rtl">'+escHtml(v343Coverage(s))+'</p>':'')+(rows.length?v343Table(V343_HEADERS,rows.map((r,i)=>v343Cells(r,offset+i))):'<p dir="rtl">'+(s.rows.length?'لا توجد بنود مطابقة للفلاتر الحالية.':'لم ترد بنود تفصيلية متاحة في هذا النطاق؛ لا يعني ذلك عدم حدوث إجراءات.')+'</p>');}
     function v343SummarySheet(s){return {name:'ملخص_الإتلافات_والتحريزات',aoa:[V343_SUM_HEADERS,...v343SummaryRows(s),[v343Coverage(s)],[v343LegalNote(s)]],widths:[20,15,15,20,36]};}
     function v343DetailsSheet(s,rows=s.rows){return {name:'الإتلافات_والتحريزات',aoa:[[...V343_HEADERS,'حالة العدد','مرجع التقرير','المراجعة','ترتيب البند'],...rows.map((r,i)=>[...v343Cells(r,i,true),r.qtyState,r.reportId,r.revision,r.rowIndex+1]),[v343Coverage(s)]],widths:[6,17,15,23,18,12,20,15,35,15,24,10,10]};}
     function v343SelectedSheets(s,options=mergedPdfSectionOptions()){return [...(options.seizureSummary?[v343SummarySheet(s)]:[]),...(options.seizureDetails?[v343DetailsSheet(s)]:[])];}
@@ -4846,8 +4846,8 @@ function gxDeepSource(){
       const s=v343AggSnapshot(),rows=v343FilteredRows(s),size=50;
       v343Page=Math.max(0,Math.min(v343Page||0,Math.ceil(rows.length/size)-1));
       document.getElementById('v343AggInfo').textContent=(v343Drill?'نطاق لوحة القيادة (العودة تحفظ فلاتر المجمّع). ':'نطاق المجمّع؛ بيان كامل الفترة، بخلاف اختيار أحدث تقرير للأسعار. ')+v343Coverage(s);
-      document.getElementById('v343AggSummary').innerHTML=v343SummaryHtml(s);
-      box.innerHTML=v343DetailsHtml(s,rows.slice(v343Page*size,(v343Page+1)*size),v343Page*size);
+      document.getElementById('v343AggSummary').innerHTML=v343SummaryHtml(s,false);
+      box.innerHTML=v343DetailsHtml(s,rows.slice(v343Page*size,(v343Page+1)*size),v343Page*size,false);
       document.getElementById('v343Page').textContent=(rows.length?v343Page*size+1:0)+'–'+Math.min(rows.length,(v343Page+1)*size)+' / '+rows.length;
       document.getElementById('v343Prev').disabled=v343Page===0;
       document.getElementById('v343Next').disabled=(v343Page+1)*size>=rows.length;
@@ -7257,14 +7257,17 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
           document.body.appendChild(host);
           if(document.fonts?.ready)await document.fonts.ready;
           await Promise.all([...host.querySelectorAll('img')].map(img=>img.decode?img.decode().catch(()=>{if(!img.complete||!img.naturalWidth)throw Error('صورة غير مكتملة');}):Promise.resolve()));
-          const width=host.offsetWidth,box=host.getBoundingClientRect(),headings=[];
+          const width=host.offsetWidth,maxHeight=Math.floor(width*bodyH/bodyW);
+          const adjusted=v344PreparePdfLayout(host,maxHeight);
+          if(adjusted.length)console.info('V344_PDF_LAYOUT',adjusted);
+          const box=host.getBoundingClientRect(),headings=[];
           for(const table of host.querySelectorAll('table.rep')){
             if(table.scrollWidth>table.parentElement.clientWidth+1)throw Error('PDF_TABLE_OVERFLOW');
             const head=table.tHead;if(!head||!head.rows.length||table.rows.length<=head.rows.length)continue;
             const hr=head.getBoundingClientRect(),tr=table.getBoundingClientRect(),top=Math.round(hr.top-box.top),bottom=Math.round(hr.bottom-box.top),end=Math.round(tr.bottom-box.top);
             if(bottom>top&&end>bottom)headings.push({id:headings.length,top,height:bottom-top,end});
           }
-          const slices=v549PdfSlices(host,Math.floor(width*bodyH/bodyW),headings),headers=new Map();
+          const slices=v549PdfSlices(host,maxHeight,headings),headers=new Map();
           const capture=async(y,height,offsetMm=null)=>{
             const canvas=await html2canvas(host,{scale:2,useCORS:true,backgroundColor:'#fff',windowWidth:renderWidth,width,height,y});
             try{
@@ -7296,7 +7299,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         }
         for(let n=1;n<=pageCount;n++){pdf.setPage(n);pdf.setFontSize(8);pdf.setTextColor(100);pdf.text(n+' / '+pageCount,pdf.internal.pageSize.getWidth()/2,pdf.internal.pageSize.getHeight()-3,{align:'center'});}
         assertCurrent();window.MoitVisual551?.stage('إرسال طلب تنزيل الملف إلى المتصفح',pageCount,pageCount);pdf.save(filename);showToast('تم تنزيل PDF: '+filename,'🖨️');
-      }catch(e){console.warn('MERGED_MIXED_PDF',e.message);showToast('تعذر توليد التقرير كاملاً — تحقق من المعاينة وحاول مرة أخرى','⚠️');}
+      }catch(e){console.warn('MERGED_MIXED_PDF',e.message,e.geometry||null);showToast('تعذر توليد التقرير كاملاً — '+(/^(PDF_[A-Z_]+)$/.test(e.message)?e.message:'تحقق من المعاينة وحاول مرة أخرى'),'⚠️');}
       finally{if(host)host.remove();btn.disabled=false;btn.textContent='⬇️ تحميل PDF';}
     }
 
@@ -7316,6 +7319,25 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
     }
 
     // Measure real rows and images. Never split a protected row, header or image across raster pages.
+    // V344: adapt only the measured, detached executive render tree. Never mutate preview or source reports.
+    function v344PreparePdfLayout(host,maxHeight){
+      const main=host.querySelector('.merged-exec-main');if(!main)return [];
+      const adjusted=[];
+      for(const img of main.querySelectorAll('.merged-enforcement-chart img,.v568-chart img')){
+        const before=img.getBoundingClientRect(),limit=Math.floor(maxHeight*.86);
+        if(before.height<=limit)continue;
+        if(!before.width||!img.naturalWidth||!img.naturalHeight)throw Error('PDF_CHART_GEOMETRY');
+        const width=Math.floor(before.width*limit/before.height);
+        img.style.setProperty('width',width+'px','important');
+        img.style.setProperty('height','auto','important');
+        img.style.setProperty('max-width','100%','important');
+        img.style.marginInline='auto';
+        const after=img.getBoundingClientRect();
+        if(after.height>limit+1||after.width<=0)throw Error('PDF_CHART_GEOMETRY');
+        adjusted.push({kind:'chart',beforeHeight:Math.round(before.height),afterHeight:Math.round(after.height),capacity:maxHeight});
+      }
+      return adjusted;
+    }
     function v549PdfSlices(host,maxHeight,headings=[]){
       const origin=host.getBoundingClientRect().top;
       let total=host.scrollHeight;
@@ -7342,11 +7364,34 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         }
       }
       if(!Number.isFinite(maxHeight)||maxHeight<100||!total)throw Error('PDF_GEOMETRY');
-      const intervals=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,.report-title-band,.report-letterhead,.kpi-tbl,h1,h2,h3,h4,p,li')).map(el=>{const r=el.getBoundingClientRect();return {start:Math.max(0,Math.round(r.top-origin)),end:Math.min(total,Math.round(r.bottom-origin))};}).filter(r=>r.end>r.start);
+      const adaptive=!!host.querySelector('.merged-exec-main'),intervals=[],soft=[];
+      const rect=(r,round=Math.round)=>({start:Math.max(0,round(r.top-origin)),end:Math.min(total,round(r.bottom-origin))});
+      const add=(r,into=intervals)=>{if(r.end>r.start)into.push(r);};
+      const group=(r)=>add(r,adaptive?soft:intervals);
+      const hardNodes=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,.report-title-band,.report-letterhead,.kpi-tbl,h1,h2,h3,h4,p,li'));
+      for(const el of hardNodes){
+        const r=rect(el.getBoundingClientRect());
+        const table=el.closest('table'),tr=el.closest('tr');
+        const head=table?.tHead?.getBoundingClientRect();
+        const repeat=tr&&head&&!tr.closest('thead')?Math.ceil(head.height):0;
+        // Only oversized, plain-text paragraphs/rows may use line boundaries.
+        // Normal rows, header rows, merged cells, charts and signatures remain atomic.
+        const safeText=adaptive&&el.matches('p,li,tr')&&!el.closest('.merged-exec-signatures,.moit-report-terminal-footer,thead')&&!el.querySelector('img,svg,canvas,table,td[rowspan],th[rowspan]')&&(!tr||!table?.querySelector('td[rowspan],th[rowspan]'));
+        if(safeText&&r.end-r.start>maxHeight-repeat){
+          const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;const lines=[];
+          while((n=walker.nextNode())){
+            if(!n.nodeValue.trim())continue;
+            const range=document.createRange();range.selectNodeContents(n);
+            for(const box of range.getClientRects())if(box.width>0&&box.height>0)lines.push({start:Math.max(0,Math.floor(box.top-origin)),end:Math.min(total,Math.ceil(box.bottom-origin))});
+          }
+          if(lines.length){for(const line of lines)add(line);continue;}
+        }
+        add(r);
+      }
       // A merged chart and its section heading must appear on the same page.
       for(const group of host.querySelectorAll('.merged-chart-group')){
         const r=group.getBoundingClientRect(),start=Math.max(0,Math.floor(r.top-origin)),end=Math.min(total,Math.ceil(r.bottom-origin));
-        if(end>start&&end-start<maxHeight)intervals.push({start,end});
+        if(end>start&&end-start<maxHeight)group({start,end});
       }
       // Keep the two signature fields and the terminal identification footer together.
       const signatures=host.querySelector?.('.merged-exec-signatures');
@@ -7356,13 +7401,14 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         const end=Math.min(total,Math.ceil(Math.max(signatures.getBoundingClientRect().bottom,footer?.getBoundingClientRect().bottom??0)-origin));
         if(end>start&&end-start<maxHeight)intervals.push({start,end});
       }
+      const groupKeep=group;
       // Keep each section title and table heading with its first data row, when possible.
       for(const el of host.querySelectorAll('table.rep')){
         const rows=Array.from(el.rows),count=el.tHead?.rows.length||(rows[0]?.querySelector('th')?1:0);
         if(count&&rows.length>count){
           const a=rows[0].getBoundingClientRect(),b=rows[count].getBoundingClientRect();
           const group={start:Math.max(0,Math.round(a.top-origin)),end:Math.min(total,Math.round(b.bottom-origin))};
-          intervals.push(group);
+          add(group,adaptive?soft:intervals);
           const title=el.previousElementSibling;
           // Short executive tables should never start with one row on the preceding page.
           // Only keep a table whole if its measured height fits an otherwise empty page.
@@ -7370,19 +7416,19 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
             const bounds=el.getBoundingClientRect();
             const top=Math.max(0,Math.round((title?.matches('h1,h2,h3,h4,.pdf-sec-title')?title.getBoundingClientRect().top:bounds.top)-origin));
             const bottom=Math.min(total,Math.round(bounds.bottom-origin));
-            if(bottom>top&&bottom-top<=maxHeight-8)intervals.push({start:top,end:bottom});
+            if(bottom>top&&bottom-top<=maxHeight-8)groupKeep({start:top,end:bottom});
             else if(rows.length>count+2){
               // On long tables avoid isolated first or last rows, while
               // respecting actual page capacity and repeated table headers.
               const firstEnd=Math.round(rows[count+1].getBoundingClientRect().bottom-origin);
-              if(firstEnd-top<maxHeight/2)intervals.push({start:top,end:firstEnd});
+              if(firstEnd-top<maxHeight/2)groupKeep({start:top,end:firstEnd});
               const lastStart=Math.round(rows[rows.length-2].getBoundingClientRect().top-origin);
-              if(bottom-lastStart<maxHeight/2)intervals.push({start:lastStart,end:bottom});
+              if(bottom-lastStart<maxHeight/2)groupKeep({start:lastStart,end:bottom});
             }
           }
           if(title?.matches('h1,h2,h3,h4,.pdf-sec-title')){
             const start=Math.max(0,Math.round(title.getBoundingClientRect().top-origin));
-            if(group.end-start<maxHeight/2)intervals.push({start,end:group.end});
+            if(group.end-start<maxHeight/2)groupKeep({start,end:group.end});
           }
         }
       }
@@ -7390,9 +7436,16 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         const header=headings.find(h=>start>=h.top+h.height-1&&start<h.end-1)||null;
         const capacity=maxHeight-(header?.height||0);
         if(capacity<100)throw Error('PDF_HEADER_EXCEEDS_PAGE');
-        let end=Math.min(total,start+capacity);
-        while(end<total){const crossed=intervals.filter(r=>r.start<end&&r.end>end);if(!crossed.length)break;end=Math.min(...crossed.map(r=>r.start));}
-        if(end<=start)throw Error('PDF_ROW_EXCEEDS_PAGE');
+        const limit=Math.min(total,start+capacity);
+        const boundary=(rules)=>{let end=limit;while(end<total&&end>start){const crossed=rules.filter(r=>r.start<end&&r.end>end);if(!crossed.length)break;end=Math.min(...crossed.map(r=>r.start));}return end;};
+        // Soft grouping is preferred; when overlapping groups make a legal
+        // page impossible, use only measured hard row/image/text boundaries.
+        let end=boundary(adaptive?[...intervals,...soft.filter(r=>r.start>=start&&r.end-r.start<=capacity)]:intervals);
+        if(adaptive&&end<=start)end=boundary(intervals);
+        if(end<=start){
+          const blocked=hardNodes.map(el=>({el,...rect(el.getBoundingClientRect())})).filter(r=>r.start<limit&&r.end>start).sort((a,b)=>(b.end-b.start)-(a.end-a.start)).slice(0,5).map(({el,start:a,end:b})=>({tag:el.tagName,className:String(el.className||'').slice(0,100),height:b-a,start:a,end:b}));
+          const e=Error('PDF_ROW_EXCEEDS_PAGE');e.geometry={start,capacity,maxHeight,repeatedHeader:header?.height||0,blocked};throw e;
+        }
         out.push(header?{start,end,header}:{start,end});start=end;
       }
       // Rebalance only the merged price annex when the final page has a tiny
@@ -8297,7 +8350,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
       document.getElementById('campFilterDir').innerHTML = '<option value="all">جميع مديريات العاصمة</option>' + dirOpts;
       document.getElementById('evDirFilter').innerHTML = '<option value="all">جميع المديريات</option>' + dirOpts;
 
-      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {if(v343Drill&&b.dataset.tab==='aggregator'){v343Drill=false;v343DrillSaved=null;v343Page=0;document.getElementById('v343Kind').value='all';document.getElementById('v343Search').value='';v343RenderAgg();}switchTab(b.dataset.tab);}));
       document.getElementById('prFrom').value=todayIso();document.getElementById('prTo').value=todayIso();
       for(const id of ['prMode','prFrom','prTo'])document.getElementById(id).addEventListener('change',renderPriceRegister);
       document.getElementById('prRefresh').addEventListener('click',renderPriceRegister);
