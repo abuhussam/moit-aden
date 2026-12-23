@@ -7267,7 +7267,7 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
             const hr=head.getBoundingClientRect(),tr=table.getBoundingClientRect(),top=Math.round(hr.top-box.top),bottom=Math.round(hr.bottom-box.top),end=Math.round(tr.bottom-box.top);
             if(bottom>top&&end>bottom)headings.push({id:headings.length,top,height:bottom-top,end});
           }
-          const slices=v549PdfSlices(host,maxHeight,headings),headers=new Map();
+          const slices=v549PdfSlices(host,Math.floor(width*bodyH/bodyW),headings),headers=new Map();
           const capture=async(y,height,offsetMm=null)=>{
             const canvas=await html2canvas(host,{scale:2,useCORS:true,backgroundColor:'#fff',windowWidth:renderWidth,width,height,y});
             try{
