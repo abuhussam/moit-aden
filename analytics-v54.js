@@ -272,5 +272,93 @@ function auditSnapshot(s){const flags=[];const add=(code,text,refs=[])=>flags.pu
  for(const p of s.prices){const byDay=new Map();for(const e of p.entries){if(!byDay.has(e.date))byDay.set(e.date,[]);byDay.get(e.date).push(e);}for(const entries of byDay.values()){if(entries.length<5||new Set(entries.map(e=>e.dir)).size<5)continue;const vals=entries.map(e=>e.val).sort((a,b)=>a-b),median=a=>(a[Math.floor((a.length-1)/2)]+a[Math.ceil((a.length-1)/2)])/2;const med=median(vals),mad=median(vals.map(v=>Math.abs(v-med)).sort((a,b)=>a-b));if(mad>0)for(const e of entries)if(Math.abs(e.val-med)*0.67449/mad>3.5)add('outlier_candidate',p.name+' '+p.unit+' — '+e.dir+' '+e.date+': قيمة مرشحة للمراجعة وليست خطأ مثبتًا.',[e.reportId].filter(Boolean));}}
  return flags;
 }
-return Object.freeze({VERSION,PRICE_CATALOG_REVISION,catalogPriceReset,catalogPriceMap,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,gasRegistryV24Snapshot,gasRegistryV24Analytics,canonical,fxObservationPayload,fxPopulation,fxMean});
+
+// V343: read-only projection of accepted district report details; no persistence or network.
+function makeSeizureProjection(number,validDate){
+ const dirs=Object.freeze(['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة']);
+ const isObject=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ const present=x=>x!==null&&x!==undefined&&(typeof x!=='string'||x.trim()!=='');
+ const txt=x=>typeof x==='string'?x.trim():typeof x==='number'&&Number.isFinite(x)?String(x):'';
+ const meaningful=r=>isObject(r)&&([r.item,r.size,r.firm,r.qty].some(present)||(present(r.action)&&txt(r.action)!=='تحريز'));
+ function parseReport(report){
+  let extra=report.extraDataJson??report.extraData??report.reportExtra;
+  let state='missing';const rows=[];let invalidRows=0;
+  try{if(typeof extra==='string'&&extra.trim())extra=JSON.parse(extra);else if(typeof extra==='string')extra=null;}catch{extra=null;state='invalid';}
+  if(extra!=null&&!isObject(extra))state='invalid';
+  const input=isObject(extra)?extra.seizRows:null;
+  const actions=isObject(extra?.actions)?extra.actions:{};
+  const a5=number(actions.a5,{integer:true}),a6=number(actions.a6,{integer:true});
+  if(input!=null&&!Array.isArray(input))state='invalid';
+  if(Array.isArray(input)){
+   state='empty';
+   for(let i=0;i<input.length;i++){
+    const r=input[i];
+    if(!isObject(r)){invalidRows++;continue;}
+    if(!meaningful(r))continue;
+    const item=txt(r.item),size=txt(r.size),firm=txt(r.firm),action=txt(r.action),qty=number(r.qty);
+    const kind=action==='تحريز'?'seizure':action==='إتلاف'?'destruction':'review';
+    const dateRaw=txt(r.date),date=dateRaw&&validDate(dateRaw)?dateRaw:null;
+    const malformed=[r.item,r.size,r.firm,r.action,r.date].some(x=>present(x)&&typeof x!=='string');
+    const quality=kind==='review'||qty.state==='invalid'||(dateRaw&&!date)||malformed?'review':(!item||!size||!firm||qty.value===null||!date)?'partial':'complete';
+    rows.push(Object.freeze({directorate:report.directorate,visitDate:report.visitDate,reportId:report.reportId||null,revision:report.revision??null,rowIndex:i,item,size,firm,action,kind,qty:qty.value,qtyState:qty.state,date,dateRaw,quality}));
+   }
+   state=rows.length?'details':invalidRows?'invalid':'empty';
+  }
+  return Object.freeze({directorate:report.directorate,visitDate:report.visitDate,reportId:report.reportId||null,revision:report.revision??null,state,rows:Object.freeze(rows),invalidRows,a5:Object.freeze(a5),a6:Object.freeze(a6),gap:!rows.length&&((a5.value??0)>0||(a6.value??0)>0)});
+ }
+ function summarize(reports){
+  const s={reports:reports.length,reportsWithDetails:0,directoratesWithDetails:0,seizure:0,destruction:0,review:0,reviewRows:0,partial:0,invalidRows:0,missing:0,empty:0,invalid:0,gaps:0,a5:null,a6:null,a5Known:0,a6Known:0};
+  const active=new Set();
+  for(const r of reports){
+   if(r.rows.length){s.reportsWithDetails++;active.add(r.directorate);}
+   if(r.state==='missing'||r.state==='empty'||r.state==='invalid')s[r.state]++;
+   if(r.gap)s.gaps++;
+   s.invalidRows+=r.invalidRows;
+   for(const k of ['a5','a6'])if(r[k].value!==null){s[k]=(s[k]??0)+r[k].value;s[k+'Known']++;}
+   for(const row of r.rows){s[row.kind]++;if(row.quality==='partial')s.partial++;if(row.quality==='review')s.reviewRows++;}
+  }
+  s.directoratesWithDetails=active.size;
+  for(const k of ['a5','a6'])if(s[k]!==null&&!Number.isSafeInteger(s[k]))s[k]=null;
+  return Object.freeze(s);
+ }
+ function buildSnapshot(reports,scope={},sourceState={},parse=parseReport){
+  const selected=Array.isArray(scope.dirs)?dirs.filter(d=>scope.dirs.includes(d)):dirs;
+  const grouped=new Map(),conflicts=[...new Set(sourceState.conflicts||[])];let excluded=0;
+  for(const r of reports||[]){
+   if(!r||r._source!=='cloud'||!selected.includes(r.directorate)||!validDate(r.visitDate)){excluded++;continue;}
+   if(scope.from&&r.visitDate<scope.from||scope.to&&r.visitDate>scope.to)continue;
+   const key=JSON.stringify([r.directorate,r.visitDate]);if(conflicts.includes(key))continue;if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(r);
+  }
+  const accepted=[];
+  for(const [key,group] of grouped){
+   if(group.length===1){accepted.push(group[0]);continue;}
+   const id=group[0].reportId;
+   if(!id||group.some(r=>r.reportId!==id||!Number.isSafeInteger(Number(r.revision))||Number(r.revision)<1)){conflicts.push(key);continue;}
+   const revision=Math.max(...group.map(r=>Number(r.revision)));
+   const top=group.filter(r=>Number(r.revision)===revision),first=top[0];
+   if(top.length>1&&(!first.payloadHash||top.some(r=>r.payloadHash!==first.payloadHash||JSON.stringify(r.extraDataJson??r.extraData??r.reportExtra)!==JSON.stringify(first.extraDataJson??first.extraData??first.reportExtra)))){conflicts.push(key);continue;}
+   accepted.push(first);
+  }
+  const ids=new Map();for(const r of accepted)if(r.reportId)ids.set(r.reportId,(ids.get(r.reportId)||0)+1);
+  const clean=accepted.filter(r=>{if(r.reportId&&ids.get(r.reportId)>1){conflicts.push(JSON.stringify([r.directorate,r.visitDate]));return false;}return true;});
+  clean.sort((a,b)=>a.visitDate.localeCompare(b.visitDate)||dirs.indexOf(a.directorate)-dirs.indexOf(b.directorate));
+  const parsed=Object.freeze(clean.map(parse));
+  const summary=summarize(parsed);
+  return Object.freeze({reports:parsed,rows:Object.freeze(parsed.flatMap(r=>r.rows)),summary,byDir:Object.freeze(selected.map(d=>Object.freeze({directorate:d,...summarize(parsed.filter(r=>r.directorate===d))}))),conflicts:Object.freeze(conflicts),excluded,sourceState:Object.freeze({stale:sourceState.stale===true,complete:sourceState.complete===true&&!conflicts.length}),scope:Object.freeze({from:scope.from||'',to:scope.to||'',dirs:Object.freeze([...selected])})});
+ }
+ function createSession(){
+  const cache=new WeakMap();
+  const parse=r=>{
+   // Normalized cloud reports use immutable JSON strings; do not cache mutable objects.
+   if(typeof r.extraDataJson!=='string')return parseReport(r);
+   const hit=cache.get(r),key=[r.directorate,r.visitDate,r.reportId,r.revision,r.extraDataJson];
+   if(hit&&key.every((x,i)=>x===hit.key[i]))return hit.value;
+   const value=parseReport(r);cache.set(r,{key,value});return value;
+  };
+  return Object.freeze({buildSnapshot:(reports,scope,state)=>buildSnapshot(reports,scope,state,parse)});
+ }
+ return Object.freeze({meaningful,parseReport,buildSnapshot,createSession,summarize:s=>s.summary,detailRows:s=>s.rows});
+}
+const seizureProjection=makeSeizureProjection(number,validDate);
+return Object.freeze({VERSION,PRICE_CATALOG_REVISION,seizureProjection,catalogPriceReset,catalogPriceMap,BASKET,number,metric,price,stats,aggregate,basket,validDate,validatePeriods,change,coverage,snapshotKey,simulate,REGISTRY,snapshot,inScope,auditSnapshot,auditLabel,auditCategory,temporalBasketFx,recallWeight,verifiedFollowup,gasAgentKey,gasRowInfo,gasDetails,gasRegistryV24Snapshot,gasRegistryV24Analytics,canonical,fxObservationPayload,fxPopulation,fxMean});
 });

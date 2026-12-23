@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{chromium,firefox}=require('playwright');
-const dist=path.resolve('hosting-dist'),out='v3-primary-evidence';fs.mkdirSync(out,{recursive:true});
+const dist=path.resolve(process.env.MOIT_PRIMARY_DIST||'hosting-dist'),out=process.env.MOIT_PRIMARY_EVIDENCE||'v3-primary-evidence';fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(req.method!=='GET'||path.basename(name)!==name||!fs.existsSync(path.join(dist,name))){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.js')?'application/javascript':name.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(dist,name)));});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port,dir='المعلا',date='2026-12-14';
 try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){const browser=await engine.launch();try{
@@ -189,8 +189,8 @@ try{for(const [name,engine] of [['chromium',chromium],['firefox',firefox]]){cons
  assert.equal(await old.evaluate(()=>localStorage.getItem('moit_aden_last_saved_report_v2')),'{"protected":"old writer"}');
  await old.close();
  }
- assert.deepEqual(posts,[]);assert.deepEqual(errors,[]);
- const {state,...rest}=metrics,sorted=rest.times.slice().sort((a,b)=>a-b);all.push({mode,...rest,p95:sorted[Math.ceil(sorted.length*.95)-1]});
+ if(process.env.MOIT_PRIMARY_CONNECTED==='1'){console.log('PRIMARY_CONNECTED_BLOCKED_READS '+JSON.stringify({mode,posts}));assert(posts.every(a=>a==='agent_registry_choices_v3'||a==='gas_station_read_v1'),'unexpected request or write in connected fixture');}else assert.deepEqual(posts,[]);assert.deepEqual(errors,[]);
+ const {state,...rest}=metrics,sorted=rest.times.slice().sort((a,b)=>a-b);all.push({mode,...rest,blockedPosts:posts,p95:sorted[Math.ceil(sorted.length*.95)-1]});
  console.log('PASS '+name+' '+mode+' exact evidence and '+metrics.historyCount+' historical versions');
  }catch(e){const diagnostic=await p.evaluate(()=>({status:window.MoitV3Primary?.info(),dir:document.getElementById('directorateSelect')?.value,notes:document.getElementById('notesTextarea')?.value,photo:document.querySelector('#logTbody .log-photo-btn')?.dataset.photoPhase,legacyKeys:Object.keys(localStorage).filter(k=>/draft|history|last_saved/i.test(k)),photoSelection:window.__v3TestPhotoSelection,photoScan:moitEvidenceScanning,photoOutstanding:moitEvidenceOutstanding(),photoRow:(()=>{const tr=document.querySelector('#logTbody tr');return {phase:tr?.querySelector('.log-photo-btn')?.dataset.photoPhase,problem:tr?._photoProblem,pending:tr?._photoPending,work:!!tr?._photoWork,count:tr?._photos?.length,owner:tr?._evidenceOwner};})(),pageErrors:[]})).catch(()=>null);console.log('PRIMARY_DIAGNOSTIC '+JSON.stringify({mode,diagnostic,errors}));fs.writeFileSync(path.join(out,name+'-'+mode+'-failure.json'),JSON.stringify({diagnostic,errors},null,2));await p.screenshot({path:out+'/'+name+'-'+mode+'-failure.png'}).catch(()=>{});throw e;}finally{await ctx.close();}
  }

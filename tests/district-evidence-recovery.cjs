@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{chromium,firefox}=require('playwright');
-const dist=path.resolve('hosting-dist'),out='district-evidence-recovery';
+const dist=path.resolve(process.env.MOIT_EVIDENCE_DIST||'hosting-dist'),out=process.env.MOIT_EVIDENCE_OUT||'district-evidence-recovery';
 fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(req.method!=='GET'||path.basename(name)!==name||!fs.existsSync(path.join(dist,name))){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.js')?'application/javascript':name.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(dist,name)));});
 (async()=>{
@@ -99,7 +99,7 @@ await p.waitForFunction(()=>!moitEvidenceOutstanding()&&document.querySelector('
 await waitJournal(p,key,r=>r===null);
 assert.equal(await p.evaluate(async()=> (await moitEvidenceJournal('keys')).filter(k=>String(k).startsWith('source:')).length),0,'no orphan source records');
 console.log('PASS decoder failure retains both exact original byte streams, retry and source cleanup '+name);
-assert.deepEqual(errors,[]);assert(posts.every(x=>['read_data','verify_dir_pin','agent_registry_read'].includes(x)),JSON.stringify(posts));
+assert.deepEqual(errors,[]);const allowed=['read_data','verify_dir_pin','agent_registry_read'];if(process.env.MOIT_EVIDENCE_CONNECTED==='1')allowed.push('gas_station_read_v1','agent_registry_choices_v3');assert(posts.every(x=>allowed.includes(x)),JSON.stringify(posts));console.log('EVIDENCE_READONLY_AUDIT '+name+' '+JSON.stringify(posts));
 console.log('PASS replacement and row isolation '+name);
 await ctx.close();
 }finally{await browser.close();}
