@@ -102,7 +102,7 @@ function enhance(html){
  once("const slices=v549PdfSlices(host,Math.floor(width*bodyH/bodyW),headings),headers=new Map();","const slices=v549PdfSlices(host,Math.floor(width*bodyH/bodyW),headings),headers=new Map();\n          v33MergePricePageCells(host,slices);");
  once("const maxBody=Math.floor(width*bodyH/bodyW),slices=v549PdfSlices(host,maxBody,headings);","const maxBody=Math.floor(width*bodyH/bodyW),slices=v549PdfSlices(host,maxBody,headings);\n        v33MergePricePageCells(host,slices);");
  // Direct printing must use the same page-aware renderer, not browser auto-pagination.
- once("if(mergedPdfParts(source)){showToast('سيتم تجهيز PDF بالاتجاهين؛ افتح الملف الناتج للطباعة','🖨️');return downloadCurrentPdf();}","if(mergedPdfParts(source)||source.includes('v33-price-category')){showToast('سيتم تجهيز PDF بالتخطيط المعتمد؛ افتح الملف الناتج للطباعة','🖨️');return downloadCurrentPdf();}");
+ once("if(mergedPdfParts(source)){showToast('سيتم تجهيز PDF بالتخطيط المختار؛ افتح الملف الناتج للطباعة','🖨️');return downloadCurrentPdf();}","if(mergedPdfParts(source)||source.includes('v33-price-category')){showToast('سيتم تجهيز PDF بالتخطيط المعتمد؛ افتح الملف الناتج للطباعة','🖨️');return downloadCurrentPdf();}");
  return html;
 }
 module.exports={priceCategories,enhance};
