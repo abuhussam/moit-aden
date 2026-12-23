@@ -7383,14 +7383,14 @@ const order=document.getElementById('v342ArcSort').value;if(order)list.sort((a,b
         }
       }
       if(!Number.isFinite(maxHeight)||maxHeight<100||!total)throw Error('PDF_GEOMETRY');
-      const adaptive=!!host.querySelector('.merged-exec-main'),intervals=[],soft=[];
+      const adaptive=!!host.querySelector?.('.merged-exec-main'),intervals=[],soft=[];
       const rect=(r,round=Math.round)=>({start:Math.max(0,round(r.top-origin)),end:Math.min(total,round(r.bottom-origin))});
       const add=(r,into=intervals)=>{if(r.end>r.start)into.push(r);};
       const keepGroup=(r)=>add(r,adaptive?soft:intervals);
       const hardNodes=Array.from(host.querySelectorAll('tr,img,td[rowspan],th[rowspan],.pdf-sec-title,.report-title-band,.report-letterhead,.kpi-tbl,h1,h2,h3,h4,p,li'));
       for(const el of hardNodes){
         const r=rect(el.getBoundingClientRect());
-        const table=el.closest('table'),tr=el.closest('tr');
+        const table=adaptive?el.closest('table'):null,tr=adaptive?el.closest('tr'):null;
         const head=table?.tHead?.getBoundingClientRect();
         const repeat=tr&&head&&!tr.closest('thead')?Math.ceil(head.height):0;
         // Only oversized, plain-text paragraphs/rows may use line boundaries.
