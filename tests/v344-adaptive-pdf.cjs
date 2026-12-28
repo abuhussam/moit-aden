@@ -16,6 +16,7 @@ const from=base.indexOf('    function v549PdfSlices('),to=base.indexOf('    asyn
  const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.dismiss());p.on('console',m=>{if(m.text().includes('MERGED_MIXED_PDF'))warnings.push(m.text());});
  await p.goto(origin+'/ops.html',{waitUntil:'load',timeout:90000});await p.locator('#opsEntryPinInput').fill('2468');await p.locator('#opsEntryUnlockBtn').click();await p.waitForFunction(()=>window.__moitOpsToken==='navigation-fixture'&&!document.getElementById('btnCloudSync').disabled&&window.jspdf&&window.html2canvas);
  const setup=await p.evaluate(()=>{
+ v345SetLayout('mixed');
  const day=i=>new Date(Date.UTC(2026,10,24+i)).toISOString().slice(0,10),dirs=ADEN_8_DIRS,actions=Object.fromEntries(Array.from({length:8},(_,i)=>['a'+(i+1),i+1]));
  const reports=[];
  for(let i=0;i<125;i++){
