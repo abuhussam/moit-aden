@@ -4,7 +4,7 @@ const {execFileSync}=require('node:child_process'),{chromium,firefox}=require('p
 const {fixture,origin}=require('./protected-navigation-browser.cjs');
 const out=path.resolve('v343-evidence/v345-preview');fs.mkdirSync(out,{recursive:true});
 const deps={'html2canvas.min.js':require.resolve('html2canvas/dist/html2canvas.min.js'),'jspdf.umd.min.js':require.resolve('jspdf/dist/jspdf.umd.min.js'),'xlsx.bundle.js':require.resolve('xlsx-js-style/dist/xlsx.bundle.js'),'chart.umd.min.js':path.join(path.dirname(require.resolve('chart.js')),'chart.umd.js')};
-const dirs=['صيرة','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
+const dirs=['صيرة (كريتر)','خور مكسر','المعلا','التواهي','الشيخ عثمان','المنصورة','دار سعد','البريقة'];
 const reports=dirs.flatMap((directorate,i)=>Array.from({length:4},(_,j)=>{
  const date='2026-12-'+String(13+j).padStart(2,'0');
  return {directorate,visitDate:date,timestamp:date+'T10:00:00Z',reportId:'V345-'+i+'-'+j,revision:1,payloadHash:'V345-H-'+i+'-'+j,prices:{f1:35000+i*100,f2:38000+j*100},gasTotal:100,actTotal:4,violTotal:3,firmsCovered:8,visitAreas:Array.from({length:8},(_,k)=>'منطقة اختبار '+i+'-'+j+'-'+k).join('، '),notes:'ملاحظة اختبار '+j,extraDataJson:JSON.stringify({priceCatalogRevision:'v54.9',actions:{a5:2,a6:2},seizRows:[{item:'سلعة اختبار '+i+'-'+j,size:'كرتون',qty:j,action:j%2?'إتلاف':'تحريز',date,firm:'منشأة اختبار '+i}]})};
